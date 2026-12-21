@@ -110,6 +110,7 @@ export class World {
     this.leftover = 0;
     this.things = new Map();    // id → what the world knows about it (what's saved)
     this.bodies = new Map();    // id → its physics body, while it's on the island
+    this.byHandle = new Map();  // a physics body's handle → the id of the thing it is
     this.track = new Map();     // id → bookkeeping: where it last came to rest, awake, in the water...
     this.moving = new Set();    // ids to send to pages: they moved since the last send
     this.changed = new Set();   // ids whose state changed (appeared, gone, grown)
@@ -129,14 +130,21 @@ export class World {
   // ---- the island itself: ground, the tree's trunk, the stump, the lantern, the big rock ----
   ground() {
     const fixed = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    const add = (desc, at, q = [0, 0, 0, 1]) => this.physics.createCollider(
-      desc.setTranslation(at[0], at[1], at[2]).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setFriction(0.9), fixed);
+    this.fixedIds = new Map();   // a collider's handle → what it is: 'ground', 'ledge', or a fixed thing's id
+    let owner = null;
+    const add = (desc, at, q = [0, 0, 0, 1]) => {
+      const c = this.physics.createCollider(
+        desc.setTranslation(at[0], at[1], at[2]).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setFriction(0.9), fixed);
+      this.fixedIds.set(c.handle, owner);
+    };
     for (const land of I.LANDS) {
       const { verts, index } = landMesh(land);
-      this.physics.createCollider(RAPIER.ColliderDesc.trimesh(verts, index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9), fixed);
+      const c = this.physics.createCollider(RAPIER.ColliderDesc.trimesh(verts, index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9), fixed);
+      this.fixedIds.set(c.handle, land === I.LEDGE ? 'ledge' : 'ground');
     }
     for (const t of I.startingThings()) {
       const k = I.KINDS[t.kind];
+      owner = t.id;
       if (t.kind === 'tree') add(RAPIER.ColliderDesc.cylinder(1.1, 0.2), [t.x, t.y + 0.95, t.z]);
       if (t.kind === 'stump') add(RAPIER.ColliderDesc.cylinder(k.height / 2 + 0.06, k.radius), [t.x, t.y + k.height / 2 - 0.06, t.z]);
       if (t.kind === 'lantern') {
@@ -173,6 +181,7 @@ export class World {
     if (v) desc.setLinvel(v[0], v[1], v[2]);
     if (w) desc.setAngvel({ x: w[0], y: w[1], z: w[2] });
     const body = this.physics.createRigidBody(desc);
+    this.byHandle.set(body.handle, rec.id);
     for (const shape of this.shapes(rec)) {
       shape.setDensity(I.KINDS[rec.kind].density || 1).setFriction(m.friction).setRestitution(m.bounce);
       this.physics.createCollider(shape, body);
@@ -191,7 +200,7 @@ export class World {
 
   removeBody(id) {
     const body = this.bodies.get(id);
-    if (body) this.physics.removeRigidBody(body);
+    if (body) { this.byHandle.delete(body.handle); this.physics.removeRigidBody(body); }
     this.bodies.delete(id);
     this.track.delete(id);
   }
@@ -319,6 +328,7 @@ export class World {
   // is put to rest here. A bump, a push or the wind wakes it again. Things floating on the pond are left to
   // drift
   putToRest() {
+    const ready = [];
     for (const [id, body] of this.bodies) {
       if (body.isSleeping()) continue;
       const tr = this.track.get(id), rec = this.things.get(id);
@@ -328,12 +338,20 @@ export class World {
       const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
       if (!s || Math.hypot(p.x - s.p[0], p.y - s.p[1], p.z - s.p[2]) > 0.02 || turned > 0.052) {
         tr.still = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], since: this.steps };
-      } else if (this.steps - s.since >= RULES.stillFor) {
-        body.setLinvel({ x: 0, y: 0, z: 0 }, false);
-        body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-        body.sleep();
-        tr.still = null;
-      }
+      } else if (this.steps - s.since >= RULES.stillFor) ready.push(id);
+    }
+    // never one alone while something awake rests on it or against it: the ground stops holding up a thing
+    // that's asleep, so the one on top would press it down through the ground. Things that touch go to rest
+    // together, and nothing goes to rest against Hornet
+    const set = new Set(ready);
+    for (const id of ready) {
+      const ok = this.touching(id).every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping()));
+      if (!ok) continue;
+      const body = this.bodies.get(id);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+      body.sleep();
+      this.track.get(id).still = null;
     }
   }
 
@@ -351,11 +369,11 @@ export class World {
       const density = I.KINDS[rec.kind].density;
       if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / density, z: 0 }, density < 1);
       if ((rec.kind === 'apple' || rec.kind === 'pebble') && wet === 0 && !body.isSleeping()) {
-        // grass holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops on any slope gentler
-        // than about 24°. Its spin slows with it, or the ground's friction would turn the slide back into a roll
-        const g = I.heightAt(p.x, p.z);
+        // grass (or wood, or stone) holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops
+        // on any slope gentler than about 24°. Its spin slows with it, or the friction under it would turn the
+        // slide back into a roll
         const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
-        if (g !== null && p.y - g < m.half + 0.04 && speed > 1e-4) {
+        if (speed > 1e-4 && this.onSomething(body)) {
           const k = Math.max(0, speed - ROLLING * GRAVITY * STEP) / speed, w = body.angvel();
           body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
           body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
@@ -396,10 +414,15 @@ export class World {
       if (!asleep || tr.awake) this.moving.add(id);
       if (asleep && tr.awake) {   // it just came to rest
         if (rec.kind !== 'hornet' && Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) {
-          const place = placeName(p.x, p.y, p.z);
+          // what holds it up: the land, or (with no land under it) the things it rests on
+          const touching = this.touching(id), land = touching.filter((w) => w === 'ground' || w === 'ledge');
+          const others = touching.filter((w) => w !== 'ground' && w !== 'ledge');
+          const place = land.length === 2 ? 'across the gap' : !land.length && others.length ? `on ${this.nameOfId(others[0])}` : placeName(p.x, p.y, p.z);
+          const more = others.length ? (land.length ? { against: others } : { on: others }) : {};
           // worth a line in chat-log.txt only somewhere out of the ordinary
-          const odd = place === 'in the pond' || /edge|ledge/.test(place);
-          this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place }, odd ? `${nameOf(rec)} came to rest ${place}` : null);
+          const odd = place === 'in the pond' || /edge|ledge|gap/.test(place);
+          this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place, ...more },
+            odd ? `${nameOf(rec)} came to rest ${place}` : null);
         }
         tr.rest = [p.x, p.y, p.z];
       }
@@ -463,13 +486,32 @@ export class World {
   }
 
   fall(rec, now, shaken) {
-    const [x, y, z] = I.fruitSpot(rec.spot);
-    delete rec.spot; delete rec.budAt; delete rec.dropAt;
+    const [x, y, z] = I.fruitSpot(rec.spot), byHornet = !!rec.shook;
+    delete rec.spot; delete rec.budAt; delete rec.dropAt; delete rec.shook;
     Object.assign(rec, { state: 'loose', p: [x, y, z], q: [0, 0, 0, 1] });
     const push = shaken ? 0.6 : 0.15;
     this.makeBody(rec, [this.wind.x * push + (this.random() - 0.5) * 0.2, 0, this.wind.z * push + (this.random() - 0.5) * 0.2]);
     this.changed.add(rec.id);
-    this.happened({ what: 'fell from the tree', thing: rec.id, shaken }, shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
+    if (byHornet) this.happened({ what: 'fell from the tree', thing: rec.id, by: 'hornet' });   // Hornet's line says it
+    else this.happened({ what: 'fell from the tree', thing: rec.id, shaken }, shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
+  }
+
+  // ripe apples still on the tree
+  ripeApples(now = this.now()) {
+    let n = 0;
+    for (const r of this.things.values()) if (r.kind === 'apple' && r.state === 'tree' && this.grown(r, now) >= 1) n++;
+    return n;
+  }
+
+  // Hornet shakes the tree: each ripe apple may come loose, a moment later. Returns how many will fall
+  shake(now) {
+    let n = 0;
+    for (const r of this.things.values()) {
+      if (r.kind !== 'apple' || r.state !== 'tree' || this.grown(r, now) < 1 || this.random() > 0.75) continue;
+      Object.assign(r, { dropAt: now + this.between([0.3, 2.2]) * SEC, shook: true });
+      n++;
+    }
+    return n;
   }
 
   // what really happened, for the event log: every move Hornet makes and how it went, and everything the
@@ -617,6 +659,73 @@ export class World {
     let n = 0;
     for (const body of this.bodies.values()) if (!body.isSleeping()) n++;
     return n;
+  }
+
+  // ---- what touches what, and Hornet's hands on things ----
+  // what a collider belongs to: a thing's id, a fixed thing's ('stump'), or the land ('ground', 'ledge')
+  idOf(collider) {
+    const fixed = this.fixedIds.get(collider.handle);
+    if (fixed) return fixed;
+    const body = collider.parent();
+    return (body && this.byHandle.get(body.handle)) || null;
+  }
+
+  nameOfId(id) {
+    const rec = this.things.get(id);
+    return nameOf(rec || { id, kind: id });
+  }
+
+  // whether a body is touching anything just now (the ground, or something it lies on)
+  onSomething(body) {
+    let on = false;
+    for (let i = 0; i < body.numColliders() && !on; i++) {
+      const c = body.collider(i);
+      this.physics.contactPairsWith(c, (other) => {
+        if (!on) this.physics.contactPair(c, other, (manifold) => { if (manifold.numContacts() > 0) on = true; });
+      });
+    }
+    return on;
+  }
+
+  // what a thing is resting against just now: the ids of everything it really touches
+  touching(id) {
+    const body = this.bodies.get(id), out = new Set();
+    if (!body) return [];
+    for (let i = 0; i < body.numColliders(); i++) {
+      const c = body.collider(i);
+      this.physics.contactPairsWith(c, (other) => {
+        let touch = false;
+        this.physics.contactPair(c, other, (manifold) => { if (manifold.numContacts() > 0) touch = true; });
+        const who = touch && this.idOf(other);
+        if (who && who !== id) out.add(who);
+      });
+    }
+    return [...out];
+  }
+
+  // where a ray from `from` along `dir` first meets thing `id`, and only it: [x, y, z], or null
+  rayTo(id, from, dir, far = 4) {
+    const body = this.bodies.get(id);
+    if (!body) return null;
+    const ray = new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] });
+    const hit = this.physics.castRay(ray, far, true, undefined, undefined, undefined, undefined, (c) => c.parent()?.handle === body.handle);
+    if (!hit) return null;
+    const t = hit.timeOfImpact;
+    return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
+  }
+
+  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null
+  topAt(x, z, y = 3) {
+    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true);
+    return hit ? [y - hit.timeOfImpact, this.idOf(hit.collider)] : null;
+  }
+
+  // Hornet's hands on a thing, pushing, pulling or rolling it: an impulse at a point (tonne·m/s)
+  shove(id, at, j) {
+    const body = this.bodies.get(id);
+    if (!body) return false;
+    body.applyImpulseAtPoint({ x: j[0], y: j[1], z: j[2] }, { x: at[0], y: at[1], z: at[2] }, true);
+    return true;
   }
 
   // a nudge, as a change of speed (debug and tests only, until god mode in milestone 6)

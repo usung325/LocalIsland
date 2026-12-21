@@ -8,6 +8,12 @@ const NAMES = {
   'plank-medium': 'the medium plank',
   'plank-long': 'the long plank',
   hornet: 'Hornet',
+  tree: 'the tree',
+  stump: 'the stump',
+  lantern: 'the lantern',
+  bigrock: 'the big rock',
+  ground: 'the ground',
+  ledge: 'the ledge',
 };
 const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank' };
 

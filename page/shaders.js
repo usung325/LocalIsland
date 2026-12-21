@@ -26,6 +26,7 @@ const GRAIN_VERTEX = /* glsl */ `
 uniform sampler2D uPalette;
 uniform float uTime, uCell, uSizeScale, uDither, uReceive, uFlicker;
 uniform vec2 uCanvas, uCellPhase, uWind;
+uniform vec4 uShake;   // the tree being shaken: its x, z, how hard (0 to 1), and the lowest leaves that shake
 uniform vec3 uMoonDir, uLampPos;
 uniform float uAmbient, uSky, uMoon, uBounce, uLampRadius, uLampPower;
 uniform vec4 uBlobA[MAX_BLOBS];   // x, z, half-length, half-width
@@ -65,6 +66,8 @@ void main() {
     float ph = uTime * 0.8 + weight * 6.283;
     p += vec3(sin(ph), sin(ph * 1.3) * 0.5, cos(ph * 0.9)) * 0.008;
     p.xz += uWind * 0.012 * sin(uTime * 0.6 + p.x * 0.5 + p.y);
+    float shaken = uShake.z * step(uShake.w, p.y) * (1.0 - smoothstep(1.6, 2.6, distance(p.xz, uShake.xy)));
+    p.xz += vec2(sin(uTime * 31.0 + p.y * 7.0 + weight * 9.0), cos(uTime * 27.0 + p.x * 6.0)) * shaken * 0.055;
   } else if (kind == 6.0) {   // motes: fireflies wander and blink, the seed's motes circle it
     float id = floor(weight * 31.0 + 0.5);
     if (id < 16.0) {
@@ -177,6 +180,7 @@ export function makeUniforms(palette, families) {
     uLampPower: { value: 1.25 },
     uFlicker: { value: 1 },
     uWind: { value: new THREE.Vector2(0.8, 0.3) },
+    uShake: { value: new THREE.Vector4(0, 0, 0, 100) },
     uBlobA: { value: Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4()) },
     uBlobB: { value: Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4(1, 0, -100, 0)) },
     uBlobCount: { value: 0 },

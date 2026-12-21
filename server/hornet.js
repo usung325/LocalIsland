@@ -5,16 +5,20 @@
 //
 // Moves: wander, wait (stop and think), look closely at something, sit by something, sleep (at night, like
 // Sprout, and naps when it's tired), drink from the pond; and with its hands: pick up something small (a
-// pebble, an apple), put it down, carry it to its favourite place (v1's want to tidy), eat an apple, throw.
-// Picking up, eating, sitting and sleeping are faked (played on the page). Letting go and throwing are real:
-// the physics takes the thing from Hornet's hand, and decides where it lands.
+// pebble, an apple), put it down, carry it to its favourite place (v1's want to tidy), eat an apple, throw
+// it, put it on top of something (stack), roll it along the ground, push or pull something big (a plank, a
+// rock), and shake the tree for its ripe apples.
+// Picking up, eating, sitting and sleeping are faked (played on the page). Letting go, throwing, stacking,
+// rolling, pushing and pulling are real: Hornet's hands only push, as hard as it's strong, and the physics
+// decides what happens: where a thing lands, whether a stack stays up, whether a plank slides or a rock
+// tips over or won't budge.
 //
 // Hornet's body is moved by code (a kinematic body): it walks on paths that never go near the edge (walk.js),
 // and the physics only feels it as something that pushes. Its needs go by the real clock, like the world.
 
 import * as I from '../shared/island.js';
 import { yawTiltQuat } from '../shared/shapes.js';
-import { Walk, FIXED, STAND } from './walk.js';
+import { Walk, FIXED, STAND, BODY } from './walk.js';
 import { nameOf, placeName } from './places.js';
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
@@ -22,11 +26,14 @@ const TAU = Math.PI * 2;
 const G = 9.81;
 const GAP = STAND;   // how far from a thing's side Hornet stands to be at it
 const REACH = 0.42;  // and to pick it up
+const HANDS_AT = 0.42;   // how far ahead of its middle its hands are, pushing or pulling
 const c01 = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export const BODY_RULES = {
   speed: 0.6,                // m/s when walking, a little faster with energy
+  strength: 0.35,            // how hard it can push or pull: about 35 kg's weight (kN here: masses are in tonnes)
+  pushSpeed: 0.35,           // m/s it pushes or pulls a thing along, when the thing will go
   turn: 4.5,                 // rad/s
   night: [23, 7],            // its bedtime, by the mini's clock: it sleeps most of the night
   tiresIn: 2 * HOUR,         // from rested to worn out, awake in the daytime
@@ -60,21 +67,44 @@ const MOVES = {
   eat:     { effect: [0, 0, 0.12], stay: [6, 9], act: 'eat' },
   throw:   { effect: [0.02, -0.1, 0.1], stay: [0.9, 0.9], act: 'throw' },
   ashore:  { effect: [0, 0, 0], stay: [0.3, 0.6], act: 'stand' },   // out of the pond, after wading in for something
+  stack:   { effect: [0.01, -0.12, 0.08], stay: [0.9, 1.2], act: 'place' },
+  roll:    { effect: [0.01, -0.08, 0.06], stay: [0.8, 1], act: 'reach' },
+  push:    { effect: [0.05, -0.15, 0.06], stay: [2.5, 4], act: 'push' },
+  pull:    { effect: [0.05, -0.15, 0.06], stay: [2.5, 4], act: 'pull' },
+  shake:   { effect: [0.04, -0.1, 0.04], stay: [2.5, 3.5], act: 'shake' },
 };
-const HANDS = new Set(['pickup', 'sleep', 'drink']);   // moves that need its hands free: it puts down what it holds first
-const SMALL = new Set(['pebble', 'apple']);            // what it can pick up
+// moves that need its hands free: it puts down what it holds first
+const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake']);
+const SMALL = new Set(['pebble', 'apple']);            // what it can pick up, and roll
+const BIG = new Set(['plank', 'rock']);                // what it can push and pull
+const NUMBER = ['no', 'an', 'two', 'three', 'four', 'five', 'six'];
+const EDGE_STOP = 0.9;   // pushing or pulling, its feet stop this far out (the island's edge is 1)
 const RELEASE = 0.45;                                   // s into a throw when the thing leaves its hand
 
 // the island's fixed places. r: how far from its middle Hornet stands. sit: whether it sits there, and which
 // way it faces when it does (toward the thing, or its back to it)
+// a point in a body's own frame, and back: where Hornet's hands are on a thing, as it moves and turns
+function rotate([x, y, z, w], [vx, vy, vz]) {
+  const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
+  return [vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx)];
+}
+function toLocal(body, p) {
+  const t = body.translation(), q = body.rotation();
+  return rotate([-q.x, -q.y, -q.z, q.w], [p[0] - t.x, p[1] - t.y, p[2] - t.z]);
+}
+function toWorld(body, l) {
+  const t = body.translation(), q = body.rotation(), v = rotate([q.x, q.y, q.z, q.w], l);
+  return [v[0] + t.x, v[1] + t.y, v[2] + t.z];
+}
+
 function landmarks() {
   const circle = (id) => FIXED.find((f) => f[0] === id);
-  const place = (id, name, sit) => { const [, x, z, r] = circle(id); return { id, name, x, z, r: r + GAP, sit }; };
+  const place = (id, name, sit, top = false) => { const [, x, z, r] = circle(id); return { id, name, x, z, r: r + GAP, sit, top, fixedR: r }; };
   return [
     place('tree', 'the tree', 'away'),
-    place('stump', 'the stump', 'toward'),
+    place('stump', 'the stump', 'toward', true),
     place('lantern', 'the lantern', 'toward'),
-    place('bigrock', 'the big rock', 'away'),
+    place('bigrock', 'the big rock', 'away', true),
     place('pond', 'the pond', 'toward'),
     { id: 'seed', name: 'the glowing thing across the gap', x: I.LEDGE.x, z: I.LEDGE.z, r: 0, view: true },
   ];
@@ -102,6 +132,8 @@ export class Hornet {
     this.nextDecide = now + 1.5 * SEC;
     this.unreachable = new Map();      // target → until when it stops trying to get there
     this.stirUntil = 0;                // woken in the night: it potters about until then, then back to sleep
+    this.shookAt = -Infinity;          // when it last shook the tree
+    this.watch = null;                 // something it put on top of something else, until it sees whether it stays
     // the save and its hands agree: anything held that it isn't holding goes on the ground beside it
     if (this.holding && world.things.get(this.holding)?.state !== 'held') this.holding = null;
     for (const rec of [...world.things.values()]) if (rec.state === 'held' && rec.id !== this.holding) this.setDown(rec.id);
@@ -124,12 +156,14 @@ export class Hornet {
     if (this.doing.face) out.face = this.doing.face;
     if (this.doing.until) out.until = this.doing.until;
     if (this.holding) out.holding = this.holding;
+    if (this.doing.hands !== undefined) out.hands = this.doing.hands;
     return out;
   }
 
-  setAct(act, now, face = null, until = null) {
+  // hands: how high its hands are (m above its feet), when that matters to the drawing (pushing, placing)
+  setAct(act, now, face = null, until = null, hands = undefined) {
     if (this.doing.act === act && this.doing.holding === this.holding) return;
-    this.doing = { act, since: now, holding: this.holding, ...(face ? { face } : {}), ...(until ? { until } : {}) };
+    this.doing = { act, since: now, holding: this.holding, ...(face ? { face } : {}), ...(until ? { until } : {}), ...(hands !== undefined ? { hands: r2(hands) } : {}) };
     this.world.changed.add('hornet');
   }
 
@@ -143,6 +177,7 @@ export class Hornet {
     const dt = Math.min(1, Math.max(0, (now - this.last) / SEC));
     this.last = now;
     this.drift(dt, now);
+    if (this.watch) this.watchOutcome(now);
     if (!this.move) {
       if (now < this.nextDecide) return;
       this.decide(now);
@@ -153,10 +188,68 @@ export class Hornet {
     else if (m.stage === 'turn') {
       if (Math.abs(this.turnTo(m.face, dt)) < 0.08) this.arrive(m, now);
     } else {
-      if (m.face) this.turnTo(m.face, dt);
+      const off = m.face ? this.turnTo(m.face, dt) : 0;
+      if ((m.move === 'push' || m.move === 'pull') && Math.abs(off) < 0.25) this.drive(m, dt, now);
       if (m.releaseAt && now >= m.releaseAt) this.release(m);
       if (now >= m.until) this.finish(m, now);
     }
+  }
+
+  // pushing or pulling: its hands on the thing, shoving a little each step (never harder than it's strong),
+  // and its feet following. The physics decides whether the thing slides, rolls, tips over, or won't budge
+  drive(m, dt, now) {
+    const body = this.world.bodies.get(m.target), me = this.body(), p = me.translation();
+    if (!body) { m.until = now; return; }
+    const R = BODY_RULES, [dx, , dz] = m.dir, most = R.strength * dt, t = body.translation();
+    let c = toWorld(body, m.local);   // pulling, its hands hold on to one spot on the thing
+    if (m.move === 'push') {
+      // pushing, its hands are wherever the thing is just in front of them (a rock it rolls turns under them)
+      c = this.world.rayTo(m.target, [p.x, (I.heightAt(p.x, p.z) ?? p.y) + m.h, p.z], [dx, 0, dz], HANDS_AT + 0.6);
+      m.missing = c ? 0 : (m.missing || 0) + dt;
+      if (m.missing > 0.8) { m.until = now; return; }   // it's gone from in front of it
+    }
+    const v = body.linvel(), w = body.angvel(), rx = c ? c[0] - t.x : 0, ry = c ? c[1] - t.y : 0, rz = c ? c[2] - t.z : 0;
+    const vx = v.x + w.y * rz - w.z * ry, vz = v.z + w.x * ry - w.y * rx;   // how the spot under its hands is moving
+    let jx = 0, jz = 0, x = p.x, z = p.z;
+    if (m.move === 'push') {
+      const ahead = c ? (c[0] - p.x) * dx + (c[2] - p.z) * dz - HANDS_AT : 0.3;   // how far its hands are from the thing
+      if (c && ahead < 0.06) {
+        const j = c01(body.mass() * (R.pushSpeed - (vx * dx + vz * dz)) * 0.5, 0, most);
+        jx = dx * j; jz = dz * j;
+      }
+      const go = Math.min(R.pushSpeed * 1.4 * dt, Math.max(0, ahead));   // its feet follow, never into the thing
+      x += dx * go; z += dz * go;
+    } else {
+      const gx = p.x + dx * HANDS_AT - c[0], gz = p.z + dz * HANDS_AT - c[2], gap = Math.hypot(gx, gz);
+      const up = c[1] - (I.heightAt(c[0], c[2]) ?? c[1]);
+      if (gap > 0.35 || up < -0.05 || up > 0.8) { m.until = now; m.lost = true; return; }   // it lost its grip
+      jx = body.mass() * (gx * 4 - vx) * 0.5; jz = body.mass() * (gz * 4 - vz) * 0.5;
+      const l = Math.hypot(jx, jz);
+      if (l > most) { jx *= most / l; jz *= most / l; }
+      if (gap < 0.12) { x -= dx * R.pushSpeed * dt; z -= dz * R.pushSpeed * dt; }   // it steps back while the thing keeps up
+    }
+    if (jx || jz) this.world.shove(m.target, c, [jx, 0, jz]);
+    if (x !== p.x || z !== p.z) {
+      if (this.walk.free(x, z) && I.landEdge(I.MAIN, x, z) < EDGE_STOP && !I.inPond(x, z)) {
+        me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
+        m.face = [x + dx, z + dz];
+      } else m.until = Math.min(m.until, now);   // no room to go on
+    }
+    // the thing is nearly at the edge, or going into the pond: it lets go
+    if (I.landEdge(I.MAIN, t.x, t.z) > 0.86 || I.inPond(t.x, t.z)) m.until = Math.min(m.until, now);
+  }
+
+  // after it puts something on top of something else: does it stay up? Hornet sees, and the log says
+  watchOutcome(now) {
+    const w = this.watch, body = this.world.bodies.get(w.id), rec = this.world.things.get(w.id);
+    if (!body || !rec || rec.state !== 'loose') { this.watch = null; return; }
+    if (!body.isSleeping() && now < w.until) return;
+    this.watch = null;
+    if (!body.isSleeping()) return;   // still going: no verdict
+    const touching = this.world.touching(w.id);
+    const stayed = touching.includes(w.on) && !touching.includes('ground');
+    this.world.happened({ who: 'hornet', saw: stayed ? 'it stayed' : 'it fell off', thing: w.id, on: w.on },
+      `${nameOf(rec)} ${stayed ? 'stayed on' : rec.kind === 'plank' ? 'slid off' : 'rolled off'} ${this.world.nameOfId(w.on)}`);
   }
 
   // needs and feelings over time (v1's drift())
@@ -211,6 +304,21 @@ export class Hornet {
         const want = spot.kind === 'apple' ? Math.max((1 - n.full) * 1.5 - 0.2, this.wants.tidy * 0.9 - 0.35) : Math.max(this.wants.play, this.wants.tidy) * 0.9 - 0.25;
         yield ['pickup', spot.id, want + k.fond * 0.1 - tidied - far];
       }
+      if (!held && spot.loose && spot.still && BIG.has(spot.kind) && playful) {   // what happens if it pushes that?
+        const want = this.wants.play * 0.6 + n.curious * 0.3 - 0.45 + k.fond * 0.1 - (k.budges === false ? 0.5 : 0) - far;
+        yield ['push', spot.id, want];
+        yield ['pull', spot.id, want - 0.05];
+      }
+      if (!held && spot.loose && spot.still && SMALL.has(spot.kind) && this.wants.play > 0.4) {
+        yield ['roll', spot.id, this.wants.play * 0.5 + n.curious * 0.1 - 0.5 - (spot.kind === 'apple' ? 0.2 : 0) - far];
+      }
+      if (held && spot.top && (!spot.loose || spot.still)) {   // will it stay up there?
+        yield ['stack', spot.id, this.wants.play * 0.45 + this.wants.tidy * 0.2 + n.curious * 0.3 - 0.3 - far];
+      }
+      if (spot.id === 'tree' && !held && now - this.shookAt > (this.shookEmpty ? 3 * HOUR : 10 * MIN)) {
+        const ripe = this.world.ripeApples(now) > 0 && n.full < 0.65;   // or now and then, just to see
+        yield ['shake', 'tree', ripe ? (1 - n.full) * 1.3 - 0.35 - far : n.curious * 0.2 - 0.55 - far];
+      }
     }
   }
 
@@ -244,6 +352,7 @@ export class Hornet {
       const apples = this.spots().filter((s) => s.kind === 'apple' && (this.unreachable.get(s.id) || 0) <= now);
       apples.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       if (apples.length) return ['pickup', apples[0].id];
+      if (this.world.ripeApples(now) && now - this.shookAt > 2 * MIN && (this.unreachable.get('tree') || 0) <= now) return ['shake', 'tree'];
     }
     return null;
   }
@@ -257,8 +366,8 @@ export class Hornet {
       if (this.start(move, target, now)) return;
     }
     for (let tries = 0; tries < 4; tries++) {
-      const [move, target] = this.urgent(now) || this.choose(now);
-      if (this.start(move, target, now)) return;
+      const must = this.urgent(now), [move, target] = must || this.choose(now);
+      if (this.start(move, target, now)) { if (must) this.move.urgent = true; return; }
       if (target) this.unreachable.set(target, now + 10 * MIN);   // no way there just now
     }
     this.start('wait', null, now);
@@ -287,7 +396,9 @@ export class Hornet {
       if (I.landAt(p.x, p.z) !== I.MAIN) continue;
       const g = I.heightAt(p.x, p.z);
       if (g === null || p.y - g > 1.2) continue;   // flying through the air
-      out.push({ id, name: nameOf(rec), x: p.x, z: p.z, r: (I.KINDS[rec.kind].radius || 0) + GAP, loose: true, kind: rec.kind, box: this.boxOf(rec, body) });
+      const box = this.boxOf(rec, body);
+      const top = rec.kind === 'rock' || (rec.kind === 'plank' && box && box[0] > 0.3);   // something can go on it
+      out.push({ id, name: nameOf(rec), x: p.x, z: p.z, r: (I.KINDS[rec.kind].radius || 0) + GAP, loose: true, kind: rec.kind, box, top, still: body.isSleeping() });
     }
     return out;
   }
@@ -390,10 +501,29 @@ export class Hornet {
     let spot = target ? this.spots().find((s) => s.id === target) : null;
     if (target && !spot) return false;
     if (move === 'pickup' && (!spot.loose || !SMALL.has(spot.kind))) return false;
-    this.blockLoose(move === 'pickup' ? target : null);
+    const hands = move === 'push' || move === 'pull' || move === 'roll';
+    if (hands && (!spot.loose || !(move === 'roll' ? SMALL : BIG).has(spot.kind))) return false;
+    if (move === 'stack' && (!spot.top || spot.id === this.holding)) return false;
+    if (move === 'shake' && target !== 'tree') return false;
+    // where to stand is worked out with the thing itself out of the way (Hornet stands right beside it), but
+    // the way there goes around it, with only the last stretch straight in (route())
+    const beside = move === 'pickup' || hands || (move === 'stack' && spot.loose);
+    this.blockLoose(beside ? target : null);
     let dest = null, face = null;
     const m = { move, target, started: now };
-    if (spot) {
+    if (hands) {
+      const how = this.handsOn(spot, move);
+      if (!how) return false;
+      Object.assign(m, how);
+      dest = how.stand;
+      face = [dest[0] + how.dir[0], dest[1] + how.dir[2]];
+    } else if (move === 'stack') {
+      const how = this.stackOn(spot, from);
+      if (!how) return false;
+      Object.assign(m, how);
+      dest = how.stand;
+      face = [how.at[0], how.at[2]];
+    } else if (spot) {
       if (move === 'pickup') spot = { ...spot, r: I.KINDS[spot.kind].radius + REACH };
       dest = this.approach(spot, from);
       if (!dest) return false;
@@ -429,12 +559,15 @@ export class Hornet {
       face = m.aim;
     }
     Object.assign(m, { spot, face });
+    if (beside) this.blockLoose(null);
     let path = [];
+    m.straightFrom = Infinity;
     if (dest && Math.hypot(dest[0] - p.x, dest[1] - p.z) > 0.15) {
-      path = this.walk.plan(from, dest);
-      if (!path || !path.length) return false;
+      path = this.route(from, dest);
+      if (!path) return false;
+      m.straightFrom = path.straight;
     }
-    if (m.wade) { path.push(m.wade); m.wadeFrom = path.length - 1; }   // the last stretch, into the water, is straight
+    if (m.wade) { path.push(m.wade); m.straightFrom = Math.min(m.straightFrom, path.length - 1); }   // the last stretch, into the water, is straight too
     if (path.length) {
       Object.assign(m, { stage: 'walk', path, i: 0, checked: now });
       this.setAct('walk', now);
@@ -446,6 +579,19 @@ export class Hornet {
     return true;
   }
 
+  // a path to dest around everything loose. When dest is right beside a thing (to pick it up, push it, or put
+  // something on it), the path ends just outside, and the last stretch goes straight in: path.straight is
+  // where that starts (Infinity when there's none)
+  route(from, dest) {
+    const path = this.walk.plan(from, dest);
+    if (!path || !path.length) return null;
+    const end = path[path.length - 1], gap = Math.hypot(end[0] - dest[0], end[1] - dest[1]);
+    path.straight = Infinity;
+    if (gap > 1) return null;   // crowded round it: no clear way in
+    if (gap > 0.05) { path.push(dest); path.straight = path.length - 2; }
+    return path;
+  }
+
   // walking along its path: turn toward the next corner, then go
   follow(m, dt, now) {
     const body = this.body(), p = body.translation();
@@ -453,12 +599,12 @@ export class Hornet {
     let d = Math.hypot(tx - p.x, tz - p.z);
     while (d < 0.03 && m.i < m.path.length - 1) { m.i++; [tx, tz] = m.path[m.i]; d = Math.hypot(tx - p.x, tz - p.z); }
     if (d < 0.03) return this.arrive(m, now);
-    if (now - m.checked > 1500 && !(m.i >= m.wadeFrom)) {   // something rolled into the way: find a new way round
+    if (now - m.checked > 1500 && m.i < m.straightFrom) {   // something rolled into the way: find a new way round
       m.checked = now;
       if (!this.walk.clear(p.x, p.z, tx, tz)) {
-        this.blockLoose(m.move === 'pickup' ? m.target : null);
-        const end = m.path[m.path.length - 1], path = this.walk.plan([p.x, p.z], end);
-        if (path) { m.path = path; m.i = 0; return; }
+        this.blockLoose(null);
+        const end = m.path[m.path.length - 1], path = this.route([p.x, p.z], end);
+        if (path) { m.path = path; m.i = 0; m.straightFrom = path.straight; return; }
       }
     }
     const want = Math.atan2(tx - p.x, tz - p.z);
@@ -510,8 +656,15 @@ export class Hornet {
     m.arrived = now;
     m.until = now + (m.move === 'sleep' ? this.sleepFor(now) : this.between(MOVES[m.move].stay) * SEC);
     if (m.move === 'throw') m.releaseAt = now + RELEASE * SEC;
+    if (m.move === 'roll') m.releaseAt = now + 0.45 * SEC;
+    if (m.move === 'shake') { m.ripe = this.world.ripeApples(now); m.fell = this.world.shake(now); this.shookAt = now; }
+    if (m.move === 'push' || m.move === 'pull') {
+      const t = this.world.bodies.get(m.target)?.translation();
+      m.from = t ? [t.x, t.z] : null;
+      this.blockLoose(m.target);   // its feet may follow where the thing is now
+    }
     const timed = m.move === 'eat' || m.move === 'throw';
-    this.setAct(MOVES[m.move].act, now, m.face, timed ? m.until : null);
+    this.setAct(MOVES[m.move].act, now, m.face, timed ? m.until : null, m.h);
     if (m.move === 'sleep') {
       const here = this.where(), place = m.face ? 'under the tree' : here.place;
       const bedtime = this.isNight(now) && !this.inBed, nap = !this.isNight(now);
@@ -523,6 +676,7 @@ export class Hornet {
   // the moment a thrown thing leaves its hand: the physics takes it, and decides where it lands
   release(m) {
     m.releaseAt = null;
+    if (m.move === 'roll') return this.nudge(m);
     const id = this.holding;
     if (!id) return;
     const hand = this.beside([-0.22, 0.8, 0.28]);   // its right hand, up high
@@ -537,6 +691,59 @@ export class Hornet {
     this.world.letGo(id, hand, this.yaw, v);
     this.holding = null;
     m.thrown = { thing: id, speed: r2(speed), aim: m.aim.map(r2) };
+  }
+
+  // rolls a thing along the ground: one flick of its hand, and the physics decides how far it goes
+  nudge(m) {
+    const body = this.world.bodies.get(m.target);
+    if (!body) return;
+    const at = toWorld(body, m.local), speed = 2 + this.world.random() * 1.2, mass = body.mass();
+    this.world.shove(m.target, [at[0], at[1] + 0.02, at[2]], [m.dir[0] * speed * mass, 0, m.dir[2] * speed * mass]);
+    m.rolled = { speed: r2(speed), dir: [r2(m.dir[0]), r2(m.dir[2])] };
+  }
+
+  // where to put its hands on a thing to push, pull or roll it, and which way. It tries a few ways and keeps
+  // one where the thing would stay well inside the island and out of the pond, with room for Hornet to follow
+  handsOn(spot, move) {
+    const body = this.world.bodies.get(spot.id);
+    if (!body) return null;
+    const c = body.translation(), g = I.heightAt(c.x, c.z) ?? c.y;
+    const dirs = [];
+    if (spot.box) { const [, , ux, uz] = spot.box; dirs.push([ux, uz], [-ux, -uz], [-uz, ux], [uz, -ux]); }   // end on, or side on
+    else for (let k = 0; k < 8; k++) dirs.push([Math.sin((k * TAU) / 8), Math.cos((k * TAU) / 8)]);
+    for (let i = dirs.length - 1; i > 0; i--) { const j = Math.floor(this.world.random() * (i + 1)); [dirs[i], dirs[j]] = [dirs[j], dirs[i]]; }
+    const goes = move === 'pull' ? -1 : 1;   // which way the thing goes, along dir
+    const inside = (x, z) => I.landAt(x, z) === I.MAIN && I.landEdge(I.MAIN, x, z) < 0.78 && !I.inPond(x, z);
+    for (const [dx, dz] of dirs) {
+      const h = Math.min(c.y + (spot.kind === 'rock' ? 0.06 : 0), g + 0.45);   // its hands' height on it
+      const hit = this.world.rayTo(spot.id, [c.x - dx * 3, h, c.z - dz * 3], [dx, 0, dz]);
+      if (!hit) continue;
+      const stand = [hit[0] - dx * HANDS_AT, hit[2] - dz * HANDS_AT];
+      if (!this.walk.free(stand[0], stand[1])) continue;
+      const far = move === 'roll' ? 2 : 1.4;
+      if (!inside(c.x + dx * far * goes, c.z + dz * far * goes)) continue;
+      let room = true;   // pushing, it follows the thing; pulling, it backs away
+      for (let k = 1; k <= 6 && room && move !== 'roll'; k++) room = this.walk.free(stand[0] + dx * 0.22 * k * goes, stand[1] + dz * 0.22 * k * goes);
+      if (!room) continue;
+      return { dir: [dx, 0, dz], local: toLocal(body, hit), stand, h: hit[1] - (I.heightAt(stand[0], stand[1]) ?? hit[1]) };
+    }
+    return null;
+  }
+
+  // where to stand to put what it holds on top of something, and the point over the top where it lets go
+  stackOn(spot, from) {
+    const held = this.held();
+    if (!held) return null;
+    const near = spot.box ? spot : { ...spot, r: spot.loose ? I.KINDS[spot.kind].radius + BODY + 0.08 : spot.fixedR + 0.55 };
+    const stand = this.approach(near, from);
+    if (!stand) return null;
+    const [fx, fz] = this.faceOf(spot, stand), dx = fx - stand[0], dz = fz - stand[1], d = Math.hypot(dx, dz) || 1;
+    const k = Math.min(d, 0.62) / d, x = stand[0] + dx * k, z = stand[1] + dz * k;
+    const top = this.world.topAt(x, z);
+    if (!top || top[1] !== spot.id) return null;   // its hand wouldn't be over it
+    if (top[0] - (I.heightAt(stand[0], stand[1]) ?? 0) > 0.85) return null;   // too high to reach
+    const r = I.KINDS[held.kind].radius || 0.1, g = I.heightAt(stand[0], stand[1]) ?? 0;
+    return { stand, at: [x, top[0] + r + 0.03, z], h: top[0] + 0.03 - g };
   }
 
   // puts a held thing down on the ground in front of it
@@ -597,6 +804,33 @@ export class Hornet {
       Object.assign(e, m.thrown);
       this.wants.play = c01(this.wants.play - 0.4);
       line = `Hornet threw ${nameOf(this.world.things.get(m.thrown.thing))}`;
+    }
+    if (m.move === 'push' || m.move === 'pull') {
+      const t = this.world.bodies.get(m.target)?.translation();
+      const moved = t && m.from ? Math.hypot(t.x - m.from[0], t.z - m.from[1]) : 0;
+      Object.assign(e, { moved: r2(moved), dir: [r2(m.dir[0]), r2(m.dir[2])] }, m.lost ? { lost: true } : {});
+      this.wants.play = c01(this.wants.play - 0.3);
+      const verb = m.move === 'push' ? 'pushed' : 'pulled';
+      this.known[spot.id].budges = moved >= 0.05;   // it remembers what wouldn't move, and tries it less
+      line = moved < 0.05 ? `Hornet ${verb} ${spot.name} as hard as it could, but it wouldn't move` : `Hornet ${verb} ${spot.name}${moved < 0.3 ? ' a little way' : ''}`;
+    }
+    if (m.move === 'roll') {
+      Object.assign(e, m.rolled || {});
+      this.wants.play = c01(this.wants.play - 0.25);
+      line = `Hornet rolled ${spot.name}`;
+    }
+    if (m.move === 'stack' && held) {
+      Object.assign(e, { thing: held.id, on: spot.id });
+      this.world.letGo(held.id, m.at, this.yaw);
+      this.holding = null;
+      this.watch = { id: held.id, on: spot.id, until: now + 15 * SEC };
+      this.wants.play = c01(this.wants.play - 0.25);
+      line = `Hornet put ${nameOf(held)} on ${spot.name}`;
+    }
+    if (m.move === 'shake') {
+      Object.assign(e, { fell: m.fell || 0, ripe: m.ripe || 0, why: m.urgent ? 'hungry' : 'chose' });
+      this.shookEmpty = !e.fell;   // nothing came down: it leaves the tree be for a while
+      line = e.fell ? `Hornet shook the tree, and ${e.fell === 1 ? 'an apple' : `${NUMBER[e.fell]} apples`} fell` : 'Hornet shook the tree, but nothing fell';
     }
     if (m.move === 'sit' || m.move === 'sleep') e.mins = Math.round((now - m.arrived) / MIN * 10) / 10;
     if (m.move === 'sleep') {

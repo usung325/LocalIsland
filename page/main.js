@@ -125,6 +125,14 @@ async function start() {
     reach: { lift: -0.12, lean: 0.55, tilt: 0, L: [0.3, 0.25, 0.2], R: [-0.12, 0.06, 0.48] },   // picking up, putting down
     eat:   { lift: 0, lean: 0.08, tilt: 0, L: [0.1, 0.44, 0.34], R: [-0.1, 0.44, 0.34] },     // both hands at its mouth
     throw: { lift: 0, lean: -0.12, tilt: 0, L: [0.4, 0.42, 0.12], R: [-0.3, 0.72, -0.22] },   // winding up; see below
+    shake: { lift: 0, lean: 0.1, tilt: 0, L: [0.16, 0.6, 0.53], R: [-0.16, 0.6, 0.53] },      // hands on the trunk
+    place: { lift: -0.03, lean: 0.2, tilt: 0, L: [0.36, 0.34, 0.14], R: [-0.1, 0.45, 0.55] },  // reaching out over something
+  };
+  // its hands at a height (m above its feet) and a distance ahead, leaning by `lean`: the hand's place in the
+  // pose, before the lean turns it
+  const handAt = (x, y, z, lean, lift) => {
+    const c = Math.cos(lean), s = Math.sin(lean), yy = y - lift;
+    return [x, yy * c + z * s, -yy * s + z * c];
   };
   const CARRYING = [-0.2, 0.34, 0.36];  // its right hand, holding something in front of it
   const pose = structuredClone(POSES.stand);
@@ -137,14 +145,24 @@ async function start() {
     let want = POSES[act] || POSES.stand;
     const holding = !!d.holding && act !== 'eat' && act !== 'reach';
     if (act === 'throw' && through(d, rt) >= 0.45) want = { ...want, lean: 0.22, R: [-0.2, 0.5, 0.45] };   // let go, and follow through
-    else if (holding && act !== 'throw') want = { ...want, R: CARRYING };
+    else if ((act === 'push' || act === 'pull') && d.hands !== undefined) {
+      // both hands on the thing, at the height the island says: bent right down for a plank, leaning in to
+      // push, leaning back to pull
+      const low = d.hands < 0.2, lean = act === 'push' ? (low ? 0.5 : 0.3) : low ? 0.12 : -0.22, lift = low ? -0.1 : -0.05;
+      want = { lift, lean, tilt: 0, L: handAt(0.17, d.hands, 0.5, lean, lift), R: handAt(-0.17, d.hands, 0.5, lean, lift) };
+    } else if (act === 'place' && d.hands !== undefined) {
+      want = { ...want, R: handAt(-0.1, d.hands, 0.58, want.lean, want.lift) };
+    } else if (holding && act !== 'throw') want = { ...want, R: CARRYING };
     const k = 1 - Math.exp(-dt * (act === 'throw' ? 16 : 7));
     for (const key of ['lift', 'lean', 'tilt']) pose[key] += (want[key] - pose[key]) * k;
     for (const side of ['L', 'R']) for (let i = 0; i < 3; i++) pose[side][i] += (want[side][i] - pose[side][i]) * k;
     const moved = Math.hypot(h.group.position.x - lastAt.x, h.group.position.z - lastAt.z);
     lastAt.copy(h.group.position);
     if (moved < 0.2) stride += (moved / 0.3) * Math.PI;   // a step every 30 cm. A jump (a new hello) isn't a step
-    const walking = act === 'walk' ? 1 : 0;
+    const working = act === 'push' || act === 'pull';
+    const walking = act === 'walk' ? 1 : working && moved > 1e-4 ? 0.6 : 0;
+    const strain = working && moved <= 1e-4 ? 0.025 * Math.sin(t * 43) : 0;   // it won't budge: Hornet strains
+    const shaking = act === 'shake' ? Math.sin(t * 26) : 0;
     const bob = walking * 0.035 * Math.abs(Math.sin(stride));
     const waddle = walking * 0.07 * Math.sin(stride);
     const swing = walking * 0.09 * Math.sin(stride);
@@ -152,7 +170,7 @@ async function start() {
     const muse = act === 'think' ? 0.12 * Math.sin(t * 0.9) : 0;
     const idle = act === 'stand' || act === 'look' || act === 'think';
     h.body.position.y = pose.lift + bob;
-    h.body.rotation.set(pose.lean, 0, pose.tilt + waddle + muse);
+    h.body.rotation.set(pose.lean + strain, 0, pose.tilt + waddle + muse + shaking * 0.06);
     h.body.scale.set(1, 1 + breathe, 1);
     if (t > nextBlink) { blinkUntil = t + 0.13; nextBlink = t + 2 + Math.random() * 5; }
     if (nextBlink - t > 8) nextBlink = t + 2;   // after a jump in the page's time
@@ -162,9 +180,24 @@ async function start() {
     const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
     h.hands.forEach((hand, i) => {
       const [x, y0, z0] = i ? pose.R : pose.L;
-      const z = z0 + (i ? (holding ? 0 : -swing) : swing), y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
+      const z = z0 + (i ? (holding ? 0 : -swing) : swing) + shaking * 0.025, y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
       hand.position.set(x, pose.lift + bob + y * c - z * s, y * s + z * c);
     });
+  }
+
+  // while Hornet shakes the tree, its leaves and apples shake
+  uniforms.uShake.value.set(I.TREE.x, I.TREE.z, 0, (I.heightAt(I.TREE.x, I.TREE.z) ?? 0) + 1);
+  function shakeTree(dt, t) {
+    const u = uniforms.uShake.value, want = hornet().rec.doing?.act === 'shake' ? 1 : 0;
+    u.z += (want - u.z) * (1 - Math.exp(-dt * 6));
+    if (u.z < 0.005) u.z = 0;
+    let i = 0;
+    for (const th of things.values()) {
+      if (th.rec.state !== 'tree' || !th.rec.p) continue;
+      const [x, y, z] = th.rec.p, k = u.z * 0.02;
+      th.group.position.set(x + Math.sin(t * 29 + i) * k, y + Math.sin(t * 23 + i * 2) * k * 0.5, z + Math.cos(t * 25 + i) * k);
+      i++;
+    }
   }
 
   // what Hornet holds goes where its hands are: on its right hand, or between both while it eats, a bite
@@ -381,6 +414,7 @@ async function start() {
     }
     poseHornet(dt, t, rt);
     placeHeld(rt);
+    shakeTree(dt, t);
     updateBlobs();
 
     const snap = rig.update(dt, view);
