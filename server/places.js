@@ -1,25 +1,9 @@
-// Plain words for things and places, for the log ("the long plank came to rest by the pond"). Hornet's
-// own perception (milestone 3) will grow from these.
+// Plain words for places, for the log and for what Hornet knows ("the long plank came to rest by the pond"). What things
+// are called is in shared/names.js.
 
 import * as I from '../shared/island.js';
 
-const NAMES = {
-  'plank-short': 'the short plank',
-  'plank-medium': 'the medium plank',
-  'plank-long': 'the long plank',
-  hornet: 'Hornet',
-  tree: 'the tree',
-  stump: 'the stump',
-  lantern: 'the lantern',
-  bigrock: 'the big rock',
-  ground: 'the ground',
-  ledge: 'the ledge',
-};
-const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book' };
-
-export function nameOf(thing) {
-  return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
-}
+export { nameOf } from '../shared/names.js';
 
 const things = I.startingThings();
 const at = (id) => things.find((t) => t.id === id);

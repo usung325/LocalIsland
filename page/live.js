@@ -12,8 +12,7 @@ const HOLD = 250;           // a thing that sent nothing for longer than this wa
 const WINDOW = 30_000;      // ms of messages used to work out the island's clock
 
 export class Live {
-  // on.hello(msg), on.thing(view), on.event(event), on.status(text, className), and on.message(msg) for the rest.
-  // door: where the key comes from (door.js)
+  // on.hello(msg), on.thing(view), on.event(event) and on.status(text, className). door: where the key comes from (door.js)
   constructor(on, door) {
     this.on = on;
     this.door = door;
@@ -27,6 +26,8 @@ export class Live {
     this.ws = null;
     this.wait = 1000;          // ms before trying again
     this.again = null;
+    this.asked = new Map();    // the number of something it asked → what to do with the answer
+    this.asks = 0;
   }
 
   // the island time being drawn now
@@ -66,6 +67,17 @@ export class Live {
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg));
   }
 
+  // asks the island something, or for something: ask('about', { id }). Resolves to its answer, with .no saying why not
+  ask(type, what = {}) {
+    if (!this.ws || this.ws.readyState !== 1 || this.version === null) return Promise.resolve({ no: "the island can't be reached just now" });
+    const n = ++this.asks;
+    return new Promise((done) => {
+      const late = setTimeout(() => { this.asked.delete(n); done({ no: "the island didn't answer" }); }, 10_000);
+      this.asked.set(n, (msg) => { clearTimeout(late); done(msg); });
+      this.ws.send(JSON.stringify({ ...what, type, n }));
+    });
+  }
+
   receive(msg) {
     if (typeof msg.t !== 'number') return;
     this.clock(msg.t);
@@ -84,7 +96,8 @@ export class Live {
       return;
     }
     if (this.version === null) return;
-    if (msg.type !== 'tick') return this.on.message(msg);
+    if (msg.type === 'answer') { const done = this.asked.get(msg.n); this.asked.delete(msg.n); return done?.(msg); }
+    if (msg.type !== 'tick') return;
     for (const view of msg.things || []) {
       this.queue.push({ at: msg.t, thing: view });
       if (view.p) this.add(view.id, msg.t, view.p, view.q, true);

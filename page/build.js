@@ -1,18 +1,21 @@
 // Builds the island out of grains, from shared/island.js.
 //
-// Still things (the land, the tree, the stump, the lantern, plants) go into one big cloud of grains: the
-// "world". Things that move (rocks, pebbles, planks, apples, Hornet) get a cloud each, in their own space,
-// so the page can put them wherever the server says they are.
+// Still things are drawn where they stand: the ground with everything growing on it is one cloud of grains, what's
+// under and around the island is another, and the tree, the stump, the lantern, the big rock and the glowing thing have
+// one each. Things that move (rocks, pebbles, planks, apples, Hornet) get a cloud each too, in their own space, so the
+// page can put them wherever the server says they are.
 //
-// Everything here is seeded, so every browser builds exactly the same island.
+// Everything here is seeded, so every browser builds exactly the same island. What the seed decided (where each blade of
+// grass stands, which way the stump's cracks go) is kept in a plan, so the close-up can draw the very same things again,
+// finer (near: see fine.js).
 
 import { Grains, KIND, spherePoints, boxPoints, tubePoints, facets, facetOf } from './grains.js';
-import { mulberry32, noise3, fbm2 } from '../shared/rng.js';
+import { mulberry32, noise2, noise3, fbm2, hash3 } from '../shared/rng.js';
 import { hashString, rockRadius, bigRockRadius } from '../shared/shapes.js';
 import * as I from '../shared/island.js';
 
-const S = 0.05;    // how far apart the land's grains are
-const G = 1.55;    // a grain's size, as a multiple of how far apart grains are
+const SPACE = 0.05, S = SPACE;    // how far apart the land's grains are
+export const G = 1.55;            // a grain's size, as a multiple of how far apart grains are
 const TAU = Math.PI * 2;
 
 const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -23,39 +26,52 @@ const onPath = (x, z) => I.pathDistance(x, z) < I.PATH_WIDTH * (0.7 + 0.6 * fbm2
 export function buildIsland() {
   const t0 = performance.now();
   const rand = mulberry32(I.SEED);
-  const world = new Grains(1 << 18);
+  const land = new Grains(1 << 17), under = new Grains(1 << 17), clouds = { land, under };
+  const plan = { blades: [], flowers: [], mushrooms: [], pads: [], reeds: [], bushes: [], berries: [], rubble: [], tree: {}, stump: {}, bigrock: {} };
   const things = I.startingThings();
   const keep = keepOut(things);
 
-  ground(world, I.MAIN, rand);
-  ground(world, I.LEDGE, rand);
-  sides(world, I.MAIN, rand);
-  sides(world, I.LEDGE, rand);
-  pondWater(world, rand);
-  tufts(world, rand, keep);
-  pondPlants(world, rand);
-  bushes(world, rand);
-  hangers(world, rand);
-  rubble(world, rand);
+  ground(land, I.MAIN, rand);
+  ground(land, I.LEDGE, rand);
+  sides(under, I.MAIN, rand);
+  sides(under, I.LEDGE, rand);
+  pondWater(land, rand);
+  tufts(land, rand, keep, plan);
+  pondPlants(land, rand, plan);
+  bushes(land, rand, plan);
+  hangers(under, rand);
+  rubble(under, rand, plan);
 
   const bodies = [];
   let lamp = null, seed = null;
   for (const t of things) {
-    if (t.kind === 'tree') tree(world, t, rand);
-    else if (t.kind === 'stump') stump(world, t, rand);
-    else if (t.kind === 'lantern') lamp = lantern(world, t, rand);
-    else if (t.kind === 'bigrock') bigRock(world, t, rand);
-    else if (t.kind === 'seed') seed = seedGlow(world, t);
-    else bodies.push({ thing: t, parts: bodyParts(t) });
+    if (!I.KINDS[t.kind].fixed) { bodies.push({ thing: t, parts: bodyParts(t) }); continue; }
+    const g = (clouds[t.id] = new Grains(1 << 13));
+    if (t.kind === 'tree') tree(g, t, rand, plan.tree);
+    else if (t.kind === 'stump') stump(g, t, rand, plan.stump);
+    else if (t.kind === 'lantern') lamp = lantern(g, t, rand);
+    else if (t.kind === 'bigrock') bigRock(g, t, rand, plan.bigrock);
+    else if (t.kind === 'seed') seed = seedGlow(g, t);
   }
-  mushrooms(world, rand, things);
-  fireflies(world, rand);
-  return { world, bodies, lamp, seed, things, ms: Math.round(performance.now() - t0) };
+  mushrooms(land, rand, things, plan);
+  fireflies(under, rand);
+  return { clouds, plan, bodies, lamp, seed, things, ms: Math.round(performance.now() - t0) };
+}
+
+// a still thing again, drawn finer, for a close-up. plan: what buildIsland() decided for it
+export function nearStill(t, plan, fine) {
+  const g = new Grains(1 << 15, fine), rand = mulberry32(hashString(`${t.id}:near`));
+  if (t.kind === 'tree') tree(g, t, rand, plan.tree, true);
+  else if (t.kind === 'stump') stump(g, t, rand, plan.stump, true);
+  else if (t.kind === 'lantern') lantern(g, t, rand, true);
+  else if (t.kind === 'bigrock') bigRock(g, t, rand, plan.bigrock, true);
+  else if (t.kind === 'seed') seedGlow(g, t, true);
+  return g;
 }
 
 // ---- the land ----------------------------------------------------------------------------------------
 
-function material(land, x, y, z, e, rand) {
+export function material(land, x, y, z, e, rand) {
   const clump = fbm2(x * 1.05 + 3.3, z * 1.05 - 7.1, I.SEED + 9);
   const jit = (rand() - 0.5) * 0.25;
   if (land === I.LEDGE) {
@@ -194,7 +210,7 @@ function grassSpot(x, z, keep) {
   return !blocked(keep, x, z);
 }
 
-function tufts(g, rand, keep) {
+function tufts(g, rand, keep, plan) {
   for (let i = 0; i < 650; i++) {
     const a = rand() * TAU, r = Math.sqrt(rand()) * I.MAIN.radius;
     const x = I.MAIN.x + Math.cos(a) * r, z = I.MAIN.z + Math.sin(a) * r;
@@ -207,6 +223,7 @@ function tufts(g, rand, keep) {
       const bx = x + (rand() - 0.5) * 0.09, bz = z + (rand() - 0.5) * 0.09;
       const h = 0.05 + rand() * 0.11;
       const lx = (rand() - 0.5) * 0.07, lz = (rand() - 0.5) * 0.07;
+      plan.blades.push({ x: bx, y, z: bz, h, lx, lz, bias: clump });
       const steps = Math.max(2, Math.round(h / 0.026));
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
@@ -214,16 +231,21 @@ function tufts(g, rand, keep) {
       }
       if (!top || h > top[3]) top = [bx + lx, y + h, bz + lz, h];
     }
-    if (rand() < 0.08) g.add(top[0], top[1] + 0.02, top[2], 0, 1, 0, 0.055, rand() < 0.55 ? 'flower' : 'bloom', 0.9, KIND.grass, 1);
+    if (rand() < 0.08) {
+      const fam = rand() < 0.55 ? 'flower' : 'bloom';
+      g.add(top[0], top[1] + 0.02, top[2], 0, 1, 0, 0.055, fam, 0.9, KIND.grass, 1);
+      plan.flowers.push({ x: top[0], y: top[1] + 0.02, z: top[2], fam });
+    }
   }
 }
 
-function pondPlants(g, rand) {
+function pondPlants(g, rand, plan) {
   const P = I.POND;
   const pads = [[0.42, -0.28, 0.13], [-0.5, 0.4, 0.11], [0.05, 0.62, 0.1]];
   pads.forEach(([dx, dz, r], k) => {
     const cx = P.x + dx * P.r, cz = P.z + dz * P.r;
     const notch = rand() * TAU;
+    plan.pads.push({ x: cx, z: cz, r, notch, flower: k === 0 });
     for (let z = -r; z <= r; z += 0.022) for (let x = -r; x <= r; x += 0.022) {
       const d = Math.hypot(x, z);
       if (d > r) continue;
@@ -245,6 +267,7 @@ function pondPlants(g, rand) {
     const y0 = Math.max(I.heightAt(x, z) ?? P.level, P.level);
     const h = 0.32 + rand() * 0.36;
     const lx = (rand() - 0.5) * 0.08, lz = (rand() - 0.5) * 0.08;
+    plan.reeds.push({ x, y: y0, z, h, lx, lz, tip: k % 3 === 0 });
     for (let d = 0; d <= h; d += 0.028) {
       const t = d / h;
       g.add(x + lx * t, y0 + d, z + lz * t, lx, 1, lz, 0.036, 'grass', -0.2 + t * 0.7, KIND.grass, t);
@@ -255,19 +278,20 @@ function pondPlants(g, rand) {
 
 const BUSHES = [[-5.5, 2.9, 0.36], [-2.6, 5.6, 0.32], [5.6, 2.6, 0.34], [-6.0, -1.6, 0.4], [3.3, -5.3, 0.3]];
 
-function bushes(g, rand) {
+function bushes(g, rand, plan) {
   for (const [bx, bz, br] of BUSHES) {
     const gy = I.heightAt(bx, bz);
     if (gy === null) continue;
     const balls = [[0, br * 0.55, 0, br], [br * 0.6, br * 0.4, br * 0.2, br * 0.72], [-br * 0.5, br * 0.38, -br * 0.25, br * 0.7]];
     const seed = Math.floor(rand() * 1e6);
+    plan.bushes.push({ x: bx, y: gy, z: bz, r: br, balls, seed });
     balls.forEach(([dx, dy, dz, r], k) => {
       spherePoints(r, S * 0.85, (ux, uy, uz) => {
         const rr = r * (1 + (noise3(ux * 2.5 + k, uy * 2.5, uz * 2.5, seed) - 0.5) * 0.3);
         const x = bx + dx + ux * rr, y = gy + dy + uy * rr, z = bz + dz + uz * rr;
         if (y < gy - 0.02) return;
         if (balls.some(([ex, ey, ez, er], j) => j !== k && Math.hypot(x - bx - ex, y - gy - ey, z - bz - ez) < er * 0.95)) return;
-        if (rand() < 0.012) g.add(x, y, z, ux, uy, uz, S * G, 'apple', 0.8);   // a berry
+        if (rand() < 0.012) { g.add(x, y, z, ux, uy, uz, S * G, 'apple', 0.8); plan.berries.push({ x, y, z, nx: ux, ny: uy, nz: uz }); }
         else g.add(x, y, z, ux, uy, uz, S * G, 'leaves', (noise3(x * 4, y * 4, z * 4, seed + 1) - 0.5) * 1.3 - 0.35, KIND.leaf, rand());
       });
     });
@@ -300,10 +324,11 @@ function hangers(g, rand) {
 // small rocks floating beside the island, part of its mystery: they bob, and nothing can reach them
 const RUBBLE = [[0.95, 1.1, -1.7, 0.22], [2.55, 1.6, -2.7, 0.3], [3.9, 0.9, -1.25, 0.15], [5.0, 1.4, -3.4, 0.26]];
 
-function rubble(g, rand) {
+function rubble(g, rand, plan) {
   RUBBLE.forEach(([a, out, y, r], k) => {
     const cr = I.coastRadius(I.MAIN, a) + out;
     const cx = I.MAIN.x + Math.cos(a) * cr, cz = I.MAIN.z + Math.sin(a) * cr;
+    plan.rubble.push({ x: cx, y, z: cz, r });
     const dirs = facets(rand, 9);
     const seed = Math.floor(rand() * 1e6);
     spherePoints(r, S * 0.8, (ux, uy, uz) => {
@@ -316,7 +341,7 @@ function rubble(g, rand) {
   });
 }
 
-function mushrooms(g, rand, things) {
+function mushrooms(g, rand, things, plan) {
   const st = things.find((t) => t.kind === 'stump');
   const spots = [[I.TREE.x + 0.62, I.TREE.z + 0.42, 3], [I.TREE.x - 0.5, I.TREE.z + 0.6, 2], [st.x - 0.62, st.z + 0.3, 2]];
   for (const [sx, sz, count] of spots) for (let k = 0; k < count; k++) {
@@ -326,6 +351,7 @@ function mushrooms(g, rand, things) {
     const h = 0.05 + rand() * 0.05;
     for (let d = 0; d < h; d += 0.02) g.add(x, y + d, z, 0, 1, 0, 0.028, 'mushroom', 0.6);
     const cap = 0.035 + rand() * 0.02;
+    plan.mushrooms.push({ x, y, z, h, cap });
     spherePoints(cap, 0.016, (ux, uy, uz) => {
       if (uy < -0.1) return;
       const spot = rand() < 0.12;
@@ -352,24 +378,26 @@ function fireflies(g, rand) {
 
 // ---- fixed things ------------------------------------------------------------------------------------
 
-function tree(g, t, rand) {
+function tree(g, t, rand, plan, near = false) {
+  const S = near ? 0.028 : SPACE;
   const bx = t.x, by = t.y, bz = t.z;
   const seed = I.SEED + 101;
   const trunkAt = (h) => [bx + 0.06 * Math.sin(h * 1.7), bz + 0.035 * Math.sin(h * 2.4 + 1)];
-  for (let h = -0.12; h < 2.05; h += S * 0.8) {
+  const B = near ? 0.014 : S;   // its bark, finer still up close: narrow dark grooves between the ridges
+  for (let h = -0.12; h < 2.05; h += B * 0.8) {
     const flare = h < 0.3 ? 0.09 * (1 - (h + 0.12) / 0.42) ** 2 : 0;
     const r = 0.2 - h * 0.035 + flare;
     const [cx, cz] = trunkAt(h);
-    const n = Math.max(8, Math.round((TAU * r) / (S * 0.8)));
+    const n = Math.max(8, Math.round((TAU * r) / (B * 0.8)));
     for (let k = 0; k < n; k++) {
       const a = ((k + (rand() - 0.5) * 0.4) / n) * TAU;
-      const groove = Math.sin(a * 7 + h * 1.3 + fbm2(a * 2, h * 3, seed) * 3) * 0.55;
-      g.add(cx + Math.cos(a) * r, by + h, cz + Math.sin(a) * r, Math.cos(a), 0.1, Math.sin(a), S * G, 'bark', groove + (rand() - 0.5) * 0.35);
+      const v = Math.sin(a * 7 + h * 1.3 + fbm2(a * 2, h * 3, seed) * 3);
+      const groove = !near ? v * 0.55 : v < -0.5 ? -0.9 : 0.35 + v * 0.35;
+      g.add(cx + Math.cos(a) * r, by + h, cz + Math.sin(a) * r, Math.cos(a), 0.1, Math.sin(a), B * G, 'bark', groove + (rand() - 0.5) * 0.35);
     }
   }
   for (let k = 0; k < 5; k++) {   // roots, spreading into the ground
-    const a = (k / 5) * TAU + rand() * 0.6;
-    const len = 0.55 + rand() * 0.35;
+    const [a, len] = ((plan.roots ||= [])[k] ||= [(k / 5) * TAU + rand() * 0.6, 0.55 + rand() * 0.35]);
     const mx = bx + Math.cos(a) * len * 0.5, mz = bz + Math.sin(a) * len * 0.5;
     const ex = bx + Math.cos(a) * len, ez = bz + Math.sin(a) * len;
     const path = [[bx + Math.cos(a) * 0.14, by + 0.1, bz + Math.sin(a) * 0.14], [mx, I.heightAt(mx, mz) + 0.03, mz], [ex, I.heightAt(ex, ez) - 0.02, ez]];
@@ -399,10 +427,10 @@ function tree(g, t, rand) {
   });
 }
 
-function stump(g, t, rand) {
+function stump(g, t, rand, plan, near = false) {
   const { radius: R, height: Ht } = I.KINDS.stump;
   const rings = t.props.rings || 30;
-  const top = t.y + Ht, sp = 0.028;
+  const top = t.y + Ht, sp = near ? 0.009 : 0.028;
   const seed = I.SEED + 131;
   const edge = (a) => R * (1 + 0.035 * Math.sin(a * 5 + 1.3));
   for (let y = t.y - 0.12; y <= top; y += sp) {
@@ -416,19 +444,19 @@ function stump(g, t, rand) {
       g.add(t.x + Math.cos(a) * r, y, t.z + Math.sin(a) * r, Math.cos(a), 0.05, Math.sin(a), sp * G, 'bark', groove + rim + (rand() - 0.5) * 0.3);
     }
   }
-  // the cut top and its rings. From afar every five rings read as one band; the close-up popup in god
-  // mode (milestone 6) draws every ring, so they can be counted
-  const cracks = [rand() * TAU, rand() * TAU];
+  // the cut top and its rings. From afar every five rings read as one band; close up, every ring is there to be counted
+  const cracks = (plan.cracks ||= [rand() * TAU, rand() * TAU]);
   const st = 0.02;
-  for (let z = -R; z <= R; z += st) for (let x = -R; x <= R; x += st) {
+  if (near) cutTop(g, t, rand, { R, top, rings, edge, cracks });
+  else for (let z = -R; z <= R; z += st) for (let x = -R; x <= R; x += st) {
     const px = x + (rand() - 0.5) * st * 0.6, pz = z + (rand() - 0.5) * st * 0.6;
     const ang = Math.atan2(pz, px);
     const d = Math.hypot(px, pz) / edge(ang);
     if (d > 1) continue;
     let fam = 'ring', bias;
-    if (d > 0.92) { fam = 'bark'; bias = 0.4; }
+    if (d > WOOD) { fam = 'bark'; bias = 0.4; }
     else {
-      const ring = d * rings;
+      const ring = (d / WOOD) * rings;
       bias = (Math.floor(ring / 5) % 2 ? 0.3 : -0.2) + (ring % 5 < 0.6 ? -0.6 : 0) + (rand() - 0.5) * 0.2;
       if (d < 0.05) bias = -1.2;   // the pith
       for (const c of cracks) {
@@ -440,25 +468,64 @@ function stump(g, t, rand) {
     g.add(t.x + px, top, t.z + pz, 0, 1, 0, 0.034, fam, bias);
   }
   for (let k = 0; k < 5; k++) {   // roots
-    const a = (k / 5) * TAU + rand();
-    const len = 0.32 + rand() * 0.2;
+    const [a, len] = ((plan.roots ||= [])[k] ||= [(k / 5) * TAU + rand(), 0.32 + rand() * 0.2]);
     const ex = t.x + Math.cos(a) * (R + len), ez = t.z + Math.sin(a) * (R + len);
     const path = [[t.x + Math.cos(a) * (R - 0.05), t.y + 0.08, t.z + Math.sin(a) * (R - 0.05)], [ex, I.heightAt(ex, ez) - 0.02, ez]];
     tubePoints(path, 0.055, 0.02, sp, (x, y, z, nx, ny, nz) => g.add(x, y, z, nx, ny, nz, sp * G, 'bark', -0.1 + (rand() - 0.5) * 0.4));
   }
   // a shelf fungus on its side
-  const fa = 2.2, fy = t.y + 0.2;
+  const fa = 2.2, fy = t.y + 0.2, fs = near ? 0.006 : 0.018;
   for (let k = 0; k < 2; k++) {
-    for (let u = -0.07; u <= 0.07; u += 0.018) for (let v = 0; v <= 0.06; v += 0.018) {
-      if (u * u / 0.0049 + v * v / 0.0036 > 1) continue;
+    for (let u = -0.07; u <= 0.07; u += fs) for (let v = 0; v <= 0.06; v += fs) {
+      const out = u * u / 0.0049 + v * v / 0.0036;
+      if (out > 1) continue;
       const a = fa + u / R, r = edge(a) + v;
-      g.add(t.x + Math.cos(a) * r, fy - k * 0.08, t.z + Math.sin(a) * r, 0, 1, 0, 0.03, 'mushroom', 0.2 - v * 6);
+      g.add(t.x + Math.cos(a) * r, fy - k * 0.08, t.z + Math.sin(a) * r, 0, 1, 0, near ? 0.0095 : 0.03, 'mushroom', near ? 0.9 - out * 0.8 : 0.2 - v * 6);
+      if (near && out > 0.7) {   // its thick, darker lip
+        for (let d = fs; d < 0.022; d += fs) g.add(t.x + Math.cos(a) * r, fy - k * 0.08 - d, t.z + Math.sin(a) * r, Math.cos(a), 0, Math.sin(a), 0.0095, 'mushroom', -0.5 - d * 20);
+      }
     }
   }
 }
 
-function lantern(g, t, rand) {
-  const H = I.KINDS.lantern.height, arm = 0.3, sp = 0.025;
+const WOOD = 0.92;   // how far out the stump's wood goes. The rest is bark
+
+// the stump's cut top, close up: as many light bands as it has rings, each with a thin dark line around it, and no two
+// quite as wide. Every fifth line is a little darker, so they're easier to count
+function cutTop(g, t, rand, { R, top, rings, edge, cracks }) {
+  const st = 0.0036;
+  const ends = [];   // how far out each ring ends, from 0 in the middle to 1 at the bark
+  for (let k = 0, sum = 0; k < rings; k++) ends.push((sum += 0.7 + 0.6 * hash3(k, 3, 0, I.SEED)));
+  const all = ends[rings - 1];
+  for (let k = 0; k < rings; k++) ends[k] /= all;
+  for (let z = -R; z <= R; z += st) for (let x = -R; x <= R; x += st) {
+    const px = x + (rand() - 0.5) * st * 0.5, pz = z + (rand() - 0.5) * st * 0.5;
+    const ang = Math.atan2(pz, px), d = Math.hypot(px, pz) / edge(ang), w = d / WOOD;
+    if (d > 1) continue;
+    let fam = 'ring', bias;
+    if (w >= 1) { fam = 'bark'; bias = 0.5 - (w - 1) * 6 + (rand() - 0.5) * 0.7; }
+    else {
+      let k = Math.min(rings - 1, Math.floor(w * rings));
+      while (k > 0 && w < ends[k - 1]) k--;
+      while (w >= ends[k]) k++;
+      const from = k ? ends[k - 1] : 0, f = (w - from) / (ends[k] - from);   // how far through its ring
+      const fifth = k % 5 === 4;
+      bias = f < (fifth ? 0.6 : 0.66) ? 0.75 - f * 0.9 : fifth ? -1.5 : -0.85;
+      bias += (fbm2(px * 9, pz * 9, I.SEED + 7) - 0.5) * 0.7 + (rand() - 0.5) * 0.12;
+      if (w < 0.006) bias = -1.6;   // the pith
+      for (const c of cracks) {
+        let da = ang - c;
+        da = Math.atan2(Math.sin(da), Math.cos(da)) + (noise2(d * 22, c * 9, I.SEED) - 0.5) * 0.05;
+        if (d > 0.18 && Math.abs(da) * d < 0.0025 + d * 0.0045) { fam = 'dark'; bias = 0.1; }
+      }
+    }
+    g.add(t.x + px, top, t.z + pz, 0, 1, 0, st * G, fam, bias);
+  }
+}
+
+function lantern(g, t, rand, near = false) {
+  const H = I.KINDS.lantern.height, arm = 0.3, sp = near ? 0.008 : 0.025;
+  const bs = near ? 0.0075 : 0.022, bg = near ? 0.012 : 0.034;   // the lamp's
   for (let y = t.y - 0.05; y < t.y + 0.12; y += sp) {   // a stone foot
     const r = 0.11 - (y - t.y) * 0.15;
     const n = Math.round((TAU * r) / sp);
@@ -473,22 +540,23 @@ function lantern(g, t, rand) {
   const lx = t.x + arm, ly = t.y + H - 0.25, lz = t.z, w = 0.15, h = 0.19;
   tubePoints([[lx, t.y + H - 0.03, lz], [lx, ly + h / 2 + 0.03, lz]], 0.01, 0.01, sp, iron);
   // the lamp: glowing glass in a dark frame, under a little roof
-  boxPoints(w, h, w, 0.022, (x, y, z, nx, ny, nz) => {
+  boxPoints(w, h, w, bs, (x, y, z, nx, ny, nz) => {
     const edges = (Math.abs(x) > w / 2 - 0.012) + (Math.abs(y) > h / 2 - 0.012) + (Math.abs(z) > w / 2 - 0.012);
-    if (edges >= 2) g.add(lx + x, ly + y, lz + z, nx, ny, nz, 0.034, 'dark', 0.8);
-    else g.add(lx + x, ly + y, lz + z, nx, ny, nz, 0.034, 'flame', ny !== 0 ? -0.5 : 0.4, KIND.flame, rand());
+    if (edges >= 2) g.add(lx + x, ly + y, lz + z, nx, ny, nz, bg, 'dark', 0.8);
+    else g.add(lx + x, ly + y, lz + z, nx, ny, nz, bg, 'flame', ny !== 0 ? -0.5 : 0.4, KIND.flame, rand());
   });
   for (let k = 0; k < 4; k++) {
     const s = 0.11 - k * 0.028;
-    boxPoints(s * 2, 0.012, s * 2, 0.022, (x, y, z, nx, ny, nz) => g.add(lx + x, ly + h / 2 + 0.015 + k * 0.022 + y, lz + z, nx, ny, nz, 0.034, 'dark', 0.6));
+    boxPoints(s * 2, near ? 0.022 : 0.012, s * 2, bs, (x, y, z, nx, ny, nz) => g.add(lx + x, ly + h / 2 + 0.015 + k * 0.022 + y, lz + z, nx, ny, nz, bg, 'dark', 0.6));
   }
   return { x: lx, y: ly, z: lz };
 }
 
-function bigRock(g, t, rand) {
+function bigRock(g, t, rand, plan, near = false) {
+  const S = near ? 0.017 : SPACE;
   const { radius: R, squash } = I.KINDS.bigrock;
   const cy = t.y + R * squash * 0.3;
-  const dirs = facets(rand, 14);
+  const dirs = (plan.dirs ||= facets(rand, 14));
   const seed = I.SEED + 151;
   const radius = bigRockRadius();   // the same outline the physics uses
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
@@ -501,36 +569,36 @@ function bigRock(g, t, rand) {
     if (gh !== null && y < gh - 0.04) return;
     const f = facetOf(dirs, ux, uy, uz);
     const fx = f[0] * 0.8 + ux * 0.2, fy = (f[1] * 0.8 + uy * 0.2) / squash, fz = f[2] * 0.8 + uz * 0.2;
-    const moss = uy > 0.4 && noise3(x * 4, y * 4, z * 4, seed + 1) > 0.52;
+    const moss = uy > 0.4 && noise3(x * 4, y * 4, z * 4, seed + 1) > 0.66 - (uy - 0.4) * 0.6;   // the nearer the top, the more of it
     g.add(x, y, z, fx * c + fz * s, fy, -fx * s + fz * c, S * G, moss ? 'leaves' : 'stone',
       moss ? 0.25 + (rand() - 0.5) * 0.5 : (n - 0.5) * 1.2 - 0.05 + (rand() - 0.5) * 0.25);
   });
 }
 
 // a placeholder for what waits on the ledge (still to decide): a seed that glows, with motes around it
-function seedGlow(g, t) {
-  spherePoints(0.075, 0.016, (ux, uy, uz) => g.add(t.x + ux * 0.065, t.y + uy * 0.095, t.z + uz * 0.065, ux, uy, uz, 0.03, 'seed', 0.2 + uy * 0.6, KIND.glow, 0.5));
-  for (let k = 0; k < 4; k++) g.add(t.x, t.y, t.z, 0, 1, 0, 0.04, 'seed', 0, KIND.mote, (16 + k * 4) / 31);
+function seedGlow(g, t, near = false) {
+  spherePoints(0.075, near ? 0.0055 : 0.016, (ux, uy, uz) => g.add(t.x + ux * 0.065, t.y + uy * 0.095, t.z + uz * 0.065, ux, uy, uz, near ? 0.01 : 0.03, 'seed', 0.2 + uy * 0.6, KIND.glow, 0.5));
+  for (let k = 0; k < 4; k++) g.add(t.x, t.y, t.z, 0, 1, 0, near ? 0.018 : 0.04, 'seed', 0, KIND.mote, (16 + k * 4) / 31);
   return { x: t.x, y: t.y, z: t.z };
 }
 
 // ---- things that move: each in its own space, centred on itself (Hornet: on its feet) -----------------
 
-export function bodyParts(t) {
+// near: finer, for a close-up. fine: how many times finer its grains' sizes are kept
+export function bodyParts(t, near = false, fine = 1) {
   const rand = mulberry32(hashString(t.id));
-  const K = I.KINDS;
-  if (t.kind === 'rock') return [{ name: 'body', grains: rock(t, rand, 0.032, -0.1) }];
-  if (t.kind === 'pebble') return [{ name: 'body', grains: rock(t, rand, 0.022, (rand() - 0.5) * 1.4) }];
-  if (t.kind === 'plank') return [{ name: 'body', grains: plank(rand, t.props.length) }];
-  if (t.kind === 'apple') return [{ name: 'body', grains: apple(rand) }];
-  if (t.kind === 'book') return book(hashString(t.props?.title || t.id));
-  if (t.kind === 'hornet') return hornet();
+  const cloud = (n) => new Grains(n, fine);
+  if (t.kind === 'rock') return [{ name: 'body', grains: rock(cloud(1024), t, rand, near ? 0.011 : 0.032, -0.1) }];
+  if (t.kind === 'pebble') return [{ name: 'body', grains: rock(cloud(1024), t, rand, near ? 0.0045 : 0.022, (rand() - 0.5) * 1.4) }];
+  if (t.kind === 'plank') return [{ name: 'body', grains: plank(cloud(4096), rand, t.props.length, near) }];
+  if (t.kind === 'apple') return [{ name: 'body', grains: apple(cloud(512), rand, near) }];
+  if (t.kind === 'book') return book(cloud, hashString(t.props?.title || t.id), near);
+  if (t.kind === 'hornet') return hornet(cloud, near);
   throw new Error('no drawing for ' + t.kind);
 }
 
 // a rock or a pebble: its outline comes from shared/shapes.js, the same one its collider is made from
-function rock(t, rand, sp, shift) {
-  const g = new Grains(1024);
+function rock(g, t, rand, sp, shift) {
   const { radius: R, squash } = I.KINDS[t.kind];
   const radius = rockRadius(t.id, t.kind);
   const dirs = facets(rand, 11);
@@ -543,29 +611,36 @@ function rock(t, rand, sp, shift) {
   return g;
 }
 
-function plank(rand, L) {
-  const g = new Grains(4096);
+function plank(g, rand, L, near) {
   const { thick: T, wide: W } = I.KINDS.plank;
-  const sp = 0.026;
+  const sp = near ? 0.0095 : 0.026;
   const seed = Math.floor(rand() * 1e6);
   boxPoints(L, T, W, sp, (x, y, z, nx, ny, nz) => {
     const grain = Math.sin((z / W) * Math.PI * 5 + fbm2(x * 1.5, z * 9, seed) * 4) * 0.45;
     const edge = Math.abs(x) > L / 2 - sp * 0.6 || Math.abs(z) > W / 2 - sp * 0.6 ? -0.35 : 0;
-    const nail = ny > 0.5 && Math.abs(Math.abs(x) - (L / 2 - 0.08)) < 0.016 && Math.abs(Math.abs(z) - W * 0.25) < 0.016;
-    if (nail) g.add(x, y, z, nx, ny, nz, sp * G, 'dark', 0.6);
+    const nx_ = Math.abs(x) - (L / 2 - 0.08), nz_ = Math.abs(z) - W * 0.25;
+    const nail = ny > 0.5 && (near ? Math.hypot(nx_, nz_) < 0.016 : Math.abs(nx_) < 0.016 && Math.abs(nz_) < 0.016);
+    if (nail) g.add(x, near ? y + 0.004 : y, z, nx, ny, nz, sp * G, near ? 'stone' : 'dark', near ? -0.5 - (nx_ + nz_) * 45 : 0.6);
     else g.add(x, y, z, nx, ny, nz, sp * G, 'wood', grain + edge + (rand() - 0.5) * 0.3);
   });
   return g;
 }
 
-function apple(rand) {
-  const g = new Grains(512);
-  const R = I.KINDS.apple.radius, sp = 0.022;
+function apple(g, rand, near) {
+  const R = I.KINDS.apple.radius, sp = near ? 0.0055 : 0.022;
   spherePoints(R, sp, (ux, uy, uz) => {
     const r = R * (1 - (uy > 0.85 ? (uy - 0.85) * 0.6 : 0));   // a dip at the top
     const shine = -ux * 0.45 + uy * 0.6 + uz * 0.55;
     g.add(ux * r, uy * r * 0.94, uz * r, ux, uy, uz, sp * G, 'apple', (rand() - 0.5) * 0.4 + (shine > 0.8 ? 0.8 : 0));
   });
+  if (near) {   // its stem, bent a little, and the leaf on it with a line down the middle
+    tubePoints([[0, R * 0.8, 0], [0.004, R * 1.02, 0], [0.012, R * 1.3, 0.002]], 0.006, 0.005, 0.0042, (x, y, z, nx, ny, nz) => g.add(x, y, z, nx, ny, nz, 0.0075, 'bark', 0.3));
+    for (let u = 0; u <= 1; u += 0.07) for (let v = -1; v <= 1; v += 0.2) {
+      const w = 0.018 * Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.08));
+      g.add(0.006 + u * 0.062, R * 1.04 + 0.022 * Math.sin(u * 2.2) - Math.abs(v) * w * 0.35, 0.006 + v * w, 0.2, 1, v * 0.5, 0.0085, 'leaves', Math.abs(v) < 0.12 ? 1.5 : 0.75 - Math.abs(v) * 0.5);
+    }
+    return g;
+  }
   for (let k = 0; k < 3; k++) g.add(0.004 * k, R * 0.9 + k * 0.022, 0, 0, 1, 0, 0.028, 'bark', 0.2);
   g.add(0.03, R * 0.98, 0.01, 0.3, 1, 0, 0.035, 'leaves', 0.6);
   g.add(0.05, R, 0.012, 0.3, 1, 0, 0.03, 'leaves', 0.3);
@@ -576,10 +651,10 @@ function apple(rand) {
 // Its cover's colour comes from its title: one that shows up on the stump and in the grass. Closed, its spine is on the left (-x). Open, the spine is at x = 0 and the
 // top of the pages is +z, away from the reader
 const COVERS = ['apple', 'water', 'flower', 'seed', 'mist'];
-function book(seed) {
-  const { wide: W, thick: T, tall: H } = I.KINDS.book, sp = 0.017, gs = sp * G;
+function book(cloud, seed, near) {
+  const { wide: W, thick: T, tall: H } = I.KINDS.book, sp = near ? 0.0055 : 0.017, gs = sp * G;
   const rand = mulberry32(seed), cover = COVERS[seed % COVERS.length];
-  const closed = new Grains(2048), open = new Grains(4096), leaf = new Grains(1024);
+  const closed = cloud(2048), open = cloud(4096), leaf = cloud(1024);
   boxPoints(W, T, H, sp, (x, y, z, nx, ny, nz) => {
     const paper = ny === 0 && nx >= 0 && Math.abs(y) < T / 2 - 0.006;   // the pages' edges, on every side but the spine
     const gold = ny > 0.5 && Math.abs(z - H * 0.22) < 0.012 && Math.abs(x) < W * 0.27;   // a line where a title would be
@@ -604,9 +679,9 @@ function book(seed) {
 // Hornet, a placeholder until Yoo Sung's sketch: a round honey body with a dark band, two eyes, two
 // antennae, two feet, and two hands that float beside it. It faces +z. About 1 tall: 15 cells from the
 // starting view. Denser grains than the world, so its parts read as smooth flat blocks of colour
-function hornet() {
-  const body = new Grains(8192), eyes = new Grains(512), lids = new Grains(256);
-  const sp = 0.021, gs = sp * 1.8;
+function hornet(cloud, near) {
+  const body = cloud(8192), eyes = cloud(512), lids = cloud(256);
+  const sp = near ? 0.0085 : 0.021, gs = sp * 1.8;
   const cy = 0.47, R = 0.31;
   const eyeDirs = [norm3([0.34, 0.3, 0.89]), norm3([-0.34, 0.3, 0.89])];
   const shines = [norm3([0.29, 0.38, 0.88]), norm3([-0.39, 0.38, 0.84])];
@@ -626,11 +701,11 @@ function hornet() {
   for (const sx of [1, -1]) {
     spherePoints(0.085, sp, (ux, uy, uz) => body.add(sx * 0.11 + ux * 0.075, 0.05 + uy * 0.05, 0.02 + uz * 0.1, ux, uy, uz, gs, 'dark', 0.8));
     const stalk = [[sx * 0.07, 0.74, 0], [sx * 0.12, 0.87, 0.03], [sx * 0.2, 0.97, 0.07]];
-    tubePoints(stalk, 0.01, 0.01, sp, (x, y, z, nx, ny, nz) => body.add(x, y, z, nx, ny, nz, 0.032, 'dark', 0.7));
+    tubePoints(stalk, 0.01, 0.01, sp, (x, y, z, nx, ny, nz) => body.add(x, y, z, nx, ny, nz, near ? 0.013 : 0.032, 'dark', 0.7));
     spherePoints(0.038, sp * 0.8, (ux, uy, uz) => body.add(sx * 0.2 + ux * 0.038, 0.99 + uy * 0.038, 0.07 + uz * 0.038, ux, uy, uz, gs, 'honey', 0.9));
   }
   const hand = () => {
-    const h = new Grains(512);
+    const h = cloud(512);
     spherePoints(0.075, sp, (ux, uy, uz) => h.add(ux * 0.075, uy * 0.07, uz * 0.075, ux, uy, uz, gs, 'honey', 0.6));
     return h;
   };

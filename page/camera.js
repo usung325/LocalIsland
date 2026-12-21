@@ -1,10 +1,11 @@
 // The god-mode camera: orthographic, turning around a point on the island (orbit), zooming, sliding (pan),
 // and following Hornet. Before each frame its target is snapped to whole cells, and the leftover fraction
-// is handed back so the page can shift the canvas by it: sliding stays steady instead of shimmering.
+// is handed back so the page can shift the canvas by it: sliding stays steady instead of shimmering. The close-ups
+// have one of their own (closeup.js), which works the same way.
 //
-// Mouse: drag to turn, right-drag (or shift-drag) to slide, scroll or pinch to zoom, double-click to go
-// back to the starting view. Touch: one finger turns, two fingers slide and pinch. Keys: arrows turn,
-// + and - zoom, F follows Hornet, R resets.
+// Mouse: drag to turn, right-drag (or shift-drag) to slide, scroll or pinch to zoom, click for what's there. Touch: one
+// finger turns, two fingers slide and pinch, a tap for what's there. Keys: arrows turn, + and - zoom, F follows Hornet,
+// R goes back to the starting view.
 
 import * as THREE from 'three';
 import { typing } from './ui.js';
@@ -13,9 +14,18 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const LIMITS = { cellMin: 0.008, cellMax: 0.12, pitchMin: 0.22, pitchMax: 1.25, reach: 15 };
 
+const TAP = { ms: 500, mouse: 5, touch: 12 };   // a press shorter than this, that moved less than this (px), is a tap
+
 export class CameraRig {
-  constructor(el, { onFollow } = {}) {
+  // onTap(x, y, touch): a tap or a click that turned nothing. limits: in place of some of LIMITS. keys: whether the
+  // keyboard moves it. held: always looking at the thing it follows, so sliding only moves the view off it a little
+  constructor(el, { onFollow, onTap, limits = {}, keys = true, held = false } = {}) {
     this.el = el;
+    this.limits = { ...LIMITS, ...limits };
+    this.onTap = onTap || (() => {});
+    this.keys = keys;
+    this.held = held;
+    this.offset = new THREE.Vector3();   // held: how far the view has slid off what it follows
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 800);
     this.yaw = 0.45; this.pitch = 0.58; this.cell = 0.05;
     this.target = new THREE.Vector3();
@@ -63,7 +73,7 @@ export class CameraRig {
   // the cell the view starts on (mod 4), which keeps the dither fixed to the world
   update(dt, view) {
     this.view = view;
-    if (this.follow) { const p = this.follow(); if (p) this.goal.target.copy(p); }
+    if (this.follow) { const p = this.follow(); if (p) this.goal.target.copy(p).add(this.offset); }
     const k = 1 - Math.exp(-dt * 10);
     this.yaw += (this.goal.yaw - this.yaw) * k;
     this.pitch += (this.goal.pitch - this.pitch) * k;
@@ -90,29 +100,47 @@ export class CameraRig {
     return { dr: tr - ir, du: tu - iu, phase: [((ir % 4) + 4) % 4, ((iu % 4) + 4) % 4] };
   }
 
-  moving() {
-    return Math.abs(this.goal.yaw - this.yaw) > 1e-4 || Math.abs(this.goal.pitch - this.pitch) > 1e-4 || Math.abs(this.goal.cell / this.cell - 1) > 1e-4;
+  // how many metres one CSS pixel is
+  get scale() { return (this.view.dpr / this.view.px) * this.cell; }
+
+  // where a point of the world is on the page, in CSS pixels, for a view that fills the window
+  project(p) {
+    const { R, U } = this.basis(), s = this.scale;
+    return { x: innerWidth / 2 + (p.dot(R) - this.target.dot(R)) / s, y: innerHeight / 2 - (p.dot(U) - this.target.dot(U)) / s };
+  }
+
+  // slides so that a point of the world comes to (x, y) on the page
+  bring(p, x, y) {
+    const { R, U, F } = this.basis(this.goal.yaw, this.goal.pitch), g = this.goal, s = (this.view.dpr / this.view.px) * g.cell;
+    this.setFollow(null);
+    const r = p.dot(R) - g.target.dot(R) - (x - innerWidth / 2) * s, u = p.dot(U) - g.target.dot(U) + (y - innerHeight / 2) * s;
+    g.target.addScaledVector(R, r).addScaledVector(F, u / Math.sin(g.pitch));
+    this.keepNear();
   }
 
   // ---- what the hands do ----
 
   orbit(dx, dy) {
     this.goal.yaw -= dx * 0.0065;
-    this.goal.pitch = clamp(this.goal.pitch + dy * 0.005, LIMITS.pitchMin, LIMITS.pitchMax);
+    this.goal.pitch = clamp(this.goal.pitch + dy * 0.005, this.limits.pitchMin, this.limits.pitchMax);
   }
 
   // slide by screen pixels: the ground under the pointer stays under it
   pan(dx, dy) {
-    this.setFollow(null);
-    const { R, F } = this.basis(this.goal.yaw, this.goal.pitch);
+    const { R, U, F } = this.basis(this.goal.yaw, this.goal.pitch);
     const perPx = (this.view.dpr / this.view.px) * this.goal.cell;
+    if (this.held) {
+      this.offset.addScaledVector(R, -dx * perPx).addScaledVector(U, dy * perPx).clampLength(0, this.limits.reach);
+      return;
+    }
+    this.setFollow(null);
     this.goal.target.addScaledVector(R, -dx * perPx).addScaledVector(F, (dy * perPx) / Math.sin(this.goal.pitch));
     this.keepNear();
   }
 
   // zoom by a factor, keeping the point under (x, y) in place
   zoom(factor, x = innerWidth / 2, y = innerHeight / 2) {
-    const next = clamp(this.goal.cell * factor, LIMITS.cellMin, LIMITS.cellMax);
+    const next = clamp(this.goal.cell * factor, this.limits.cellMin, this.limits.cellMax);
     const f = next / this.goal.cell;
     if (!this.follow) {
       const { R, F } = this.basis(this.goal.yaw, this.goal.pitch);
@@ -127,7 +155,9 @@ export class CameraRig {
   keepNear() {
     const t = this.goal.target;
     const dx = t.x - this.centre.x, dz = t.z - this.centre.z, d = Math.hypot(dx, dz);
-    if (d > LIMITS.reach) { t.x = this.centre.x + (dx / d) * LIMITS.reach; t.z = this.centre.z + (dz / d) * LIMITS.reach; }
+    // no further than LIMITS.reach, or than what it's about can go and still be seen, when the view is wider than that
+    const wide = ((innerHeight / 2) * (this.view.dpr / this.view.px) * this.goal.cell) / Math.sin(this.goal.pitch), reach = Math.max(this.limits.reach, wide * 0.8);
+    if (d > reach) { t.x = this.centre.x + (dx / d) * reach; t.z = this.centre.z + (dz / d) * reach; }
     t.y = clamp(t.y, -4, 4);
   }
 
@@ -136,15 +166,27 @@ export class CameraRig {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.button === 2 || e.shiftKey });
+      const pan = e.button === 1 || e.button === 2 || e.shiftKey;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan });
+      this.tap = this.pointers.size === 1 && !pan ? { x: e.clientX, y: e.clientY, at: performance.now(), touch: e.pointerType !== 'mouse' } : null;
       this.pinch = null;
     });
     const up = (e) => { this.pointers.delete(e.pointerId); this.pinch = null; };
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerup', (e) => {
+      up(e);
+      const t = this.tap;
+      this.tap = null;
+      if (t && performance.now() - t.at < TAP.ms) this.onTap(t.x, t.y, t.touch);
+    });
+    el.addEventListener('pointercancel', (e) => { this.tap = null; up(e); });
     el.addEventListener('pointermove', (e) => {
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
+      if (this.tap) {   // it hasn't turned anything until it has moved a little: a finger never keeps quite still
+        if (Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) < (this.tap.touch ? TAP.touch : TAP.mouse)) return;
+        this.tap = null;
+        p.x = e.clientX; p.y = e.clientY;
+      }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
       if (this.pointers.size === 1) {
@@ -164,14 +206,13 @@ export class CameraRig {
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       this.zoom(Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
     }, { passive: false });
-    el.addEventListener('dblclick', () => this.reset());
-    window.addEventListener('keydown', (e) => {
+    if (this.keys) window.addEventListener('keydown', (e) => {
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === 'ArrowLeft') this.goal.yaw += 0.25;
       else if (k === 'ArrowRight') this.goal.yaw -= 0.25;
-      else if (k === 'ArrowUp') this.goal.pitch = clamp(this.goal.pitch + 0.12, LIMITS.pitchMin, LIMITS.pitchMax);
-      else if (k === 'ArrowDown') this.goal.pitch = clamp(this.goal.pitch - 0.12, LIMITS.pitchMin, LIMITS.pitchMax);
+      else if (k === 'ArrowUp') this.orbit(0, 24);
+      else if (k === 'ArrowDown') this.orbit(0, -24);
       else if (k === '+' || k === '=') this.zoom(1 / 1.25);
       else if (k === '-' || k === '_') this.zoom(1.25);
       else if (k === 'r' || k === 'R') this.reset();
@@ -179,6 +220,6 @@ export class CameraRig {
       e.preventDefault();
     });
     // stop Safari's own page zoom from fighting the pinch
-    for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault());
+    if (this.keys) for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault());
   }
 }

@@ -4,9 +4,11 @@
 // Each grain carries: where it is, which way it faces, how big it is, its colour family, a tone shift
 // (so a material isn't flat), how much moonlight reaches it (bake.js fills that in), and what kind of
 // grain it is (still, grass that sways, a flame that flickers...).
+//
+// There's no three.js in here or in build.js, so the worker that draws close-ups (fine.js) can use them too. cloud.js
+// turns Grains into something three.js draws.
 
-import * as THREE from 'three';
-import { FAMILY } from './palette.js';
+import { FAMILY } from './colours.js';
 
 export const KIND = {
   solid: 0,
@@ -20,12 +22,16 @@ export const KIND = {
 };
 
 const SIZE_UNIT = 0.25;   // the largest grain, in world units
+export const FINE = 4;    // close-ups keep their grains' sizes this many times finer
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Grains {
-  constructor(capacity = 1 << 12) {
+  // fine: how many times finer its grains' sizes are kept (they take a whole number from 1 to 127). The material that
+  // draws them has to know (grainMaterial's fine)
+  constructor(capacity = 1 << 12, fine = 1) {
     this.n = 0;
     this.cap = capacity;
+    this.fine = fine;
     this.pos = new Float32Array(capacity * 3);
     this.nrm = new Int8Array(capacity * 4);
     this.info = new Uint8Array(capacity * 4);
@@ -48,7 +54,7 @@ export class Grains {
     this.nrm[i * 4] = Math.round((nx / l) * 127);
     this.nrm[i * 4 + 1] = Math.round((ny / l) * 127);
     this.nrm[i * 4 + 2] = Math.round((nz / l) * 127);
-    this.nrm[i * 4 + 3] = Math.round(clamp(size / SIZE_UNIT, 0, 1) * 127);
+    this.nrm[i * 4 + 3] = Math.round(clamp((size * this.fine) / SIZE_UNIT, 0, 1) * 127);
     const fam = typeof family === 'number' ? family : FAMILY[family];
     if (fam === undefined) throw new Error('no such colour family: ' + family);
     this.info[i * 4] = fam;
@@ -60,14 +66,8 @@ export class Grains {
 
   kindOf(i) { return this.info[i * 4 + 3] >> 5; }
 
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.n * 3), 3));
-    g.setAttribute('nrm', new THREE.BufferAttribute(this.nrm.slice(0, this.n * 4), 4, true));
-    g.setAttribute('info', new THREE.BufferAttribute(this.info.slice(0, this.n * 4), 4, true));
-    g.computeBoundingSphere();
-    return g;
-  }
+  // only what's used, as three arrays
+  arrays() { return { pos: this.pos.slice(0, this.n * 3), nrm: this.nrm.slice(0, this.n * 4), info: this.info.slice(0, this.n * 4) }; }
 }
 
 // evenly spread directions on a sphere, about `spacing` apart at radius r (a Fibonacci spiral)

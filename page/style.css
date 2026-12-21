@@ -62,6 +62,7 @@ ul, ol { list-style: none; }
   touch-action: none;
   cursor: grab;
 }
+#stage.over { cursor: pointer; }
 #stage:active { cursor: grabbing; }
 
 #world {
@@ -138,7 +139,47 @@ input, textarea, select {
 ::placeholder { color: var(--faint); opacity: 1; }
 
 .row { display: flex; gap: calc(var(--p) * 4); align-items: center; }
+.wrap { flex-wrap: wrap; }
 .quiet { color: var(--dim); }
+h2 { font-size: calc(var(--p2) * 10); line-height: calc(var(--p2) * 11); }
+small { display: block; font-size: inherit; color: var(--faint); }
+
+.scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--panel-top) transparent; }
+
+/* what Hornet thinks and says: purple for what the AI wrote, and honey for what code found out */
+.said { padding-left: calc(var(--p) * 7); border-left: calc(var(--p) * 2) solid var(--honey); }
+.said.ai { border-color: var(--ai); }
+.facts { display: grid; gap: calc(var(--p) * 3); color: var(--dim); }
+
+/* a dot in front: full of honey, or only its edge */
+.dot, .line { position: relative; padding-left: calc(var(--p) * 10); }
+.dot::before, .line::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--p) * 1);
+  top: calc(var(--p) * 4);
+  width: calc(var(--p) * 3);
+  height: calc(var(--p) * 3);
+  border: var(--p) solid var(--faint);
+}
+.dot.found::before, .line.found::before { background: var(--honey); border-color: var(--honey); }
+
+/* a line of text that can be tapped */
+button.line {
+  display: block;
+  width: 100%;
+  text-align: left;
+  line-height: calc(var(--p) * 13);
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  color: var(--dim);
+  padding: calc(var(--p) * 1) 0 calc(var(--p) * 2) calc(var(--p) * 10);
+}
+button.line::before { top: calc(var(--p) * 5); }
+button.line.found { color: var(--ink); }
+@media (hover: hover) { button.line:hover { background: none; color: var(--honey); } }
+button.line.on { background: none; box-shadow: none; color: var(--honey); }
 
 /* ---- the top and the tools ---- */
 
@@ -208,6 +249,47 @@ input, textarea, select {
 #loading.gone { opacity: 0; }
 #loading.error { color: var(--ink); padding: 0 24px; text-align: center; }
 
+/* ---- the name of what the mouse is on, and the arrow over what a popup is about ---- */
+
+#label { position: absolute; left: 0; top: 0; padding: calc(var(--p) * 2) calc(var(--p) * 6) calc(var(--p) * 3); pointer-events: none; white-space: nowrap; }
+
+#mark { position: absolute; left: 0; top: 0; }
+#mark::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--p) * -3.5);
+  top: calc(var(--p) * -5);
+  width: calc(var(--p) * 7);
+  height: calc(var(--p) * 4);
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 25%, 85.7% 25%, 85.7% 50%, 71.4% 50%, 71.4% 75%, 57.1% 75%, 57.1% 100%, 42.9% 100%, 42.9% 75%, 28.6% 75%, 28.6% 50%, 14.3% 50%, 14.3% 25%, 0 25%);
+}
+
+/* ---- a popup about a thing ---- */
+
+#popup {
+  position: absolute;
+  top: calc(var(--top) + var(--p) * 34);
+  max-height: calc(100% - var(--top) - var(--bottom) - var(--p) * 34);
+  width: calc(var(--p) * 230);
+  box-sizing: border-box;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 6);
+}
+#popup.left { left: var(--left); }
+#popup.right { right: var(--right); }
+#popup .view { position: relative; flex: none; height: calc(var(--p) * 150); overflow: hidden; background: var(--sky); cursor: grab; }
+#popup .view:active { cursor: grabbing; }
+#popup canvas { display: block; touch-action: none; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated; }
+#popup .x { position: absolute; right: calc(var(--p) * 5); top: calc(var(--p) * 5); padding: calc(var(--p) * 4) calc(var(--p) * 6); }
+#popup header, #popup .scroll, #popup footer { padding: 0 calc(var(--p) * 9); }
+#popup .scroll { display: grid; gap: calc(var(--p) * 8); align-content: start; }
+#popup footer { padding-bottom: calc(var(--p) * 8); }
+#popup footer:empty { padding-bottom: calc(var(--p) * 3); }
+#popup .key { display: flex; flex-wrap: wrap; gap: 0 calc(var(--p) * 10); color: var(--faint); }
+
 /* ---- the door ---- */
 
 #door {
@@ -225,8 +307,10 @@ input, textarea, select {
 #door input { flex: 1; }
 #door .say { color: var(--off); min-height: calc(var(--p) * 13); }
 
-/* ---- phones: the buttons move to the bottom, where thumbs are ---- */
+/* ---- phones: the buttons move to the bottom, where thumbs are, and popups come up from there ---- */
 @media (max-width: 560px) {
+  #popup, #popup.left, #popup.right { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 74%; padding-bottom: env(safe-area-inset-bottom); }
+  #popup .view { height: calc(var(--p) * 124); }
   #tools { top: auto; left: 0; right: 0; bottom: var(--bottom); justify-content: center; }
   #hint { bottom: calc(var(--bottom) + var(--p) * 28); padding: 0 16px; }
   #debug { bottom: calc(var(--bottom) + var(--p) * 48); white-space: pre-wrap; right: 14px; }

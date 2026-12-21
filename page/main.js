@@ -5,12 +5,15 @@
 import * as THREE from 'three';
 import { buildIsland, bodyParts } from './build.js';
 import { bake } from './bake.js';
+import { cloud } from './cloud.js';
 import { paletteTexture, FAMILY } from './palette.js';
 import { makeUniforms, grainMaterial, glowMaterial, cloudMaterial, MAX_BLOBS } from './shaders.js';
 import { CameraRig } from './camera.js';
+import { Closeup } from './closeup.js';
 import { Live } from './live.js';
 import { Door } from './door.js';
-import { $, fitPixels, typing } from './ui.js';
+import { God } from './god.js';
+import { $, fitPixels, setZone, typing } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
@@ -53,10 +56,14 @@ async function start() {
   const uniforms = makeUniforms(paletteTexture(), FAMILY);
   const built = buildIsland();
   const treeY = I.heightAt(I.TREE.x, I.TREE.z);
-  bake(built.world, I.occluders(), uniforms.uMoonDir.value, { x: I.TREE.x, z: I.TREE.z, y: treeY + 1.2, r: 1.7 });
-
   const scene = new THREE.Scene();
-  scene.add(new THREE.Points(built.world.geometry(), grainMaterial(uniforms, { receive: 1 })));
+  const still = new Map();    // the drawing of each thing that never moves: the tree, the stump... and 'land', the ground
+  const stillMat = grainMaterial(uniforms, { receive: 1 }), landMat = grainMaterial(uniforms, { receive: 1 });
+  for (const [id, grains] of Object.entries(built.clouds)) {
+    bake(grains);
+    still.set(id, cloud(grains, id === 'land' ? landMat : stillMat));
+    scene.add(still.get(id));
+  }
 
   // ---- things that move: drawn where the island says, shown, hidden and grown as it says ----
   const bodyMat = grainMaterial(uniforms);
@@ -68,7 +75,7 @@ async function start() {
   function makeGroup(rec, parts) {
     const group = new THREE.Group();
     for (const part of parts) {
-      const pts = new THREE.Points(part.grains.geometry(), rec.kind === 'hornet' ? hornetMat : bodyMat);
+      const pts = cloud(part.grains, rec.kind === 'hornet' ? hornetMat : bodyMat);
       if (part.offset) pts.position.fromArray(part.offset);
       pts.name = part.name;
       group.add(pts);
@@ -334,6 +341,8 @@ async function start() {
   const live = new Live({
     hello(msg) {
       status.title = `island ${msg.version}`;
+      setZone(msg.zone || 0);
+      god.hello(msg);
       const ids = new Set(msg.things.map((v) => v.id));
       for (const id of [...things.keys()]) if (!ids.has(id)) forgetThing(id);
       for (const v of msg.things) setThing(v);
@@ -352,9 +361,7 @@ async function start() {
       if (ev.type === 'splash') ripple(ev.x, ev.z, live.pageTime(ev.at), ev.size);
     },
     status(text, cls) { status.textContent = text; status.className = cls; },
-    message() {},
   }, new Door());
-  live.open();
 
   // ---- the canvas: small, enlarged by a whole number with hard edges ----
   const view = { dpr: 1, W: 1, H: 1, px: 4, cw: 1, ch: 1 };
@@ -376,6 +383,10 @@ async function start() {
   const rig = new CameraRig($('stage'), { onFollow: (on) => followBtn.classList.toggle('on', on) });
   const hornetFocus = new THREE.Vector3();
   const followHornet = () => hornetFocus.copy(hornet().group.position).add(new THREE.Vector3(0, 0.5, 0));
+
+  // ---- the close-up inside a popup ----
+  const closeup = new Closeup({ scene, uniforms, plan: built.plan, still: new Map([...still].filter(([id]) => id !== 'land' && id !== 'under')), things, land: still.get('land'), glows: [lampGlow.material] });
+  const god = new God({ rig, live, things, closeup, plan: built.plan });
 
   // the starting view: the whole island and the ledge. A tall phone screen looks along the gap instead
   function home() {
@@ -423,7 +434,8 @@ async function start() {
   const debugEl = $('debug');
   const windTarget = new THREE.Vector2();
   let last = performance.now(), frames = 0, fpsSince = last, fps = 0;
-  let total = built.world.n;
+  let total = 0;
+  for (const grains of Object.values(built.clouds)) total += grains.n;
   for (const b of built.bodies) for (const p of b.parts) total += p.grains.n;
 
   // one frame of drawing (also callable by hand: island.draw() in the console)
@@ -460,6 +472,8 @@ async function start() {
     const top = (view.H - view.ch * view.px) / 2 + snap.du * view.px;
     canvas.style.transform = `translate(${Math.round(left) / view.dpr}px, ${Math.round(top) / view.dpr}px)`;
     renderer.render(scene, rig.camera);
+    god.frame();
+    closeup.draw(dt);
 
     frames++;
     if (now - fpsSince > 1000) {
@@ -479,6 +493,7 @@ async function start() {
     draw(now);
     requestAnimationFrame(frame);
   }
+  live.open();
   last = performance.now();
   draw(last);
   $('loading').classList.add('gone');
@@ -492,7 +507,7 @@ async function start() {
   const drop = () => live.send({ type: 'drop' });
   const bringBack = (id) => live.send({ type: 'return', id });
   const tell = (move, target) => live.send({ type: 'do', move, target });
-  window.island = { THREE, renderer, scene, rig, uniforms, things, live, view, built, draw, push, drop, bringBack, tell, fps: () => fps };
+  window.island = { THREE, renderer, scene, rig, uniforms, things, still, live, view, built, closeup, god, draw, push, drop, bringBack, tell, fps: () => fps };
 }
 
 start().catch((err) => {

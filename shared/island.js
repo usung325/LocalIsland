@@ -209,7 +209,7 @@ export function occluders() {
       list.push({ type: 'vcyl', x: t.x, z: t.z, r: 0.06, y0: t.y, y1: t.y + k.height });
       list.push({ type: 'sphere', c: [t.x + 0.28, t.y + k.height - 0.22, t.z], r: 0.12 });
     }
-    if (t.kind === 'bigrock') list.push({ type: 'sphere', c: [t.x, t.y + k.radius * k.squash * 0.35, t.z], r: k.radius * 0.88 });
+    if (t.kind === 'bigrock') list.push({ type: 'sphere', c: [t.x, t.y + k.radius * k.squash * 0.3, t.z], r: k.radius * 0.84, squash: k.squash });   // just inside it
   }
   return list;
 }

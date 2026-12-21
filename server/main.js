@@ -30,6 +30,7 @@ import { Keys, nameFor } from './keys.js';
 import { World } from './world.js';
 import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent, archive } from './save.js';
 import { Shelf } from './books.js';
+import { God } from './god.js';
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
@@ -185,13 +186,21 @@ function onLink(ws, req) {
       return ws.close();
     }
     links.set(ws, person);
-    ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), things: world.snapshot(), you: { name: person.name, edit: person.edit }, debug: DEBUG }));
+    const zone = -new Date().getTimezoneOffset();   // so pages show the island's time, wherever they are
+    ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), zone, things: world.snapshot(), you: { name: person.name, edit: person.edit }, debug: DEBUG }));
   });
 }
 
-// what a page sends once it's in
+// what a page sends once it's in: something it asks or does (god.js), which gets an answer
+const god = new God({ world, brain });
 function onMessage(ws, person, msg) {
-  if (DEBUG) debugMessage(msg);
+  let answer = null;
+  try { answer = god.handle(person, msg); } catch (err) {
+    log(`god mode: ${err.stack || err.message}`);
+    answer = { no: "that didn't work" };
+  }
+  if (answer) ws.send(JSON.stringify({ type: 'answer', n: msg.n, t: Date.now(), ...answer }));
+  else if (DEBUG) debugMessage(msg);
 }
 
 function debugMessage(msg) {

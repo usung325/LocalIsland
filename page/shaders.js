@@ -6,6 +6,7 @@
 // three.js compiles these as GLSL ES 3.0 (WebGL 2) and provides gl_FragColor as the output.
 
 import * as THREE from 'three';
+import { MOON } from './bake.js';
 
 export const MAX_BLOBS = 32;
 
@@ -34,6 +35,7 @@ uniform vec4 uBlobB[MAX_BLOBS];   // cos yaw, sin yaw, bottom height, -
 uniform int uBlobCount;
 uniform float uShadowFam;
 uniform vec4 uRipples[4];         // rings on the pond: x, z, when it started (s), how strong
+uniform vec3 uHole;               // a round piece of the ground left out, where a close-up draws it finer: x, z, how wide
 
 attribute vec4 nrm;    // which way it faces, and its size
 attribute vec4 info;   // colour family, tone shift, moonlight, kind and weight
@@ -83,6 +85,8 @@ void main() {
     p.y += sin(uTime * 0.45 + weight * 19.0) * 0.07;
   }
 
+  if (uHole.z > 0.0 && distance(position.xz, uHole.xy) < uHole.z) shown = false;
+
   vec4 wp = modelMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * viewMatrix * wp;
   vShadow = 0.0;
@@ -127,8 +131,8 @@ void main() {
 
   vec3 col = tone(clamp(floor(level + th), 0.0, 4.0) + (warm ? 5.0 : 0.0), fam);
 
-  // under something that moves? The fragment shader draws the checker, cell by cell
-  if (uReceive > 0.5) {
+  // under something that moves? The fragment shader draws the checker, cell by cell. Not down the sides of things
+  if (uReceive > 0.5 && (nrm.y > 0.15 || kind == 1.0)) {
     for (int i = 0; i < MAX_BLOBS; i++) {
       if (i >= uBlobCount) break;
       vec4 a = uBlobA[i];
@@ -169,8 +173,7 @@ export function makeUniforms(palette, families) {
     uCell: { value: 0.05 },
     uCanvas: { value: new THREE.Vector2(1, 1) },
     uCellPhase: { value: new THREE.Vector2(0, 0) },
-    uSizeScale: { value: 1 },
-    uMoonDir: { value: new THREE.Vector3(-0.345, 0.755, 0.558).normalize() },
+    uMoonDir: { value: new THREE.Vector3(...MOON) },
     uAmbient: { value: 0.14 },
     uSky: { value: 0.13 },
     uMoon: { value: 0.5 },
@@ -190,11 +193,11 @@ export function makeUniforms(palette, families) {
 }
 
 // dither: 1 blends tones with the ordered dither, 0 gives flat blocks of tone (for Hornet).
-// receive: 1 if checker shadows of moving things fall on it
-export function grainMaterial(shared, { dither = 1, receive = 0 } = {}) {
+// receive: 1 if checker shadows of moving things fall on it. fine: for Grains made with the same number
+export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1 } = {}) {
   return new THREE.ShaderMaterial({
     defines: { MAX_BLOBS },
-    uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive } },
+    uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive }, uSizeScale: { value: 1 / fine }, uHole: { value: new THREE.Vector3() } },
     vertexShader: GRAIN_VERTEX,
     fragmentShader: GRAIN_FRAGMENT,
   });

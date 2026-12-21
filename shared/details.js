@@ -27,9 +27,10 @@ export const DETAILS = {
     rim: 'a rim of dark bark all around the top',
     roots: 'thick roots that still hold on to the ground',
   },
-  lantern: {   // its little roof and its glass are drawn too, but its glow hides them, so they aren't here
+  lantern: {
     arm: 'a thin arm out to one side, and the light hangs from it',
     foot: 'a round foot of grey stone',
+    roof: 'a tiny roof over the light, made of four steps, each smaller than the one below',   // from afar its glow hides it: see the close-up
     flicker: 'a light that flickers, and never goes out',
     circle: 'a circle of warm light on the grass around it',
   },

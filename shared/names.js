@@ -1,0 +1,23 @@
+// What things are called, in chat-log.txt, in Hornet's facts and on the page: "the long plank", "a pebble". A thing with
+// "a" or "an" is like any other of its kind, and Hornet can't tell it from them once it has lost track of it.
+
+export const NAMES = {
+  'plank-short': 'the short plank',
+  'plank-medium': 'the medium plank',
+  'plank-long': 'the long plank',
+  hornet: 'Hornet',
+  tree: 'the tree',
+  stump: 'the stump',
+  lantern: 'the lantern',
+  bigrock: 'the big rock',
+  pond: 'the pond',
+  seed: 'the glowing thing',
+  island: 'the island',
+  ground: 'the ground',
+  ledge: 'the ledge',
+};
+const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book' };
+
+export function nameOf(thing) {
+  return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
+}
