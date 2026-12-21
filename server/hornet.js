@@ -7,8 +7,8 @@
 // Sprout, and naps when it's tired), drink from the pond; and with its hands: pick up something small (a
 // pebble, an apple), put it down, carry it to its favourite place (v1's want to tidy), eat an apple, throw
 // it, put it on top of something (stack), roll it along the ground, push or pull something big (a plank, a
-// rock), and shake the tree for its ripe apples.
-// Picking up, eating, sitting and sleeping are faked (played on the page). Letting go, throwing, stacking,
+// rock), and shake the tree for its ripe apples. A book it carries to the lantern, to sit and read there.
+// Picking up, eating, reading, sitting and sleeping are faked (played on the page). Letting go, throwing, stacking,
 // rolling, pushing and pulling are real: Hornet's hands only push, as hard as it's strong, and the physics
 // decides what happens: where a thing lands, whether a stack stays up, whether a plank slides or a rock
 // tips over or won't budge.
@@ -74,10 +74,12 @@ const MOVES = {
   push:    { effect: [0.05, -0.15, 0.06], stay: [2.5, 4], act: 'push' },
   pull:    { effect: [0.05, -0.15, 0.06], stay: [2.5, 4], act: 'pull' },
   shake:   { effect: [0.04, -0.1, 0.04], stay: [2.5, 3.5], act: 'shake' },
+  read:    { effect: [-0.02, -0.12, 0.06], stay: [60, 110], act: 'read' },   // a page
 };
 // moves that need its hands free: it puts down what it holds first
 const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake']);
-const SMALL = new Set(['pebble', 'apple']);            // what it can pick up, and roll
+const SMALL = new Set(['pebble', 'apple']);            // what it can roll, throw and put on top of things
+const HOLDS = new Set([...SMALL, 'book']);             // what it can pick up. A book it only carries, reads and puts down
 const BIG = new Set(['plank', 'rock']);                // what it can push and pull
 // where it tries to set a thing down, in order: [to its left, ahead] in m
 const DOWN_AT = [[-0.05, 0.52], [0.22, 0.5], [-0.3, 0.47], [0.42, 0.38], [-0.48, 0.32], [0.05, 0.72], [0.35, 0.66], [-0.38, 0.64], [0.52, 0.05], [-0.52, 0.05], [0, -0.52]];
@@ -332,7 +334,7 @@ export class Hornet {
       const apple = held.kind === 'apple';   // food: eaten, or saved at its favourite place, and only now and then thrown
       if (apple) yield ['eat', null, (1 - n.full) * 1.6 - 0.1];
       const { play, tidy } = this.wants;
-      if (play > 0.3) yield ['throw', null, play * 0.9 + n.mood * 0.2 - 0.2 - (apple ? 0.4 : 0)];
+      if (play > 0.3 && SMALL.has(held.kind)) yield ['throw', null, play * 0.9 + n.mood * 0.2 - 0.2 - (apple ? 0.4 : 0)];
       if (tidy > 0.3 || apple) yield ['carry', fav.id, tidy * 0.9 - 0.1 + (apple ? 0.2 : 0) - away(fav.x, fav.z)];
       if (!I.inPond(p.x, p.z)) yield ['putdown', null, play > 0.3 || tidy > 0.3 ? 0.05 : 0.25];
     }
@@ -360,7 +362,7 @@ export class Hornet {
       if (!held && spot.loose && spot.still && SMALL.has(spot.kind) && this.wants.play > 0.4) {
         yield ['roll', spot.id, this.wants.play * 0.5 + n.curious * 0.1 - 0.5 - (spot.kind === 'apple' ? 0.2 : 0) - far];
       }
-      if (held && spot.top && (!spot.loose || spot.still)) {   // will it stay up there?
+      if (held && SMALL.has(held.kind) && spot.top && (!spot.loose || spot.still)) {   // will it stay up there?
         yield ['stack', spot.id, this.wants.play * 0.45 + this.wants.tidy * 0.2 + n.curious * 0.3 - 0.3 - far];
       }
       if (spot.id === 'tree' && !held && now - this.shookAt > (this.shookEmpty ? 3 * HOUR : 10 * MIN)) {
@@ -533,6 +535,17 @@ export class Hornet {
     return best || this.walk.nearestFree(spot.x, spot.z, (spot.box ? spot.box[0] : spot.r) + 1.2);
   }
 
+  // where it sits to read, and which way it faces: in the lantern's light, with the light over its shoulder and the
+  // book turned to whoever is watching from the front
+  nook() {
+    const { x, z } = this.places.find((p) => p.id === 'lantern');
+    for (const a of [1.15, 0.8, 1.5, 0.45, 1.85, 2.2, 0.1, 2.6, -0.3, -0.7, -1.2, -1.8]) {
+      const at = [x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8];
+      if (this.walk.free(...at)) return { at, face: [at[0] + 1, at[1]] };
+    }
+    return null;
+  }
+
   // which point of a spot to face, standing at `at`: the middle of a round thing, the nearest part of a plank
   faceOf(spot, at) {
     if (!spot.box) return [spot.x, spot.z];
@@ -585,10 +598,11 @@ export class Hornet {
       return this.start('putdown', null, now);
     }
     if (!this.holding && (move === 'eat' || move === 'throw' || move === 'carry' || move === 'putdown')) return false;
+    if (move === 'read' && this.held()?.kind !== 'book') return false;
     const p = this.body().translation(), from = [p.x, p.z];
     let spot = target ? this.spots().find((s) => s.id === target) : null;
     if (target && !spot) return false;
-    if (move === 'pickup' && (!spot.loose || !SMALL.has(spot.kind))) return false;
+    if (move === 'pickup' && (!spot.loose || !HOLDS.has(spot.kind))) return false;
     const hands = move === 'push' || move === 'pull' || move === 'roll';
     if (hands && (!spot.loose || !(move === 'roll' ? SMALL : BIG).has(spot.kind))) return false;
     if (move === 'stack' && (!spot.top || spot.id === this.holding)) return false;
@@ -611,6 +625,10 @@ export class Hornet {
       Object.assign(m, how);
       dest = how.stand;
       face = [how.at[0], how.at[2]];
+    } else if (move === 'read') {
+      const nook = this.nook();
+      if (!nook) return false;
+      ({ at: dest, face } = nook);
     } else if (spot) {
       if (move === 'pickup') spot = { ...spot, r: I.KINDS[spot.kind].radius + REACH };
       dest = this.approach(spot, from);
@@ -752,7 +770,7 @@ export class Hornet {
       m.from = t ? [t.x, t.z] : null;
       this.blockLoose(m.target);   // its feet may follow where the thing is now
     }
-    const timed = m.move === 'eat' || m.move === 'throw';
+    const timed = m.move === 'eat' || m.move === 'throw' || m.move === 'read';
     this.setAct(MOVES[m.move].act, now, m.face, timed ? m.until : null, m.h);
     if (m.move === 'sleep') {
       const here = this.where(), place = m.face ? 'under the tree' : here.place;
@@ -844,7 +862,7 @@ export class Hornet {
     for (const [side, ahead] of DOWN_AT) {
       const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
       if (g === null || I.landEdge(I.MAIN, x, z) > 0.9) continue;
-      const p = [x, g + r + 0.03, z];
+      const p = [x, g + (I.KINDS[rec.kind].thick / 2 || r) + 0.03, z];
       at ||= p;
       if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
     }
@@ -895,6 +913,7 @@ export class Hornet {
         line = `Hornet carried ${nameOf(held)} to ${spot.name}`;
       }
     }
+    if (m.move === 'read' && held) e.thing = held.id;
     if (m.move === 'eat' && held) {
       e.thing = held.id;
       this.world.eaten(held.id);

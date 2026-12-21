@@ -85,10 +85,17 @@ const pairs = (x) => {
   return out;
 };
 
+// whether two sentences say nearly the same: most of the words that count are the same
+export function alike(a, b) {
+  const x = new Set(words(a)), y = new Set(words(b));
+  return [...x].filter((w) => y.has(w)).length / Math.max(1, new Set([...x, ...y]).size) >= 0.75;
+}
+
 // v1's new_part(): its new thought without the sentences it has just thought (most of the same words, or
 // the same turn of phrase), at most n sentences. '' if nothing new is left: quiet is better than thinking
-// it again. `before`: its last thoughts' texts
-export function newPart(before, text, n = 2) {
+// it again. `before`: its last thoughts' texts. `hunches`: the ones it had in mind. A sentence that only says
+// one of them again goes too
+export function newPart(before, text, n = 2, hunches = []) {
   const old = before.slice(-6).flatMap(sentences);
   const again = (x) => {
     const mine = new Set(words(x)), two = pairs(x);
@@ -100,7 +107,7 @@ export function newPart(before, text, n = 2) {
       if (same / Math.max(1, union) >= 0.5 || same / Math.max(1, mine.size) >= 0.75) return true;
       for (const p of pairs(o)) if (two.has(p)) return true;
     }
-    return false;
+    return mine.size > 2 && hunches.some((h) => { const its = new Set(words(h)); return [...mine].filter((w) => its.has(w)).length / mine.size >= 0.75; });
   };
   const keep = [];
   let dropped = false;

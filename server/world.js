@@ -1,6 +1,6 @@
 // The world on the mini: Rapier physics for everything that moves, and the world's own rules: a light wind,
-// the fruit tree, the pond's mysterious drops, and things that fall off the island coming back into the pond
-// about 30 minutes later. It runs whether or not anyone is watching. Pages only draw what it sends them.
+// the fruit tree, the pond's mysterious drops, things that fall off the island coming back into the pond
+// about 30 minutes later, and books that turn up on the stump. It runs whether or not anyone is watching. Pages only draw what it sends them.
 //
 // Physics steps 60 times a second. The rules go by the real clock (world.now()), so after the mini restarts,
 // whatever came due while it was off happens then. Tests give it a pretend clock that runs faster; the real
@@ -37,6 +37,7 @@ export const RULES = {
   drops: { every: [3 * MIN, 18 * MIN], fall: 2.8 * SEC },
   shake: 1 / 500,                  // the chance each second that a strong gust shakes a ripe apple off
   stillFor: 90,                    // steps (1.5 s) a thing must barely move before it's put to rest
+  books: { lookEvery: 20 * SEC, away: 3 },   // how often it looks for a new book, and how far (m) Hornet must be before one turns up
 };
 
 // how much grass holds back a rolling apple, like a rolling-resistance coefficient
@@ -48,6 +49,7 @@ const MATERIAL = {
   rock:   { friction: 0.85, bounce: 0.05, linear: 0.05, angular: 0.6, half: 0.22, area: 0.18 },
   pebble: { friction: 0.85, bounce: 0.1, linear: 0.05, angular: 0.8, half: 0.065, area: 0.02 },
   plank:  { friction: 0.8, bounce: 0.05, linear: 0.05, angular: 0.3, half: 0.035, area: 0 },   // area: length × 0.08
+  book:   { friction: 0.85, bounce: 0.02, linear: 0.05, angular: 0.6, half: 0.023, area: 0.02 },
   hornet: { friction: 0.8, bounce: 0, linear: 0, angular: 0, half: 0.5, area: 0 },
 };
 
@@ -99,8 +101,11 @@ export class World {
   }
 
   // saved: what loadWorld() found, or null for a fresh island. say(text): a line for chat-log.txt.
-  // record(event): an event for the event log. now and random can be replaced in tests
-  constructor({ saved = null, say = () => {}, record = () => {}, now = () => Date.now(), random = Math.random } = {}) {
+  // record(event): an event for the event log. books: the books folder (books.js), or null. now and random can be
+  // replaced in tests
+  constructor({ saved = null, say = () => {}, record = () => {}, books = null, now = () => Date.now(), random = Math.random } = {}) {
+    this.books = books;
+    this.lastShelf = -Infinity;
     this.say = say;
     this.record = record;
     this.now = now;
@@ -167,6 +172,7 @@ export class World {
       return [RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(rockRadius(rec.id, rec.kind), k.squash)))];
     }
     if (rec.kind === 'plank') return [RAPIER.ColliderDesc.cuboid(rec.props.length / 2, k.thick / 2, k.wide / 2)];
+    if (rec.kind === 'book') return [RAPIER.ColliderDesc.cuboid(k.wide / 2, k.thick / 2, k.tall / 2)];
     if (rec.kind === 'hornet') {
       return [RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 0.47, 0), RAPIER.ColliderDesc.ball(0.14).setTranslation(0, 0.14, 0)];
     }
@@ -459,6 +465,36 @@ export class World {
       for (const r of this.things.values()) if (r.state === 'away' && now >= r.returnsAt && (!due || r.returnsAt < due.returnsAt)) due = r;
       if (due) { this.comeBack(due, now); this.lastReturn = now; }
     }
+    if (this.books && now - this.lastShelf >= RULES.books.lookEvery) { this.lastShelf = now; this.newBook(now); }
+  }
+
+  // a text put in the books folder turns up as a book on the stump, while Hornet is somewhere else or asleep. Where it
+  // came from, nobody says
+  newBook(now) {
+    const have = new Set([...this.things.values(), ...(this.kept || [])].filter((t) => t.kind === 'book').map((t) => t.props?.title));
+    const title = this.books.titles().find((t) => !have.has(t));
+    if (!title) return;
+    const stump = I.startingThings().find((t) => t.id === 'stump'), p = this.bodies.get('hornet').translation();
+    if (this.hornet.doing.act !== 'sleep' && Math.hypot(p.x - stump.x, p.z - stump.z) < RULES.books.away) return;
+    // on top of the stump, near its rim where Hornet can stand and reach it, or in the grass beside it when something
+    // is up there already
+    const { thick, radius } = I.KINDS.book, up = stump.y + I.KINDS.stump.height, spots = [];
+    const around = (r, far) => {
+      for (let k = 0; k < 12; k++) {
+        const a = 1.1 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 12), at = (d) => [stump.x + Math.cos(a) * d, stump.z + Math.sin(a) * d];
+        const [x, z] = at(r), y = far ? I.heightAt(x, z) : up;
+        if (y !== null && this.hornet.walk.free(...at(far ? r + 0.5 : 1))) spots.push([x, y, z]);
+      }
+    };
+    around(0.24, false);
+    const onTop = spots.length;
+    around(0.85, true);
+    const i = spots.findIndex(([x, y, z]) => this.clearAt([x, y + radius + 0.02, z], radius)), at = spots[i];
+    if (!at) return;
+    const n = 1 + Math.max(0, ...[...this.things.keys()].filter((id) => id.startsWith('book-')).map((id) => Number(id.slice(5)) || 0));
+    const rec = { id: `book-${n}`, kind: 'book', props: { title }, state: 'loose', p: [at[0], at[1] + thick / 2 + 0.01, at[2]], q: yawTiltQuat(0.35 + this.random() * 0.5) };
+    this.add(rec);
+    this.happened({ what: 'a book turned up', thing: rec.id, title }, `a book turned up ${i < onTop ? 'on' : 'by'} the stump: "${title}"`);
   }
 
   grown(rec, now) {

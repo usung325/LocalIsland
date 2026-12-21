@@ -111,6 +111,7 @@ export const KINDS = {
   pebble:  { radius: 0.085, squash: 0.72, density: 2.6 },
   plank:   { thick: 0.07, wide: 0.26, density: 0.55 },     // length is per plank (props.length)
   apple:   { radius: 0.1, density: 0.85 },
+  book:    { radius: 0.15, squash: 0.16, tall: 0.26, thick: 0.045, wide: 0.19, density: 0.7 },   // radius and squash: how round things measure it
   seed:    { radius: 0.085, glow: true, fixed: true },
   hornet:  { height: 1.0 },
 };

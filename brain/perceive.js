@@ -57,7 +57,7 @@ export function inSight(world, hornet, now) {
 }
 
 // "around you right now": how the things close by sit, alike ones together ("two pebbles are by the pond"),
-// and the apples on the tree, when it's near the tree
+// the apples on the tree, when it's near the tree, and the wind
 export function around(world, hornet, now, seen) {
   const groups = new Map();
   for (const t of inSight(world, hornet, now)) {
@@ -79,5 +79,6 @@ export function around(world, hornet, now, seen) {
     if (ripe) out.push(`${ripe === 1 ? 'one apple' : `${COUNT[ripe] || ripe} apples`} on the tree ${ripe === 1 ? 'looks' : 'look'} ripe`);
     else if (on) out.push(`there ${on === 1 ? 'is an apple' : `are ${COUNT[on] || on} apples`} on the tree, not ripe yet`);
   }
-  return out.slice(0, 6);
+  const { speed, gust } = world.wind;
+  return [...out.slice(0, 6), gust > 0.6 ? 'a strong gust of wind is blowing' : gust > 0.15 ? 'the wind is gusting a little' : speed < 0.7 ? 'the air is almost still' : 'a light wind is blowing'];
 }

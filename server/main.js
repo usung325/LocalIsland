@@ -7,7 +7,8 @@
 // Settings, all optional, as --port 7171 or as PORT=7171 in the environment:
 //   port   the port to listen on (7171)
 //   hosts  comma-separated addresses to listen on, instead of this computer (127.0.0.1) plus Tailscale
-//   save   the folder for the island's save and log (v2/hornet). Tests point it at a scratch folder
+//   save   the folder for the island's save and log (v2/hornet). Tests point it at a scratch folder. A .txt put in
+//          the books folder inside it turns up on the island as a book for Hornet to read
 //   debug  --debug alone: lets pages nudge things, start a drop, and bring lost things back, for testing
 //   model  what Hornet thinks with: qwen3.5:9b by default, through Ollama on this computer. "stand-in" is a
 //          quick pretend model for trying things, "none" leaves code to choose everything
@@ -22,11 +23,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startWeb } from './web.js';
 import { World } from './world.js';
-import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
+import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent, archive } from './save.js';
+import { Shelf } from './books.js';
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
@@ -81,12 +83,14 @@ if (claim.asked) log('the island was already running: it has saved and stopped, 
 const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
 if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
 else note('island', `started (${VERSION}) with a fresh island`);
-const world = await World.create({ saved: loaded ? loaded.data : null, say: (text, who = 'world') => note(who, text), record: (e) => recordEvent(SAVE_DIR, e) });
+const books = path.join(SAVE_DIR, 'books');
+fs.mkdirSync(books, { recursive: true });
+const world = await World.create({ saved: loaded ? loaded.data : null, say: (text, who = 'world') => note(who, text), record: (e) => recordEvent(SAVE_DIR, e), books: new Shelf(books) });
 
 // ---- Hornet's mind, and the model it asks. If the model isn't there, code chooses, and every 5 minutes it
 // looks again ----
 const model = MODEL_NAME === 'none' ? null : MODEL_NAME === 'stand-in' ? new StandIn(Math.random) : new Ollama({ model: MODEL_NAME });
-const brain = new Brain(world.hornet, { saved: world.hornet.savedBrain });
+const brain = new Brain(world.hornet, { saved: world.hornet.savedBrain, archive: (what, item) => archive(SAVE_DIR, what, item) });
 async function findModel(first) {
   if (!model || brain.jobs.model) return;
   if (await model.up()) {

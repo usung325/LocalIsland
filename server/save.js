@@ -1,5 +1,6 @@
 // Hornet's save folder (v2/hornet/, kept out of Git): the world in world.json; chat-log.txt, the lines worth
-// reading; and events/, the event log of everything that happened. The logs are only ever added to.
+// reading; events/, the event log of everything that happened; and archive.jsonl, what has left Hornet's mind (faded
+// memories, hunches from before, old diary entries). The logs and the archive are only ever added to.
 //
 // world.json is written safely: the new version goes to world.json.new first and is then swapped in, and
 // the one before it is kept as world-previous.json. A save that can't be read is never deleted: it's
@@ -118,6 +119,17 @@ export function recordEvent(dir, e) {
     fs.appendFileSync(path.join(folder, `${e.t.slice(0, 7)}.jsonl`), `${JSON.stringify(e)}\n`);
   } catch {
     // the island keeps running without it
+  }
+}
+
+// one thing that leaves Hornet's mind, kept for good: { t, what, item }, a JSON line each. Returns whether it was
+// written. If it wasn't, the thing stays in Hornet's mind
+export function archive(dir, what, item) {
+  try {
+    fs.appendFileSync(path.join(dir, 'archive.jsonl'), `${JSON.stringify({ t: localTime(), what, item })}\n`);
+    return true;
+  } catch {
+    return false;
   }
 }
 

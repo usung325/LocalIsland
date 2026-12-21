@@ -523,6 +523,7 @@ export function bodyParts(t) {
   if (t.kind === 'pebble') return [{ name: 'body', grains: rock(t, rand, 0.022, (rand() - 0.5) * 1.4) }];
   if (t.kind === 'plank') return [{ name: 'body', grains: plank(rand, t.props.length) }];
   if (t.kind === 'apple') return [{ name: 'body', grains: apple(rand) }];
+  if (t.kind === 'book') return book(hashString(t.props?.title || t.id));
   if (t.kind === 'hornet') return hornet();
   throw new Error('no drawing for ' + t.kind);
 }
@@ -569,6 +570,35 @@ function apple(rand) {
   g.add(0.03, R * 0.98, 0.01, 0.3, 1, 0, 0.035, 'leaves', 0.6);
   g.add(0.05, R, 0.012, 0.3, 1, 0, 0.03, 'leaves', 0.3);
   return g;
+}
+
+// a book, in three parts: closed, open with a page of writing on each side, and the leaf that turns while it's read.
+// Its cover's colour comes from its title. Closed, its spine is on the left (-x). Open, the spine is at x = 0 and the
+// top of the pages is +z, away from the reader
+const COVERS = ['apple', 'water', 'leaves', 'flower', 'seed', 'mist', 'bark'];
+function book(seed) {
+  const { wide: W, thick: T, tall: H } = I.KINDS.book, sp = 0.017, gs = sp * G;
+  const rand = mulberry32(seed), cover = COVERS[seed % COVERS.length];
+  const closed = new Grains(2048), open = new Grains(4096), leaf = new Grains(1024);
+  boxPoints(W, T, H, sp, (x, y, z, nx, ny, nz) => {
+    const paper = ny === 0 && nx >= 0 && Math.abs(y) < T / 2 - 0.006;   // the pages' edges, on every side but the spine
+    const gold = ny > 0.5 && Math.abs(z - H * 0.22) < 0.012 && Math.abs(x) < W * 0.27;   // a line where a title would be
+    if (paper) closed.add(x * 0.97, y, z * 0.98, nx, ny, nz, gs, 'mushroom', 0.5 + (rand() - 0.5) * 0.5);
+    else closed.add(x, y, z, nx, ny, nz, gs, gold ? 'flame' : cover, gold ? 0.6 : 0.35 + (rand() - 0.5) * 0.3);
+  });
+  const rise = (u) => 0.016 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.9));   // the pages arch a little beside the spine
+  for (const side of [1, -1]) {
+    for (let x = 0; x <= W + 0.008; x += sp) for (let z = -H / 2 - 0.008; z <= H / 2 + 0.008; z += sp) open.add(side * x, -0.012, z, 0, -1, 0, gs, cover, 0.3);
+    for (let x = 0.004; x <= W; x += sp * 0.9) for (let z = -H / 2; z <= H / 2; z += sp * 0.9) {
+      const u = x / W, line = Math.abs(((z / 0.036) % 1 + 1) % 1 - 0.5) < 0.24 && u > 0.14 && u < 0.88 && Math.abs(z) < H * 0.4 && rand() > 0.16;
+      open.add(side * x, rise(u), z, -side * Math.cos(Math.PI * u) * 0.35, 1, 0, gs * 0.95, line ? 'stone' : 'bloom', line ? 0.2 : 0.75);
+    }
+    for (let z = -H / 2; z <= H / 2; z += sp) open.add(side * (W + 0.002), 0, z, side, 0.2, 0, gs, 'mushroom', 0.4);
+  }
+  for (let x = 0.006; x <= W; x += sp * 0.9) for (let z = -H / 2; z <= H / 2; z += sp * 0.9) {
+    for (const up of [1, -1]) leaf.add(-x, up * 0.003, z, 0, up, 0, gs * 0.95, 'bloom', 0.9);
+  }
+  return [{ name: 'closed', grains: closed }, { name: 'open', grains: open }, { name: 'leaf', grains: leaf }];
 }
 
 // Hornet, a placeholder until Yoo Sung's sketch: a round honey body with a dark band, two eyes, two

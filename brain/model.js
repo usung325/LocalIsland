@@ -5,8 +5,8 @@
 // - Ollama: the real model, qwen3.5:9b, on this computer only (127.0.0.1), asked the way v1 asks it
 //   (island.py ask()), with the same context size, so the model Sprout uses isn't loaded twice.
 // - StandIn: a quick pretend model for tests. It picks from menus, thinks plain made-up lines (now and then
-//   one with something made up in it, for the checker to catch), is sometimes slow and sometimes silent, and
-//   pretends to take a few seconds on the island's clock.
+//   one with something made up in it, for the checker to catch), has hunches, keeps memories and writes a diary,
+//   is sometimes slow and sometimes silent, and pretends to take a few seconds on the island's clock.
 // - Jobs: one job at a time, as in v1. A job only talks to the model. What it gets back is used in the main
 //   loop (collect()), the only place that changes anything.
 
@@ -116,7 +116,12 @@ function unthink(text) {
 // ---- the stand-in, for tests ----
 // made-up qualities its invented lines use, so its own checker can find them (the real checker reads the facts)
 const MADE_UP = ['hums softly', 'is warm to touch', 'smells of honey', 'has tiny gold stripes', 'is glittering'];
-const NOT_HERE = ['flower', 'shell', 'cushion', 'butterfly', 'feather'];
+const NOT_HERE = ['armchair', 'shell', 'cushion', 'butterfly', 'feather'];
+const NOT_REAL = ['a tiny key', 'a hidden door', 'a sleeping frog'];   // what its invented hunches say is there
+const GUESSES = ['was here before everything else', 'likes the quiet', 'is older than the lantern', 'has a secret', 'is waiting for something',
+  'came from far away', 'is part of something bigger', 'keeps this place together', 'was put here on purpose', 'changes when nobody looks',
+  'belongs to someone', 'is the last one of its kind', 'knows where the drops begin', 'was made by small hands', 'only looks still'];
+const FEELINGS = ['warm', 'curious', 'a little proud', 'very cosy', 'full of wonder'];
 const MUSINGS = [
   'I like how still everything is.', 'That was a nice little moment.', 'Small things are the best things.',
   'The night sky feels very big from here.', 'I could do this all day.', 'Everything seems to be in its place.',
@@ -136,6 +141,21 @@ export class StandIn {
     const r = this.random;
     const secs = r() < this.slow ? 16 + r() * 10 : 0.8 + r() * 3.5;
     if (r() < this.silent) return { answer: null, secs };
+    const said = (re) => (text.match(re) || [])[1] || '';
+    if (shape?.properties?.not_in_facts) {   // the checker for hunches finds its own made-up things
+      const hunch = said(/HUNCH: "([\s\S]*)"\n/);
+      return { answer: { not_in_facts: NOT_REAL.filter((x) => hunch.includes(x)) }, secs: 0.4 + r() * 0.5 };
+    }
+    if (shape?.properties?.hunch) return { answer: { verdict: ['new', 'stronger', 'weaker', 'changed'][Math.floor(r() * 4)], hunch: this.hunch(said(/found this out about (.+?): /), said(/so far: (.+)\n/)) }, secs };
+    if (shape?.properties?.keep) {
+      const n = [...text.matchAll(/^(\d+)\. /gm)].length, one = 1 + Math.floor(r() * n), two = 1 + ((one + Math.floor(r() * (n - 1))) % n);
+      return { answer: { keep: [one, two].map((k) => ({ n: k, feel: FEELINGS[Math.floor(r() * FEELINGS.length)] })) }, secs };
+    }
+    if (/tonight's diary entry/.test(text)) {   // something that happened, and now and then something that didn't
+      const day = [...text.matchAll(/"in the \w+: ([^"]+)"/g)].map((m) => m[1]), one = day[Math.floor(r() * day.length)] || 'pottered about';
+      return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a shell by the pond.' : 'I like it here.'}`, secs };
+    }
+    if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };
     if (system === CHECKER) {   // its own made-up lines are the ones it says YES to
       const line = (text.match(/LINE: "([\s\S]*)"\n/) || [])[1] || '';
       return { answer: MADE_UP.some((m) => line.includes(m)) ? 'YES' : 'NO', secs: 0.3 + r() * 0.4 };
@@ -146,6 +166,15 @@ export class StandIn {
       return { answer: { thought: this.thought(options[choice - 1] || ''), choice }, secs };
     }
     return { answer: this.thought(text.match(/you just ([^.]+)\./)?.[1] || ''), secs };
+  }
+
+  // a guess about a thing: now and then one that isn't said as a guess, has something made up in it, or is the old one again
+  hunch(name, before) {
+    const r = this.random, roll = r();
+    if (before.startsWith('Maybe') && roll < 0.2) return before;
+    if (roll > 0.92) return `I think ${name} has a secret.`;
+    if (roll > 0.8) return `Maybe ${name} hid ${NOT_REAL[Math.floor(r() * NOT_REAL.length)]}.`;
+    return `Maybe ${name} ${GUESSES[Math.floor(r() * GUESSES.length)]}.`;
   }
 
   // a plain thought about what it's choosing or doing: now and then with something made up in it

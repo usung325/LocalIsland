@@ -84,6 +84,10 @@ async function start() {
         t.face[1].visible = false;
         t.hands = [t.group.getObjectByName('handL'), t.group.getObjectByName('handR')];
       }
+      if (view.kind === 'book') {
+        t.pages = ['closed', 'open', 'leaf'].map((name) => t.group.getObjectByName(name));
+        t.pages[1].visible = t.pages[2].visible = false;
+      }
       things.set(view.id, t);
     }
     t.rec = view;
@@ -127,6 +131,7 @@ async function start() {
     throw: { lift: 0, lean: -0.12, tilt: 0, L: [0.4, 0.42, 0.12], R: [-0.3, 0.72, -0.22] },   // winding up; see below
     shake: { lift: 0, lean: 0.1, tilt: 0, L: [0.16, 0.6, 0.53], R: [-0.16, 0.6, 0.53] },      // hands on the trunk
     place: { lift: -0.03, lean: 0.2, tilt: 0, L: [0.36, 0.34, 0.14], R: [-0.1, 0.45, 0.55] },  // reaching out over something
+    read:  { lift: -0.14, lean: 0.17, tilt: 0, L: [0.2, 0.31, 0.37], R: [-0.2, 0.31, 0.37] },   // sitting, a book open in both hands
   };
   // its hands at a height (m above its feet) and a distance ahead, leaning by `lean`: the hand's place in the
   // pose, before the lean turns it
@@ -140,10 +145,18 @@ async function start() {
   let stride = 0, nextBlink = 0, blinkUntil = 0;
   // how far through a timed act (eating, throwing) Hornet is, 0 to 1, at the island's moment rt
   const through = (d, rt) => (d.until && rt !== null ? clamp((rt - d.since) / (d.until - d.since), 0, 1) : 0);
+  // reading, it turns a page now and then: how far the page has turned, 0 to 1, or null between two
+  const PAGE_EVERY = 11, PAGE_TURNS = 1.3;   // seconds
+  function pageTurn(d, rt) {
+    if (d.act !== 'read' || rt === null) return null;
+    const s = (rt - d.since) / 1000 - 3, k = (((s % PAGE_EVERY) + PAGE_EVERY) % PAGE_EVERY) / PAGE_TURNS;
+    return s > 0 && k < 1 ? k * k * (3 - 2 * k) : null;
+  }
   function poseHornet(dt, t, rt) {
     const h = hornet(), d = h.rec.doing || {}, act = d.act || 'stand';
     let want = POSES[act] || POSES.stand;
-    const holding = !!d.holding && act !== 'eat' && act !== 'reach';
+    const holding = !!d.holding && act !== 'eat' && act !== 'reach' && act !== 'read';
+    const turn = pageTurn(d, rt);
     if (act === 'throw' && through(d, rt) >= 0.45) want = { ...want, lean: 0.22, R: [-0.2, 0.5, 0.45] };   // let go, and follow through
     else if ((act === 'push' || act === 'pull') && d.hands !== undefined) {
       // both hands on the thing, at the height the island says: bent right down for a plank, leaning in to
@@ -182,6 +195,10 @@ async function start() {
       const [x, y0, z0] = i ? pose.R : pose.L;
       const z = z0 + (i ? (holding ? 0 : -swing) : swing) + shaking * 0.025, y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
       hand.position.set(x, pose.lift + bob + y * c - z * s, y * s + z * c);
+      if (i && turn !== null) {   // its right hand takes the page across, and comes back
+        const a = Math.sin(Math.PI * turn);
+        hand.position.x += 0.24 * a; hand.position.y += 0.1 * a;
+      }
     });
   }
 
@@ -202,11 +219,25 @@ async function start() {
 
   // what Hornet holds goes where its hands are: on its right hand, or between both while it eats, a bite
   // smaller as it goes
-  const inHand = new THREE.Vector3();
+  const inHand = new THREE.Vector3(), tip = new THREE.Quaternion(), ACROSS = new THREE.Vector3(1, 0, 0);
   function placeHeld(rt) {
     const h = hornet(), d = h.rec.doing || {};
     for (const th of things.values()) {
+      if (th.pages) {   // a book: open in both hands while Hornet reads it, and closed otherwise
+        const open = th.rec.state === 'held' && d.act === 'read', turn = open ? pageTurn(d, rt) : null;
+        th.pages[0].visible = !open; th.pages[1].visible = open; th.pages[2].visible = turn !== null;
+        if (turn !== null) th.pages[2].rotation.z = -Math.PI * turn;
+      }
       if (th.rec.state !== 'held') continue;
+      if (th.pages) {
+        const reading = d.act === 'read';
+        // read: over its lap, the far edge up. Carried: flat on its right hand
+        if (reading) inHand.set(0, pose.lift + 0.29, 0.44);
+        else inHand.copy(h.hands[1].position).add({ x: 0.05, y: 0.085, z: 0.02 });
+        th.group.position.copy(inHand.applyQuaternion(h.group.quaternion).add(h.group.position));
+        th.group.quaternion.copy(h.group.quaternion).multiply(tip.setFromAxisAngle(ACROSS, reading ? -0.42 : -0.12));
+        continue;
+      }
       const r = I.KINDS[th.rec.kind].radius || 0.1;
       if (d.act === 'eat') inHand.copy(h.hands[0].position).add(h.hands[1].position).multiplyScalar(0.5).add({ x: 0, y: 0.03, z: 0.02 });
       else inHand.copy(h.hands[1].position).add({ x: 0, y: r * 0.8 + 0.02, z: r * 0.6 });   // resting on its hand
