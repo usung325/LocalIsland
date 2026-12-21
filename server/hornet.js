@@ -36,6 +36,8 @@ export const BODY_RULES = {
   pushSpeed: 0.35,           // m/s it pushes or pulls a thing along, when the thing will go
   turn: 4.5,                 // rad/s
   night: [23, 7],            // its bedtime, by the mini's clock: it sleeps most of the night
+  earlyFrom: 4,              // when someone wakes it from this hour on, it's up for the day...
+  upFor: 120 * MIN,          // ...and earlier in the night for this long, then back to bed
   tiresIn: 2 * HOUR,         // from rested to worn out, awake in the daytime
   tiresInDark: 30 * MIN,     // the same after dark: it gets sleepy in the evening
   sittingRests: 15 * MIN,    // sitting takes it from worn out to rested in this long
@@ -134,6 +136,7 @@ export class Hornet {
     this.nextDecide = now + 1.5 * SEC;
     this.unreachable = new Map();      // target → until when it stops trying to get there
     this.stirUntil = 0;                // woken in the night: it potters about until then, then back to sleep
+    this.upUntil = s.upUntil || 0;     // someone woke it early: it isn't night for it until then
     this.shookAt = -Infinity;          // when it last shook the tree
     this.said = new Map();             // the lines it last wrote in chat-log.txt, and when
     this.watch = null;                 // something it put on top of something else, until it sees whether it stays
@@ -154,6 +157,7 @@ export class Hornet {
 
   toSave() {
     const out = { needs: this.needs, wants: this.wants, known: this.known, recent: this.recent, freshUntil: this.freshUntil, holding: this.holding };
+    if (this.upUntil > this.last) out.upUntil = this.upUntil;
     const brain = this.brain ? this.brain.toSave() : this.savedBrain;
     if (brain) out.brain = brain;
     return out;
@@ -180,8 +184,27 @@ export class Hornet {
   }
 
   isNight(now) {
+    if (now < this.upUntil) return false;
     const h = new Date(now).getHours(), [from, to] = BODY_RULES.night;
     return h >= from || h < to;
+  }
+
+  // someone gets it up. Towards morning it's then up for the day, until its usual bedtime; earlier in the
+  // night, for a couple of hours. Returns false if it was up already
+  wake(now = this.world.now()) {
+    if (!this.isNight(now)) return false;
+    const bed = new Date(now), h = bed.getHours(), [from] = BODY_RULES.night;
+    bed.setHours(from, 0, 0, 0);
+    this.upUntil = h >= BODY_RULES.earlyFrom && h < from ? bed.getTime() : now + BODY_RULES.upFor;
+    this.inBed = false;
+    this.stirUntil = 0;
+    if (this.move && this.move.move === 'sleep') {
+      this.move = null;
+      this.setAct('stand', now);
+      this.nextDecide = now + 1.5 * SEC;
+    }
+    this.tell({ who: 'hornet', did: 'woke', ...this.where(), woke: 'early' }, 'Hornet woke up early', now);
+    return true;
   }
 
   // ---- every physics step ----
@@ -282,9 +305,10 @@ export class Hornet {
     const d = new Date(now), h = d.getHours() + d.getMinutes() / 60;
     const light = c01(0.5 + 0.6 * Math.cos(((h - 14) / 24) * TAU));
     const fresh = this.freshUntil > now, act = this.doing.act, asleep = act === 'sleep';
+    const early = now < this.upUntil && (h < 12 || h >= R.night[0]);   // woken early, the dark doesn't make it sleepy
     if (asleep) n.tired = c01(n.tired - dt / (R.sleepRests / SEC));
     else if (act === 'sit') n.tired = c01(n.tired - dt / (R.sittingRests / SEC));
-    else n.tired = c01(n.tired + (dt / ((light < 0.3 ? R.tiresInDark : R.tiresIn) / SEC)) * (fresh ? 0.5 : 1));
+    else n.tired = c01(n.tired + (dt / ((light < 0.3 && !early ? R.tiresInDark : R.tiresIn) / SEC)) * (fresh ? 0.5 : 1));
     if (!asleep) n.curious = c01(n.curious + dt / 400);
     const calm = n.full < 0.15 ? 0.35 : 0.45;   // a little flat when it's very hungry, never sad
     n.mood = c01(n.mood + (calm - n.mood) * c01(dt / R.moodSettles), fresh ? 0.6 : 0.25);

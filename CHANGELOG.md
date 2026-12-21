@@ -2,6 +2,25 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.4.2 (2026-12-22): Hornet on the real 9B, and waking it early
+
+**The first runs with the real 9B** (two on a scratch copy, 18 minutes in all, about 2 hours of Hornet's day). Milestone 4's own check: it sets out to do things in the 3D world, and the log reads like v1's.
+- It made all 33 choices itself, none too slow for the 15 seconds they get: half within 1.8 seconds, the slowest 6 (the first, while the model loaded). It was busy about an eighth of the time. Sprout's island was closed, so nothing shared the model yet.
+- What the first run turned up, now changed:
+  - It gave Hornet wings, because of its name. The character now says Hornet is only its name and it has no wings, and a thought that gives it any is caught. If the sketch gives Hornet wings, that's one line in `brain/words.js`.
+  - Most of its thoughts open with "I wonder if", and v1's rule drops a second one within six thoughts as a repeat. While one is fresh, the model is now asked for something else.
+  - Comparisons ("it wobbled like a sleepy fish") and words like "friend" were caught as things that aren't there. They no longer are.
+  - After a push it was told only that it pushed, so it guessed what happened. Now it's told whether the thing moved, and how far.
+  - It was offered another pebble on a rock that already had one on top. Not any more.
+  - A plank's own name counted as a repeated phrase.
+- Between the two runs, choices that came with a thought went from 6 of 19 to 9 of 14 (v1's Sprout: a little over half), and caught thoughts from 6 to 1.
+- v1's memory rule is here now too, for when v1 isn't running: the model is let go when it grows past 10 GB, and loads fresh.
+- To watch: it goes to the pond a lot (4 of the second run's 14 threads), and the checker lets through made-up smells ("the apple's scent is sweetest of all today"), as v1's does.
+
+**Waking it early**
+- `--wake` gets Hornet up when it's asleep for the night. From 4 in the morning it's then up for the day, until its usual bedtime; earlier in the night it's up for two hours. A restart keeps it up.
+- The dark makes Hornet sleepy fast in the evening, but not when it was woken early.
+
 ### 0.4.1 (2026-12-22): one island per save
 
 - **Starting the island again now restarts it.** The one that's running is asked to save and stop, and the new one opens the save after it has left (v1's rule: the newest start wins). If the running one can't stop within 10 seconds, the new one gives up and says so in `chat-log.txt`, instead of joining it.

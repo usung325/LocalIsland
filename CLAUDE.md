@@ -1,6 +1,6 @@
 # Island v2: start here
 
-You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art grains, running all the time on the Mac mini. Hornet thinks with the local 9B (qwen3.5:9b, through Ollama), the same model v1's Sprout uses. Yoo Sung watches it from a browser over Tailscale. Work happens in this folder (`v2/`). The folder above is v1 and is context only (see `../CLAUDE.md`).
+You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art grains, running all the time on the Mac mini. Hornet thinks with the local 9B (qwen3.5:9b, through Ollama), the same model v1's Sprout uses when its island is open. Yoo Sung watches it from a browser over Tailscale. Work happens in this folder (`v2/`). The folder above is v1 and is context only (see `../CLAUDE.md`).
 
 ## Read in this order
 1. This file: where we are, how to run it, the rules.
@@ -18,7 +18,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 1. The look | built (2026-12-21): waiting for Yoo Sung to check it on the MacBook and an iPhone |
 | 2. A living world | done (2026-12-21) |
 | 3. Hornet's body | built (2026-12-21): waiting for Yoo Sung to watch it for five minutes. Reading and making wait for books (5) and the making system (to-do) |
-| 4. Hornet's brain, part 1 | built (2026-12-21) and checked with a stand-in model: waiting for Yoo Sung's OK for a short run with the real 9B on a test copy (it shares the model with Sprout) |
+| 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
 | 5 to 8 | not started |
 
 Keep this table current: update it at the end of every session.
@@ -34,7 +34,7 @@ The island keeps its save, its chat log and its event log (`hornet/events/`) in 
 ```
 ../tools/node/bin/node server/main.js --save /path/to/scratch/copy --port 7172 --hosts 127.0.0.1 --debug --model stand-in
 ```
-`--model none` leaves code to choose everything. Don't run a test island on the real 9B without asking Yoo Sung: Sprout uses the same model.
+`--model none` leaves code to choose everything. Don't run a test island on the real 9B without asking Yoo Sung: the real Hornet uses it, and so does Sprout when v1 is open.
 
 From a phone over SSH, keep it running in `screen`:
 ```
@@ -42,7 +42,7 @@ cd "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/v2" && screen -S horn
 ```
 Ctrl-A then D leaves it running. `screen -r hornet` comes back.
 
-To restart it, or to pick up a new version, start it again: the running one saves and stops first, and the new one takes over. To only stop it: `../tools/node/bin/node server/main.js --stop`. Quitting the `screen` session doesn't stop it: on a Mac the island inside lives on.
+To restart it, or to pick up a new version, start it again: the running one saves and stops first, and the new one takes over. To only stop it: `../tools/node/bin/node server/main.js --stop`. Quitting the `screen` session doesn't stop it: on a Mac the island inside lives on. Add `--wake` to get Hornet up if it's asleep for the night.
 
 Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before adding any new package.
 

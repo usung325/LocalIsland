@@ -11,6 +11,8 @@
 //   debug  --debug alone: lets pages nudge things, start a drop, and bring lost things back, for testing
 //   model  what Hornet thinks with: qwen3.5:9b by default, through Ollama on this computer. "stand-in" is a
 //          quick pretend model for trying things, "none" leaves code to choose everything
+//   wake   --wake alone: Hornet gets up now if it's asleep for the night. From 4 in the morning it stays up for
+//          the day, until its usual bedtime; earlier in the night it's up for two hours
 //   stop   --stop alone: asks the island running on this save to save and stop, and starts nothing
 //
 // Only one island runs on a save. Starting another asks the one that's running to save and stop, and takes over.
@@ -24,7 +26,7 @@ import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
@@ -107,6 +109,7 @@ function save() {
     log(`couldn't save: ${err.message}`);
   }
 }
+if (process.argv.includes('--wake') && !world.hornet.wake()) log('Hornet is up already');
 if (!loaded) save();
 
 // ---- physics, 60 steps a second, by the real clock ----

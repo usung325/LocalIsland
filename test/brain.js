@@ -160,7 +160,25 @@ const second = await small.trim(() => true), third = await small.trim(() => fals
 check(first === null && second === null && letGo === 1 && Math.round(third) === 11, 'a model grown past 10 GB is let go when nothing is being asked');
 pretend.close();
 
-// 8. the model is only ever Ollama on this computer
+// 8. woken early by someone: up for the day, and to bed at the usual time
+clock = new Date(2026, 11, 24, 5, 0).getTime();
+const early = await World.create({ saved: JSON.parse(JSON.stringify(older.toSave())), say, record: () => {}, now: () => clock, random: mulberry32(14) });
+new Brain(early.hornet, { model, saved: early.hornet.savedBrain });
+await run(early, 120);
+const slept = early.hornet.doing.act === 'sleep', dawn = lines.length, got = early.hornet.wake();
+await run(early, 2 * 3600 - 300);
+check(slept && got && count(/island: Hornet woke up early/, dawn) === 1 && count(/fell asleep/, dawn) === 0 && count(/sets out|so code chose/, dawn) >= 5,
+  `woken at 5, it's up and about before its usual time (${count(/sets out|so code chose/, dawn)} threads by 7)`);
+check(early.hornet.wake() === false && early.toSave().hornet.upUntil === new Date(2026, 11, 24, 23, 0).getTime(), 'a restart keeps it up, until its usual bedtime');
+clock = new Date(2026, 11, 24, 23, 1).getTime();
+const bedtime = lines.length;
+await run(early, 300);
+check(early.hornet.doing.act === 'sleep' && count(/fell asleep/, bedtime) === 1, 'and it goes to bed at 11 as always');
+clock = new Date(2026, 11, 25, 1, 0).getTime();
+early.hornet.wake();
+check(early.hornet.upUntil === clock + 2 * 3600e3 && !early.hornet.isNight(clock) && early.hornet.isNight(clock + 2.1 * 3600e3), 'woken in the middle of the night, it goes back to bed after two hours');
+
+// 9. the model is only ever Ollama on this computer
 let refused = false;
 try { new Ollama({ url: 'http://example.com:11434' }); } catch { refused = true; }
 check(refused && new Ollama().url === 'http://127.0.0.1:11434', 'it only talks to Ollama on this computer');
