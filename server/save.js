@@ -1,5 +1,5 @@
-// Hornet's save folder (v2/hornet/, kept out of Git): the world in world.json, and chat-log.txt, where every
-// line that happens on the island is added and nothing is ever taken out.
+// Hornet's save folder (v2/hornet/, kept out of Git): the world in world.json; chat-log.txt, the lines worth
+// reading; and events/, the event log of everything that happened. The logs are only ever added to.
 //
 // world.json is written safely: the new version goes to world.json.new first and is then swapped in, and
 // the one before it is kept as world-previous.json. A save that can't be read is never deleted: it's
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const pad = (n) => String(n).padStart(2, '0');
-function localTime(d = new Date()) {
+export function localTime(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
@@ -59,6 +59,18 @@ export function saveWorld(dir, data) {
   }
   if (fs.existsSync(file)) fs.copyFileSync(file, path.join(dir, 'world-previous.json'));
   fs.renameSync(fresh, file);
+}
+
+// one event in the event log, the record of what really happened: events/2026-12.jsonl, a JSON line each,
+// a file a month. Only ever adds, and never stops the island if it can't
+export function recordEvent(dir, e) {
+  try {
+    const folder = path.join(dir, 'events');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.appendFileSync(path.join(folder, `${e.t.slice(0, 7)}.jsonl`), `${JSON.stringify(e)}\n`);
+  } catch {
+    // the island keeps running without it
+  }
 }
 
 // one line in chat-log.txt, like v1's: "2026-12-21 15:02:11  world: an apple fell from the tree".

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startWeb } from './web.js';
 import { World } from './world.js';
-import { openSaveFolder, loadWorld, saveWorld, logLine } from './save.js';
+import { openSaveFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
 
 const VERSION = '0.2.0';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,7 +57,7 @@ log(`saving to ${SAVE_DIR}`);
 const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
 if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
 else note('island', `started (${VERSION}) with a fresh island`);
-const world = await World.create({ saved: loaded ? loaded.data : null, say: (text) => note('world', text) });
+const world = await World.create({ saved: loaded ? loaded.data : null, say: (text) => note('world', text), record: (e) => recordEvent(SAVE_DIR, e) });
 
 function save() {
   try {

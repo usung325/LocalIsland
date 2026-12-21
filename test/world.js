@@ -1,6 +1,7 @@
 // Runs the world on a pretend clock, much faster than real time, and checks its rules: things settle where
 // island.js puts them, a thing pushed off the edge drops into the pond about 30 minutes later, the pond's
-// drops fall, apples fall and grow back, and a save brings everything back where it was.
+// drops fall, apples fall and grow back, a save brings everything back where it was, and Hornet goes about
+// its day without going near the edge or into the pond, and sleeps at night.
 // Nothing is written to Hornet's save: this only uses memory (and the scratchpad folder, if given).
 //
 // Run from v2/: ../tools/node/bin/node test/world.js [hours, default 10] [scratch folder for a save test]
@@ -15,8 +16,9 @@ import * as I from '../shared/island.js';
 const HOURS = Number(process.argv[2]) || 10;
 const SCRATCH = process.argv[3] || '';
 let clock = Date.UTC(2026, 11, 21, 21, 0);
-const lines = [];
+const lines = [], events = [];
 const say = (text) => lines.push(`${new Date(clock).toISOString().slice(11, 19)}  ${text}`);
+const record = (e) => events.push(e);
 let failures = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
 
@@ -28,7 +30,7 @@ const where = (w, id) => w.snapshot().find((t) => t.id === id);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 const t0 = performance.now();
-const world = await World.create({ say, now: () => clock, random: mulberry32(7) });
+const world = await World.create({ say, record, now: () => clock, random: mulberry32(7) });
 console.log(`a fresh world, settled, in ${Math.round(performance.now() - t0)} ms`);
 
 // 1. everything rests about where island.js puts it
@@ -56,7 +58,7 @@ check(back.state === 'loose' && Math.hypot(back.p[0] - I.POND.x, back.p[2] - I.P
   `after 35 minutes it's back, in or by the pond (${back.p.map((v) => v.toFixed(2)).join(', ')})`);
 
 // 3. a save brings everything back as it was
-const resting = new Set([...world.bodies].filter(([, b]) => b.isSleeping()).map(([id]) => id));
+const resting = new Set([...world.bodies].filter(([id, b]) => b.isSleeping() && id !== 'hornet').map(([id]) => id));
 const saved = JSON.parse(JSON.stringify(world.toSave()));
 const again = new World({ saved, say: () => {}, now: () => clock, random: mulberry32(8) });
 let worst = 0;
@@ -66,6 +68,7 @@ for (const t of world.snapshot()) {
   if (t.p && u.p) worst = Math.max(worst, dist(t.p, u.p));
 }
 check(worst < 0.002, `a saved and reopened world has everything where it was (worst ${worst.toFixed(4)})`);
+check(JSON.stringify(again.hornet.toSave()) === JSON.stringify(world.hornet.toSave()), 'and Hornet comes back with the same needs and the same things known');
 run(again, 10);
 let drift = 0;
 let drifter = "";
@@ -86,11 +89,17 @@ if (SCRATCH) {   // the file side: write, read back, and a broken file is kept, 
     `a broken world.json is kept aside and the previous one opens (${notes[0] || 'no note'})`);
 }
 
-// 4. hours go by: drops, apples falling and growing, the wind
+// 4. hours go by: drops, apples falling and growing, the wind, and Hornet going about its day
 const t1 = performance.now();
-let mostAwake = 0, nan = false;
+let mostAwake = 0, nan = false, furthest = 0, wet = 0, nightHours = 0;
 for (let h = 0; h < HOURS * 60; h++) {
-  run(world, 60);
+  for (let s = 0; s < 60; s++) {
+    run(world, 1);
+    const p = world.bodies.get('hornet').translation();
+    furthest = Math.max(furthest, I.landEdge(I.MAIN, p.x, p.z));
+    if (Math.hypot(p.x - I.POND.x, p.z - I.POND.z) < I.POND.r - 0.1) wet++;
+  }
+  if (world.hornet.isNight(clock)) nightHours += 1 / 60;
   mostAwake = Math.max(mostAwake, world.awake());
   for (const t of world.snapshot()) if (t.p && t.p.some((v) => !Number.isFinite(v))) nan = true;
   world.takeMoves(); world.takeChanges(); world.takeEvents();
@@ -98,14 +107,22 @@ for (let h = 0; h < HOURS * 60; h++) {
 const ms = performance.now() - t1;
 check(!nan, 'no position ever went wrong (NaN)');
 const count = (re) => lines.filter((l) => re.test(l)).length;
-check(count(/drop fell into the pond/) > HOURS * 2, `the pond's drops fell (${count(/drop fell into the pond/)} in ${HOURS + 0.6} hours)`);
+const drops = events.filter((e) => e.what === 'drop').length;
+check(drops > HOURS * 2, `the pond's drops fell (${drops} in ${HOURS + 0.6} hours)`);
 check(count(/apple fell|shook an apple/) >= 1, `apples fell from the tree (${count(/apple fell|shook an apple/)})`);
 check(count(/started growing/) >= 1, `new apples started growing (${count(/started growing/)})`);
 const apples = world.snapshot().filter((t) => t.kind === 'apple');
 check(apples.length <= 6, `never more than 6 apples (${apples.length}: ${apples.map((a) => `${a.id} ${a.state}${a.grown ? ' ' + a.grown : ''}`).join(', ')})`);
+const moves = events.filter((e) => e.who === 'hornet'), did = (d) => moves.filter((e) => e.did === d).length;
+check(furthest < 0.93, `Hornet never went near the edge (furthest out ${furthest.toFixed(3)}, the edge is 1)`);
+check(wet === 0, 'Hornet never walked into the pond');
+check(moves.length > HOURS * 20, `Hornet kept busy (${moves.length} moves: ${did('look')} looks, ${did('sit')} sits, ${did('wander')} wanders, ${did('drink')} drinks)`);
+check(nightHours < 1 || did('fell asleep') >= 1, `Hornet slept at night (${nightHours.toFixed(1)} hours of night, ${did('fell asleep')} times asleep)`);
+check(Object.values(world.hornet.needs).every((v) => v >= 0 && v <= 1), `its needs stayed between 0 and 1 (${Object.entries(world.hornet.needs).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')})`);
+check(events.every((e) => typeof e.t === 'string' && e.t.length === 19), `every event has its time (${events.length} events)`);
 console.log(`${HOURS} hours of world in ${(ms / 1000).toFixed(1)} s (${((ms / (HOURS * 3600 * 60)) * 1000).toFixed(1)} µs a step), at most ${mostAwake} awake at once`);
 
-console.log('\nthe log, without the drops:');
-for (const l of lines.filter((l) => !/drop fell/.test(l))) console.log('  ' + l);
+console.log('\nthe log:');
+for (const l of lines) console.log('  ' + l);
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

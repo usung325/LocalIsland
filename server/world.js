@@ -12,6 +12,8 @@ import { outlinePoints, rockRadius, bigRockRadius, yawTiltQuat } from '../shared
 import { clamp } from '../shared/rng.js';
 import { windAt } from '../shared/wind.js';
 import { nameOf, placeName } from './places.js';
+import { Hornet } from './hornet.js';
+import { localTime } from './save.js';
 
 export { windAt };
 export const STEP = 1 / 60;
@@ -96,10 +98,11 @@ export class World {
     return new World(options);
   }
 
-  // saved: what loadWorld() found, or null for a fresh island. say(text): a line for the log.
-  // now and random can be replaced in tests
-  constructor({ saved = null, say = () => {}, now = () => Date.now(), random = Math.random } = {}) {
+  // saved: what loadWorld() found, or null for a fresh island. say(text): a line for chat-log.txt.
+  // record(event): an event for the event log. now and random can be replaced in tests
+  constructor({ saved = null, say = () => {}, record = () => {}, now = () => Date.now(), random = Math.random } = {}) {
     this.say = say;
+    this.record = record;
     this.now = now;
     this.random = random;
     this.physics = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
@@ -120,6 +123,7 @@ export class World {
     this.ground();
     if (saved) this.restore(saved);
     else this.fresh();
+    this.hornet = new Hornet(this, saved ? saved.hornet : null);
   }
 
   // ---- the island itself: ground, the tree's trunk, the stump, the lantern, the big rock ----
@@ -235,7 +239,7 @@ export class World {
         const start = I.startingThings().find((s) => s.id === rec.id);
         if (rec.kind === 'hornet' && start) Object.assign(rec, { p: [start.x, start.y, start.z], q: yawTiltQuat(start.yaw) });
         else { Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now }); delete rec.p; delete rec.q; }
-        this.say(`${nameOf(rec)} had no proper place in the save`);
+        this.happened({ what: 'misplaced', thing: rec.id }, `${nameOf(rec)} had no proper place in the save`);
       }
       this.add(rec, ok(v, 3) ? v : null, ok(w, 3) ? w : null);
       if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3)) resting.push([rec.id]);
@@ -257,7 +261,7 @@ export class World {
       if (t.kind === 'hornet') rec.state = 'standing';
       if (t.spot !== undefined) continue;   // apples are the tree's business
       this.add(rec);
-      this.say(`${nameOf(rec)} is new on the island`);
+      this.happened({ what: 'new', thing: rec.id }, `${nameOf(rec)} is new on the island`);
     }
     this.tree = { nextBudAt: now, ...(saved.tree || {}) };
     this.pond = { drops: 0, ...(saved.pond || {}) };
@@ -285,6 +289,7 @@ export class World {
     return {
       format: SAVE_FORMAT, savedAt: new Date(this.now()).toISOString(),
       things: things.concat(this.kept || []), tree: this.tree, pond: this.pond, nextApple: this.nextApple,
+      hornet: this.hornet.toSave(),
     };
   }
 
@@ -301,6 +306,7 @@ export class World {
     const now = this.now();
     if (now - this.lastRules >= SEC) { this.lastRules = now; this.rules(now); }
     while (this.pending.length && now >= this.pending[0].at) this.dropLands(this.pending.shift());
+    this.hornet.step(now);
     this.forces();
     this.physics.step();
     this.steps++;
@@ -389,7 +395,10 @@ export class World {
       const asleep = body.isSleeping();
       if (!asleep || tr.awake) this.moving.add(id);
       if (asleep && tr.awake) {   // it just came to rest
-        if (Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) this.say(`${nameOf(rec)} came to rest ${placeName(p.x, p.y, p.z)}`);
+        if (rec.kind !== 'hornet' && Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) {
+          const place = placeName(p.x, p.y, p.z);
+          this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place }, `${nameOf(rec)} came to rest ${place}`);
+        }
         tr.rest = [p.x, p.y, p.z];
       }
       tr.awake = !asleep;
@@ -441,7 +450,7 @@ export class World {
         const id = `apple-${this.nextApple++}`;
         const spot = free[Math.floor(this.random() * free.length)];
         this.add({ id, kind: 'apple', props: {}, state: 'tree', spot, budAt: now, dropAt: now + RULES.apples.growFor + this.ripeWait() });
-        this.say('a new apple started growing on the tree');
+        this.happened({ what: 'bud', thing: id }, 'a new apple started growing on the tree');
         this.tree.nextBudAt = now + this.between(RULES.apples.budEvery);
       } else this.tree.nextBudAt = now + 10 * MIN;   // no room yet: look again later
     }
@@ -458,7 +467,14 @@ export class World {
     const push = shaken ? 0.6 : 0.15;
     this.makeBody(rec, [this.wind.x * push + (this.random() - 0.5) * 0.2, 0, this.wind.z * push + (this.random() - 0.5) * 0.2]);
     this.changed.add(rec.id);
-    this.say(shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
+    this.happened({ what: 'fell from the tree', thing: rec.id, shaken }, shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
+  }
+
+  // what really happened, for the event log: every move Hornet makes and how it went, and everything the
+  // world does. line: a line for chat-log.txt as well, for the things worth reading
+  happened(e, line = null) {
+    this.record({ t: localTime(new Date(this.now())), ...e });
+    if (line) this.say(line);
   }
 
   lose(rec, now) {
@@ -467,7 +483,7 @@ export class World {
     delete rec.returning; delete rec.returnedAt;
     Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
     this.changed.add(rec.id);
-    this.say(`${nameOf(rec)} fell off the island`);
+    this.happened({ what: 'fell off', thing: rec.id }, `${nameOf(rec)} fell off the island`);
   }
 
   // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from
@@ -479,7 +495,8 @@ export class World {
     body.setTranslation({ x, y: I.heightAt(x, z), z }, true);
     body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     this.track.get(rec.id).rest = [x, I.heightAt(x, z), z];
-    this.say('Hornet went over the edge, and woke up by the pond, not sure how it got there');
+    this.happened({ what: 'woke at the pond', thing: 'hornet' }, 'Hornet went over the edge, and woke up by the pond, not sure how it got there');
+    if (this.hornet) this.hornet.dazed(this.now());
   }
 
   // a lost thing drops out of the sky into the pond, slowly, the way the drops do
@@ -493,7 +510,7 @@ export class World {
     this.makeBody(rec);
     this.track.get(rec.id).drag = 'none';
     this.changed.add(rec.id);
-    this.say(`${nameOf(rec)} fell out of the sky, over the pond`);
+    this.happened({ what: 'came back', thing: rec.id }, `${nameOf(rec)} fell out of the sky, over the pond`);
   }
 
   dropStarts(now) {
@@ -512,7 +529,7 @@ export class World {
       const k = body.mass() * 0.4 * (1 - d / 0.5);
       body.applyImpulse({ x: ((p.x - drop.x) / (d || 1)) * k, y: 0, z: ((p.z - drop.z) / (d || 1)) * k }, true);
     }
-    this.say('a drop fell into the pond');
+    this.happened({ what: 'drop', at: [round(drop.x, 100), round(drop.z, 100)] });   // too many to be worth a line in chat-log.txt
   }
 
   // ---- for the pages ----
@@ -526,6 +543,7 @@ export class World {
     const body = this.bodies.get(rec.id);
     if (body) { out.p = vec(body.translation()); out.q = quat(body.rotation()); }
     if (rec.returning) out.returning = true;
+    if (rec.kind === 'hornet' && this.hornet) out.doing = this.hornet.state();
     return out;
   }
 

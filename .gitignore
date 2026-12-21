@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 hornet/
 *.log
 .DS_Store
