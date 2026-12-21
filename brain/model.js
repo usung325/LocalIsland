@@ -14,6 +14,7 @@ import { clean, CHECKER } from './words.js';
 
 export const OLLAMA = 'http://127.0.0.1:11434';
 export const MODEL = 'qwen3.5:9b';
+const MODEL_GB = 10;   // the model's memory grows with use. Above this, it's let go and loads fresh (v1's rule)
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 export class Ollama {
@@ -28,6 +29,24 @@ export class Ollama {
       const r = await fetch(`${this.url}/api/tags`, { signal: AbortSignal.timeout(2000) });
       const have = ((await r.json()).models || []).map((m) => m.name);
       return have.includes(this.model) ? this.model : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // lets the model go when it has grown too big, unless something is being asked (busy() says). The next
+  // question loads it fresh. Returns how big it was, in GB, or null if it was left alone
+  async trim(busy) {
+    try {
+      const r = await fetch(`${this.url}/api/ps`, { signal: AbortSignal.timeout(2000) });
+      const m = ((await r.json()).models || []).find((x) => x.name === this.model);
+      if (!m || !(m.size > MODEL_GB * 2 ** 30) || busy()) return null;
+      const gone = await fetch(`${this.url}/api/generate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: this.model, keep_alive: 0 }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      await gone.body?.cancel();
+      return m.size / 2 ** 30;
     } catch {
       return null;
     }

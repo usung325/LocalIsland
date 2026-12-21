@@ -6,9 +6,13 @@
 //
 // Run from v2/: ../tools/node/bin/node test/brain.js [hours of day, default 12]
 
+import http from 'node:http';
 import { World, STEP } from '../server/world.js';
 import { Brain } from '../brain/brain.js';
 import { StandIn, Ollama } from '../brain/model.js';
+import { intentions } from '../brain/threads.js';
+import { notThere, newPart } from '../brain/words.js';
+import { placeName } from '../server/places.js';
 import { mulberry32 } from '../shared/rng.js';
 
 const HOURS = Number(process.argv[2]) || 12;
@@ -118,7 +122,45 @@ await run(older, 2 * 3600);
 check(count(/code chose what Hornet does next/, plain) >= 4 && count(/Hornet \(sets out\)/, plain) === 0, `with no model, code chooses everything (${count(/code chose what/, plain)} threads)`);
 check(count(/Hornet \(thinks/, plain) === count(/\[built-in line\]/, plain), 'and every thought is a built-in line');
 
-// 6. the model is only ever Ollama on this computer
+// 6. what the first run with the real 9B turned up
+check(!!notThere('The morning light feels so kind on my wings.', brain3.facts(clock)), 'a thought that gives it wings is caught');
+brain3.thoughts.length = 0;
+const free = brain3.notAgain();
+brain3.thought('I wonder if the pebble likes it here.', clock);
+check(free === '' && /I wonder if/.test(brain3.notAgain()), 'while an "I wonder if" is fresh, the model is asked for something else');
+const isRock = (t) => t.state === 'loose' && t.kind === 'rock' && placeName(older.bodies.get(t.id).translation().x, older.bodies.get(t.id).translation().z) !== 'in the pond';
+const rock = [...older.things.values()].find(isRock), onto = [...older.things.values()].find((t) => t.state === 'loose' && t.kind === 'pebble');
+const at = older.bodies.get(rock.id).translation(), pebble = older.bodies.get(onto.id);
+const roomBefore = older.hornet.spots().find((s) => s.id === rock.id).top;
+pebble.setTranslation({ x: at.x, y: older.topAt(at.x, at.z)[0] + 0.12, z: at.z }, true);
+pebble.setLinvel({ x: 0, y: 0, z: 0 }, true);
+pebble.setAngvel({ x: 0, y: 0, z: 0 }, true);
+older.step();
+check(roomBefore === true && older.hornet.spots().find((s) => s.id === rock.id).top === false
+  && !intentions(brain3, clock).some((c) => c.kind === 'stack' && c.thing === rock.id), 'a rock with a pebble on it isn\'t offered for another one');
+
+const sheet = brain3.facts(clock);
+check(!notThere('It wobbled like a sleepy fish!', sheet) && !notThere('That pebble is a quiet friend.', sheet) && !!notThere('A fish is in the pond.', sheet),
+  'a comparison is no invention, and a claim still is');
+check(newPart(['The medium plank might tilt if I push it.'], 'The medium plank slides so easily.', 1) !== '', "a plank's own name isn't a repeated turn of phrase");
+check(brain3.didText({ move: 'push', target: 'plank-medium' }, { moved: 0.5 }, clock) === 'pushed the medium plank quite a way',
+  'a push says whether the thing moved, so the model needn\'t guess');
+
+// 7. the model is let go when it has grown past 10 GB, and only then (a pretend Ollama on this computer)
+let size = 9, letGo = 0;
+const pretend = http.createServer((req, res) => {
+  if (req.url === '/api/generate') letGo++;
+  res.end(JSON.stringify(req.url === '/api/ps' ? { models: [{ name: 'qwen3.5:9b', size: size * 2 ** 30 }] } : {}));
+});
+await new Promise((r) => pretend.listen(0, '127.0.0.1', r));
+const small = new Ollama({ url: `http://127.0.0.1:${pretend.address().port}` });
+const first = await small.trim(() => false);
+size = 11;
+const second = await small.trim(() => true), third = await small.trim(() => false);
+check(first === null && second === null && letGo === 1 && Math.round(third) === 11, 'a model grown past 10 GB is let go when nothing is being asked');
+pretend.close();
+
+// 8. the model is only ever Ollama on this computer
 let refused = false;
 try { new Ollama({ url: 'http://example.com:11434' }); } catch { refused = true; }
 check(refused && new Ollama().url === 'http://127.0.0.1:11434', 'it only talks to Ollama on this computer');

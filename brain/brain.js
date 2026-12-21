@@ -31,6 +31,13 @@ const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 const r2 = (v) => Math.round(v * 100) / 100;
 const N = W.NAME;
 
+// what a thread found, in one breath: "it wouldn't move when pushed, and moved a little way when pulled"
+function together(found) {
+  const [a, b] = found.map((x) => x.match(/^(it (.+)) when (pushed|pulled)$/));
+  if (found.length !== 2 || !a || !b) return found.join('; and ');
+  return a[1] === b[1] ? `${a[1]} when ${a[3]} and when ${b[3]}` : `${a[0]}, and ${b[2]} when ${b[3]}`;
+}
+
 const THOUGHT = 'Think one short private thought about it: one sentence under 15 words. It\'s the next thing you think, '
   + 'after what you were just thinking: never repeat it or reword it. What you make of it, a feeling, or something you '
   + 'wonder. Keep it gentle and content, never sad or lonely.';
@@ -320,7 +327,7 @@ export class Brain {
     const prompt = `Everything that is true for you right now:\n${facts}\n\n${mind}\n\nYou're free to do something for a while. You could:\n`
       + `${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}\n\nFirst, a short thought about which one you'd like to do and why, in one `
       + 'sentence under 15 words. It\'s the next thing you think, after what you were just thinking: never repeat it or reword it. '
-      + 'Keep it gentle and content, never sad or lonely. Then pick it by its number.';
+      + `Keep it gentle and content, never sad or lonely.${this.notAgain()} Then pick it by its number.`;
     return this.askMenu(d, prompt, `${facts}\n\n${mind}`, focus, now);
   }
 
@@ -350,8 +357,8 @@ export class Brain {
     const facts = this.facts(now);
     const prompt = `Everything that is true for you right now:\n${facts}\n\nWhile you were ${th.doing}, ${f.text}.\n\nWhat now? You could:\n`
       + `${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}\n\nFirst, a short thought about it, in one sentence under 15 words. It's the `
-      + 'next thing you think: never repeat or reword what you were just thinking. Keep it gentle and content, never sad or lonely. '
-      + 'Then pick by its number.';
+      + 'next thing you think: never repeat or reword what you were just thinking. Keep it gentle and content, never sad or lonely.'
+      + `${this.notAgain()} Then pick by its number.`;
     return this.askMenu(d, prompt, facts, [f.text], now, true);
   }
 
@@ -517,7 +524,7 @@ export class Brain {
       case 'roll': return `rolled ${it}`;
       case 'push': case 'pull': {
         const verb = m.move === 'push' ? 'pushed' : 'pulled';
-        return e.moved < 0.05 ? `${verb} ${it} hard, but it wouldn't move` : `${verb} ${it}${e.moved < 0.3 ? ' a little way' : ''}`;
+        return e.moved < 0.05 ? `${verb} ${it} hard, but it wouldn't move` : `${verb} ${it} ${e.moved < 0.3 ? 'a little way' : 'quite a way'}`;
       }
       case 'stack': return `put ${held} on top of ${it}`;
       case 'shake': return e.fell ? `shook the tree, and ${e.fell === 1 ? 'an apple' : `${COUNT[e.fell]} apples`} fell` : 'shook the tree, but nothing fell';
@@ -551,10 +558,10 @@ export class Brain {
       this.log('island', `${N} didn't get to ${th.line} after all.`);
       return;
     }
-    const found = th.found;
+    const found = [...new Set(th.found)];
     how = how || (found.length ? 'found' : th.kind === 'look' && !th.firstLook ? 'nothing new' : 'done');
     const [text, weight, line] = {
-      found: [`${th.past}, and found ${found.join('; and ')}`, 1.5, `${W.cap(found[found.length - 1] || '')}.`],
+      found: [`${th.past}, and found ${together(found)}`, 1.5, `${W.cap(found[found.length - 1] || '')}.`],
       'nothing new': [`${th.past}, but there was nothing new today`, 0.5, "Nothing new today. That's all right."],
       stopped: [follow ? `stopped ${th.doing}, to ${follow.line}` : `stopped ${th.doing} for now`, 0.3, ''],
       'set aside': [`set ${th.doing} aside for another time`, 0.3, ''],
@@ -575,6 +582,12 @@ export class Brain {
   // ---- thinking ----
   // a thought: the model writes it from the facts and the checker reads it, or a built-in line is used. Without
   // the model, a built-in thought it had lately isn't thought again: quiet is better than the same line again
+  // "I wonder if" is the 9B's favourite way to begin, and v1's rule drops a second one within six thoughts as a
+  // repeat. So while one is still fresh, the model is asked for something else
+  notAgain() {
+    return this.thoughts.slice(-6).some((x) => /\bwonder if\b/i.test(x.text)) ? ' Don\'t say "I wonder if" this time.' : '';
+  }
+
   think(task, fallback, now, tag = '') {
     if (!this.jobs.model) {
       if (!fallback || this.thoughts.slice(-10).some((x) => x.text === fallback)) return;
@@ -583,7 +596,7 @@ export class Brain {
       return;
     }
     const facts = this.facts(now);
-    this.jobs.start('a thought', (ai) => write(ai, facts, task), (got, secs) => {
+    this.jobs.start('a thought', (ai) => write(ai, facts, task + this.notAgain()), (got, secs) => {
       const at = this.world.now();
       for (const [line, why] of got?.caught || []) {
         this.log(why === UNCHECKED ? `${N} [dropped: the checker gave no answer]` : `${N} [caught by the checker: it ${why}]`, line);

@@ -459,7 +459,8 @@ export class Hornet {
       const g = I.heightAt(p.x, p.z);
       if (g === null || p.y - g > 1.2) continue;   // flying through the air
       const box = this.boxOf(rec, body);
-      const top = rec.kind === 'rock' || (rec.kind === 'plank' && box && box[0] > 0.3);   // something can go on it
+      // something can go on it: a rock with nothing on it yet, or a plank lying flat
+      const top = rec.kind === 'rock' ? this.world.topAt(p.x, p.z)?.[1] === id : rec.kind === 'plank' && box && box[0] > 0.3;
       out.push({ id, name: nameOf(rec), x: p.x, z: p.z, r: (I.KINDS[rec.kind].radius || 0) + GAP, loose: true, kind: rec.kind, box, top, still: body.isSleeping() });
     }
     return out;
@@ -889,7 +890,7 @@ export class Hornet {
       this.wants.play = c01(this.wants.play - 0.3);
       const verb = m.move === 'push' ? 'pushed' : 'pulled';
       this.known[spot.id].budges = moved >= 0.05;   // it remembers what wouldn't move, and tries it less
-      line = moved < 0.05 ? `Hornet ${verb} ${spot.name} as hard as it could, but it wouldn't move` : `Hornet ${verb} ${spot.name}${moved < 0.3 ? ' a little way' : ''}`;
+      line = moved < 0.05 ? `Hornet ${verb} ${spot.name} as hard as it could, but it wouldn't move` : `Hornet ${verb} ${spot.name} ${moved < 0.3 ? 'a little way' : 'quite a way'}`;
     }
     if (m.move === 'roll') {
       Object.assign(e, m.rolled || {});

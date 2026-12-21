@@ -95,6 +95,10 @@ async function findModel(first) {
 if (model) await findModel(true);
 else note('island', 'no AI: code chooses for Hornet');
 const lookForModel = setInterval(() => findModel(false), 5 * 60_000);
+const trimModel = setInterval(async () => {   // v1's rule, for when v1 isn't there to do it
+  const gb = await brain.jobs.model?.trim?.(() => brain.jobs.busy);
+  if (gb) note('island', `the AI's memory reached ${gb.toFixed(1)} GB, so it was unloaded to start fresh`);
+}, 30_000);
 
 function save() {
   try {
@@ -158,7 +162,7 @@ const saver = setInterval(save, SAVE_EVERY);
 const web = startWeb({ port: PORT, hosts: HOSTS, onLink, log });
 
 function stop(why) {
-  clearInterval(physics); clearInterval(sender); clearInterval(saver); clearInterval(lookForModel);
+  clearInterval(physics); clearInterval(sender); clearInterval(saver); clearInterval(lookForModel); clearInterval(trimModel);
   save();
   note('island', `stopped (${why})`);
   web.close();

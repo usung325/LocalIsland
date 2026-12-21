@@ -7,7 +7,8 @@ export const NAME = 'Hornet';
 export const CHARACTER = `You are ${NAME}, a small creature living alone on a tiny floating island in the night sky.
 There's a pond, a fruit tree, an old stump, a lantern, rocks, pebbles and a few planks, and across a gap,
 a small ledge you can't reach. You have two small hands: you can pick up small things, carry them, throw
-them and put them on top of things, and push or pull bigger things.
+them and put them on top of things, and push or pull bigger things. ${NAME} is only your name: you're not an
+insect, and you have no wings.
 
 Personality: curious, gentle, easily delighted, a bit dramatic about small things.
 How you talk: one or two short, plain sentences. You notice tiny details. No emoji.
@@ -23,12 +24,14 @@ Rules:
 export const CHECKER = 'You check what a small creature says against a list of facts. You are strict and brief.';
 
 // things a thought might name. The ones on the island are in its facts when it knows them; the rest are
-// never here, so a thought that names one made it up (v1 checked every kind of thing it knew)
-export const HERE = ['big rock', 'glowing thing', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom'];
-const NEVER = ['flower', 'cushion', 'shell', 'box', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'chest', 'bridge', 'waterfall',
-  'bush', 'berry', 'berries', 'fish', 'frog', 'bird', 'butterfly', 'bee', 'boat', 'rope', 'ladder', 'key', 'house', 'hut', 'fence',
-  'cave', 'river', 'sea', 'ocean', 'mountain', 'pear', 'nest', 'egg', 'bench', 'table', 'cup', 'basket', 'hat', 'coin', 'gem',
-  'crystal', 'treasure', 'map', 'letter', 'note', 'gift', 'toy', 'ball', 'stick', 'feather', 'seed', 'friend'];
+// never here, so a thought that names one made it up (v1 checked every kind of thing it knew). Only plain
+// things: words it may well use for something else ("a quiet friend", "will it stick") are left to the model's check
+export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom'];
+const NEVER = ['flower', 'cushion', 'shell', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'bridge', 'waterfall',
+  'bush', 'berry', 'berries', 'fish', 'frog', 'bird', 'butterfly', 'bee', 'boat', 'rope', 'ladder', 'house', 'hut', 'fence',
+  'cave', 'river', 'mountain', 'pear', 'nest', 'egg', 'bench', 'table', 'basket', 'hat', 'coin', 'gem',
+  'crystal', 'feather', 'seed',
+  'wing', 'stinger', 'antenna', 'antennae', 'tail', 'paw', 'claw', 'whisker', 'fur', 'beak'];   // the last ten: it has none (the real 9B gave it wings, from its name)
 export const THINGS = [...HERE, ...NEVER];
 
 // no control characters can reach the log, and no runs of spaces
@@ -45,9 +48,10 @@ export function sentences(text) {
 // a name in a text: "pebble" also matches "pebbles"
 const nameIn = (name, text) => new RegExp(`\\b${name.replace(/ /g, '\\s+')}(s|es)?\\b`, 'i').test(text);
 
-// the things a text names, longest names first, so "big rock" isn't also a rock
+// the things a text names, longest names first, so "big rock" isn't also a rock. What something is only
+// likened to doesn't count: "it wobbled like a sleepy fish" doesn't say there's a fish
 export function named(text) {
-  let rest = text.toLowerCase();
+  let rest = text.toLowerCase().replace(/\b(like|as \w+ as) an? [^.,;:!?]*/g, ' ');
   const out = [];
   for (const name of [...THINGS].sort((a, b) => b.length - a.length)) {
     const re = new RegExp(`\\b${name.replace(/ /g, '\\s+')}(s|es)?\\b`, 'gi');
