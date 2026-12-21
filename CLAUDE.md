@@ -54,7 +54,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `server/world.js` | The world: Rapier physics for what moves, and the world's rules (wind, fruit, the pond's drops, lost things coming back). `RULES` at the top has every number |
 | `server/hornet.js` | Hornet's body: its needs and wants, every move (real and faked), and the autopilot (v1's) that chooses when its mind has nothing for it. `BODY_RULES` and `MOVES` at the top have the numbers |
 | `brain/brain.js` | Hornet's mind (v1's): attention, its record, threads and their steps, forks, the model's picks, thoughts, the facts sheet. The body asks it what to do whenever it's free |
-| `brain/threads.js` | What it could set out to do from where it is (12 kinds), scored v1's way, the menu of 3, and each thread's steps |
+| `brain/threads.js` | What it could set out to do from where it is (13 kinds), scored v1's way, the menu of 3, and each thread's steps |
 | `brain/finds.js` | What Hornet finds out by looking closely and by trying things: the written details, what the world changed since its last look, how its trials went, what it wonders about |
 | `brain/hunches.js` | Its hunches: a guess about each thing, asked for when it finds something out, with the ones before it |
 | `brain/recall.js` | What comes to mind: which hunches and memories fit the moment and get into the facts sheet |
@@ -89,6 +89,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/brain.js` | Runs a day of Hornet with its mind and the stand-in model on a pretend clock, and checks it: `../tools/node/bin/node test/brain.js 12` |
 | `test/mind.js` | The same for what it finds out, its hunches, its nights and its books, in about a minute: `../tools/node/bin/node test/mind.js <scratch folder>` |
 | `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for both |
+| `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute |
 
 ## Rules
 - **Work in `v2/` only.** Never change v1's files, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: Sprout's island is running live.
