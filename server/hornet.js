@@ -135,6 +135,7 @@ export class Hornet {
     this.unreachable = new Map();      // target → until when it stops trying to get there
     this.stirUntil = 0;                // woken in the night: it potters about until then, then back to sleep
     this.shookAt = -Infinity;          // when it last shook the tree
+    this.said = new Map();             // the lines it last wrote in chat-log.txt, and when
     this.watch = null;                 // something it put on top of something else, until it sees whether it stays
     // the save and its hands agree: anything held that it isn't holding goes on the ground beside it
     if (this.holding && world.things.get(this.holding)?.state !== 'held') this.holding = null;
@@ -244,14 +245,26 @@ export class Hornet {
   // after it puts something on top of something else: does it stay up? Hornet sees, and the log says
   watchOutcome(now) {
     const w = this.watch, body = this.world.bodies.get(w.id), rec = this.world.things.get(w.id);
-    if (!body || !rec || rec.state !== 'loose') { this.watch = null; return; }
-    if (!body.isSleeping() && now < w.until) return;
+    const gone = !body || !rec || rec.state !== 'loose';
+    if (!gone && !body.isSleeping() && now < w.until) return;
     this.watch = null;
-    if (!body.isSleeping()) return;   // still going: no verdict
+    if (gone || !body.isSleeping()) {   // it fell off the island, or it's still going: no verdict
+      const line = this.fresh(w.put, now);
+      if (line) this.world.say(line);
+      return;
+    }
     const touching = this.world.touching(w.id);
     const stayed = touching.includes(w.on) && !touching.includes('ground');
     this.world.happened({ who: 'hornet', saw: stayed ? 'it stayed' : 'it fell off', thing: w.id, on: w.on },
-      `${nameOf(rec)} ${stayed ? 'stayed on' : rec.kind === 'plank' ? 'slid off' : 'rolled off'} ${this.world.nameOfId(w.on)}`);
+      this.fresh(`${w.put}, ${stayed ? 'and it stayed' : `but it ${rec.kind === 'plank' ? 'slid' : 'rolled'} off`}`, now));
+  }
+
+  // a line for chat-log.txt, unless it wrote just the same one in the last 45 minutes: that isn't news (the
+  // event log still has it)
+  fresh(line, now) {
+    if (!line || now - (this.said.get(line) ?? -Infinity) < 45 * MIN) return null;
+    this.said.set(line, now);
+    return line;
   }
 
   // needs and feelings over time (v1's drift())
@@ -838,9 +851,9 @@ export class Hornet {
       Object.assign(e, { thing: held.id, on: spot.id });
       this.world.letGo(held.id, m.at, this.yaw);
       this.holding = null;
-      this.watch = { id: held.id, on: spot.id, until: now + 15 * SEC };
+      // its line waits until Hornet sees whether it stays up
+      this.watch = { id: held.id, on: spot.id, until: now + 15 * SEC, put: `Hornet put ${nameOf(held)} on ${spot.name}` };
       this.wants.play = c01(this.wants.play - 0.25);
-      line = `Hornet put ${nameOf(held)} on ${spot.name}`;
     }
     if (m.move === 'shake') {
       Object.assign(e, { fell: m.fell || 0, ripe: m.ripe || 0, why: m.urgent ? 'hungry' : 'chose' });
@@ -862,7 +875,7 @@ export class Hornet {
         line = `Hornet woke up from a nap, after ${Math.max(1, Math.round(e.mins))} minutes`;
       }
     }
-    this.world.happened(e, line);
+    this.world.happened(e, e.first ? line : this.fresh(line, now));
     this.recent.push([m.move, m.target]);
     if (this.recent.length > BODY_RULES.recent) this.recent.shift();
     this.move = null;

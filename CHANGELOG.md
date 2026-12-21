@@ -19,7 +19,8 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 
 **The event log** (`hornet/events/YYYY-MM.jsonl`)
 - Every move and every happening is one line of JSON there, one file a month: who did what, where, to what, and how it went (how far a plank moved, whether a stack stayed up). It's the island's record of what really happened. The brain will read from it.
-- `chat-log.txt` keeps only the lines worth reading, about 90 a day: Hornet's first look at each thing ("another pebble" after the first), and what it carried, threw, ate, stacked, pushed, pulled and shook. The pond's drops are only in the event log now (too many), and a thing coming to rest gets a line only when the place is odd: in the pond, at the edge, across the gap.
+- `chat-log.txt` keeps only the lines worth reading, about 110 a day: Hornet's first look at each thing ("another pebble" after the first), and what it carried, threw, ate, stacked, pushed, pulled and shook. A stack is one line, written once Hornet sees how it went ("Hornet put a pebble on the big rock, but it rolled off").
+- Fewer repeats: a line just the same as one in the last 45 minutes is left out of `chat-log.txt` (it's still in the event log). The pond's drops are only in the event log now (too many), and a thing coming to rest gets a line only when the place is odd: in the pond, at the edge, across the gap.
 
 **The page shows it**
 - Every move has its pose:
