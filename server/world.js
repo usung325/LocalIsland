@@ -9,9 +9,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as I from '../shared/island.js';
 import { outlinePoints, rockRadius, bigRockRadius, yawTiltQuat } from '../shared/shapes.js';
-import { noise2, clamp } from '../shared/rng.js';
+import { clamp } from '../shared/rng.js';
+import { windAt } from '../shared/wind.js';
 import { nameOf, placeName } from './places.js';
 
+export { windAt };
 export const STEP = 1 / 60;
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
 const GRAVITY = 9.81;
@@ -46,18 +48,6 @@ const MATERIAL = {
   plank:  { friction: 0.8, bounce: 0.05, linear: 0.05, angular: 0.3, half: 0.035, area: 0 },   // area: length × 0.08
   hornet: { friction: 0.8, bounce: 0, linear: 0, angular: 0, half: 0.5, area: 0 },
 };
-
-// the wind: which way it blows turns slowly over hours, the breeze changes over minutes, and gusts come in
-// spells of a few seconds. Worked out from the clock, so every page and every restart agree
-const WIND_EPOCH = Date.UTC(2026, 11, 1);
-export function windAt(ms) {
-  const s = (ms - WIND_EPOCH) / 1000;
-  const turn = noise2(s / 2400, 0.5, 71) * 2 * TAU;
-  const breeze = 0.4 + 1.0 * noise2(s / 300, 3.3, 72);
-  const g = noise2(s / 8, 7.7, 73) * 0.6 + noise2(s / 90, 1.1, 74) * 0.4;
-  const gust = clamp((g - 0.6) / 0.3, 0, 1);
-  return { x: Math.cos(turn), z: Math.sin(turn), speed: breeze + gust * 4.5, gust };
-}
 
 // the ground as a mesh of triangles: rings from the middle of each piece of land out to its coast, so the
 // edge follows the coastline exactly, and a short wall down from the rim
@@ -233,11 +223,33 @@ export class World {
   restore(saved) {
     const now = this.now();
     this.kept = [];   // saved things this version doesn't know: kept in the save, never dropped
+    const resting = [];
     for (const t of saved.things) {
       const kind = I.KINDS[t.kind];
       if (!kind || kind.fixed) { this.kept.push(t); continue; }
       const { v, w, ...rec } = t;
-      this.add(rec, v, w);
+      const ok = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+      if ((rec.state === 'loose' || rec.state === 'standing') && !(ok(rec.p, 3) && ok(rec.q, 4))) {
+        // a save with a broken position: Hornet goes back to its starting place, anything else turns up
+        // in the pond, the way lost things do
+        const start = I.startingThings().find((s) => s.id === rec.id);
+        if (rec.kind === 'hornet' && start) Object.assign(rec, { p: [start.x, start.y, start.z], q: yawTiltQuat(start.yaw) });
+        else { Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now }); delete rec.p; delete rec.q; }
+        this.say(`${nameOf(rec)} had no proper place in the save`);
+      }
+      this.add(rec, ok(v, 3) ? v : null, ok(w, 3) ? w : null);
+      if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3)) resting.push([rec.id]);
+    }
+    // things that were resting when saved go back to sleep where they are: one step lets the physics find
+    // what each one touches (it moves them a hair at most), then they sleep. Created asleep instead, they'd
+    // wake at their first contact with a jolt
+    this.physics.step();
+    for (const [id] of resting) {
+      const body = this.bodies.get(id);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+      body.sleep();
+      this.track.get(id).awake = false;
     }
     for (const t of I.startingThings()) {
       if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id)) continue;
@@ -383,7 +395,7 @@ export class World {
       tr.awake = !asleep;
       if (rec.kind === 'hornet') continue;
       const wet = I.inPond(p.x, p.z) && p.y - MATERIAL[rec.kind].half < I.POND.level;
-      if (wet && !tr.wet && body.linvel().y < -0.6) this.events.push({ type: 'splash', x: round(p.x), z: round(p.z), size: rec.kind === 'plank' ? 1 : 0.6 });
+      if (wet && !tr.wet && body.linvel().y < -0.6) this.events.push({ type: 'splash', x: round(p.x), z: round(p.z), at: now, size: rec.kind === 'plank' ? 1 : 0.6 });
       tr.wet = wet;
       if (rec.returning && (p.y < I.POND.level + 0.6 || now - rec.returnedAt > 15 * SEC)) {
         delete rec.returning; delete rec.returnedAt;

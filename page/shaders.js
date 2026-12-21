@@ -32,6 +32,7 @@ uniform vec4 uBlobA[MAX_BLOBS];   // x, z, half-length, half-width
 uniform vec4 uBlobB[MAX_BLOBS];   // cos yaw, sin yaw, bottom height, -
 uniform int uBlobCount;
 uniform float uShadowFam;
+uniform vec4 uRipples[4];         // rings on the pond: x, z, when it started (s), how strong
 
 attribute vec4 nrm;    // which way it faces, and its size
 attribute vec4 info;   // colour family, tone shift, moonlight, kind and weight
@@ -106,9 +107,17 @@ void main() {
     lamp = lamp * lamp * uLampPower * uFlicker * (0.35 + 0.65 * max(dot(n, toLamp / max(dl, 0.0001)), 0.0));
     light += lamp * 0.5;
     level = light * 4.0 + bias;
-    if (kind == 3.0) {        // water: slow bands and flecks of light
+    if (kind == 3.0) {        // water: slow bands and flecks of light, and rings where something landed
       level += 0.35 * sin(wp.x * 2.3 + wp.z * 1.7 + uTime * 0.6);
       if (hash12(floor(wp.xz * 9.0) + floor(uTime * 0.7 + weight * 3.0) * 7.0) > 0.965) level += 2.0;
+      for (int i = 0; i < 4; i++) {
+        vec4 r = uRipples[i];
+        float age = uTime - r.z;
+        if (age < 0.0 || age > 2.6) continue;
+        float d = length(wp.xz - r.xy);
+        float ring = d - age * 0.45, inner = d - age * 0.25;
+        level += r.w * (2.6 * exp(-ring * ring * 180.0) + 1.3 * exp(-inner * inner * 260.0)) * (1.0 - age / 2.6);
+      }
     }
     warm = lamp > bayer(cell + vec2(2.0, 1.0)) * 0.9;
   }
@@ -172,6 +181,7 @@ export function makeUniforms(palette, families) {
     uBlobB: { value: Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4(1, 0, -100, 0)) },
     uBlobCount: { value: 0 },
     uShadowFam: { value: families.dark },
+    uRipples: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -100, 0)) },
   };
 }
 
@@ -187,21 +197,22 @@ export function grainMaterial(shared, { dither = 1, receive = 0 } = {}) {
 }
 
 // a glow made only of dots: denser near the middle, sparser outward, never blurred
-export function glowMaterial(shared, { family, size = 0.6, core = 0.25, density = 0.9 }) {
+// lift: how far towards the camera it's drawn (less than 0 puts it behind the thing it's around)
+export function glowMaterial(shared, { family, size = 0.6, core = 0.25, density = 0.9, lift = 0.4 }) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uPalette: shared.uPalette, uCellPhase: shared.uCellPhase, uFlicker: shared.uFlicker, uTime: shared.uTime,
-      uFam: { value: family }, uSize: { value: size }, uCore: { value: core }, uDensity: { value: density },
+      uFam: { value: family }, uSize: { value: size }, uCore: { value: core }, uDensity: { value: density }, uLift: { value: lift },
     },
     depthWrite: false,
     vertexShader: /* glsl */ `
-      uniform float uSize;
+      uniform float uSize, uLift;
       varying vec2 vUv;
       void main() {
         vUv = uv;
         vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         mv.xy += position.xy * uSize;
-        mv.z += 0.4;
+        mv.z += uLift;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `

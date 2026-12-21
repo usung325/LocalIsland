@@ -36,12 +36,23 @@ export function loadWorld(dir, say) {
   return null;
 }
 
+// one line for each thing, so the file is easy to read and to compare
+function readable(data) {
+  const keys = Object.keys(data);
+  const lines = keys.map((k, i) => {
+    const v = data[k], comma = i < keys.length - 1 ? ',' : '';
+    if (!Array.isArray(v) || !v.length) return ` ${JSON.stringify(k)}: ${JSON.stringify(v)}${comma}`;
+    return ` ${JSON.stringify(k)}: [\n${v.map((item) => `  ${JSON.stringify(item)}`).join(',\n')}\n ]${comma}`;
+  });
+  return `{\n${lines.join('\n')}\n}\n`;
+}
+
 export function saveWorld(dir, data) {
   const file = path.join(dir, 'world.json');
   const fresh = `${file}.new`;
   const fd = fs.openSync(fresh, 'w');
   try {
-    fs.writeSync(fd, JSON.stringify(data, null, 1));
+    fs.writeSync(fd, readable(data));
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);

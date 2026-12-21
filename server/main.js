@@ -1,45 +1,134 @@
-// Island v2: starts everything. One program on the mini: the web server and the live link now,
-// the world, physics and Hornet's brain as the milestones add them (see PLAN.md).
+// Island v2: starts everything. One program on the mini: the world and its physics, the web server and the
+// live link, and (from milestone 3) Hornet. The world runs whether or not anyone is watching; pages only
+// draw what it sends them.
 //
 //   ../tools/node/bin/node server/main.js
 //
-// Settings, all optional, as --port 7171 --hosts 127.0.0.1 or as PORT and HOSTS in the environment:
+// Settings, all optional, as --port 7171 or as PORT=7171 in the environment:
 //   port   the port to listen on (7171)
 //   hosts  comma-separated addresses to listen on, instead of this computer (127.0.0.1) plus Tailscale
+//   save   the folder for the island's save and log (v2/hornet). Tests point it at a scratch folder
+//   debug  --debug alone: lets pages nudge things, start a drop, and bring lost things back, for testing
 
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startWeb } from './web.js';
+import { World } from './world.js';
+import { openSaveFolder, loadWorld, saveWorld, logLine } from './save.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SEND_EVERY = 100;      // ms between updates to pages
+const SAVE_EVERY = 60_000;   // ms between saves
 
 function setting(name) {
   const i = process.argv.indexOf(`--${name}`);
-  if (i > 0 && process.argv[i + 1]) return process.argv[i + 1];
+  if (i > 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) return process.argv[i + 1];
   return process.env[name.toUpperCase()] || '';
 }
 const PORT = Number(setting('port')) || 7171;
 const HOSTS = setting('hosts').split(',').map((s) => s.trim()).filter(Boolean);
+const SAVE_DIR = path.resolve(setting('save') || path.join(ROOT, 'hornet'));
+const DEBUG = process.argv.includes('--debug');
 
 function log(line) {
   const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
   console.log(`[${t}] ${line}`);
 }
 
+// a line for the screen and for chat-log.txt
+function note(who, text) {
+  log(`${who}: ${text}`);
+  logLine(SAVE_DIR, who, text);
+}
+
+function duration(ms) {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return 'less than a minute';
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  const part = (n, word) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
+  return [part(d, 'day'), part(h, 'hour'), d ? '' : part(mm, 'minute')].filter(Boolean).join(' ');
+}
+
+// ---- the world, as it was saved ----
+log(`Island v2 ${VERSION} starting`);
+openSaveFolder(SAVE_DIR);
+log(`saving to ${SAVE_DIR}`);
+const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
+if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
+else note('island', `started (${VERSION}) with a fresh island`);
+const world = await World.create({ saved: loaded ? loaded.data : null, say: (text) => note('world', text) });
+
+function save() {
+  try {
+    saveWorld(SAVE_DIR, world.toSave());
+  } catch (err) {
+    log(`couldn't save: ${err.message}`);
+  }
+}
+if (!loaded) save();
+
+// ---- physics, 60 steps a second, by the real clock ----
+let lastStep = performance.now(), lastError = 0;
+const physics = setInterval(() => {
+  const now = performance.now();
+  try {
+    world.advance((now - lastStep) / 1000);
+  } catch (err) {
+    if (now - lastError > 60_000) { lastError = now; log(`physics error: ${err.stack || err.message}`); }
+  }
+  lastStep = now;
+}, 1000 / 60);
+
+// ---- pages: a hello with everything, then what moved and changed, ten times a second ----
 const links = new Set();
 
 function onLink(ws) {
   links.add(ws);
-  ws.send(JSON.stringify({ type: 'hello', version: VERSION, time: Date.now() }));
+  ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), things: world.snapshot(), debug: DEBUG }));
+  ws.on('message', (data) => {
+    if (!DEBUG) return;   // pages only watch, for now
+    let msg;
+    try { msg = JSON.parse(data); } catch { return; }
+    if (msg && msg.type === 'push' && typeof msg.id === 'string' && Array.isArray(msg.dv) && msg.dv.length === 3 && msg.dv.every(Number.isFinite)) {
+      if (world.push(msg.id, msg.dv)) log(`debug: pushed ${msg.id}`);
+    }
+    if (msg && msg.type === 'drop') { world.dropStarts(world.now()); log('debug: a drop'); }
+    if (msg && msg.type === 'return' && typeof msg.id === 'string') {   // a lost thing comes back now
+      const rec = world.things.get(msg.id);
+      if (rec && rec.state === 'away') { rec.returnsAt = world.now(); world.lastReturn = -Infinity; log(`debug: ${msg.id} comes back`); }
+    }
+  });
   ws.on('close', () => links.delete(ws));
   ws.on('error', () => links.delete(ws));
 }
 
-log(`Island v2 ${VERSION} starting`);
+const sender = setInterval(() => {
+  const msg = { type: 'tick', t: Date.now(), moves: world.takeMoves() };
+  const things = world.takeChanges(), events = world.takeEvents();
+  if (things.length) msg.things = things;
+  if (events.length) msg.events = events;
+  if (!links.size) return;
+  const text = JSON.stringify(msg);
+  for (const ws of links) if (ws.readyState === 1 && ws.bufferedAmount < 1 << 20) ws.send(text);
+}, SEND_EVERY);
+
+const saver = setInterval(save, SAVE_EVERY);
 const web = startWeb({ port: PORT, hosts: HOSTS, onLink, log });
 
-function stop(signal) {
-  log(`stopping (${signal})`);
+function stop(why) {
+  clearInterval(physics); clearInterval(sender); clearInterval(saver);
+  save();
+  note('island', `stopped (${why})`);
   web.close();
   process.exit(0);
 }
-process.on('SIGINT', () => stop('SIGINT'));
-process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGINT', () => stop('Ctrl-C'));
+process.on('SIGTERM', () => stop('asked to stop'));
+process.on('SIGHUP', () => stop('its window closed'));
+process.on('uncaughtException', (err) => {
+  log(`stopped by an error: ${err.stack || err.message}`);
+  logLine(SAVE_DIR, 'island', `stopped by an error: ${err.message}`);
+  save();
+  process.exit(1);
+});

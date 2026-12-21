@@ -68,8 +68,9 @@ for (const t of world.snapshot()) {
 check(worst < 0.002, `a saved and reopened world has everything where it was (worst ${worst.toFixed(4)})`);
 run(again, 10);
 let drift = 0;
-for (const t of world.snapshot()) { const u = where(again, t.id); if (resting.has(t.id) && u.p) drift = Math.max(drift, dist(t.p, u.p)); }
-check(drift < 0.03, `and 10 seconds after reopening, nothing that was resting has shifted (most ${drift.toFixed(3)})`);
+let drifter = "";
+for (const t of world.snapshot()) { const u = where(again, t.id); if (resting.has(t.id) && u.p && dist(t.p, u.p) > drift) { drift = dist(t.p, u.p); drifter = t.id; } }
+check(drift < 0.03, `and 10 seconds after reopening, nothing that was resting has shifted (most ${drift.toFixed(3)}${drifter ? `, ${drifter}` : ""})`);
 
 if (SCRATCH) {   // the file side: write, read back, and a broken file is kept, not deleted
   fs.mkdirSync(SCRATCH, { recursive: true });
