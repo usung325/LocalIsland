@@ -97,11 +97,12 @@ Walking paths start as a simple grid search on the island, written by us. A navm
 ```
 v2/
   server/      main.js, world (physics, rules, pond, wind, fruit), body (Hornet's moves), save, web
-  brain/       v1's mind, rewritten: needs, wants, attention, threads, offers, facts, checker,
-               hunches, to_mind, memories, dream, details, model.js
+  brain/       v1's mind, rewritten: attention, threads, offers, facts, the checker, what it finds out,
+               hunches, what comes to mind, nights (memories, the diary), reading, the model
   page/        index.html, the grain renderer, camera, popups, brain page, diary, god-mode tools
   shared/      the kinds of things (shape, material, palette, verbs, details), the palette
-  hornet/      Hornet's save: world.json, memory.json, chat-log.txt  (never deleted, kept out of Git)
+  hornet/      Hornet's save: world.json (its mind is in there too), chat-log.txt, events/, archive.jsonl,
+               and books/, the texts it can read  (never deleted, kept out of Git)
   test/        stand-in AI, simulated hours, checks
 ```
 

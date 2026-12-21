@@ -443,12 +443,12 @@ export class Brain {
     return this.askMenu(d, prompt, sheet, mind, focus, now);
   }
 
-  // a hunch it hadn't thought of for hours fits this moment, and so came back to it: that's worth a line
+  // a hunch it hadn't thought of for most of a day fits this moment, and so came back to it: that's worth a line
   bringsToMind(now) {
     const all = this.hunches.all;
     for (const topic of this.recalled) {
       const h = all[topic];
-      if (now - Math.max(h.at, h.mind || 0) > 3 * HOUR) this.log(`${N} (brings to mind)`, `${topicName(topic)}, from ${W.ago(h.at, now)}: ${h.text}`);
+      if (now - Math.max(h.at, h.mind || 0) > 20 * HOUR) this.log(`${N} (brings to mind)`, `${topicName(topic)}, from ${W.ago(h.at, now)}: ${h.text}`);
       h.mind = now;
     }
   }
@@ -619,7 +619,8 @@ export class Brain {
     if (news) {
       text = this.noticedText(m, news);
       e.found = news.text;
-      th.found.push(news.text);
+      const own = m.move === 'wander' || (th.thing && topicOf(this.world, th.thing) === news.topic);   // about what the thread is about
+      th.found.push(own ? news.text : `this about ${T.plainName(this, m.target)}: ${news.text}`);
       th.saw = true;
       if (this.striking(news)) th.news = news;
     }

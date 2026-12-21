@@ -17,7 +17,7 @@ const HOUR = 3600e3;
 const LATE = 30 * HOUR;   // no night's work for this long (the mini was off at night, say): any sleep will do
 const FADE = 0.9;         // what a memory keeps of its strength each night
 const GONE = 0.3;         // below this, it's faded: about 20 nights for something it chose to keep
-const KEEP = { memories: 24, diary: 30 };
+const KEEP = { memories: 48, diary: 30 };
 const BIG = 2.5;          // a moment this big is always kept
 const PICKS = 10;         // how many the model picks its two from, with up to 3 of its hunches among them
 

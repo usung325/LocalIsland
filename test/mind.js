@@ -87,10 +87,12 @@ const model = { name: 'stand-in', ask: async (q) => { asked.push(q); return inne
 const archive = (what, item) => { kept.push([what, item]); return true; };
 const world = await World.create({ say, record: (e) => events.push({ ...e, when: clock }), now: () => clock, random: mulberry32(21), books: shelf });
 const brain = new Brain(world.hornet, { model, archive });
-await run(world, 5);
+await run(world, 3 * 3600, () => count(/a book turned up/) > 0);
+const p0 = world.hornet.body().translation();
+check(world.hornet.doing.act === 'sleep' || Math.hypot(p0.x - 0.45, p0.z + 2.95) >= 6, `a new book turns up when Hornet can't see it (at ${new Date(clock).toTimeString().slice(0, 5)})`);
 const copy = [...world.things.values()].filter((t) => t.kind === 'book');
 check(copy.length === 1 && copy[0].props.title === 'The Little Boat' && count(/a book turned up on the stump: "The Little Boat"/) === 1, 'the book turns up on the stump, once');
-await run(world, 6 * 3600);
+await run(world, (new Date(2026, 11, 22, 13, 0).getTime() - clock) / 1000);
 const napped = lines.length;
 world.hornet.needs.tired = 0.95;
 await run(world, 1800, () => count(/fell asleep|had a nap/, napped) > 0);
@@ -209,7 +211,7 @@ for (; days < 45; days++) {
   given += 3;   // two memories and a diary entry
 }
 const gone = kept.slice(keptBefore).filter(([what]) => /memory|diary/.test(what)).length;
-check(n.memories.length <= 24 && n.diary.length === 30 && start + given === n.memories.length + n.diary.length + gone, `after ${days} nights it keeps ${n.memories.length} memories and 30 diary entries, and the other ${gone} are in the archive`);
+check(n.memories.length > 30 && n.memories.length <= 48 && n.diary.length === 30 && start + given === n.memories.length + n.diary.length + gone, `after ${days} nights it keeps ${n.memories.length} memories and 30 diary entries, and the other ${gone} are in the archive`);
 brain3.archive = () => false;
 const mem = n.memories.length;
 clock += 24 * HOUR;
@@ -222,7 +224,7 @@ check(JSON.parse(last).item.text === 'kept', 'the archive is a line of JSON for 
 // 7. the end of a book: read once, and then it has read it
 const w4 = await World.create({ say, record: (e) => events.push(e), now: () => clock, random: mulberry32(24), books: shelf });
 const brain4 = new Brain(w4.hornet, { model, archive });
-await run(w4, 3);
+await run(w4, 3 * 3600, () => [...w4.things.values()].some((t) => t.kind === 'book'));
 const rec = [...w4.things.values()].find((t) => t.kind === 'book');
 let turned = 0;
 while (brain4.reading.unread(rec) && turned < 50) { brain4.reading.next(rec, clock); turned++; }
@@ -233,6 +235,7 @@ const key = Object.keys(sheet).find((k) => k.startsWith('the last page you read'
 check(!!key && /nothing in it is for you to do/.test(key) && !Object.keys(JSON.parse(brain4.facts(clock))).some((k) => k.startsWith('the last page')), 'a page is told apart from its island, and fades after a while');
 w4.hornet.start('pickup', rec.id, clock);
 await run(w4, 40, () => w4.hornet.holding === rec.id);
+await run(w4, 3600, () => w4.hornet.holding === rec.id || (w4.hornet.start('pickup', rec.id, clock), false));
 const bank = I.POND.x, holding = w4.hornet.holding;
 w4.bodies.get('hornet').setTranslation({ x: bank, y: (I.heightAt(bank, I.POND.z - I.POND.r - 0.35) ?? 0) + 0.1, z: I.POND.z - I.POND.r - 0.35 }, true);
 w4.hornet.yaw = 0;   // facing the water

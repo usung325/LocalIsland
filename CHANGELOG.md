@@ -2,6 +2,37 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.5 (2026-12-22): milestone 5, Hornet's brain, part 2
+
+**Hornet finds things out** (`brain/finds.js`, `shared/details.js`)
+- **Written details:** 53 lines about 12 kinds of things ("forty-one rings on its flat top, if you count every one"), each checked against the drawing up close, so when Hornet finds one you can go and see it. It finds them one at a time, at least an hour and a half apart, so they last about six days. They're a first draft: they're Yoo Sung's to change, in `shared/details.js`. The lantern's roof and glass are drawn but its glow hides them, so they aren't in there.
+- **Details the world makes:** at each closer look it compares a thing with how it was last time. A new apple on the tree, a rock at the bottom of the pond, a plank that has moved, a pebble still on the stump after four hours. These never run out. What Hornet did itself, bumped into, or saw happen isn't news.
+- **What it tries** is something found only when it's new, or not how it went before.
+- v1's Sprout ran out of details after three days, and then two in five of the things it did were closer looks that found nothing. Now something new to see catches its eye, and it only takes an empty closer look at a kind of thing when it hasn't for six hours. In ten test days, it took 0 to 3 empty looks a day, out of about 245 things it did.
+
+**Hunches** (`brain/hunches.js`, `brain/recall.js`)
+- When it finds something out, the model says its hunch about the thing: a guess that starts with "Maybe". It's kept with the ones before it, and it's new, stronger, weaker or changed. About 20 a day in the tests.
+- They have their own check. A hunch may guess at anything ("maybe the planks were for a bridge"), but not claim that something is there that isn't.
+- A hunch never passes for a fact: it's labelled in what the model is told, left out of what the checker goes by, and left out of the diary. In v1, guesses leaked into the notes as facts.
+- The hunches and memories that fit the moment come to mind. One it hadn't thought of for most of a day gets a line in the log.
+
+**Nights** (`brain/night.js`)
+- Once a night while it sleeps, the model picks two moments of its day to remember for a long time and says how they feel, and writes a diary entry. The checker reads the diary one sentence at a time. After three tries that make things up, code writes the entry from what happened.
+- Memories fade a little every night, and go after about three weeks unless something like them happens again. About 40 memories and 30 diary entries stay in its mind.
+- **The archive:** what leaves its mind (old memories, diary entries, hunches, reading notes) goes to `hornet/archive.jsonl`, and only leaves once it's written there. Nothing is deleted.
+
+**Books** (`server/books.js`, `brain/reading.js`)
+- Put a `.txt` in `hornet/books/` and it turns up on the stump as a book, while Hornet is asleep or can't see the stump from where it is. The file's name is its title and picks the colour of its cover.
+- Hornet carries it to the lantern, sits down with it open in both hands and turns the pages. It reads about 500 letters a page, two pages at a sitting, with a bookmark, and writes a line about each page. It keeps its books out of the pond.
+- Only `.txt` files really in that folder are opened, up to 2 MB. The model gets one page at a time, labelled as a book's words and not for it to do.
+
+**Also**
+- A wind gust, and how strong the wind is, are among the things it feels.
+- It varies more: what it has done a lot in the last few hours draws it less.
+- The placeholder drawing has antennae, so a thought about them isn't caught any more.
+- A save from 0.4 opens. To go back to 0.4.2, copy `hornet/world.json` somewhere safe first, then `git checkout abed453`. It opens the save, but writes it again without the finds, hunches, memories, diary and bookmarks.
+- `test/mind.js` checks all of this on a pretend day in about a minute.
+
 ### 0.4.2 (2026-12-22): Hornet on the real 9B, and waking it early
 
 **The first runs with the real 9B** (two on a scratch copy, 18 minutes in all, about 2 hours of Hornet's day). Milestone 4's own check: it sets out to do things in the 3D world, and the log reads like v1's.

@@ -37,7 +37,7 @@ export const RULES = {
   drops: { every: [3 * MIN, 18 * MIN], fall: 2.8 * SEC },
   shake: 1 / 500,                  // the chance each second that a strong gust shakes a ripe apple off
   stillFor: 90,                    // steps (1.5 s) a thing must barely move before it's put to rest
-  books: { lookEvery: 20 * SEC, away: 3 },   // how often it looks for a new book, and how far (m) Hornet must be before one turns up
+  books: { lookEvery: 20 * SEC, away: 6 },   // how often it looks for a new book, and how far (m) from the stump Hornet must be before one turns up: as far as it sees
 };
 
 // how much grass holds back a rolling apple, like a rolling-resistance coefficient
@@ -468,8 +468,8 @@ export class World {
     if (this.books && now - this.lastShelf >= RULES.books.lookEvery) { this.lastShelf = now; this.newBook(now); }
   }
 
-  // a text put in the books folder turns up as a book on the stump, while Hornet is somewhere else or asleep. Where it
-  // came from, nobody says
+  // a text put in the books folder turns up as a book on the stump, while Hornet is asleep or can't see it from where it
+  // is. Where it came from, nobody says
   newBook(now) {
     const have = new Set([...this.things.values(), ...(this.kept || [])].filter((t) => t.kind === 'book').map((t) => t.props?.title));
     const title = this.books.titles().find((t) => !have.has(t));
