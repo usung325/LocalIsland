@@ -9,6 +9,8 @@ import { paletteTexture, FAMILY } from './palette.js';
 import { makeUniforms, grainMaterial, glowMaterial, cloudMaterial, MAX_BLOBS } from './shaders.js';
 import { CameraRig } from './camera.js';
 import { Live } from './live.js';
+import { Door } from './door.js';
+import { $, fitPixels, typing } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
@@ -16,7 +18,6 @@ import { yawTiltQuat } from '../shared/shapes.js';
 const MARGIN = 2;          // spare cells around the canvas, so shifting it never shows an edge
 const CELLS = 280;         // about this many cells on the screen's short side
 const TAU = Math.PI * 2;
-const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const debug = new URLSearchParams(location.search).has('debug');
 
@@ -34,6 +35,8 @@ function startingView(t) {
 }
 
 async function start() {
+  fitPixels();
+  window.addEventListener('resize', fitPixels);
   const canvas = $('world');
   let renderer;
   try {
@@ -349,8 +352,9 @@ async function start() {
       if (ev.type === 'splash') ripple(ev.x, ev.z, live.pageTime(ev.at), ev.size);
     },
     status(text, cls) { status.textContent = text; status.className = cls; },
-  });
-  live.connect();
+    message() {},
+  }, new Door());
+  live.open();
 
   // ---- the canvas: small, enlarged by a whole number with hard edges ----
   const view = { dpr: 1, W: 1, H: 1, px: 4, cw: 1, ch: 1 };
@@ -410,6 +414,7 @@ async function start() {
   followBtn.addEventListener('click', () => rig.setFollow(rig.follow ? null : followHornet));
   $('reset').addEventListener('click', () => rig.reset());
   window.addEventListener('keydown', (e) => {
+    if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'f' || e.key === 'F') rig.setFollow(rig.follow ? null : followHornet);
   });
 

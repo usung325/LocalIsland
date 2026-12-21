@@ -7,6 +7,7 @@
 // + and - zoom, F follows Hornet, R resets.
 
 import * as THREE from 'three';
+import { typing } from './ui.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -165,7 +166,7 @@ export class CameraRig {
     }, { passive: false });
     el.addEventListener('dblclick', () => this.reset());
     window.addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === 'ArrowLeft') this.goal.yaw += 0.25;
       else if (k === 'ArrowRight') this.goal.yaw -= 0.25;

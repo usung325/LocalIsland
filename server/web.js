@@ -2,7 +2,12 @@
 // It listens only on this computer (127.0.0.1) and on Tailscale addresses (100.64.0.0/10), never on the
 // home network. Tailscale can come up after the island starts, so new Tailscale addresses are picked up
 // every 30 seconds.
+//
+// The files are only the drawing: anyone who can reach the address can have them. Everything about the real island
+// comes over the live link, and that opens with a key (main.js, keys.js). Only the island's own page may open it: a
+// link asked for by any other site is refused.
 
+import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -25,7 +30,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
 };
 
 function isTailscale(addr) {
@@ -41,19 +46,29 @@ export function tailscaleAddresses() {
   return found;
 }
 
+// what the page may do: run and load only what comes from here, talk only to here, and never sit inside another site
+const inlineMap = () => {   // the import map in index.html is the one script written into the page itself
+  const html = fs.readFileSync(path.join(ROOT, 'page', 'index.html'), 'utf8'), map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  return map ? `'sha256-${crypto.createHash('sha256').update(map[1]).digest('base64')}'` : '';
+};
+const POLICY = `default-src 'self'; script-src 'self' ${inlineMap()}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+function headers(res) {
+  const host = res.req.headers.host || '', here = /^[\w.:[\]-]+$/.test(host) ? ` ws://${host} wss://${host}` : '';
+  return {
+    'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': `${POLICY}; connect-src 'self'${here}`,
+  };
+}
+
 function send(res, code, body, type = 'text/plain; charset=utf-8') {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+  res.writeHead(code, { ...headers(res), 'Content-Type': type });
   res.end(body);
 }
 
 function serveFile(res, file) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found');
-    res.writeHead(200, {
-      'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': st.size,
-      'Cache-Control': 'no-cache',
-    });
+    res.writeHead(200, { ...headers(res), 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size });
     fs.createReadStream(file).pipe(res);
   });
 }
@@ -73,9 +88,16 @@ function handle(req, res) {
   send(res, 404, 'not found');
 }
 
-// Starts listening. onLink(socket) is called for each live connection to /live.
+// a browser says which site a page came from. Anything but this very address isn't the island's page
+function ownPage(req) {
+  const from = req.headers.origin;
+  if (!from) return true;   // not a browser (a test)
+  try { return new URL(from).host === req.headers.host; } catch { return false; }
+}
+
+// Starts listening. onLink(socket, request) is called for each live connection to /live.
 export function startWeb({ port, hosts, onLink, log }) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });   // a page only ever sends a few words
   wss.on('connection', (ws, req) => onLink(ws, req));
   const bound = new Map();
 
@@ -83,7 +105,7 @@ export function startWeb({ port, hosts, onLink, log }) {
     if (bound.has(host)) return;
     const server = http.createServer(handle);
     server.on('upgrade', (req, socket, head) => {
-      if (new URL(req.url, 'http://x').pathname !== '/live') return socket.destroy();
+      if (new URL(req.url, 'http://x').pathname !== '/live' || !ownPage(req)) return socket.destroy();
       wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
     });
     server.on('error', (err) => {

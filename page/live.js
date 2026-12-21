@@ -12,9 +12,12 @@ const HOLD = 250;           // a thing that sent nothing for longer than this wa
 const WINDOW = 30_000;      // ms of messages used to work out the island's clock
 
 export class Live {
-  // on.hello(msg), on.thing(view), on.event(event), on.status(text, className)
-  constructor(on) {
+  // on.hello(msg), on.thing(view), on.event(event), on.status(text, className), and on.message(msg) for the rest.
+  // door: where the key comes from (door.js)
+  constructor(on, door) {
     this.on = on;
+    this.door = door;
+    door.onKey = () => this.open();
     this.version = null;
     this.debug = false;
     this.offset = null;        // the island's clock minus this page's clock (ms)
@@ -22,6 +25,8 @@ export class Live {
     this.tracks = new Map();   // id → [{ t, p, q }], oldest first
     this.queue = [];           // [{ at, thing } or { at, event }], waiting for their moment
     this.ws = null;
+    this.wait = 1000;          // ms before trying again
+    this.again = null;
   }
 
   // the island time being drawn now
@@ -34,24 +39,27 @@ export class Live {
     return t - this.offset + DELAY;
   }
 
-  connect() {
-    let wait = 1000;
-    const open = () => {
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
-      this.ws = ws;
-      ws.onopen = () => { wait = 1000; };
-      ws.onmessage = (e) => {
-        let msg;
-        try { msg = JSON.parse(e.data); } catch { return; }
-        this.receive(msg);
-      };
-      ws.onclose = () => {
-        this.on.status('offline', 'offline');
-        setTimeout(open, wait);
-        wait = Math.min(wait * 2, 15000);
-      };
+  // opens the link with the key there is. When it breaks, it's opened again after a while; when the key doesn't fit, the
+  // door asks for another
+  open() {
+    clearTimeout(this.again);
+    if (this.ws) { this.ws.onclose = this.ws.onmessage = null; this.ws.close(); }
+    if (!this.door.key) return this.on.status('closed', 'offline');
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
+    let refused = null;
+    this.ws = ws;
+    ws.onopen = () => { this.wait = 1000; ws.send(JSON.stringify({ type: 'key', key: this.door.key })); };
+    ws.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      if (msg.type === 'no') refused = msg.why; else this.receive(msg);
     };
-    open();
+    ws.onclose = () => {
+      this.on.status('offline', 'offline');
+      if (refused) return this.door.refused(refused);
+      this.again = setTimeout(() => this.open(), this.wait);
+      this.wait = Math.min(this.wait * 2, 15000);
+    };
   }
 
   send(msg) {
@@ -62,6 +70,8 @@ export class Live {
     if (typeof msg.t !== 'number') return;
     this.clock(msg.t);
     if (msg.type === 'hello') {
+      if (msg.old) return;     // meant for pages from before there were keys
+      this.door.opened();
       // the island was updated while this page was open: load the new page to match it
       if (this.version && msg.version !== this.version) return location.reload();
       this.version = msg.version;
@@ -73,7 +83,8 @@ export class Live {
       this.on.status('live', 'live');
       return;
     }
-    if (msg.type !== 'tick' || this.version === null) return;
+    if (this.version === null) return;
+    if (msg.type !== 'tick') return this.on.message(msg);
     for (const view of msg.things || []) {
       this.queue.push({ at: msg.t, thing: view });
       if (view.p) this.add(view.id, msg.t, view.p, view.q, true);

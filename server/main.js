@@ -15,13 +15,18 @@
 //   wake   --wake alone: Hornet gets up now if it's asleep for the night. From 4 in the morning it stays up for
 //          the day, until its usual bedtime; earlier in the night it's up for two hours
 //   stop   --stop alone: asks the island running on this save to save and stop, and starts nothing
+//   key    --key "Name": makes a key for a person, prints the link that opens the island for them, and starts nothing.
+//          With --no-edit too, they can watch, leave things and suggest, but not change the island. The island can be
+//          running meanwhile
+//   keys   --keys alone: shows everyone's links again
 //
 // Only one island runs on a save. Starting another asks the one that's running to save and stop, and takes over.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startWeb } from './web.js';
+import { startWeb, tailscaleAddresses } from './web.js';
+import { Keys, nameFor } from './keys.js';
 import { World } from './world.js';
 import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent, archive } from './save.js';
 import { Shelf } from './books.js';
@@ -68,6 +73,28 @@ if (process.argv.includes('--stop')) {
   const { ours, asked } = fs.existsSync(SAVE_DIR) ? await claimFolder(SAVE_DIR) : { ours: true, asked: null };
   log(!ours ? "the island is running, but it didn't stop" : asked ? 'the island has saved and stopped' : "the island wasn't running");
   process.exit(ours ? 0 : 1);
+}
+
+// ---- only keys ----
+if (process.argv.includes('--key') || process.argv.includes('--keys')) {
+  openSaveFolder(SAVE_DIR);
+  const keys = new Keys(SAVE_DIR), name = nameFor(setting('key'));
+  const on = (HOSTS.length ? HOSTS : [...tailscaleAddresses(), '127.0.0.1']).map((host) => `http://${host}:${PORT}/`);
+  const show = (p) => console.log(`\n${p.name}${p.edit ? '' : " (can't change the island)"}: ${p.key}\n${on.map((x) => `  ${x}#${p.key}`).join('\n')}`);
+  if (process.argv.includes('--keys')) {
+    if (keys.trouble) console.log(`keys.json can't be read (${keys.trouble})`);
+    if (!keys.people.length) console.log('nobody has a key yet. To make one: --key "Name"');
+    keys.people.forEach(show);
+  } else if (!name) console.log('say whose key it is: --key "Name"');
+  else {
+    try {
+      const had = keys.people.some((p) => p.name === name);
+      show(keys.make(name, { edit: !process.argv.includes('--no-edit') }));
+      logLine(SAVE_DIR, 'island', `made ${had ? 'a new' : 'a'} key for ${name}`);
+      console.log(`\nOpen the link once on each phone or computer ${name} uses, and it's remembered there.${had ? ' The old key no longer works.' : ''}`);
+    } catch (err) { console.log(`couldn't make a key: ${err.message}`); process.exit(1); }
+  }
+  process.exit(name || process.argv.includes('--keys') ? 0 : 1);
 }
 
 // ---- the world, as it was saved, once no other island has the save open ----
@@ -128,32 +155,67 @@ const physics = setInterval(() => {
   lastStep = now;
 }, 1000 / 60);
 
-// ---- pages: a hello with everything, then what moved and changed, ten times a second ----
-const links = new Set();
+// ---- pages: a key first. Then a hello with everything, and what moved and changed, ten times a second ----
+const keys = new Keys(SAVE_DIR);
+if (keys.trouble) note('island', `keys.json can't be read (${keys.trouble}), so nobody can open the island`);
+else if (!keys.people.length) log('nobody has a key yet, so no page can open the island. To make one: --key "Name"');
+const links = new Map();   // a page's socket → whose key it came with
 
-function onLink(ws) {
-  links.add(ws);
-  ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), things: world.snapshot(), debug: DEBUG }));
+function onLink(ws, req) {
+  const address = req.socket.remoteAddress || '';
+  // a page that shows no key gets nothing, and isn't kept. One that was left open from before there were keys (0.5 and
+  // older) says nothing at all: this hello makes it load the page again, and the new one asks for the key
+  const quiet = setTimeout(() => ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), things: [], old: true })), 3000);
+  const late = setTimeout(() => ws.close(), 15_000);
+  const heard = () => { clearTimeout(quiet); clearTimeout(late); };
+  ws.on('close', () => { heard(); links.delete(ws); });
+  ws.on('error', () => { heard(); links.delete(ws); });
   ws.on('message', (data) => {
-    if (!DEBUG) return;   // pages only watch, for now
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
-    if (msg && msg.type === 'push' && typeof msg.id === 'string' && Array.isArray(msg.dv) && msg.dv.length === 3 && msg.dv.every(Number.isFinite)) {
-      if (world.push(msg.id, msg.dv)) log(`debug: pushed ${msg.id}`);
+    if (!msg || typeof msg !== 'object') return;
+    if (links.has(ws)) return onMessage(ws, links.get(ws), msg);
+    if (msg.type !== 'key') return;
+    heard();
+    freshKeys();
+    const may = keys.mayTry(address), person = may ? keys.who(msg.key) : null;
+    if (!person) {
+      if (may) keys.missed(address);
+      ws.send(JSON.stringify({ type: 'no', why: !keys.people.length ? 'none' : may ? 'wrong' : 'wait' }));
+      return ws.close();
     }
-    if (msg && msg.type === 'drop') { world.dropStarts(world.now()); log('debug: a drop'); }
-    if (msg && msg.type === 'return' && typeof msg.id === 'string') {   // a lost thing comes back now
-      const rec = world.things.get(msg.id);
-      if (rec && rec.state === 'away') { rec.returnsAt = world.now(); world.lastReturn = -Infinity; log(`debug: ${msg.id} comes back`); }
-    }
-    if (msg && msg.type === 'do' && typeof msg.move === 'string') {   // Hornet drops what it's doing and does this
-      const ok = world.hornet.force(msg.move, typeof msg.target === 'string' ? msg.target : null);
-      log(`debug: Hornet, ${msg.move}${msg.target ? ' ' + msg.target : ''}: ${ok ? 'doing it' : "can't"}`);
-    }
+    links.set(ws, person);
+    ws.send(JSON.stringify({ type: 'hello', version: VERSION, t: Date.now(), things: world.snapshot(), you: { name: person.name, edit: person.edit }, debug: DEBUG }));
   });
-  ws.on('close', () => links.delete(ws));
-  ws.on('error', () => links.delete(ws));
 }
+
+// what a page sends once it's in
+function onMessage(ws, person, msg) {
+  if (DEBUG) debugMessage(msg);
+}
+
+function debugMessage(msg) {
+  if (msg.type === 'push' && typeof msg.id === 'string' && Array.isArray(msg.dv) && msg.dv.length === 3 && msg.dv.every(Number.isFinite)) {
+    if (world.push(msg.id, msg.dv)) log(`debug: pushed ${msg.id}`);
+  }
+  if (msg.type === 'drop') { world.dropStarts(world.now()); log('debug: a drop'); }
+  if (msg.type === 'return' && typeof msg.id === 'string') {   // a lost thing comes back now
+    const rec = world.things.get(msg.id);
+    if (rec && rec.state === 'away') { rec.returnsAt = world.now(); world.lastReturn = -Infinity; log(`debug: ${msg.id} comes back`); }
+  }
+  if (msg.type === 'do' && typeof msg.move === 'string') {   // Hornet drops what it's doing and does this
+    const ok = world.hornet.force(msg.move, typeof msg.target === 'string' ? msg.target : null);
+    log(`debug: Hornet, ${msg.move}${msg.target ? ' ' + msg.target : ''}: ${ok ? 'doing it' : "can't"}`);
+  }
+}
+
+// reads keys.json again when it has changed. A key that was taken away or made again closes the pages open with it
+function freshKeys() {
+  if (!keys.read()) return;
+  if (keys.trouble) return note('island', `keys.json has changed, but it can't be read (${keys.trouble}), so the keys stay as they were`);
+  for (const [ws, person] of links) if (!keys.still(person)) ws.close();
+}
+const lookAtKeys = setInterval(freshKeys, 5000);
 
 const sender = setInterval(() => {
   const msg = { type: 'tick', t: Date.now(), moves: world.takeMoves() };
@@ -162,14 +224,14 @@ const sender = setInterval(() => {
   if (events.length) msg.events = events;
   if (!links.size) return;
   const text = JSON.stringify(msg);
-  for (const ws of links) if (ws.readyState === 1 && ws.bufferedAmount < 1 << 20) ws.send(text);
+  for (const ws of links.keys()) if (ws.readyState === 1 && ws.bufferedAmount < 1 << 20) ws.send(text);
 }, SEND_EVERY);
 
 const saver = setInterval(save, SAVE_EVERY);
 const web = startWeb({ port: PORT, hosts: HOSTS, onLink, log });
 
 function stop(why) {
-  clearInterval(physics); clearInterval(sender); clearInterval(saver); clearInterval(lookForModel); clearInterval(trimModel);
+  for (const timer of [physics, sender, saver, lookForModel, trimModel, lookAtKeys]) clearInterval(timer);
   save();
   note('island', `stopped (${why})`);
   web.close();
