@@ -1,0 +1,208 @@
+// The island itself: its shape, its ground, the pond, the ledge across the gap, and every thing on it at
+// the start. The server's physics (colliders) and the page's drawing (grains) are both built from this
+// file, so what Hornet bumps into is exactly what you see.
+//
+// Units are metres-ish: Hornet is about 1 tall. y is up. From the default camera, +x is right and -z is
+// away from you.
+
+import { fbm2, smoothstep, mix, clamp } from './rng.js';
+
+export const SEED = 1221;
+
+// ---- the shape of the land ----------------------------------------------------------------------------
+
+export const MAIN = {
+  x: 0, z: 0, radius: 7.2,
+  cliff: 1.15,          // how far the side wall drops below the rim, before the rock underside starts
+  depth: 8.2,           // how far below the top the underside's tip hangs
+  harmonics: [[2, 0.035, 0.4], [3, 0.055, 1.3], [5, 0.035, 4.1], [7, 0.02, 2.2]],
+};
+
+export const POND = { x: 2.4, z: 1.7, r: 1.45, level: -0.16, depth: 0.5 };
+export const TREE = { x: -2.7, z: -1.5 };
+
+// the ledge: a small rock across a gap, the first objective's place. A plank longer than the gap, laid
+// across with both ends resting, reaches it
+export const LEDGE = {
+  angle: -0.25, gap: 2.2, radius: 1.35, top: -0.02, cliff: 0.7, depth: 3.4,
+  harmonics: [[3, 0.05, 2.0], [5, 0.03, 0.7]],
+};
+
+export function coastRadius(land, theta) {
+  let r = 1;
+  for (const [k, a, p] of land.harmonics) r += a * Math.sin(k * theta + p);
+  return land.radius * r;
+}
+
+{ // place the ledge so its nearest edge is `gap` from the main island's edge
+  const a = LEDGE.angle;
+  const reach = coastRadius(MAIN, a) + LEDGE.gap + coastRadius({ ...LEDGE, x: 0, z: 0 }, a + Math.PI);
+  LEDGE.x = Math.cos(a) * reach;
+  LEDGE.z = Math.sin(a) * reach;
+}
+
+export const LANDS = [MAIN, LEDGE];
+
+// a worn path from the stump, past the pond, to the edge that faces the ledge
+export const PATH = [[0.45, -2.3], [0.75, -1.3], [1.25, -0.45], [2.6, -0.25], [4.1, -0.75], [5.6, -1.3], [6.7, -1.62]];
+export const PATH_WIDTH = 0.34;
+
+export function pathDistance(x, z) {
+  let best = Infinity;
+  for (let i = 0; i < PATH.length - 1; i++) {
+    const [ax, az] = PATH[i], [bx, bz] = PATH[i + 1];
+    const vx = bx - ax, vz = bz - az;
+    const t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
+    best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
+  }
+  return best;
+}
+
+// where a point is, relative to a piece of land: 0 at its middle, 1 at its edge
+export function landEdge(land, x, z) {
+  const dx = x - land.x, dz = z - land.z;
+  return Math.hypot(dx, dz) / coastRadius(land, Math.atan2(dz, dx));
+}
+
+function mainTop(x, z) {
+  const e = landEdge(MAIN, x, z);
+  let h = 0.22 * (fbm2(x * 0.32 + 7, z * 0.32 - 3, SEED) - 0.5);
+  h += 0.62 * Math.exp(-((x - TREE.x) ** 2 + (z - TREE.z) ** 2) / 5.5);   // the tree's hill
+  h += 0.16 * Math.exp(-((x + 1.6) ** 2 + (z - 3.3) ** 2) / 3);           // a rise by the big rock
+  h -= 0.28 * smoothstep(0.8, 1.0, e);                                     // the rounded rim
+  const pd = Math.hypot(x - POND.x, z - POND.z) / POND.r;                  // the pond's bowl
+  if (pd < 1) h = Math.min(h, POND.level - 0.03 - POND.depth * (1 - pd * pd));
+  else if (pd < 1.4) h = mix(POND.level - 0.03, h, smoothstep(1.0, 1.4, pd));
+  return h;
+}
+
+function ledgeTop(x, z) {
+  const e = landEdge(LEDGE, x, z);
+  return LEDGE.top + 0.1 * (1 - e * e) + 0.06 * (fbm2(x * 0.9, z * 0.9, SEED + 5) - 0.5) - 0.12 * smoothstep(0.75, 1, e);
+}
+
+// the height of the ground at (x, z), or null over the open sky
+export function heightAt(x, z) {
+  if (landEdge(MAIN, x, z) <= 1) return mainTop(x, z);
+  if (landEdge(LEDGE, x, z) <= 1) return ledgeTop(x, z);
+  return null;
+}
+
+export function landAt(x, z) {
+  if (landEdge(MAIN, x, z) <= 1) return MAIN;
+  if (landEdge(LEDGE, x, z) <= 1) return LEDGE;
+  return null;
+}
+
+export function inPond(x, z) {
+  return Math.hypot(x - POND.x, z - POND.z) < POND.r;
+}
+
+// ---- kinds of things ----------------------------------------------------------------------------------
+// fixed: part of the island, never moves. Everything else is a body the physics moves (from milestone 2).
+// density is in water = 1, so wood floats and stone sinks.
+
+export const KINDS = {
+  tree:    { fixed: true },
+  stump:   { fixed: true, radius: 0.45, height: 0.42 },
+  lantern: { fixed: true, height: 1.38 },
+  bigrock: { fixed: true, radius: 0.62, squash: 0.72 },
+  rock:    { radius: 0.27, squash: 0.8, density: 2.6 },
+  pebble:  { radius: 0.085, squash: 0.72, density: 2.6 },
+  plank:   { thick: 0.07, wide: 0.26, density: 0.55 },     // length is per plank (props.length)
+  apple:   { radius: 0.1, density: 0.85 },
+  seed:    { radius: 0.085, glow: true, fixed: true },
+  hornet:  { height: 1.0 },
+};
+
+// the tree's crown, as balls around its trunk (dx, dy, dz from the trunk's foot, and radius)
+export const CROWN = [
+  [0, 2.2, 0, 1.12], [0.78, 1.98, 0.28, 0.8], [-0.7, 2.02, -0.32, 0.84],
+  [0.12, 2.62, -0.42, 0.74], [-0.28, 2.5, 0.62, 0.72],
+];
+
+// ---- what's on the island at the start ---------------------------------------------------------------
+
+const RAW_THINGS = [
+  { id: 'tree', kind: 'tree', x: TREE.x, z: TREE.z },
+  { id: 'stump', kind: 'stump', x: 0.45, z: -2.95, props: { rings: 41 } },
+  { id: 'lantern', kind: 'lantern', x: 1.42, z: -2.55 },
+  { id: 'bigrock', kind: 'bigrock', x: -1.6, z: 3.35, yaw: 0.6 },
+  { id: 'rock-1', kind: 'rock', x: 4.5, z: -2.6, yaw: 1.2 },
+  { id: 'rock-2', kind: 'rock', x: -4.7, z: -3.0, yaw: 2.3 },
+  { id: 'pebble-1', kind: 'pebble', x: 0.85, z: 1.35, yaw: 0.3 },
+  { id: 'pebble-2', kind: 'pebble', x: 1.05, z: 2.75, yaw: 1.9 },
+  { id: 'pebble-3', kind: 'pebble', x: -0.35, z: 0.55, yaw: 2.7 },
+  { id: 'pebble-4', kind: 'pebble', x: 3.9, z: 3.25, yaw: 0.9 },
+  { id: 'pebble-5', kind: 'pebble', x: -2.2, z: 1.9, yaw: 1.4 },
+  { id: 'pebble-6', kind: 'pebble', x: 5.2, z: 0.55, yaw: 2.1 },
+  { id: 'plank-short', kind: 'plank', x: -0.7, z: -1.15, yaw: 0.5, props: { length: 1.1 } },
+  { id: 'plank-medium', kind: 'plank', x: 4.55, z: 2.45, yaw: -0.9, props: { length: 1.9 } },
+  { id: 'plank-long', kind: 'plank', x: -3.9, z: 1.3, yaw: -0.25, props: { length: 3.2 } },
+  { id: 'apple-1', kind: 'apple', onTree: [0.62, -0.5, 0.62] },
+  { id: 'apple-2', kind: 'apple', onTree: [-0.72, -0.42, 0.48] },
+  { id: 'apple-3', kind: 'apple', onTree: [0.28, -0.55, -0.78] },
+  { id: 'seed', kind: 'seed', x: LEDGE.x, z: LEDGE.z },
+  { id: 'hornet', kind: 'hornet', x: 1.05, z: 0.45, yaw: 0 },
+];
+
+function insideCrown(x, y, z, base) {
+  return CROWN.some(([dx, dy, dz, r]) => (x - base[0] - dx) ** 2 + (y - base[1] - dy) ** 2 + (z - base[2] - dz) ** 2 < r * r);
+}
+
+// where each thing starts: x, y, z (the middle of a body, or the foot of a fixed thing and of Hornet), its
+// turn about the up axis (yaw) and, for planks, how much one end is raised (tilt, about its own width)
+export function startingThings() {
+  const treeBase = [TREE.x, heightAt(TREE.x, TREE.z), TREE.z];
+  return RAW_THINGS.map((t) => {
+    const kind = KINDS[t.kind];
+    const thing = { id: t.id, kind: t.kind, yaw: t.yaw || 0, tilt: 0, props: { ...(t.props || {}) } };
+    if (t.onTree) {
+      // hang it just outside the crown, in the given direction from the crown's middle
+      const [cx, cy, cz] = CROWN[0];
+      const n = Math.hypot(...t.onTree);
+      const d = t.onTree.map((v) => v / n);
+      let s = CROWN[0][3] * 0.6;
+      while (insideCrown(treeBase[0] + cx + d[0] * s, treeBase[1] + cy + d[1] * s, treeBase[2] + cz + d[2] * s, treeBase) && s < 3) s += 0.02;
+      s -= kind.radius * 0.6;
+      thing.x = treeBase[0] + cx + d[0] * s;
+      thing.y = treeBase[1] + cy + d[1] * s;
+      thing.z = treeBase[2] + cz + d[2] * s;
+      thing.props.onTree = true;
+      return thing;
+    }
+    const g = heightAt(t.x, t.z);
+    if (g === null) throw new Error(`${t.id} is placed over the open sky`);
+    thing.x = t.x; thing.z = t.z;
+    if (t.kind === 'rock' || t.kind === 'pebble') thing.y = g + kind.radius * kind.squash * 0.82;
+    else if (t.kind === 'plank') {
+      // lay it along the ground: tilt it so both ends touch (its own x axis, turned by yaw as three.js does)
+      const L = thing.props.length, ax = Math.cos(thing.yaw), az = -Math.sin(thing.yaw);
+      const h1 = heightAt(t.x - (ax * L) / 2, t.z - (az * L) / 2), h2 = heightAt(t.x + (ax * L) / 2, t.z + (az * L) / 2);
+      if (h1 === null || h2 === null) throw new Error(`${t.id} hangs over the open sky`);
+      thing.tilt = Math.atan2(h2 - h1, L);
+      thing.y = Math.max(g, (h1 + h2) / 2) + KINDS.plank.thick / 2 + 0.01;
+    }
+    else if (t.kind === 'seed') thing.y = g + 0.2;
+    else thing.y = g;   // fixed things and Hornet stand on the ground
+    return thing;
+  });
+}
+
+// what blocks the moonlight, for the shadows worked out once on still ground. Moving things get their
+// own shadow (a checker oval under them) instead
+export function occluders() {
+  const tb = [TREE.x, heightAt(TREE.x, TREE.z), TREE.z];
+  const list = CROWN.map(([dx, dy, dz, r]) => ({ type: 'sphere', c: [tb[0] + dx, tb[1] + dy, tb[2] + dz], r: r * 0.92, leafy: true }));
+  list.push({ type: 'vcyl', x: tb[0], z: tb[2], r: 0.2, y0: tb[1] - 0.2, y1: tb[1] + 2.0 });
+  for (const t of startingThings()) {
+    const k = KINDS[t.kind];
+    if (t.kind === 'stump') list.push({ type: 'vcyl', x: t.x, z: t.z, r: k.radius, y0: t.y - 0.1, y1: t.y + k.height });
+    if (t.kind === 'lantern') {
+      list.push({ type: 'vcyl', x: t.x, z: t.z, r: 0.06, y0: t.y, y1: t.y + k.height });
+      list.push({ type: 'sphere', c: [t.x + 0.28, t.y + k.height - 0.22, t.z], r: 0.12 });
+    }
+    if (t.kind === 'bigrock') list.push({ type: 'sphere', c: [t.x, t.y + k.radius * k.squash * 0.35, t.z], r: k.radius * 0.88 });
+  }
+  return list;
+}

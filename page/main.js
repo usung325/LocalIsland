@@ -1,0 +1,243 @@
+// Starts the page: builds the island out of grains, works out the moon's shadows, sets up the camera, and
+// draws every frame into a small canvas that the browser enlarges with hard edges.
+
+import * as THREE from 'three';
+import { buildIsland } from './build.js';
+import { bake } from './bake.js';
+import { paletteTexture, FAMILY } from './palette.js';
+import { makeUniforms, grainMaterial, glowMaterial, cloudMaterial, MAX_BLOBS } from './shaders.js';
+import { CameraRig } from './camera.js';
+import * as I from '../shared/island.js';
+
+const MARGIN = 2;          // spare cells around the canvas, so shifting it never shows an edge
+const CELLS = 280;         // about this many cells on the screen's short side
+const TAU = Math.PI * 2;
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const debug = new URLSearchParams(location.search).has('debug');
+
+function fail(message) {
+  const el = $('loading');
+  el.textContent = message;
+  el.classList.add('error');
+}
+
+function place(group, t) {
+  group.position.set(t.x, t.y, t.z);
+  group.rotation.set(0, t.yaw || 0, t.tilt || 0, 'YXZ');
+}
+
+async function start() {
+  const canvas = $('world');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    console.error(err);
+    return fail("This browser can't draw the island: it needs WebGL 2.");
+  }
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x000000, 0);
+  await new Promise((r) => setTimeout(r, 30));   // let "drawing the island" show first
+
+  // ---- build the island ----
+  const uniforms = makeUniforms(paletteTexture(), FAMILY);
+  const built = buildIsland();
+  const treeY = I.heightAt(I.TREE.x, I.TREE.z);
+  bake(built.world, I.occluders(), uniforms.uMoonDir.value, { x: I.TREE.x, z: I.TREE.z, y: treeY + 1.2, r: 1.7 });
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Points(built.world.geometry(), grainMaterial(uniforms, { receive: 1 })));
+
+  const bodyMat = grainMaterial(uniforms);
+  const hornetMat = grainMaterial(uniforms, { dither: 0 });
+  const bodies = new Map();
+  for (const b of built.bodies) {
+    const group = new THREE.Group();
+    for (const part of b.parts) {
+      const pts = new THREE.Points(part.grains.geometry(), b.thing.kind === 'hornet' ? hornetMat : bodyMat);
+      if (part.offset) pts.position.fromArray(part.offset);
+      pts.name = part.name;
+      group.add(pts);
+    }
+    place(group, b.thing);
+    scene.add(group);
+    bodies.set(b.thing.id, { thing: b.thing, group });
+  }
+  const hornet = bodies.get('hornet');
+  const hands = [hornet.group.getObjectByName('handL'), hornet.group.getObjectByName('handR')];
+
+  // the lantern's light and its dotted glow, and the seed's glow on the ledge
+  const lamp = built.lamp;
+  uniforms.uLampPos.value.set(lamp.x, lamp.y, lamp.z);
+  const glowShape = new THREE.PlaneGeometry(1, 1);
+  const lampGlow = new THREE.Mesh(glowShape, glowMaterial(uniforms, { family: FAMILY.flame, size: 0.78, core: 0.2, density: 0.95 }));
+  lampGlow.position.set(lamp.x, lamp.y, lamp.z);
+  const seedGlow = new THREE.Mesh(glowShape, glowMaterial(uniforms, { family: FAMILY.seed, size: 0.5, core: 0.1, density: 0.7 }));
+  seedGlow.position.set(built.seed.x, built.seed.y, built.seed.z);
+  for (const m of [lampGlow, seedGlow]) { m.renderOrder = 2; m.frustumCulled = false; scene.add(m); }
+
+  // the cloud sea far below, and a thin purple mist between it and the island
+  const centre = [I.MAIN.x, I.MAIN.z];
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(160, 48), cloudMaterial(uniforms, { family: FAMILY.cloud, scale: 0.05, cover: 0.5, density: 0.5, drift: 0.006, centre }));
+  sea.position.y = -18;
+  const mist = new THREE.Mesh(new THREE.CircleGeometry(140, 48), cloudMaterial(uniforms, { family: FAMILY.mist, scale: 0.03, stretch: 3.5, cover: 0.56, density: 0.42, drift: 0.012, centre, clear: 10 }));
+  mist.position.y = -10;
+  for (const m of [sea, mist]) { m.rotation.x = -Math.PI / 2; m.renderOrder = -2; m.frustumCulled = false; scene.add(m); }
+
+  // ---- shadows under things that move ----
+  function updateBlobs() {
+    let n = 0;
+    for (const { thing, group } of bodies.values()) {
+      if (thing.props.onTree || n >= MAX_BLOBS) continue;
+      const k = I.KINDS[thing.kind];
+      const p = group.position;
+      let hx, hz, bottom;
+      if (thing.kind === 'hornet') { hx = hz = 0.36; bottom = p.y + 0.02; }
+      else if (thing.kind === 'plank') {
+        hx = thing.props.length / 2 + 0.05; hz = k.wide / 2 + 0.07;
+        bottom = p.y - k.thick / 2 - (Math.abs(Math.sin(group.rotation.z)) * thing.props.length) / 2;
+      } else { hx = hz = k.radius * 1.1 + 0.03; bottom = p.y - k.radius * (k.squash || 1); }
+      const ground = I.heightAt(p.x, p.z) ?? -100;
+      const shrink = Math.max(0.35, 1 - Math.max(0, bottom - ground) * 0.3);
+      uniforms.uBlobA.value[n].set(p.x, p.z, hx * shrink, hz * shrink);
+      uniforms.uBlobB.value[n].set(Math.cos(group.rotation.y), Math.sin(group.rotation.y), bottom, 0);
+      n++;
+    }
+    uniforms.uBlobCount.value = n;
+  }
+  updateBlobs();
+
+  // ---- the canvas: small, enlarged by a whole number with hard edges ----
+  const view = { dpr: 1, W: 1, H: 1, px: 4, cw: 1, ch: 1 };
+  function layout() {
+    view.dpr = window.devicePixelRatio || 1;
+    view.W = Math.round(innerWidth * view.dpr);
+    view.H = Math.round(innerHeight * view.dpr);
+    view.px = clamp(Math.round(Math.min(view.W, view.H) / CELLS), 2, 8);
+    view.cw = 2 * Math.ceil(view.W / view.px / 2) + 2 * MARGIN;
+    view.ch = 2 * Math.ceil(view.H / view.px / 2) + 2 * MARGIN;
+    renderer.setSize(view.cw, view.ch, false);
+    canvas.style.width = `${(view.cw * view.px) / view.dpr}px`;
+    canvas.style.height = `${(view.ch * view.px) / view.dpr}px`;
+    uniforms.uCanvas.value.set(view.cw, view.ch);
+  }
+
+  // ---- the camera ----
+  const followBtn = $('follow');
+  const rig = new CameraRig($('stage'), { onFollow: (on) => followBtn.classList.toggle('on', on) });
+  const hornetFocus = new THREE.Vector3();
+  const followHornet = () => hornetFocus.copy(hornet.group.position).add(new THREE.Vector3(0, 0.5, 0));
+
+  // the starting view: the whole island and the ledge. A tall phone screen looks along the gap instead
+  function home() {
+    const portrait = view.H > view.W * 1.1;
+    const yaw = portrait ? -1.0 : 0.45, pitch = 0.58;
+    const { R, U, D } = rig.basis(yaw, pitch);
+    let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity;
+    const take = (x, y, z) => {
+      const p = new THREE.Vector3(x, y, z), r = p.dot(R), u = p.dot(U);
+      minR = Math.min(minR, r); maxR = Math.max(maxR, r); minU = Math.min(minU, u); maxU = Math.max(maxU, u);
+    };
+    for (const land of I.LANDS) for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * TAU, cr = I.coastRadius(land, a);
+      const x = land.x + Math.cos(a) * cr, z = land.z + Math.sin(a) * cr;
+      take(x, 0, z); take(x, -2.2, z);
+    }
+    take(I.TREE.x, treeY + 3.4, I.TREE.z);
+    take(I.MAIN.x, -I.MAIN.depth * 0.55, I.MAIN.z);   // and a good part of the rock below
+    const visW = view.cw - 2 * MARGIN, visH = view.ch - 2 * MARGIN;
+    const cell = clamp(Math.max((maxR - minR) / (visW * 0.92), (maxU - minU) / (visH * 0.8)), 0.028, 0.07);
+    const mid = R.multiplyScalar((minR + maxR) / 2).add(U.multiplyScalar((minU + maxU) / 2));
+    mid.addScaledVector(D, -mid.y / D.y);   // the same spot on screen, at the island's level
+    return { yaw, pitch, cell, target: mid };
+  }
+
+  layout();
+  rig.setHome(home());
+  let wasPortrait = view.H > view.W * 1.1;
+  window.addEventListener('resize', () => {
+    layout();
+    const portrait = view.H > view.W * 1.1;
+    if (portrait !== wasPortrait) { wasPortrait = portrait; rig.setHome(home()); }
+  });
+
+  if (matchMedia('(pointer: coarse)').matches) $('hint').textContent = 'one finger turns · two fingers slide · pinch to zoom';
+  followBtn.addEventListener('click', () => rig.setFollow(rig.follow ? null : followHornet));
+  $('reset').addEventListener('click', () => rig.reset());
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') rig.setFollow(rig.follow ? null : followHornet);
+  });
+
+  // ---- every frame ----
+  const flicker = (t) => 0.88 + 0.12 * (Math.sin(t * 7.3) * 0.5 + Math.sin(t * 13.1 + 1.3) * 0.3 + Math.sin(t * 23.7 + 0.4) * 0.2);
+  const debugEl = $('debug');
+  let last = performance.now(), frames = 0, fpsSince = last, fps = 0;
+  let total = built.world.n;
+  for (const b of built.bodies) for (const p of b.parts) total += p.grains.n;
+
+  // one frame of drawing (also callable by hand: island.draw() in the console)
+  function draw(now = performance.now()) {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    const t = now / 1000;
+    uniforms.uTime.value = t;
+    uniforms.uFlicker.value = flicker(t);
+    seedGlow.material.uniforms.uDensity.value = 0.6 + 0.2 * Math.sin(t * 1.4);
+    hands[0].position.y = 0.4 + 0.02 * Math.sin(t * 2.1);
+    hands[1].position.y = 0.4 + 0.02 * Math.sin(t * 2.1 + 0.9);
+
+    const snap = rig.update(dt, view);
+    uniforms.uCell.value = rig.cell;
+    uniforms.uCellPhase.value.set(snap.phase[0], snap.phase[1]);
+    const left = (view.W - view.cw * view.px) / 2 - snap.dr * view.px;
+    const top = (view.H - view.ch * view.px) / 2 + snap.du * view.px;
+    canvas.style.transform = `translate(${Math.round(left) / view.dpr}px, ${Math.round(top) / view.dpr}px)`;
+    renderer.render(scene, rig.camera);
+
+    frames++;
+    if (now - fpsSince > 1000) {
+      fps = Math.round((frames * 1000) / (now - fpsSince));
+      frames = 0; fpsSince = now;
+      if (debug) debugEl.textContent = `${fps} fps · ${total.toLocaleString()} grains · ${view.cw - 2 * MARGIN}×${view.ch - 2 * MARGIN} cells of ${view.px}px · cell ${rig.cell.toFixed(4)}`;
+    }
+  }
+  function frame(now) {
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+  last = performance.now();
+  draw(last);
+  $('loading').classList.add('gone');
+  requestAnimationFrame(frame);
+  if (debug) debugEl.hidden = false;
+
+  window.island = { THREE, renderer, scene, rig, uniforms, bodies, view, built, draw, fps: () => fps };
+  connect();
+}
+
+// ---- the live link to the island on the mini ----
+function connect() {
+  const status = $('status');
+  let wait = 1000;
+  const open = () => {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
+    ws.onopen = () => { wait = 1000; status.textContent = 'live'; status.className = 'live'; };
+    ws.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      if (msg.type === 'hello') status.title = `island ${msg.version}`;
+    };
+    ws.onclose = () => {
+      status.textContent = 'offline'; status.className = 'offline';
+      setTimeout(open, wait);
+      wait = Math.min(wait * 2, 15000);
+    };
+  };
+  open();
+}
+
+start().catch((err) => {
+  console.error(err);
+  fail('Something went wrong drawing the island: ' + err.message);
+});
