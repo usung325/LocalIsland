@@ -1,6 +1,7 @@
 // The world on the mini: Rapier physics for everything that moves, and the world's own rules: a light wind,
-// the fruit tree, the pond's mysterious drops, things that fall off the island coming back into the pond
-// about 30 minutes later, and books that turn up on the stump. It runs whether or not anyone is watching. Pages only draw what it sends them.
+// the fruit tree, the pond's mysterious drops, things that fall off the island coming back into the pond about 30
+// minutes later, and books that turn up on the stump. It runs whether or not anyone is watching. Pages only draw
+// what it sends them.
 //
 // Physics steps 60 times a second. The rules go by the real clock (world.now()), so after the mini restarts,
 // whatever came due while it was off happens then. Tests give it a pretend clock that runs faster; the real

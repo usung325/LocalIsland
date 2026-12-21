@@ -36,8 +36,9 @@ export class Hunches {
     return !!h && (h.found === text || h.past.some((p) => p.found === text));
   }
 
-  // it just found something new about a topic (found: in words, said about the topic). Does that change its hunch about it? The hunch is then its thought
-  // about what it found, unless say is false. When there's no hunch, fallback() runs instead: the usual thought
+  // it just found something new about a topic (found: in words, said about the topic). Does that change its hunch
+  // about it? The hunch is then its thought about what it found, unless say is false. When there's no hunch,
+  // fallback() runs instead: the usual thought
   ask(topic, found, now, { say = true, fallback = null } = {}) {
     const b = this.brain, name = topicName(topic), was = this.all[topic];
     this.asked = now;

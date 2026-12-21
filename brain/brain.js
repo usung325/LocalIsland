@@ -864,11 +864,11 @@ export class Brain {
 
   facts(now, about = '', doing = null) { return JSON.stringify(this.sheet(now, about, doing), null, 1); }
 
-  // the same, for the checker: without its hunches, in its record, its last thoughts and its memories too, so a guess
-  // can't pass for a fact. mind: what's on its mind, as it was told
+  // the same, for the checker: without its hunches, in its record, its thoughts, its reasons and its memories too, so a
+  // guess can't pass for a fact. mind: what's on its mind, as it was told
   real(sheet, mind = '') {
     const guess = (x) => typeof x === 'string' && (/\bhunch about\b/.test(x) || /^(- )?([^":]*: )?maybe\b/i.test(x));
-    const facts = JSON.stringify({ ...sheet, [HUNCHES_ARE]: undefined }, (key, v) => (Array.isArray(v) ? v.filter((x) => !guess(x)) : v), 1);
+    const facts = JSON.stringify({ ...sheet, [HUNCHES_ARE]: undefined }, (key, v) => (Array.isArray(v) ? v.filter((x) => !guess(x)) : guess(v) ? undefined : v), 1);
     return mind ? `${facts}\n\n${mind.split('\n').filter((x) => !guess(x)).join('\n')}` : facts;
   }
 

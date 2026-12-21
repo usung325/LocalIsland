@@ -22,7 +22,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - **The archive:** what leaves its mind (old memories, diary entries, hunches, reading notes) goes to `hornet/archive.jsonl`, and only leaves once it's written there. Nothing is deleted.
 
 **Books** (`server/books.js`, `brain/reading.js`)
-- Put a `.txt` in `hornet/books/` and it turns up on the stump as a book, while Hornet is asleep or can't see the stump from where it is. The file's name is its title and picks the colour of its cover.
+- Put a `.txt` in `hornet/books/` and it turns up on the stump as a book, while Hornet is asleep or can't see the stump from where it is. The file's name is its title and picks the colour of its cover. Korean names work too.
 - Hornet carries it to the lantern, sits down with it open in both hands and turns the pages. It reads about 500 letters a page, two pages at a sitting, with a bookmark, and writes a line about each page. It keeps its books out of the pond.
 - Only `.txt` files really in that folder are opened, up to 2 MB. The model gets one page at a time, labelled as a book's words and not for it to do.
 

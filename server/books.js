@@ -11,7 +11,7 @@ const MOST = 2 * 2 ** 20;
 const PAGE = 500;   // about this many letters on a page
 const ENDS = ['. ', '! ', '? ', '" ', '” ', '。'];
 
-const clean = (text) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (text) => text.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export class Shelf {
   constructor(dir) { this.dir = dir; }
@@ -28,11 +28,13 @@ export class Shelf {
 
   has(title) { return !!this.file(title); }
 
-  // the titles of every book in the folder that has finished arriving (nothing written to it for 5 seconds)
+  // the titles of every book in the folder that has finished arriving (nothing written to it for 5 seconds). A Mac
+  // can keep the letters of a name in pieces (Korean ones, or an e and its accent): they're put together here, and
+  // the file is still found by the name that makes
   titles() {
     let names;
     try { names = fs.readdirSync(this.dir); } catch { return []; }
-    return names.filter((f) => f.endsWith('.txt') && !f.startsWith('.')).map((f) => f.slice(0, -4)).sort()
+    return names.filter((f) => f.endsWith('.txt') && !f.startsWith('.') && f === f.replace(/[\u0000-\u001f\u007f]/g, '')).map((f) => f.slice(0, -4).normalize('NFC')).sort()
       .filter((title) => { const f = this.file(title); return f && Date.now() - fs.statSync(f).mtimeMs > 5000; });
   }
 

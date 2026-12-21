@@ -9,6 +9,8 @@ const KEEP = 40;                // reading notes. Older ones go to the archive
 const FRESH = 90 * 60e3;        // how long the last page stays in its facts
 const SITTING = 80 * 60e3;      // how long after reading before it wants to read on: a couple of pages at a time, so a book lasts
 
+const own = (o, title) => (Object.hasOwn(o, title) ? o[title] : 0);   // a title can be any word, even "constructor"
+
 export class Reading {
   constructor(brain, saved = null) {
     this.brain = brain;
@@ -26,20 +28,20 @@ export class Reading {
   }
 
   // whether a thing is a book with something left to read
-  unread(rec) { return rec?.kind === 'book' && !(rec.props.title in this.done) && !!this.brain.world.books?.has(rec.props.title); }
+  unread(rec) { return rec?.kind === 'book' && !Object.hasOwn(this.done, rec.props.title) && !!this.brain.world.books?.has(rec.props.title); }
 
   // whether it feels like reading a book now
   wants(rec, now) { return this.unread(rec) && now - (this.page?.at || 0) > SITTING; }
 
   // whether it has opened a book before: then it knows its name
-  knows(rec) { return rec?.kind === 'book' && rec.props.title in this.pages; }
+  knows(rec) { return rec?.kind === 'book' && Object.hasOwn(this.pages, rec.props.title); }
 
   // turns to the next page of a book, and reads it. Returns what it did, in words, and how much that matters:
   // { text, w, page }, or null when the book can't be read
   next(rec, now) {
-    const title = rec.props.title, got = this.brain.world.books?.page(title, this.marks[title] || 0);
+    const title = rec.props.title, got = this.brain.world.books?.page(title, own(this.marks, title));
     if (!got) return null;
-    const n = (this.pages[title] = (this.pages[title] || 0) + 1);
+    const n = (this.pages[title] = own(this.pages, title) + 1);
     this.marks[title] = got.next;
     if (got.last) this.done[title] = now;
     if (!got.text) return { text: `opened "${title}", but there was nothing written in it`, w: 1.5, page: null };

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { World, STEP } from '../server/world.js';
 import { Shelf } from '../server/books.js';
+import { Reading } from '../brain/reading.js';
 import { archive as toArchive } from '../server/save.js';
 import { Brain } from '../brain/brain.js';
 import { StandIn } from '../brain/model.js';
@@ -77,6 +78,12 @@ fs.writeFileSync(path.join(shelfDir, 'Huge.txt'), 'x'.repeat(3 * 2 ** 20));
 for (const f of ['notes.md', '.hidden.txt', 'Huge.txt']) fs.utimesSync(path.join(shelfDir, f), old, old);
 check(JSON.stringify(shelf.titles()) === '["The Little Boat"]' && !shelf.has('../secret') && !shelf.has('A link') && !shelf.page('../secret') && !shelf.page('A link'),
   `only the .txt files really in the books folder are books (${shelf.titles().join(', ')})`);
+const koreanDir = path.join(dir, 'korean-books'), korean = '작은 섬의 등대';   // a Mac can keep a name like this in pieces
+fs.mkdirSync(koreanDir, { recursive: true });
+fs.writeFileSync(path.join(koreanDir, `${korean.normalize('NFD')}.txt`), '섬에는 작은 등대가 있었다. '.normalize('NFD').repeat(60));
+fs.utimesSync(path.join(koreanDir, `${korean.normalize('NFD')}.txt`), new Date(2026, 11, 1), new Date(2026, 11, 1));
+const kShelf = new Shelf(koreanDir), kPage = kShelf.page(kShelf.titles()[0]);
+check(kShelf.titles()[0] === korean && kPage?.text.startsWith('섬에는 작은') && kPage.text === kPage.text.normalize('NFC'), `a book named in Korean keeps its letters whole (${kShelf.titles()[0]}, ${kPage?.text.length} letters on its first page)`);
 let whole = '', at = 0, pages = 0;
 for (;;) { const p = shelf.page('The Little Boat', at); whole += `${p.text} `; pages++; at = p.next; if (p.last) break; }
 check(whole.trim() === STORY && pages > 5, `its pages hold the whole text, nothing lost (${pages} pages)`);
@@ -115,8 +122,8 @@ check(verdicts.has('new') && [...verdicts].some((v) => v !== 'new'), `and they g
 check(!hunches.some((e) => /tiny key|hidden door|sleeping frog/.test(e.text)) && count(/hunch caught by the checker/) > 0, `a hunch that makes something up is caught (${count(/hunch caught by the checker/)} times)`);
 check(new Set(hunches.map((e) => `${e.topic} ${e.found}`)).size === hunches.length, 'the same find never makes it think about its hunch twice');
 const checks = asked.filter((q) => q.text.startsWith('FACTS:'));
-const leaks = checks.map((q) => q.text.split(/\n\n(?:LINE|HUNCH): "/)[0]).filter((x) => /own guesses|hunch about|: maybe/i.test(x));
-check(checks.length > 50 && leaks.length === 0, `the checker's facts never have its hunches in them${leaks.length ? `: ${leaks[0].match(/.*(?:own guesses|hunch about|: maybe).*/i)[0]}` : ''}`);
+const leaks = checks.map((q) => q.text.split(/\n\n(?:LINE|HUNCH): "/)[0]).filter((x) => /own guesses|hunch about|: "?maybe/i.test(x));
+check(checks.length > 50 && leaks.length === 0, `the checker's facts never have its hunches in them${leaks.length ? `: ${leaks[0].match(/.*(?:own guesses|hunch about|: "?maybe).*/i)[0]}` : ''}`);
 const most = Math.max(...asked.map((q) => q.text.length + (q.system || '').length));
 check(most < 9500, `the longest thing the model is asked fits easily (${most} letters, about ${Math.round(most / 3.4)} tokens of 4,096)`);
 
@@ -175,6 +182,7 @@ check(/it has moved/.test(moved?.text || ''), `a plank that has moved is news ($
 
 f.handled('apple-eaten', clock);
 f.was['apple-eaten'] = { at: clock };
+check(brain.reading.unread({ kind: 'book', props: { title: 'The Little Boat' } }) === false && new Reading({ world: { books: { has: () => true } } }).unread({ kind: 'book', props: { title: 'constructor' } }), 'a book can have any title, even an odd one');
 f.settle(clock + HOUR);
 const soon = 'apple-eaten' in f.mine && !('apple-eaten' in f.was);
 f.settle(clock + 25 * HOUR);
