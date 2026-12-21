@@ -2,6 +2,53 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.3 (2026-12-21): milestone 3, Hornet's body
+
+**Hornet goes about its day** (`server/hornet.js`, `server/walk.js`)
+- A stand-in body: round and orange, with two hands and eyes that blink and shut when it sleeps. Code moves it; the physics feels it only as something that pushes.
+- It walks on paths over a grid of 20 cm cells, around the pond and everything on the island, and never far out toward the edge (in tests it got 0.90 of the way out at most). If it's ever pushed off, it wakes by the pond, as in 0.2.
+- Its needs are v1's (tired, curious, mood, energy, full), going by the real clock, plus two wants: to tidy and to play. It gets sleepy after dark and sleeps from about 11 pm to 7 am by the mini's clock. Every number is in `BODY_RULES` at the top of `server/hornet.js`.
+- Code alone chooses what it does next (v1's autopilot): each move is scored by its needs and wants, less for things far away and for what it has just done, and urgent needs come first. From milestone 4 the 9B picks from the same menus.
+- Moves:
+  - Faked, played on the page: wander, wait and think, look closely, sit, sleep, drink from the pond, pick up a pebble or an apple, eat an apple.
+  - Real, where physics decides: walk, put down, carry to its favourite place, throw (to open ground, away from the edge), stack, roll, push, pull, shake the tree.
+  - Its hands push only as hard as it's strong (about 35 kg's worth). So a plank slides, a rock tips over or won't move, and a stacked pebble stays up or rolls off. Hornet watches to see which.
+  - Shaking the tree brings its ripe apples down. When it's hungry and none are on the ground, it shakes the tree.
+  - If something it wants is in the pond, it wades in slowly, fishes it out and walks back out. That's the only time it goes in.
+  - Reading and making wait: reading needs books (milestone 5) and making needs the making system (on the to-do list).
+
+**The event log** (`hornet/events/YYYY-MM.jsonl`)
+- Every move and every happening is one line of JSON there, one file a month: who did what, where, to what, and how it went (how far a plank moved, whether a stack stayed up). It's the island's record of what really happened. The brain will read from it.
+- `chat-log.txt` keeps only the lines worth reading, about 90 a day: Hornet's first look at each thing ("another pebble" after the first), and what it carried, threw, ate, stacked, pushed, pulled and shook. The pond's drops are only in the event log now (too many), and a thing coming to rest gets a line only when the place is odd: in the pond, at the edge, across the gap.
+
+**The page shows it**
+- Every move has its pose:
+  - walking with a bob and a waddle, sitting, and sleeping with its eyes shut
+  - reaching, and carrying the thing in its right hand
+  - eating with both hands, the apple getting smaller
+  - winding up and following through on a throw
+  - both hands on a plank or a rock to push or pull: bending low for a plank, and straining when it won't move
+  - hands on the trunk, shaking, while the tree's leaves and apples shake
+  - reaching out to set something on top of something else
+- With `--debug`, the page's console can tell Hornet what to do next: `island.tell('push', 'plank-short')`, `island.tell('shake', 'tree')`, `island.tell('pickup', 'pebble-2')`.
+
+**World fixes**
+- Things that touch go to rest together. A plank put to rest while a pebble on it was still moving used to sink into the ground.
+- Wood and stone slow a rolling apple or pebble, as grass does.
+- A thing Hornet sets down goes where there's room: in front of it, beside it, or on top of what's there, never inside another thing.
+- If anything ever stays with its middle under the ground, the world puts it back on top and logs `lifted out of the ground`. In four simulated days that happened once: a pebble pressed down by a plank Hornet was pulling.
+
+**Checked**
+- `test/world.js` runs 12 hours in about 20 s, now with Hornet. All passed:
+  - it never went near the edge, and only went into the pond to fish things out
+  - it used its hands (49 picked up, 8 thrown, 18 carried, 5 eaten) and moved things for real (5 pushes, 8 pulls, 10 rolls, 9 stacks, 6 shakes of the tree)
+  - it saw how each stack went (5 of 9 stayed up)
+  - nothing it threw went over the edge, and nothing sank into the ground
+  - it slept at night
+- Four simulated days, each with different random numbers: nothing stayed sunk, and the ground put something back on top once.
+- A copy of the real save from 0.2 opens with this version: nothing shifts, and Hornet starts fresh.
+- In the app's browser, on a scratch save: every pose, and each move told with `island.tell`. A thing in Hornet's hand stays there across a restart.
+
 ### 0.2 (2026-12-21): milestone 2, a living world
 
 **The world runs on the mini** (`server/world.js`)

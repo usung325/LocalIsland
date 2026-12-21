@@ -778,7 +778,12 @@ export class Hornet {
       e.thing = spot.id;
       if (m.move === 'look') {
         e.first = !k.looks;
-        if (!k.looks) line = spot.view ? 'Hornet looked across the gap at the glowing thing on the ledge, for the first time' : `Hornet had a first proper look at ${spot.name}`;
+        if (!k.looks) {
+          // the second pebble it looks at is "another pebble"
+          const same = Object.keys(this.known).some((id) => id !== spot.id && this.known[id].looks && this.world.things.get(id)?.kind === spot.kind);
+          const name = same ? spot.name.replace(/^an? /, 'another ') : spot.name;
+          line = spot.view ? 'Hornet looked across the gap at the glowing thing on the ledge, for the first time' : `Hornet had a first proper look at ${name}`;
+        }
         k.looks++;
       }
       if (m.move === 'drink') this.freshUntil = now + BODY_RULES.freshFor;

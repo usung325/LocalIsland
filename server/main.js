@@ -16,7 +16,7 @@ import { startWeb } from './web.js';
 import { World } from './world.js';
 import { openSaveFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
