@@ -8,17 +8,13 @@
 
 import { Grains, KIND, spherePoints, boxPoints, tubePoints, facets, facetOf } from './grains.js';
 import { mulberry32, noise3, fbm2 } from '../shared/rng.js';
+import { hashString, rockRadius, bigRockRadius } from '../shared/shapes.js';
 import * as I from '../shared/island.js';
 
 const S = 0.05;    // how far apart the land's grains are
 const G = 1.55;    // a grain's size, as a multiple of how far apart grains are
 const TAU = Math.PI * 2;
 
-function hashString(s) {
-  let h = 2166136261;
-  for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
 const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
 const dot3 = (a, x, y, z) => a[0] * x + a[1] * y + a[2] * z;
 const pondDist = (x, z) => Math.hypot(x - I.POND.x, z - I.POND.z) / I.POND.r;
@@ -174,7 +170,7 @@ function pondWater(g, rand) {
 function keepOut(things) {
   const list = [];
   for (const t of things) {
-    if (t.props.onTree || t.kind === 'seed') continue;
+    if (t.spot !== undefined || t.kind === 'seed') continue;
     const k = I.KINDS[t.kind];
     if (t.kind === 'plank') list.push({ x: t.x, z: t.z, yaw: t.yaw, hx: t.props.length / 2 + 0.06, hz: k.wide / 2 + 0.06 });
     else list.push({ x: t.x, z: t.z, r: (k.radius || 0.25) + 0.08 });
@@ -494,10 +490,11 @@ function bigRock(g, t, rand) {
   const cy = t.y + R * squash * 0.3;
   const dirs = facets(rand, 14);
   const seed = I.SEED + 151;
+  const radius = bigRockRadius();   // the same outline the physics uses
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
   spherePoints(R, S * 0.8, (ux, uy, uz) => {
-    const n = noise3(ux * 1.7 + 5, uy * 1.7, uz * 1.7, seed);
-    const rr = R * (1 + (n - 0.5) * 0.3);
+    const rr = radius(ux, uy, uz);
+    const n = (rr / R - 1) / 0.3 + 0.5;
     const lx = ux * rr, ly = uy * rr * squash, lz = uz * rr;
     const x = t.x + lx * c + lz * s, z = t.z - lx * s + lz * c, y = cy + ly;
     const gh = I.heightAt(x, z);
@@ -522,21 +519,23 @@ function seedGlow(g, t) {
 export function bodyParts(t) {
   const rand = mulberry32(hashString(t.id));
   const K = I.KINDS;
-  if (t.kind === 'rock') return [{ name: 'body', grains: rock(rand, K.rock.radius, K.rock.squash, 0.032, -0.1) }];
-  if (t.kind === 'pebble') return [{ name: 'body', grains: rock(rand, K.pebble.radius, K.pebble.squash, 0.022, (rand() - 0.5) * 1.4) }];
+  if (t.kind === 'rock') return [{ name: 'body', grains: rock(t, rand, 0.032, -0.1) }];
+  if (t.kind === 'pebble') return [{ name: 'body', grains: rock(t, rand, 0.022, (rand() - 0.5) * 1.4) }];
   if (t.kind === 'plank') return [{ name: 'body', grains: plank(rand, t.props.length) }];
   if (t.kind === 'apple') return [{ name: 'body', grains: apple(rand) }];
   if (t.kind === 'hornet') return hornet();
   throw new Error('no drawing for ' + t.kind);
 }
 
-function rock(rand, R, squash, sp, shift) {
+// a rock or a pebble: its outline comes from shared/shapes.js, the same one its collider is made from
+function rock(t, rand, sp, shift) {
   const g = new Grains(1024);
+  const { radius: R, squash } = I.KINDS[t.kind];
+  const radius = rockRadius(t.id, t.kind);
   const dirs = facets(rand, 11);
-  const seed = Math.floor(rand() * 1e6);
   spherePoints(R, sp, (ux, uy, uz) => {
-    const n = noise3(ux * 1.8, uy * 1.8, uz * 1.8, seed);
-    const r = R * (1 + (n - 0.5) * 0.3);
+    const r = radius(ux, uy, uz);
+    const n = (r / R - 1) / 0.3 + 0.5;
     const f = facetOf(dirs, ux, uy, uz);
     g.add(ux * r, uy * r * squash, uz * r, f[0] * 0.8 + ux * 0.2, (f[1] * 0.8 + uy * 0.2) / squash, f[2] * 0.8 + uz * 0.2, sp * G, 'stone', (n - 0.5) + shift - 0.2);
   });
@@ -573,8 +572,8 @@ function apple(rand) {
 }
 
 // Hornet, a placeholder until Yoo Sung's sketch: a round honey body with a dark band, two eyes, two
-// antennae, two feet, and two hands that float beside it. It faces +z. About 1 tall: 20 cells from the
-// default view. Denser grains than the world, so its parts read as smooth flat blocks of colour
+// antennae, two feet, and two hands that float beside it. It faces +z. About 1 tall: 15 cells from the
+// starting view. Denser grains than the world, so its parts read as smooth flat blocks of colour
 function hornet() {
   const body = new Grains(8192);
   const sp = 0.021, gs = sp * 1.8;

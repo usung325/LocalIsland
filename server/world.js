@@ -1,0 +1,574 @@
+// The world on the mini: Rapier physics for everything that moves, and the world's own rules: a light wind,
+// the fruit tree, the pond's mysterious drops, and things that fall off the island coming back into the pond
+// about 30 minutes later. It runs whether or not anyone is watching. Pages only draw what it sends them.
+//
+// Physics steps 60 times a second. The rules go by the real clock (world.now()), so after the mini restarts,
+// whatever came due while it was off happens then. Tests give it a pretend clock that runs faster; the real
+// island always runs in real time.
+
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as I from '../shared/island.js';
+import { outlinePoints, rockRadius, bigRockRadius, yawTiltQuat } from '../shared/shapes.js';
+import { noise2, clamp } from '../shared/rng.js';
+import { nameOf, placeName } from './places.js';
+
+export const STEP = 1 / 60;
+const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
+const GRAVITY = 9.81;
+const TAU = Math.PI * 2;
+const SAVE_FORMAT = 1;
+
+// the world's rules, in one place so they're easy to change
+export const RULES = {
+  awayFor: [27 * MIN, 33 * MIN],   // a thing that falls off drops into the pond about 30 minutes later
+  returnGap: 20 * SEC,             // when several are due at once, they come back one at a time
+  skyHeight: 14,                   // how far above the pond lost things and drops appear
+  lostBelow: -4,                   // a thing lower than this has fallen off the island
+  apples: {
+    most: 6,                       // apples anywhere on the island, the tree's included; more grow as some go
+    budEvery: [1.5 * HOUR, 4 * HOUR],
+    growFor: 6 * HOUR,             // from a new bud to a ripe apple
+    ripeFor: 4 * HOUR,             // on average, how long a ripe apple hangs before it falls. Gusts shake some sooner
+  },
+  drops: { every: [3 * MIN, 18 * MIN], fall: 2.8 * SEC },
+  shake: 1 / 500,                  // the chance each second that a strong gust shakes a ripe apple off
+  stillFor: 90,                    // steps (1.5 s) a thing must barely move before it's put to rest
+};
+
+// how much grass holds back a rolling apple, like a rolling-resistance coefficient
+const ROLLING = 0.4;
+
+// how each kind of thing behaves. half: its height above its middle (for floating); area: what the wind pushes
+const MATERIAL = {
+  apple:  { friction: 0.6, bounce: 0.1, linear: 0.05, angular: 3.0, half: 0.1, area: 0.03 },
+  rock:   { friction: 0.85, bounce: 0.05, linear: 0.05, angular: 0.6, half: 0.22, area: 0.18 },
+  pebble: { friction: 0.85, bounce: 0.1, linear: 0.05, angular: 0.8, half: 0.065, area: 0.02 },
+  plank:  { friction: 0.8, bounce: 0.05, linear: 0.05, angular: 0.3, half: 0.035, area: 0 },   // area: length × 0.08
+  hornet: { friction: 0.8, bounce: 0, linear: 0, angular: 0, half: 0.5, area: 0 },
+};
+
+// the wind: which way it blows turns slowly over hours, the breeze changes over minutes, and gusts come in
+// spells of a few seconds. Worked out from the clock, so every page and every restart agree
+const WIND_EPOCH = Date.UTC(2026, 11, 1);
+export function windAt(ms) {
+  const s = (ms - WIND_EPOCH) / 1000;
+  const turn = noise2(s / 2400, 0.5, 71) * 2 * TAU;
+  const breeze = 0.4 + 1.0 * noise2(s / 300, 3.3, 72);
+  const g = noise2(s / 8, 7.7, 73) * 0.6 + noise2(s / 90, 1.1, 74) * 0.4;
+  const gust = clamp((g - 0.6) / 0.3, 0, 1);
+  return { x: Math.cos(turn), z: Math.sin(turn), speed: breeze + gust * 4.5, gust };
+}
+
+// the ground as a mesh of triangles: rings from the middle of each piece of land out to its coast, so the
+// edge follows the coastline exactly, and a short wall down from the rim
+function landMesh(land, spacing = 0.12) {
+  const verts = [], index = [];
+  const vertex = (x, y, z) => { verts.push(x, y, z); return verts.length / 3 - 1; };
+  const K = Math.ceil(land.radius / spacing);
+  const rings = [[vertex(land.x, I.heightAt(land.x, land.z), land.z)]];
+  for (let k = 1; k <= K; k++) {
+    const e = (k / K) * 0.999;
+    const n = Math.max(6, Math.round((TAU * e * land.radius) / spacing));
+    const ring = [];
+    for (let m = 0; m < n; m++) {
+      const a = (m / n) * TAU, r = e * I.coastRadius(land, a);
+      const x = land.x + Math.cos(a) * r, z = land.z + Math.sin(a) * r;
+      ring.push(vertex(x, I.heightAt(x, z), z));
+    }
+    rings.push(ring);
+  }
+  const first = rings[1];
+  for (let j = 0; j < first.length; j++) index.push(rings[0][0], first[(j + 1) % first.length], first[j]);
+  for (let k = 1; k < K; k++) {   // zip each ring to the next, facing up
+    const A = rings[k], B = rings[k + 1], nA = A.length, nB = B.length;
+    let i = 0, j = 0;
+    while (i < nA || j < nB) {
+      if (j >= nB || (i < nA && (i + 1) / nA <= (j + 1) / nB)) { index.push(A[i % nA], A[(i + 1) % nA], B[j % nB]); i++; }
+      else { index.push(A[i % nA], B[(j + 1) % nB], B[j % nB]); j++; }
+    }
+  }
+  const rim = rings[K], wall = rim.map((v) => vertex(verts[v * 3], verts[v * 3 + 1] - 1, verts[v * 3 + 2]));
+  for (let m = 0; m < rim.length; m++) {   // the wall faces out
+    const m1 = (m + 1) % rim.length;
+    index.push(rim[m], rim[m1], wall[m], rim[m1], wall[m1], wall[m]);
+  }
+  return { verts: new Float32Array(verts), index: new Uint32Array(index) };
+}
+
+const round = (v, k = 1000) => Math.round(v * k) / k;
+const vec = (v) => [round(v.x), round(v.y), round(v.z)];
+const quat = (q) => [round(q.x, 1e4), round(q.y, 1e4), round(q.z, 1e4), round(q.w, 1e4)];
+
+export class World {
+  // the physics engine has to load before the first world
+  static async create(options) {
+    await RAPIER.init();
+    return new World(options);
+  }
+
+  // saved: what loadWorld() found, or null for a fresh island. say(text): a line for the log.
+  // now and random can be replaced in tests
+  constructor({ saved = null, say = () => {}, now = () => Date.now(), random = Math.random } = {}) {
+    this.say = say;
+    this.now = now;
+    this.random = random;
+    this.physics = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+    this.physics.timestep = STEP;
+    this.leftover = 0;
+    this.things = new Map();    // id → what the world knows about it (what's saved)
+    this.bodies = new Map();    // id → its physics body, while it's on the island
+    this.track = new Map();     // id → bookkeeping: where it last came to rest, awake, in the water...
+    this.moving = new Set();    // ids to send to pages: they moved since the last send
+    this.changed = new Set();   // ids whose state changed (appeared, gone, grown)
+    this.events = [];           // drops and splashes, for pages to draw
+    this.pending = [];          // drops on their way down
+    this.lastRules = -Infinity;
+    this.lastReturn = -Infinity;
+    this.lastGrowth = 0;
+    this.steps = 0;
+    this.wind = windAt(this.now());
+    this.ground();
+    if (saved) this.restore(saved);
+    else this.fresh();
+  }
+
+  // ---- the island itself: ground, the tree's trunk, the stump, the lantern, the big rock ----
+  ground() {
+    const fixed = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const add = (desc, at, q = [0, 0, 0, 1]) => this.physics.createCollider(
+      desc.setTranslation(at[0], at[1], at[2]).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setFriction(0.9), fixed);
+    for (const land of I.LANDS) {
+      const { verts, index } = landMesh(land);
+      this.physics.createCollider(RAPIER.ColliderDesc.trimesh(verts, index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9), fixed);
+    }
+    for (const t of I.startingThings()) {
+      const k = I.KINDS[t.kind];
+      if (t.kind === 'tree') add(RAPIER.ColliderDesc.cylinder(1.1, 0.2), [t.x, t.y + 0.95, t.z]);
+      if (t.kind === 'stump') add(RAPIER.ColliderDesc.cylinder(k.height / 2 + 0.06, k.radius), [t.x, t.y + k.height / 2 - 0.06, t.z]);
+      if (t.kind === 'lantern') {
+        add(RAPIER.ColliderDesc.cylinder(0.08, 0.11), [t.x, t.y + 0.03, t.z]);
+        add(RAPIER.ColliderDesc.cylinder(k.height / 2, 0.032), [t.x, t.y + k.height / 2, t.z]);
+        add(RAPIER.ColliderDesc.cuboid(0.08, 0.12, 0.08), [t.x + 0.3, t.y + k.height - 0.22, t.z]);
+      }
+      if (t.kind === 'bigrock') {
+        const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(bigRockRadius(), k.squash)));
+        add(hull, [t.x, t.y + k.radius * k.squash * 0.3, t.z], yawTiltQuat(t.yaw));
+      }
+    }
+  }
+
+  // ---- things that move ----
+  shapes(rec) {
+    const k = I.KINDS[rec.kind];
+    if (rec.kind === 'apple') return [RAPIER.ColliderDesc.ball(k.radius * 0.95)];
+    if (rec.kind === 'rock' || rec.kind === 'pebble') {
+      return [RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(rockRadius(rec.id, rec.kind), k.squash)))];
+    }
+    if (rec.kind === 'plank') return [RAPIER.ColliderDesc.cuboid(rec.props.length / 2, k.thick / 2, k.wide / 2)];
+    if (rec.kind === 'hornet') {
+      return [RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 0.47, 0), RAPIER.ColliderDesc.ball(0.14).setTranslation(0, 0.14, 0)];
+    }
+    throw new Error(`no shape for ${rec.kind}`);
+  }
+
+  makeBody(rec, v = null, w = null) {
+    const m = MATERIAL[rec.kind];
+    const desc = rec.kind === 'hornet' ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true);
+    desc.setTranslation(rec.p[0], rec.p[1], rec.p[2]).setRotation({ x: rec.q[0], y: rec.q[1], z: rec.q[2], w: rec.q[3] });
+    desc.setLinearDamping(m.linear).setAngularDamping(m.angular);
+    if (v) desc.setLinvel(v[0], v[1], v[2]);
+    if (w) desc.setAngvel({ x: w[0], y: w[1], z: w[2] });
+    const body = this.physics.createRigidBody(desc);
+    for (const shape of this.shapes(rec)) {
+      shape.setDensity(I.KINDS[rec.kind].density || 1).setFriction(m.friction).setRestitution(m.bounce);
+      this.physics.createCollider(shape, body);
+    }
+    this.bodies.set(rec.id, body);
+    this.track.set(rec.id, { rest: rec.p.slice(), awake: true, wet: false, drag: 'air', sent: null, still: null });
+    delete rec.p; delete rec.q;   // the body has them now
+    return body;
+  }
+
+  add(rec, v, w) {
+    this.things.set(rec.id, rec);
+    if (rec.state === 'loose' || rec.state === 'standing') this.makeBody(rec, v, w);
+    this.changed.add(rec.id);
+  }
+
+  removeBody(id) {
+    const body = this.bodies.get(id);
+    if (body) this.physics.removeRigidBody(body);
+    this.bodies.delete(id);
+    this.track.delete(id);
+  }
+
+  // ---- a fresh island: everything where island.js puts it, settled before anyone sees it ----
+  fresh() {
+    const now = this.now();
+    for (const t of I.startingThings()) {
+      if (I.KINDS[t.kind].fixed) continue;
+      const rec = { id: t.id, kind: t.kind, props: { ...t.props } };
+      if (t.spot !== undefined) Object.assign(rec, { state: 'tree', spot: t.spot, budAt: now - RULES.apples.growFor, dropAt: now + this.ripeWait() });
+      else Object.assign(rec, { state: t.kind === 'hornet' ? 'standing' : 'loose', p: [t.x, t.y, t.z], q: yawTiltQuat(t.yaw, t.tilt) });
+      this.add(rec);
+    }
+    this.tree = { nextBudAt: now + this.between(RULES.apples.budEvery) };
+    this.pond = { nextDropAt: now + this.between(RULES.drops.every), drops: 0 };
+    this.nextApple = 4;
+    this.settle(6);
+  }
+
+  // run the physics alone for a while, so things find their rest, then start counting from there
+  settle(seconds) {
+    for (let i = 0; i < seconds / STEP; i++) { this.forces(); this.physics.step(); this.steps++; this.putToRest(); }
+    for (const [id, body] of this.bodies) {
+      const p = body.translation(), tr = this.track.get(id);
+      tr.rest = [p.x, p.y, p.z];
+      tr.awake = !body.isSleeping();
+    }
+    this.moving.clear();
+  }
+
+  // ---- a saved island, as it was. Anything this version adds that the save doesn't have joins fresh ----
+  restore(saved) {
+    const now = this.now();
+    this.kept = [];   // saved things this version doesn't know: kept in the save, never dropped
+    for (const t of saved.things) {
+      const kind = I.KINDS[t.kind];
+      if (!kind || kind.fixed) { this.kept.push(t); continue; }
+      const { v, w, ...rec } = t;
+      this.add(rec, v, w);
+    }
+    for (const t of I.startingThings()) {
+      if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id)) continue;
+      const rec = { id: t.id, kind: t.kind, props: { ...t.props }, state: 'loose', p: [t.x, t.y, t.z], q: yawTiltQuat(t.yaw, t.tilt) };
+      if (t.kind === 'hornet') rec.state = 'standing';
+      if (t.spot !== undefined) continue;   // apples are the tree's business
+      this.add(rec);
+      this.say(`${nameOf(rec)} is new on the island`);
+    }
+    this.tree = { nextBudAt: now, ...(saved.tree || {}) };
+    this.pond = { drops: 0, ...(saved.pond || {}) };
+    const numbers = [...this.things.keys()].filter((id) => id.startsWith('apple-')).map((id) => Number(id.slice(6)) || 0);
+    this.nextApple = saved.nextApple || 1 + Math.max(3, ...numbers);
+    // drops missed while the island was off aren't made up. Apples whose time came fall one by one
+    if (!(this.pond.nextDropAt > now)) this.pond.nextDropAt = now + this.between(RULES.drops.every);
+    let k = 0;
+    for (const r of this.things.values()) {
+      if (r.kind === 'apple' && r.state === 'tree' && r.dropAt < now) r.dropAt = now + 5 * SEC + 40 * SEC * k++;
+    }
+  }
+
+  toSave() {
+    const things = [];
+    for (const rec of this.things.values()) {
+      const out = { ...rec };
+      const body = this.bodies.get(rec.id);
+      if (body) {
+        out.p = vec(body.translation()); out.q = quat(body.rotation());
+        if (!body.isSleeping() && rec.kind !== 'hornet') { out.v = vec(body.linvel()); out.w = vec(body.angvel()); }
+      }
+      things.push(out);
+    }
+    return {
+      format: SAVE_FORMAT, savedAt: new Date(this.now()).toISOString(),
+      things: things.concat(this.kept || []), tree: this.tree, pond: this.pond, nextApple: this.nextApple,
+    };
+  }
+
+  // ---- time ----
+  advance(seconds) {
+    this.leftover += Math.min(seconds, 0.25);   // after a long pause, don't try to catch up all at once
+    while (this.leftover >= STEP) {
+      this.leftover -= STEP;
+      this.step();
+    }
+  }
+
+  step() {
+    const now = this.now();
+    if (now - this.lastRules >= SEC) { this.lastRules = now; this.rules(now); }
+    while (this.pending.length && now >= this.pending[0].at) this.dropLands(this.pending.shift());
+    this.forces();
+    this.physics.step();
+    this.steps++;
+    this.putToRest();
+    this.after(now);
+  }
+
+  // The physics never quite lets a long plank sleep on gently curved ground: it keeps rocking (up to 2°,
+  // twice a second) and creeping. So anything that has stayed within 2 cm and 3° for a moment and a half
+  // is put to rest here. A bump, a push or the wind wakes it again. Things floating on the pond are left to
+  // drift
+  putToRest() {
+    for (const [id, body] of this.bodies) {
+      if (body.isSleeping()) continue;
+      const tr = this.track.get(id), rec = this.things.get(id);
+      if (rec.kind === 'hornet' || rec.returning || (tr.wet && I.KINDS[rec.kind].density < 1)) continue;
+      const p = body.translation(), q = body.rotation();
+      const s = tr.still;
+      const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
+      if (!s || Math.hypot(p.x - s.p[0], p.y - s.p[1], p.z - s.p[2]) > 0.02 || turned > 0.052) {
+        tr.still = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], since: this.steps };
+      } else if (this.steps - s.since >= RULES.stillFor) {
+        body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+        body.sleep();
+        tr.still = null;
+      }
+    }
+  }
+
+  // the pond holds things up and slows them down, and the wind pushes what it can
+  forces() {
+    const w = this.wind;
+    for (const [id, body] of this.bodies) {
+      const rec = this.things.get(id);
+      if (rec.kind === 'hornet') continue;
+      const m = MATERIAL[rec.kind], tr = this.track.get(id);
+      const p = body.translation();
+      body.resetForces(false);
+      let wet = 0;
+      if (I.inPond(p.x, p.z)) wet = clamp((I.POND.level - (p.y - m.half)) / (2 * m.half), 0, 1);
+      const density = I.KINDS[rec.kind].density;
+      if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / density, z: 0 }, density < 1);
+      if (rec.kind === 'apple' && wet === 0 && !body.isSleeping()) {
+        // grass holds back a rolling apple: it slows by ROLLING × g, so it stops on any slope gentler than
+        // about 24°. Its spin slows with it, or the ground's friction would turn the slide back into a roll
+        const g = I.heightAt(p.x, p.z);
+        const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
+        if (g !== null && p.y - g < m.half + 0.04 && speed > 1e-4) {
+          const k = Math.max(0, speed - ROLLING * GRAVITY * STEP) / speed, w = body.angvel();
+          body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
+          body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
+        }
+      }
+      const drag = rec.returning ? 'sky' : wet > 0 ? 'water' : 'air';
+      if (drag !== tr.drag) {
+        tr.drag = drag;
+        body.setLinearDamping(drag === 'sky' ? 2.4 : drag === 'water' ? 2.5 : m.linear);
+        body.setAngularDamping(drag === 'sky' ? 1 : drag === 'water' ? 2.5 : m.angular);
+      }
+      if (rec.returning) continue;
+      // air pushes 0.6 × area × speed² newtons; masses here are in tonnes (water = 1), so that's / 1000
+      const area = rec.kind === 'plank' ? rec.props.length * 0.08 : m.area;
+      const push = (0.0006 * area * w.speed * w.speed);
+      // it moves what floats on the pond, and pushes things already on the move (a falling apple). It
+      // doesn't wake things resting on the ground: grass and friction hold them anyway
+      const floating = wet > 0.05 && wet < 1 && density < 1;
+      if (floating) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, true);
+      else if (wet === 0 && !body.isSleeping()) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, false);
+    }
+  }
+
+  after(now) {
+    for (const [id, body] of this.bodies) {
+      const rec = this.things.get(id), tr = this.track.get(id);
+      const p = body.translation();
+      if (p.y < RULES.lostBelow || Math.hypot(p.x, p.z) > 40) { this.lose(rec, now); continue; }
+      const ground = I.heightAt(p.x, p.z);
+      if (ground !== null && p.y < ground - 0.2 && rec.kind !== 'hornet') {
+        // the ground is a thin skin, and a hard shove can push a thing through it. Over land, nothing
+        // belongs underneath, so it goes back on top
+        body.setTranslation({ x: p.x, y: ground + MATERIAL[rec.kind].half + 0.05, z: p.z }, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        continue;
+      }
+      const asleep = body.isSleeping();
+      if (!asleep || tr.awake) this.moving.add(id);
+      if (asleep && tr.awake) {   // it just came to rest
+        if (Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) this.say(`${nameOf(rec)} came to rest ${placeName(p.x, p.y, p.z)}`);
+        tr.rest = [p.x, p.y, p.z];
+      }
+      tr.awake = !asleep;
+      if (rec.kind === 'hornet') continue;
+      const wet = I.inPond(p.x, p.z) && p.y - MATERIAL[rec.kind].half < I.POND.level;
+      if (wet && !tr.wet && body.linvel().y < -0.6) this.events.push({ type: 'splash', x: round(p.x), z: round(p.z), size: rec.kind === 'plank' ? 1 : 0.6 });
+      tr.wet = wet;
+      if (rec.returning && (p.y < I.POND.level + 0.6 || now - rec.returnedAt > 15 * SEC)) {
+        delete rec.returning; delete rec.returnedAt;
+        this.changed.add(id);
+      }
+    }
+  }
+
+  // ---- the rules, once a second ----
+  rules(now) {
+    this.wind = windAt(now);
+    this.fruit(now);
+    if (now >= this.pond.nextDropAt) {
+      this.dropStarts(now);
+      this.pond.nextDropAt = now + this.between(RULES.drops.every);
+    }
+    if (now - this.lastReturn >= RULES.returnGap) {
+      let due = null;
+      for (const r of this.things.values()) if (r.state === 'away' && now >= r.returnsAt && (!due || r.returnsAt < due.returnsAt)) due = r;
+      if (due) { this.comeBack(due, now); this.lastReturn = now; }
+    }
+  }
+
+  grown(rec, now) {
+    return clamp(0.2 + (0.8 * (now - rec.budAt)) / RULES.apples.growFor, 0.2, 1);
+  }
+
+  fruit(now) {
+    let apples = 0;
+    const taken = new Set();
+    for (const r of this.things.values()) {
+      if (r.kind !== 'apple') continue;
+      apples++;
+      if (r.state !== 'tree') continue;
+      taken.add(r.spot);
+      if (this.grown(r, now) < 1) continue;
+      const shaken = this.wind.gust > 0.75 && this.random() < RULES.shake;
+      if (now >= r.dropAt || shaken) this.fall(r, now, shaken);
+    }
+    if (now >= this.tree.nextBudAt) {
+      const free = I.FRUIT_SPOTS.map((_, i) => i).filter((i) => !taken.has(i));
+      if (apples < RULES.apples.most && free.length) {
+        const id = `apple-${this.nextApple++}`;
+        const spot = free[Math.floor(this.random() * free.length)];
+        this.add({ id, kind: 'apple', props: {}, state: 'tree', spot, budAt: now, dropAt: now + RULES.apples.growFor + this.ripeWait() });
+        this.say('a new apple started growing on the tree');
+        this.tree.nextBudAt = now + this.between(RULES.apples.budEvery);
+      } else this.tree.nextBudAt = now + 10 * MIN;   // no room yet: look again later
+    }
+    if (now - this.lastGrowth >= MIN) {   // growing apples: tell the pages how big they are now
+      this.lastGrowth = now;
+      for (const r of this.things.values()) if (r.state === 'tree' && this.grown(r, now) < 1) this.changed.add(r.id);
+    }
+  }
+
+  fall(rec, now, shaken) {
+    const [x, y, z] = I.fruitSpot(rec.spot);
+    delete rec.spot; delete rec.budAt; delete rec.dropAt;
+    Object.assign(rec, { state: 'loose', p: [x, y, z], q: [0, 0, 0, 1] });
+    const push = shaken ? 0.6 : 0.15;
+    this.makeBody(rec, [this.wind.x * push + (this.random() - 0.5) * 0.2, 0, this.wind.z * push + (this.random() - 0.5) * 0.2]);
+    this.changed.add(rec.id);
+    this.say(shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
+  }
+
+  lose(rec, now) {
+    if (rec.kind === 'hornet') return this.wakeAtPond(rec);
+    this.removeBody(rec.id);
+    delete rec.returning; delete rec.returnedAt;
+    Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
+    this.changed.add(rec.id);
+    this.say(`${nameOf(rec)} fell off the island`);
+  }
+
+  // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from
+  // milestone 3) gets only the waking up, never the fall
+  wakeAtPond(rec) {
+    const a = Math.atan2(I.MAIN.z - I.POND.z, I.MAIN.x - I.POND.x);
+    const x = I.POND.x + Math.cos(a) * (I.POND.r + 0.5), z = I.POND.z + Math.sin(a) * (I.POND.r + 0.5);
+    const body = this.bodies.get(rec.id);
+    body.setTranslation({ x, y: I.heightAt(x, z), z }, true);
+    body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    this.track.get(rec.id).rest = [x, I.heightAt(x, z), z];
+    this.say('Hornet went over the edge, and woke up by the pond, not sure how it got there');
+  }
+
+  // a lost thing drops out of the sky into the pond, slowly, the way the drops do
+  comeBack(rec, now) {
+    const a = this.random() * TAU, d = Math.sqrt(this.random()) * I.POND.r * 0.45;
+    delete rec.awaySince; delete rec.returnsAt;
+    Object.assign(rec, {
+      state: 'loose', returning: true, returnedAt: now,
+      p: [I.POND.x + Math.cos(a) * d, I.POND.level + RULES.skyHeight, I.POND.z + Math.sin(a) * d], q: yawTiltQuat(this.random() * TAU),
+    });
+    this.makeBody(rec);
+    this.track.get(rec.id).drag = 'none';
+    this.changed.add(rec.id);
+    this.say(`${nameOf(rec)} fell out of the sky, over the pond`);
+  }
+
+  dropStarts(now) {
+    const a = this.random() * TAU, d = Math.sqrt(this.random()) * I.POND.r * 0.8;
+    const drop = { x: round(I.POND.x + Math.cos(a) * d), z: round(I.POND.z + Math.sin(a) * d), at: now + RULES.drops.fall };
+    this.pending.push(drop);
+    this.events.push({ type: 'drop', ...drop, fall: RULES.drops.fall, height: RULES.skyHeight });
+  }
+
+  dropLands(drop) {
+    this.pond.drops = (this.pond.drops || 0) + 1;
+    for (const [id, body] of this.bodies) {   // it bumps whatever floats where it lands
+      const p = body.translation(), tr = this.track.get(id);
+      const d = Math.hypot(p.x - drop.x, p.z - drop.z);
+      if (!tr.wet || d > 0.5 || I.KINDS[this.things.get(id).kind].density >= 1) continue;
+      const k = body.mass() * 0.4 * (1 - d / 0.5);
+      body.applyImpulse({ x: ((p.x - drop.x) / (d || 1)) * k, y: 0, z: ((p.z - drop.z) / (d || 1)) * k }, true);
+    }
+    this.say('a drop fell into the pond');
+  }
+
+  // ---- for the pages ----
+  view(rec, now = this.now()) {
+    const out = { id: rec.id, kind: rec.kind, props: rec.props, state: rec.state };
+    if (rec.state === 'tree') {
+      out.p = I.fruitSpot(rec.spot).map((v) => round(v));
+      out.q = [0, 0, 0, 1];
+      out.grown = round(this.grown(rec, now));
+    }
+    const body = this.bodies.get(rec.id);
+    if (body) { out.p = vec(body.translation()); out.q = quat(body.rotation()); }
+    if (rec.returning) out.returning = true;
+    return out;
+  }
+
+  snapshot() {
+    const now = this.now();
+    return [...this.things.values()].map((r) => this.view(r, now));
+  }
+
+  // what moved since the last call: [id, x, y, z, qx, qy, qz, qw] each
+  takeMoves() {
+    const out = [];
+    for (const id of this.moving) {
+      const body = this.bodies.get(id);
+      if (!body) continue;
+      const p = vec(body.translation()), q = quat(body.rotation()), tr = this.track.get(id);
+      const pose = [id, ...p, ...q];
+      if (tr.sent && pose.every((v, i) => i === 0 || Math.abs(v - tr.sent[i]) < 0.0015)) continue;
+      tr.sent = pose;
+      out.push(pose);
+    }
+    this.moving.clear();
+    return out;
+  }
+
+  takeChanges() {
+    const now = this.now(), out = [];
+    for (const id of this.changed) if (this.things.has(id)) out.push(this.view(this.things.get(id), now));
+    this.changed.clear();
+    return out;
+  }
+
+  takeEvents() {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  awake() {
+    let n = 0;
+    for (const body of this.bodies.values()) if (!body.isSleeping()) n++;
+    return n;
+  }
+
+  // a nudge, as a change of speed (debug and tests only, until god mode in milestone 6)
+  push(id, dv) {
+    const body = this.bodies.get(id);
+    const rec = this.things.get(id);
+    if (!body || !rec || rec.kind === 'hornet') return false;
+    const l = Math.hypot(dv[0], dv[1], dv[2]), k = l > 6 ? 6 / l : 1;
+    const m = body.mass();
+    body.applyImpulse({ x: dv[0] * k * m, y: dv[1] * k * m, z: dv[2] * k * m }, true);
+    return true;
+  }
+
+  // ---- small helpers ----
+  between([a, b]) { return a + this.random() * (b - a); }
+  ripeWait() { return Math.min(3, -Math.log(1 - this.random())) * RULES.apples.ripeFor; }
+}

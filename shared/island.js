@@ -130,8 +130,8 @@ const RAW_THINGS = [
   { id: 'bigrock', kind: 'bigrock', x: -1.6, z: 3.35, yaw: 0.6 },
   { id: 'rock-1', kind: 'rock', x: 4.5, z: -2.6, yaw: 1.2 },
   { id: 'rock-2', kind: 'rock', x: -4.7, z: -3.0, yaw: 2.3 },
-  { id: 'pebble-1', kind: 'pebble', x: 0.85, z: 1.35, yaw: 0.3 },
-  { id: 'pebble-2', kind: 'pebble', x: 1.05, z: 2.75, yaw: 1.9 },
+  { id: 'pebble-1', kind: 'pebble', x: 0.45, z: 1.2, yaw: 0.3 },
+  { id: 'pebble-2', kind: 'pebble', x: 0.65, z: 3.05, yaw: 1.9 },
   { id: 'pebble-3', kind: 'pebble', x: -0.35, z: 0.55, yaw: 2.7 },
   { id: 'pebble-4', kind: 'pebble', x: 3.9, z: 3.25, yaw: 0.9 },
   { id: 'pebble-5', kind: 'pebble', x: -2.2, z: 1.9, yaw: 1.4 },
@@ -139,9 +139,9 @@ const RAW_THINGS = [
   { id: 'plank-short', kind: 'plank', x: -0.7, z: -1.15, yaw: 0.5, props: { length: 1.1 } },
   { id: 'plank-medium', kind: 'plank', x: 4.55, z: 2.45, yaw: -0.9, props: { length: 1.9 } },
   { id: 'plank-long', kind: 'plank', x: -3.9, z: 1.3, yaw: -0.25, props: { length: 3.2 } },
-  { id: 'apple-1', kind: 'apple', onTree: [0.62, -0.5, 0.62] },
-  { id: 'apple-2', kind: 'apple', onTree: [-0.72, -0.42, 0.48] },
-  { id: 'apple-3', kind: 'apple', onTree: [0.28, -0.55, -0.78] },
+  { id: 'apple-1', kind: 'apple', spot: 0 },
+  { id: 'apple-2', kind: 'apple', spot: 1 },
+  { id: 'apple-3', kind: 'apple', spot: 2 },
   { id: 'seed', kind: 'seed', x: LEDGE.x, z: LEDGE.z },
   { id: 'hornet', kind: 'hornet', x: 1.05, z: 0.45, yaw: 0 },
 ];
@@ -150,25 +150,31 @@ function insideCrown(x, y, z, base) {
   return CROWN.some(([dx, dy, dz, r]) => (x - base[0] - dx) ** 2 + (y - base[1] - dy) ** 2 + (z - base[2] - dz) ** 2 < r * r);
 }
 
+// where apples grow: directions from the middle of the crown. Each apple hangs just outside the leaves
+export const FRUIT_SPOTS = [
+  [0.62, -0.5, 0.62], [-0.72, -0.42, 0.48], [0.28, -0.55, -0.78], [0.86, -0.34, -0.22], [-0.42, -0.62, -0.5],
+];
+
+export function fruitSpot(i) {
+  const base = [TREE.x, heightAt(TREE.x, TREE.z), TREE.z];
+  const [cx, cy, cz] = CROWN[0];
+  const n = Math.hypot(...FRUIT_SPOTS[i]);
+  const d = FRUIT_SPOTS[i].map((v) => v / n);
+  let s = CROWN[0][3] * 0.6;
+  while (insideCrown(base[0] + cx + d[0] * s, base[1] + cy + d[1] * s, base[2] + cz + d[2] * s, base) && s < 3) s += 0.02;
+  s -= KINDS.apple.radius * 0.6;
+  return [base[0] + cx + d[0] * s, base[1] + cy + d[1] * s, base[2] + cz + d[2] * s];
+}
+
 // where each thing starts: x, y, z (the middle of a body, or the foot of a fixed thing and of Hornet), its
 // turn about the up axis (yaw) and, for planks, how much one end is raised (tilt, about its own width)
 export function startingThings() {
-  const treeBase = [TREE.x, heightAt(TREE.x, TREE.z), TREE.z];
   return RAW_THINGS.map((t) => {
     const kind = KINDS[t.kind];
     const thing = { id: t.id, kind: t.kind, yaw: t.yaw || 0, tilt: 0, props: { ...(t.props || {}) } };
-    if (t.onTree) {
-      // hang it just outside the crown, in the given direction from the crown's middle
-      const [cx, cy, cz] = CROWN[0];
-      const n = Math.hypot(...t.onTree);
-      const d = t.onTree.map((v) => v / n);
-      let s = CROWN[0][3] * 0.6;
-      while (insideCrown(treeBase[0] + cx + d[0] * s, treeBase[1] + cy + d[1] * s, treeBase[2] + cz + d[2] * s, treeBase) && s < 3) s += 0.02;
-      s -= kind.radius * 0.6;
-      thing.x = treeBase[0] + cx + d[0] * s;
-      thing.y = treeBase[1] + cy + d[1] * s;
-      thing.z = treeBase[2] + cz + d[2] * s;
-      thing.props.onTree = true;
+    if (t.spot !== undefined) {   // an apple on the tree
+      [thing.x, thing.y, thing.z] = fruitSpot(t.spot);
+      thing.spot = t.spot;
       return thing;
     }
     const g = heightAt(t.x, t.z);
