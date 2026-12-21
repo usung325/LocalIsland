@@ -122,13 +122,23 @@ async function start() {
     sit:   { lift: -0.14, lean: -0.06, tilt: 0, L: [0.38, 0.22, 0.14], R: [-0.38, 0.22, 0.14] },
     sleep: { lift: -0.16, lean: 0.12, tilt: 0.12, L: [0.34, 0.17, 0.16], R: [-0.34, 0.17, 0.16] },
     drink: { lift: -0.1, lean: 0.6, tilt: 0, L: [0.13, 0.1, 0.44], R: [-0.13, 0.1, 0.44] },
+    reach: { lift: -0.12, lean: 0.55, tilt: 0, L: [0.3, 0.25, 0.2], R: [-0.12, 0.06, 0.48] },   // picking up, putting down
+    eat:   { lift: 0, lean: 0.08, tilt: 0, L: [0.1, 0.44, 0.34], R: [-0.1, 0.44, 0.34] },     // both hands at its mouth
+    throw: { lift: 0, lean: -0.12, tilt: 0, L: [0.4, 0.42, 0.12], R: [-0.3, 0.72, -0.22] },   // winding up; see below
   };
+  const CARRYING = [-0.2, 0.34, 0.36];  // its right hand, holding something in front of it
   const pose = structuredClone(POSES.stand);
   const lastAt = new THREE.Vector3();
   let stride = 0, nextBlink = 0, blinkUntil = 0;
-  function poseHornet(dt, t) {
-    const h = hornet(), act = h.rec.doing?.act || 'stand', want = POSES[act] || POSES.stand;
-    const k = 1 - Math.exp(-dt * 7);
+  // how far through a timed act (eating, throwing) Hornet is, 0 to 1, at the island's moment rt
+  const through = (d, rt) => (d.until && rt !== null ? clamp((rt - d.since) / (d.until - d.since), 0, 1) : 0);
+  function poseHornet(dt, t, rt) {
+    const h = hornet(), d = h.rec.doing || {}, act = d.act || 'stand';
+    let want = POSES[act] || POSES.stand;
+    const holding = !!d.holding && act !== 'eat' && act !== 'reach';
+    if (act === 'throw' && through(d, rt) >= 0.45) want = { ...want, lean: 0.22, R: [-0.2, 0.5, 0.45] };   // let go, and follow through
+    else if (holding && act !== 'throw') want = { ...want, R: CARRYING };
+    const k = 1 - Math.exp(-dt * (act === 'throw' ? 16 : 7));
     for (const key of ['lift', 'lean', 'tilt']) pose[key] += (want[key] - pose[key]) * k;
     for (const side of ['L', 'R']) for (let i = 0; i < 3; i++) pose[side][i] += (want[side][i] - pose[side][i]) * k;
     const moved = Math.hypot(h.group.position.x - lastAt.x, h.group.position.z - lastAt.z);
@@ -152,9 +162,25 @@ async function start() {
     const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
     h.hands.forEach((hand, i) => {
       const [x, y0, z0] = i ? pose.R : pose.L;
-      const z = z0 + (i ? -swing : swing), y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
+      const z = z0 + (i ? (holding ? 0 : -swing) : swing), y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
       hand.position.set(x, pose.lift + bob + y * c - z * s, y * s + z * c);
     });
+  }
+
+  // what Hornet holds goes where its hands are: on its right hand, or between both while it eats, a bite
+  // smaller as it goes
+  const inHand = new THREE.Vector3();
+  function placeHeld(rt) {
+    const h = hornet(), d = h.rec.doing || {};
+    for (const th of things.values()) {
+      if (th.rec.state !== 'held') continue;
+      const r = I.KINDS[th.rec.kind].radius || 0.1;
+      if (d.act === 'eat') inHand.copy(h.hands[0].position).add(h.hands[1].position).multiplyScalar(0.5).add({ x: 0, y: 0.03, z: 0.02 });
+      else inHand.copy(h.hands[1].position).add({ x: 0, y: r * 0.8 + 0.02, z: r * 0.6 });   // resting on its hand
+      th.group.position.copy(inHand.applyQuaternion(h.group.quaternion).add(h.group.position));
+      th.group.quaternion.copy(h.group.quaternion);
+      th.group.scale.setScalar(d.act === 'eat' ? 1 - 0.55 * through(d, rt) : 1);
+    }
   }
 
   // the lantern's light and its dotted glow, and the seed's glow on the ledge
@@ -179,7 +205,7 @@ async function start() {
   function updateBlobs() {
     let n = 0;
     for (const { rec, group } of things.values()) {
-      if (!group.visible || rec.state === 'tree' || n >= MAX_BLOBS) continue;
+      if (!group.visible || rec.state === 'tree' || rec.state === 'held' || n >= MAX_BLOBS) continue;
       const k = I.KINDS[rec.kind];
       const p = group.position, q = group.quaternion;
       AX.set(1, 0, 0).applyQuaternion(q); AY.set(0, 1, 0).applyQuaternion(q); AZ.set(0, 0, 1).applyQuaternion(q);
@@ -247,7 +273,7 @@ async function start() {
       for (const d of drops) scene.remove(d.mesh);
       drops.length = 0;
     },
-    thing: (v) => setThing(v),
+    thing: (v) => (v.state === 'gone' ? things.has(v.id) && forgetThing(v.id) : setThing(v)),
     event(ev) {
       if (ev.type === 'drop') {
         const mesh = new THREE.Mesh(glowShape, dropMat);
@@ -353,7 +379,8 @@ async function start() {
       uniforms.uWind.value.lerp(windTarget, 1 - Math.exp(-dt * 2));
       updateDrops(rt);
     }
-    poseHornet(dt, t);
+    poseHornet(dt, t, rt);
+    placeHeld(rt);
     updateBlobs();
 
     const snap = rig.update(dt, view);
@@ -390,11 +417,12 @@ async function start() {
 
 
   // for testing from the console, when the island runs with --debug: island.push('plank-long', [0, 3, 1]),
-  // island.drop(), island.bringBack('pebble-6')
+  // island.drop(), island.bringBack('pebble-6'), island.tell('pickup', 'pebble-3'), island.tell('throw')
   const push = (id, dv) => live.send({ type: 'push', id, dv });
   const drop = () => live.send({ type: 'drop' });
   const bringBack = (id) => live.send({ type: 'return', id });
-  window.island = { THREE, renderer, scene, rig, uniforms, things, live, view, built, draw, push, drop, bringBack, fps: () => fps };
+  const tell = (move, target) => live.send({ type: 'do', move, target });
+  window.island = { THREE, renderer, scene, rig, uniforms, things, live, view, built, draw, push, drop, bringBack, tell, fps: () => fps };
 }
 
 start().catch((err) => {

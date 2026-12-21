@@ -98,6 +98,10 @@ function onLink(ws) {
       const rec = world.things.get(msg.id);
       if (rec && rec.state === 'away') { rec.returnsAt = world.now(); world.lastReturn = -Infinity; log(`debug: ${msg.id} comes back`); }
     }
+    if (msg && msg.type === 'do' && typeof msg.move === 'string') {   // Hornet drops what it's doing and does this
+      const ok = world.hornet.force(msg.move, typeof msg.target === 'string' ? msg.target : null);
+      log(`debug: Hornet, ${msg.move}${msg.target ? ' ' + msg.target : ''}: ${ok ? 'doing it' : "can't"}`);
+    }
   });
   ws.on('close', () => links.delete(ws));
   ws.on('error', () => links.delete(ws));

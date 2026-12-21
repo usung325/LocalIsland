@@ -350,9 +350,9 @@ export class World {
       if (I.inPond(p.x, p.z)) wet = clamp((I.POND.level - (p.y - m.half)) / (2 * m.half), 0, 1);
       const density = I.KINDS[rec.kind].density;
       if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / density, z: 0 }, density < 1);
-      if (rec.kind === 'apple' && wet === 0 && !body.isSleeping()) {
-        // grass holds back a rolling apple: it slows by ROLLING × g, so it stops on any slope gentler than
-        // about 24°. Its spin slows with it, or the ground's friction would turn the slide back into a roll
+      if ((rec.kind === 'apple' || rec.kind === 'pebble') && wet === 0 && !body.isSleeping()) {
+        // grass holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops on any slope gentler
+        // than about 24°. Its spin slows with it, or the ground's friction would turn the slide back into a roll
         const g = I.heightAt(p.x, p.z);
         const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
         if (g !== null && p.y - g < m.half + 0.04 && speed > 1e-4) {
@@ -397,7 +397,9 @@ export class World {
       if (asleep && tr.awake) {   // it just came to rest
         if (rec.kind !== 'hornet' && Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) {
           const place = placeName(p.x, p.y, p.z);
-          this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place }, `${nameOf(rec)} came to rest ${place}`);
+          // worth a line in chat-log.txt only somewhere out of the ordinary
+          const odd = place === 'in the pond' || /edge|ledge/.test(place);
+          this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place }, odd ? `${nameOf(rec)} came to rest ${place}` : null);
         }
         tr.rest = [p.x, p.y, p.z];
       }
@@ -475,6 +477,36 @@ export class World {
   happened(e, line = null) {
     this.record({ t: localTime(new Date(this.now())), ...e });
     if (line) this.say(line);
+  }
+
+  // ---- Hornet's hands ----
+  // something Hornet picks up leaves the physics while it's held, and pages draw it in Hornet's hand
+  hold(id) {
+    const rec = this.things.get(id);
+    if (!rec || rec.state !== 'loose' || rec.returning || !this.bodies.has(id)) return false;
+    this.removeBody(id);
+    rec.state = 'held';
+    this.changed.add(id);
+    return true;
+  }
+
+  // lets go of a held thing at p: still (put down), or thrown with velocity v. The physics takes it from there
+  letGo(id, p, yaw, v = null) {
+    const rec = this.things.get(id);
+    if (!rec || rec.state !== 'held') return false;
+    Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
+    this.makeBody(rec, v);
+    this.changed.add(id);
+    return true;
+  }
+
+  // an apple Hornet ate is gone from the island. The tree grows more
+  eaten(id) {
+    const rec = this.things.get(id);
+    if (!rec || rec.state !== 'held') return false;
+    this.things.delete(id);
+    this.changed.add(id);   // pages hear it's gone
+    return true;
   }
 
   lose(rec, now) {
@@ -570,7 +602,7 @@ export class World {
 
   takeChanges() {
     const now = this.now(), out = [];
-    for (const id of this.changed) if (this.things.has(id)) out.push(this.view(this.things.get(id), now));
+    for (const id of this.changed) out.push(this.things.has(id) ? this.view(this.things.get(id), now) : { id, state: 'gone' });
     this.changed.clear();
     return out;
   }

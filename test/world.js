@@ -1,7 +1,8 @@
 // Runs the world on a pretend clock, much faster than real time, and checks its rules: things settle where
 // island.js puts them, a thing pushed off the edge drops into the pond about 30 minutes later, the pond's
 // drops fall, apples fall and grow back, a save brings everything back where it was, and Hornet goes about
-// its day without going near the edge or into the pond, and sleeps at night.
+// its day without going near the edge or into the pond (only wading in to fish something out), uses its
+// hands without losing things over the edge, and sleeps at night.
 // Nothing is written to Hornet's save: this only uses memory (and the scratchpad folder, if given).
 //
 // Run from v2/: ../tools/node/bin/node test/world.js [hours, default 10] [scratch folder for a save test]
@@ -91,14 +92,20 @@ if (SCRATCH) {   // the file side: write, read back, and a broken file is kept, 
 
 // 4. hours go by: drops, apples falling and growing, the wind, and Hornet going about its day
 const t1 = performance.now();
-let mostAwake = 0, nan = false, furthest = 0, wet = 0, nightHours = 0;
+let mostAwake = 0, nan = false, furthest = 0, wet = 0, nightHours = 0, lastWade = -Infinity, badHold = '';
+const before = events.length;
 for (let h = 0; h < HOURS * 60; h++) {
   for (let s = 0; s < 60; s++) {
     run(world, 1);
     const p = world.bodies.get('hornet').translation();
     furthest = Math.max(furthest, I.landEdge(I.MAIN, p.x, p.z));
-    if (Math.hypot(p.x - I.POND.x, p.z - I.POND.z) < I.POND.r - 0.1) wet++;
+    if (world.hornet.move?.wade) lastWade = clock;
+    if (Math.hypot(p.x - I.POND.x, p.z - I.POND.z) < I.POND.r - 0.1 && clock - lastWade > 20e3) wet++;   // in the water, not wading or just out
   }
+  // whatever is held is in Hornet's hands, and what Hornet holds is held
+  const held = [...world.things.values()].filter((r) => r.state === 'held').map((r) => r.id);
+  const h0 = world.hornet.holding;
+  if (held.length > 1 || (held[0] || null) !== (h0 || null)) badHold ||= `held ${held.join(', ') || 'nothing'}, Hornet holding ${h0 || 'nothing'}`;
   if (world.hornet.isNight(clock)) nightHours += 1 / 60;
   mostAwake = Math.max(mostAwake, world.awake());
   for (const t of world.snapshot()) if (t.p && t.p.some((v) => !Number.isFinite(v))) nan = true;
@@ -115,7 +122,11 @@ const apples = world.snapshot().filter((t) => t.kind === 'apple');
 check(apples.length <= 6, `never more than 6 apples (${apples.length}: ${apples.map((a) => `${a.id} ${a.state}${a.grown ? ' ' + a.grown : ''}`).join(', ')})`);
 const moves = events.filter((e) => e.who === 'hornet'), did = (d) => moves.filter((e) => e.did === d).length;
 check(furthest < 0.93, `Hornet never went near the edge (furthest out ${furthest.toFixed(3)}, the edge is 1)`);
-check(wet === 0, 'Hornet never walked into the pond');
+check(wet === 0, `Hornet only went into the pond to fish things out (${moves.filter((e) => e.waded).length} times)${wet ? `, but was in the water ${wet} s otherwise` : ''}`);
+const lost = events.slice(before).filter((e) => e.what === 'fell off');
+check(did('pickup') > 0 && did('throw') + did('carry') > 0, `Hornet used its hands (${did('pickup')} picked up, ${did('throw')} thrown, ${did('carry')} carried, ${did('eat')} eaten)`);
+check(lost.length <= 1, `what it threw stayed on the island (${lost.length} went over the edge${lost.length ? ': ' + lost.map((e) => e.thing).join(', ') : ''})`);
+check(!badHold, `what it holds is in its hands and nowhere else${badHold ? ` (${badHold})` : ''}`);
 check(moves.length > HOURS * 20, `Hornet kept busy (${moves.length} moves: ${did('look')} looks, ${did('sit')} sits, ${did('wander')} wanders, ${did('drink')} drinks)`);
 check(nightHours < 1 || did('fell asleep') >= 1, `Hornet slept at night (${nightHours.toFixed(1)} hours of night, ${did('fell asleep')} times asleep)`);
 check(Object.values(world.hornet.needs).every((v) => v >= 0 && v <= 1), `its needs stayed between 0 and 1 (${Object.entries(world.hornet.needs).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')})`);
