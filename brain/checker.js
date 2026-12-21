@@ -2,7 +2,7 @@
 // A line that says something happened, or that something is there or is some way, when the facts don't say
 // so, is caught: it's written in chat-log.txt as caught, and never shown as Hornet's.
 
-import { CHARACTER, CHECKER, clean, notThere, sentences } from './words.js';
+import { CHARACTER, CHECKER, claimsNotThere, clean, notThere, sentences } from './words.js';
 
 export const UNCHECKED = "couldn't be checked";   // the checker gave no answer: the line isn't shown either
 
@@ -27,11 +27,11 @@ export async function invented(ai, facts, line, names = facts) {
 // it says it has. Returns why, or null
 const LIST = { type: 'object', properties: { not_in_facts: { type: 'array', items: { type: 'string' } } }, required: ['not_in_facts'] };
 export async function guessed(ai, facts, hunch, names = facts) {
-  const quick = notThere(hunch, names);
+  const quick = claimsNotThere(hunch, names);
   if (quick) return quick;
   const question = `FACTS:\n${facts}\n\nHUNCH: "${hunch}"\n\nList each object, place or creature that the HUNCH says it has, found or saw, or `
-    + 'says is somewhere, but that is NOT in the FACTS. Guesses about what something means, why it is so, or who might have made it '
-    + "don't count. Give an empty list if there is none.";
+    + 'says is somewhere, but that is NOT in the FACTS. Guesses about what something might be, what it was for, what it means, why it is '
+    + "so, or who might have made it don't count. Give an empty list if there is none.";
   const got = await ai.ask({ system: CHECKER, text: question, shape: LIST, limit: 60, heat: 0 });
   if (!Array.isArray(got?.not_in_facts)) return UNCHECKED;
   const extra = got.not_in_facts.map((x) => clean(x).slice(0, 60)).filter(Boolean);

@@ -23,15 +23,15 @@ Rules:
 // the checker's own short instructions (v1's CHECKER)
 export const CHECKER = 'You check what a small creature says against a list of facts. You are strict and brief.';
 
-// things a thought might name. The ones on the island are in its facts when it knows them; the rest are
-// never here, so a thought that names one made it up (v1 checked every kind of thing it knew). Only plain
+// things a thought might name. The ones on the island are in its facts when it knows them; the rest aren't here, or
+// it hasn't found them out yet, so a thought that names one made it up (v1 checked every kind of thing it knew). Only plain
 // things: words it may well use for something else ("a quiet friend", "will it stick") are left to the model's check
 export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom'];
 const NEVER = ['flower', 'cushion', 'shell', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'bridge', 'waterfall',
   'bush', 'berry', 'berries', 'fish', 'frog', 'bird', 'butterfly', 'bee', 'boat', 'rope', 'ladder', 'house', 'hut', 'fence',
   'cave', 'river', 'mountain', 'pear', 'nest', 'egg', 'bench', 'table', 'basket', 'hat', 'coin', 'gem',
   'crystal', 'feather', 'seed',
-  'wing', 'stinger', 'antenna', 'antennae', 'tail', 'paw', 'claw', 'whisker', 'fur', 'beak'];   // the last ten: it has none (the real 9B gave it wings, from its name)
+  'wing', 'stinger', 'tail', 'paw', 'claw', 'whisker', 'fur', 'beak'];   // the last eight: it has none (the real 9B gave it wings, from its name)
 export const THINGS = [...HERE, ...NEVER];
 
 // no control characters can reach the log, and no runs of spaces
@@ -73,6 +73,18 @@ export function notThere(line, facts) {
   const known = facts.toLowerCase();
   for (const name of named(line)) if (!nameIn(name, known)) return `mentions a ${name}, and there isn't one`;
   return null;
+}
+
+// the same for a hunch, where only a claim counts: that something is there, or is hidden there, or that it has or saw
+// it. What a thing might be, or was once for, is a guess, and may name anything: "Maybe the planks were for a bridge"
+const CLAIMS = [
+  /\bthere(?:'s|'re| is| are| was| were| might be| could be| must be| may be)\b[^.,;:!?]*/gi,
+  /\bi(?:'ve| have| had)?(?: \w+)? (?:have|had|got|found|saw|seen|see|heard|hear|touched|know)\b[^.,;:!?]*/gi,
+  /\b(?:hid|hides?|hiding|hidden|holds?|holding|keeps?|keeping|covers?|covering|guards?|guarding)\b[^.,;:!?]*/gi,
+  /\ban? [a-z' ]+? (?:is|are|was|lives?|sleeps?|sits?|waits?|hides?|grows?) (?:in|on|under|inside|behind|below|beneath|near|by|beside)\b/gi,
+];
+export function claimsNotThere(hunch, facts) {
+  return notThere(CLAIMS.flatMap((re) => clean(hunch).replace(/’/g, "'").match(re) || []).join('. '), facts);
 }
 
 // words that don't count when comparing two thoughts (v1's SMALL_WORDS)

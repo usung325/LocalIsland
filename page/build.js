@@ -573,9 +573,9 @@ function apple(rand) {
 }
 
 // a book, in three parts: closed, open with a page of writing on each side, and the leaf that turns while it's read.
-// Its cover's colour comes from its title. Closed, its spine is on the left (-x). Open, the spine is at x = 0 and the
+// Its cover's colour comes from its title: one that shows up on the stump and in the grass. Closed, its spine is on the left (-x). Open, the spine is at x = 0 and the
 // top of the pages is +z, away from the reader
-const COVERS = ['apple', 'water', 'leaves', 'flower', 'seed', 'mist', 'bark'];
+const COVERS = ['apple', 'water', 'flower', 'seed', 'mist'];
 function book(seed) {
   const { wide: W, thick: T, tall: H } = I.KINDS.book, sp = 0.017, gs = sp * G;
   const rand = mulberry32(seed), cover = COVERS[seed % COVERS.length];

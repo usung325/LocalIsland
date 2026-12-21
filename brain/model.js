@@ -152,7 +152,7 @@ export class StandIn {
       return { answer: { keep: [one, two].map((k) => ({ n: k, feel: FEELINGS[Math.floor(r() * FEELINGS.length)] })) }, secs };
     }
     if (/tonight's diary entry/.test(text)) {   // something that happened, and now and then something that didn't
-      const day = [...text.matchAll(/"in the \w+: ([^"]+)"/g)].map((m) => m[1]), one = day[Math.floor(r() * day.length)] || 'pottered about';
+      const day = [...text.matchAll(/"(?:in the|late in the) [\w ]+: ((?:[^"\\]|\\.)+)"/g)].map((m) => m[1].replaceAll('\\"', '"')), one = day[Math.floor(r() * day.length)] || 'pottered about';
       return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a shell by the pond.' : 'I like it here.'}`, secs };
     }
     if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };

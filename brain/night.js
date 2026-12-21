@@ -1,5 +1,5 @@
-// The night's work, once a day: the first time Hornet falls asleep at night (v1's dream()). Its day becomes a few
-// memories and a diary entry.
+// The night's work, once every night while Hornet is asleep (v1's dream()). Its day becomes a few memories and a
+// diary entry.
 //
 // - Old memories fade a little every night. Tonight the biggest moments are kept, and the model picks two more to
 //   remember for a long time, and says how it feels about them.
@@ -8,14 +8,13 @@
 // - What fades or gets too old goes to the archive (hornet/archive.jsonl). Nothing is ever deleted.
 //
 // Everything is asked first and changed at the end, all at once. If the island is stopped in the middle, the night's
-// work starts over the next time Hornet falls asleep.
+// work starts over when it's back.
 
 import { invented, UNCHECKED } from './checker.js';
 import * as W from './words.js';
 
 const HOUR = 3600e3;
-const DAY = 12 * HOUR;    // at least this long between two nights
-const LATE = 30 * HOUR;   // no night's work for this long (the mini was off, say): any sleep will do
+const LATE = 30 * HOUR;   // no night's work for this long (the mini was off at night, say): any sleep will do
 const FADE = 0.9;         // what a memory keeps of its strength each night
 const GONE = 0.3;         // below this, it's faded: about 20 nights for something it chose to keep
 const KEEP = { memories: 24, diary: 30 };
@@ -34,28 +33,35 @@ const pickShape = (count) => ({
   required: ['keep'],
 });
 
+const when = (at) => { const h = new Date(at).getHours(); return h >= 21 ? 'late in the evening' : h < 5 ? 'in the middle of the night' : `in the ${W.partOfDay(at)}`; };
+
+// which night it is: the date it began, so it's the same one before and after midnight
+const nightOf = (now) => new Date(now - 12 * HOUR).toDateString();
+
 export class Night {
   constructor(brain, saved = null) {
     this.brain = brain;
     const s = saved || {};
     this.memories = s.memories || [];   // { at, text, w, feel }
     this.diary = s.diary || [];         // { at, text }
-    this.slept = s.slept ?? (brain.record[0]?.at ?? brain.world.now()) - 1;   // when the last night's work was done
+    this.slept = s.slept ?? (brain.record[0]?.at ?? brain.world.now()) - 1;   // its day began here: the last night's work, or its first day
+    this.night = s.night || '';         // the night the last night's work was done in
     this.spent = s.spent || {};         // today so far: what it spent its time with → minutes
     this.working = false;
   }
 
   toSave() {
-    const { memories, diary, slept, spent } = this;
-    return { memories, diary, slept, spent };
+    const { memories, diary, slept, night, spent } = this;
+    return { memories, diary, slept, night, spent };
   }
 
   spend(name, minutes) { this.spent[name] = Math.round(((this.spent[name] || 0) + minutes) * 10) / 10; }
 
-  // Hornet just fell asleep. Starts the night's work when it's time, and returns whether it did
+  // Hornet is asleep. Starts the night's work if it's night and it isn't done yet, and returns whether it did
   asleep(now) {
-    const b = this.brain, gap = now - this.slept;
-    if (this.working || gap < DAY || (gap < LATE && !b.hornet.isNight(now))) return false;
+    const b = this.brain;
+    if (this.working) return false;
+    if (b.hornet.isNight(now) ? this.night === nightOf(now) : now - this.slept < LATE) return false;
     const day = [...new Map(b.record.filter((e) => e.at > this.slept).map((e) => [e.text, e])).values()];   // each thing once
     if (day.length < 3) return false;
     const must = day.filter((e) => e.w >= BIG), some = day.filter((e) => e.w >= 1 && e.w < BIG);
@@ -91,7 +97,7 @@ export class Night {
     return JSON.stringify({
       'your name': W.NAME,
       'you feel': this.brain.feelings(now),
-      'the main things that happened today, oldest first': main.map((e) => `in the ${W.partOfDay(e.at)}: ${e.text}`),
+      'the main things that happened today, oldest first': main.map((e) => `${when(e.at)}: ${e.text}`),
       'what you spent your day with, most first': spent.length ? spent : ['pottering about'],
     }, null, 1);
   }
@@ -126,6 +132,7 @@ export class Night {
     b.event({ mind: 'diary', text, memories: this.memories.length });
     b.finds.settle();
     this.slept = now;
+    if (b.hornet.isNight(now)) this.night = nightOf(now);
     this.spent = {};
   }
 

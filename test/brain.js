@@ -12,8 +12,9 @@ import { Brain } from '../brain/brain.js';
 import { StandIn, Ollama } from '../brain/model.js';
 import { intentions } from '../brain/threads.js';
 import { notThere, newPart } from '../brain/words.js';
-import { placeName } from '../server/places.js';
+import * as I from '../shared/island.js';
 import { mulberry32 } from '../shared/rng.js';
+import { SHAPES } from './shapes.js';
 
 const HOURS = Number(process.argv[2]) || 12;
 let clock = new Date(2026, 11, 22, 8, 0).getTime();   // 8 in the morning, by this computer's clock
@@ -73,31 +74,25 @@ check(count(/no answer from the AI, so code chose/) + count(/\[built-in line\]/)
 const caught = count(/caught by the checker/);
 check(caught >= 3, `the checker catches made-up thoughts (${caught})`);
 const shown = lines.filter((l) => /Hornet \((sets out|decides|thinks)/.test(l));
-const madeUp = shown.filter((l) => /hums softly|warm to touch|smells of honey|gold stripes|glittering|\b(flower|shell|cushion|butterfly|feather)\b/.test(l));
+const madeUp = shown.filter((l) => /hums softly|warm to touch|smells of honey|gold stripes|glittering|\b(armchair|shell|cushion|butterfly|feather)\b/.test(l));
 check(madeUp.length === 0, `no made-up thought gets through${madeUp.length ? `: ${madeUp[0]}` : ''}`);
 check(count(/Hornet \(thinks, in a thread\)/) >= HOURS * 2, `it thinks as it goes (${count(/Hornet \(thinks/)} thoughts)`);
 const kinds = new Set(lines.map((l) => (l.match(/Hornet, step \d+ of ([a-z]+)/) || [])[1]).filter(Boolean));
 check(kinds.size >= 7, `about many kinds of things (${[...kinds].join(', ')})`);
 check(count(/step \d+ of .*: (pushed|pulled|put .* on top of|threw|rolled|shook the tree)/) >= HOURS, `it tries things on in the world, and physics answers (${count(/step \d+ of .*: (pushed|pulled|put .* on top of|threw|rolled|shook the tree)/)} steps)`);
 check(count(/finished a thread \(found/) >= 3, `and it finds things out (${count(/finished a thread \(found/)} threads found something)`);
-const SHAPES = [
-  /^\d\d:\d\d:\d\d {2}(island|world): \S.*$/,
-  /^\d\d:\d\d:\d\d {2}Hornet \((sets out|decides)\) \[\d+\.\ds\]: .+, from: .+ \/ .+$/,
-  /^\d\d:\d\d:\d\d {2}Hornet \(thinks(, in a thread)?\) (\[\d+\.\ds\]|\[built-in line\]): \S.*$/,
-  /^\d\d:\d\d:\d\d {2}Hornet \[(caught by the checker: .+|dropped: repeats itself|dropped: the checker gave no answer|dropped the part it just thought)\]: \S.*$/,
-];
 const odd = lines.filter((l) => !SHAPES.some((re) => re.test(l)));
 check(odd.length === 0, `every line in its log has one of v1's shapes${odd.length ? `: ${odd[0]}` : ''}`);
 const facts = JSON.parse(brain.facts(clock));
 check(facts['your name'] === 'Hornet' && Array.isArray(facts['what happened lately, oldest first']) && facts['things on your island (that you know of)'].length > 5,
   'its facts sheet is plain JSON, with what it knows');
 
-// 2. night: nothing new is started, and the model isn't asked
+// 2. night: nothing new is started, and the model is only asked for the night's work (its memories and its diary)
 await run(world, 3600 * Math.max(0, 23 - new Date(clock).getHours()) + 300);
 const night = lines.length, calls = brain.jobs.calls;
 await run(world, 7 * 3600);
 check(count(/sets out|code chose what/, night) === 0, 'at night it sleeps, and sets out on nothing');
-check(brain.jobs.calls - calls <= 2, `and the model is left alone (${brain.jobs.calls - calls} questions in 7 hours)`);
+check(brain.jobs.calls - calls <= 10, `and the model is left alone after the night's work (${brain.jobs.calls - calls} questions in 7 hours)`);
 
 // 3. a save brings its mind back
 const data = JSON.parse(JSON.stringify(world.toSave()));
@@ -128,13 +123,14 @@ brain3.thoughts.length = 0;
 const free = brain3.notAgain();
 brain3.thought('I wonder if the pebble likes it here.', clock);
 check(free === '' && /I wonder if/.test(brain3.notAgain()), 'while an "I wonder if" is fresh, the model is asked for something else');
-const isRock = (t) => t.state === 'loose' && t.kind === 'rock' && placeName(older.bodies.get(t.id).translation().x, older.bodies.get(t.id).translation().z) !== 'in the pond';
-const rock = [...older.things.values()].find(isRock), onto = [...older.things.values()].find((t) => t.state === 'loose' && t.kind === 'pebble');
+const rock = older.things.get('rock-1'), onto = [...older.things.values()].find((t) => t.state === 'loose' && t.kind === 'pebble');
+const put = (body, x, y, z) => { body.setTranslation({ x, y, z }, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true); body.setAngvel({ x: 0, y: 0, z: 0 }, true); };
+for (const t of older.things.values()) if (t.state === 'loose' && Math.hypot(older.bodies.get(t.id).translation().x - 3.2, older.bodies.get(t.id).translation().z - 2.4) < 1) put(older.bodies.get(t.id), -3, 1, 2);
+put(older.bodies.get(rock.id), 3.2, I.heightAt(3.2, 2.4) + 0.4, 2.4);   // in the open, with nothing on it
+for (let i = 0; i < 200; i++) older.physics.step();
 const at = older.bodies.get(rock.id).translation(), pebble = older.bodies.get(onto.id);
 const roomBefore = older.hornet.spots().find((s) => s.id === rock.id).top;
-pebble.setTranslation({ x: at.x, y: older.topAt(at.x, at.z)[0] + 0.12, z: at.z }, true);
-pebble.setLinvel({ x: 0, y: 0, z: 0 }, true);
-pebble.setAngvel({ x: 0, y: 0, z: 0 }, true);
+put(pebble, at.x, older.topAt(at.x, at.z)[0] + 0.12, at.z);
 older.step();
 check(roomBefore === true && older.hornet.spots().find((s) => s.id === rock.id).top === false
   && !intentions(brain3, clock).some((c) => c.kind === 'stack' && c.thing === rock.id), 'a rock with a pebble on it isn\'t offered for another one');

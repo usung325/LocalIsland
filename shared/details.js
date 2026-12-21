@@ -58,7 +58,7 @@ export const DETAILS = {
     gap: 'the gap in between is about {gap} wide',
   },
   plank: {   // each plank has its own: it can find the nails on all three
-    length: 'about {length} long, end to end',
+    length: "it's about {length} long, end to end",
     nails: 'two little nails at each end, holding nothing',
     lines: 'wavy lines in the wood, running all the way along it',
     match: 'the same nails, and just the same width, as the other planks',

@@ -535,13 +535,13 @@ export class Hornet {
     return best || this.walk.nearestFree(spot.x, spot.z, (spot.box ? spot.box[0] : spot.r) + 1.2);
   }
 
-  // where it sits to read, and which way it faces: in the lantern's light, with the light over its shoulder and the
-  // book turned to whoever is watching from the front
+  // where it sits to read, and which way it faces: in the lantern's light, half turned to where the page's camera
+  // starts, so you can see its face and the book
   nook() {
     const { x, z } = this.places.find((p) => p.id === 'lantern');
     for (const a of [1.15, 0.8, 1.5, 0.45, 1.85, 2.2, 0.1, 2.6, -0.3, -0.7, -1.2, -1.8]) {
       const at = [x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8];
-      if (this.walk.free(...at)) return { at, face: [at[0] + 1, at[1]] };
+      if (this.walk.free(...at)) return { at, face: [at[0] + 0.86, at[1] + 0.51] };
     }
     return null;
   }
@@ -861,7 +861,7 @@ export class Hornet {
     let at = null;
     for (const [side, ahead] of DOWN_AT) {
       const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
-      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9) continue;
+      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || (rec.kind === 'book' && I.inPond(x, z))) continue;   // (it keeps its books dry)
       const p = [x, g + (I.KINDS[rec.kind].thick / 2 || r) + 0.03, z];
       at ||= p;
       if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
