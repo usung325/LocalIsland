@@ -12,7 +12,9 @@ import * as I from '../shared/island.js';
 import { outlinePoints, rockRadius, bigRockRadius, yawTiltQuat } from '../shared/shapes.js';
 import { clamp } from '../shared/rng.js';
 import { windAt } from '../shared/wind.js';
+import { PROPS, density, has } from '../shared/catalog.js';
 import { nameOf, placeName } from './places.js';
+import { Edits } from './edits.js';
 import { Hornet } from './hornet.js';
 import { localTime } from './save.js';
 
@@ -41,8 +43,8 @@ export const RULES = {
   books: { lookEvery: 20 * SEC, away: 6 },   // how often it looks for a new book, and how far (m) from the stump Hornet must be before one turns up: as far as it sees
 };
 
-// how much grass holds back a rolling apple, like a rolling-resistance coefficient
-const ROLLING = 0.4;
+// how much grass holds back what rolls, like a rolling-resistance coefficient
+const ROLLING = { apple: 0.4, pebble: 0.4, shell: 0.5, ball: 0.14 };
 
 // how each kind of thing behaves. half: its height above its middle (for floating); area: what the wind pushes
 const MATERIAL = {
@@ -51,6 +53,10 @@ const MATERIAL = {
   pebble: { friction: 0.85, bounce: 0.1, linear: 0.05, angular: 0.8, half: 0.065, area: 0.02 },
   plank:  { friction: 0.8, bounce: 0.05, linear: 0.05, angular: 0.3, half: 0.035, area: 0 },   // area: length × 0.08
   book:   { friction: 0.85, bounce: 0.02, linear: 0.05, angular: 0.6, half: 0.023, area: 0.02 },
+  shell:  { friction: 0.8, bounce: 0.05, linear: 0.05, angular: 1.2, half: 0.06, area: 0.02 },
+  ball:   { friction: 0.6, bounce: 0.75, linear: 0.03, angular: 0.6, half: 0.105, area: 0.035, springs: true },   // springs: it keeps its bounce, whatever it lands on
+  gift:   { friction: 0.8, bounce: 0.03, linear: 0.05, angular: 0.8, half: 0.11, area: 0.05 },
+  note:   { friction: 0.85, bounce: 0.02, linear: 0.4, angular: 1.5, half: 0.01, area: 0.02 },
   hornet: { friction: 0.8, bounce: 0, linear: 0, angular: 0, half: 0.5, area: 0 },
 };
 
@@ -127,6 +133,7 @@ export class World {
     this.lastGrowth = 0;
     this.steps = 0;
     this.wind = windAt(this.now());
+    this.edits = new Edits(this, saved?.edits);   // what people move, leave and take away (god mode)
     this.ground();
     if (saved) this.restore(saved);
     else this.fresh();
@@ -173,7 +180,10 @@ export class World {
       return [RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(rockRadius(rec.id, rec.kind), k.squash)))];
     }
     if (rec.kind === 'plank') return [RAPIER.ColliderDesc.cuboid(rec.props.length / 2, k.thick / 2, k.wide / 2)];
-    if (rec.kind === 'book') return [RAPIER.ColliderDesc.cuboid(k.wide / 2, k.thick / 2, k.tall / 2)];
+    if (rec.kind === 'book' || rec.kind === 'note') return [RAPIER.ColliderDesc.cuboid(k.wide / 2, k.thick / 2, k.tall / 2)];
+    if (rec.kind === 'gift') return [RAPIER.ColliderDesc.cuboid(k.size / 2, k.size / 2, k.size / 2)];
+    if (rec.kind === 'ball') return [RAPIER.ColliderDesc.ball(k.radius)];
+    if (rec.kind === 'shell') return [RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(() => k.radius, k.squash)))];
     if (rec.kind === 'hornet') {
       return [RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 0.47, 0), RAPIER.ColliderDesc.ball(0.14).setTranslation(0, 0.14, 0)];
     }
@@ -189,14 +199,27 @@ export class World {
     if (w) desc.setAngvel({ x: w[0], y: w[1], z: w[2] });
     const body = this.physics.createRigidBody(desc);
     this.byHandle.set(body.handle, rec.id);
+    // what people changed about it counts for more than what it touches: a sticky plank sticks to ice
+    const grip = PROPS.grip[has(rec.props, 'grip')], bounce = PROPS.bounce[has(rec.props, 'bounce')], rule = RAPIER.CoefficientCombineRule;
     for (const shape of this.shapes(rec)) {
-      shape.setDensity(I.KINDS[rec.kind].density || 1).setFriction(m.friction).setRestitution(m.bounce);
+      shape.setDensity(density(rec)).setFriction(grip ?? m.friction).setRestitution(bounce ?? m.bounce);
+      if (grip !== null) shape.setFrictionCombineRule(grip < 0.5 ? rule.Min : rule.Max);
+      if (bounce !== null || m.springs) shape.setRestitutionCombineRule(rule.Max);
       this.physics.createCollider(shape, body);
     }
     this.bodies.set(rec.id, body);
     this.track.set(rec.id, { rest: rec.p.slice(), awake: true, wet: false, drag: 'air', sent: null, still: null });
     delete rec.p; delete rec.q;   // the body has them now
     return body;
+  }
+
+  // half of how tall a thing is, lying the way it usually does
+  half(rec) { return MATERIAL[rec.kind].half; }
+
+  // where a thing is and how it's turned, on the ground or floating somewhere (edits.js): { p, q }, or null
+  poseOf(id) {
+    const g = this.edits.going.get(id), body = this.bodies.get(id);
+    return g ? { p: g.p, q: g.q } : body ? { p: vec(body.translation()), q: quat(body.rotation()) } : null;
   }
 
   add(rec, v, w) {
@@ -272,7 +295,7 @@ export class World {
       this.track.get(id).awake = false;
     }
     for (const t of I.startingThings()) {
-      if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id)) continue;
+      if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id) || this.edits.taken.some((x) => x.rec.id === t.id)) continue;
       const rec = { id: t.id, kind: t.kind, props: { ...t.props }, state: 'loose', p: [t.x, t.y, t.z], q: yawTiltQuat(t.yaw, t.tilt) };
       if (t.kind === 'hornet') rec.state = 'standing';
       if (t.spot !== undefined) continue;   // apples are the tree's business
@@ -293,7 +316,9 @@ export class World {
 
   toSave() {
     const things = [];
-    for (const rec of this.things.values()) {
+    for (const r of this.things.values()) {
+      const rec = this.edits.saved(r);
+      if (!rec) continue;
       const out = { ...rec };
       const body = this.bodies.get(rec.id);
       if (body) {
@@ -305,7 +330,7 @@ export class World {
     return {
       format: SAVE_FORMAT, savedAt: new Date(this.now()).toISOString(),
       things: things.concat(this.kept || []), tree: this.tree, pond: this.pond, nextApple: this.nextApple,
-      hornet: this.hornet.toSave(),
+      edits: this.edits.toSave(), hornet: this.hornet.toSave(),
     };
   }
 
@@ -323,6 +348,7 @@ export class World {
     if (now - this.lastRules >= SEC) { this.lastRules = now; this.rules(now); }
     while (this.pending.length && now >= this.pending[0].at) this.dropLands(this.pending.shift());
     this.hornet.step(now);
+    this.edits.step(now);
     this.forces();
     this.physics.step();
     this.steps++;
@@ -339,7 +365,7 @@ export class World {
     for (const [id, body] of this.bodies) {
       if (body.isSleeping()) continue;
       const tr = this.track.get(id), rec = this.things.get(id);
-      if (rec.kind === 'hornet' || rec.returning || (tr.wet && I.KINDS[rec.kind].density < 1)) continue;
+      if (rec.kind === 'hornet' || rec.returning || (tr.wet && density(rec) < 1)) continue;
       const p = body.translation(), q = body.rotation();
       const s = tr.still;
       const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
@@ -373,15 +399,15 @@ export class World {
       body.resetForces(false);
       let wet = 0;
       if (I.inPond(p.x, p.z)) wet = clamp((I.POND.level - (p.y - m.half)) / (2 * m.half), 0, 1);
-      const density = I.KINDS[rec.kind].density;
-      if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / density, z: 0 }, density < 1);
-      if ((rec.kind === 'apple' || rec.kind === 'pebble') && wet === 0 && !body.isSleeping()) {
+      const dense = density(rec);
+      if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / dense, z: 0 }, dense < 1);
+      if (ROLLING[rec.kind] && wet === 0 && !body.isSleeping()) {
         // grass (or wood, or stone) holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops
-        // on any slope gentler than about 24°. Its spin slows with it, or the friction under it would turn the
-        // slide back into a roll
+        // on any slope gentler than about 24° (a ball, 8°). Its spin slows with it, or the friction under it would
+        // turn the slide back into a roll
         const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
         if (speed > 1e-4 && this.onSomething(body)) {
-          const k = Math.max(0, speed - ROLLING * GRAVITY * STEP) / speed, w = body.angvel();
+          const k = Math.max(0, speed - ROLLING[rec.kind] * GRAVITY * STEP) / speed, w = body.angvel();
           body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
           body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
         }
@@ -398,7 +424,7 @@ export class World {
       const push = (0.0006 * area * w.speed * w.speed);
       // it moves what floats on the pond, and pushes things already on the move (a falling apple). It
       // doesn't wake things resting on the ground: grass and friction hold them anyway
-      const floating = wet > 0.05 && wet < 1 && density < 1;
+      const floating = wet > 0.05 && wet < 1 && dense < 1;
       if (floating) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, true);
       else if (wet === 0 && !body.isSleeping()) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, false);
     }
@@ -472,7 +498,7 @@ export class World {
   // a text put in the books folder turns up as a book on the stump, while Hornet is asleep or can't see it from where it
   // is. Where it came from, nobody says
   newBook(now) {
-    const have = new Set([...this.things.values(), ...(this.kept || [])].filter((t) => t.kind === 'book').map((t) => t.props?.title));
+    const have = new Set([...this.things.values(), ...(this.kept || []), ...this.edits.taken.map((t) => t.rec)].filter((t) => t.kind === 'book').map((t) => t.props?.title));
     const title = this.books.titles().find((t) => !have.has(t));
     if (!title) return;
     const stump = I.startingThings().find((t) => t.id === 'stump'), p = this.bodies.get('hornet').translation();
@@ -602,6 +628,30 @@ export class World {
     return true;
   }
 
+  // Hornet opened a gift: what was in it is there now, where the box was. Returns it
+  unwrap(id) {
+    const gift = this.things.get(id), at = this.poseOf(id);
+    if (!gift?.inside || !this.bodies.has(id)) return null;
+    this.removeBody(id);
+    this.things.delete(id);
+    this.changed.add(id);
+    const { kind, props = {} } = gift.inside, rec = { id: this.edits.newId(kind), kind, props, state: 'loose', left: { ...gift.left, gift: true } };
+    const g = I.heightAt(at.p[0], at.p[2]) ?? at.p[1];
+    const p = [at.p[0], Math.max(at.p[1] - this.half(gift), g) + this.half(rec) + 0.02, at.p[2]], q = yawTiltQuat(this.hornet.yaw);
+    for (let k = 0; k < 40 && !this.edits.clear(rec, p, q); k++) p[1] += 0.02;
+    this.add(Object.assign(rec, { p, q }));
+    return rec;
+  }
+
+  // a note Hornet has read is his: it isn't on the island any more. He keeps what it says (brain/people.js)
+  keptNote(id) {
+    const rec = this.things.get(id);
+    if (!rec || rec.state !== 'held') return false;
+    this.things.delete(id);
+    this.changed.add(id);
+    return true;
+  }
+
   lose(rec, now) {
     if (rec.kind === 'hornet') return this.wakeAtPond(rec);
     this.removeBody(rec.id);
@@ -650,7 +700,7 @@ export class World {
     for (const [id, body] of this.bodies) {   // it bumps whatever floats where it lands
       const p = body.translation(), tr = this.track.get(id);
       const d = Math.hypot(p.x - drop.x, p.z - drop.z);
-      if (!tr.wet || d > 0.5 || I.KINDS[this.things.get(id).kind].density >= 1) continue;
+      if (!tr.wet || d > 0.5 || density(this.things.get(id)) >= 1) continue;
       const k = body.mass() * 0.4 * (1 - d / 0.5);
       body.applyImpulse({ x: ((p.x - drop.x) / (d || 1)) * k, y: 0, z: ((p.z - drop.z) / (d || 1)) * k }, true);
     }
@@ -665,8 +715,8 @@ export class World {
       out.q = [0, 0, 0, 1];
       out.grown = round(this.grown(rec, now));
     }
-    const body = this.bodies.get(rec.id);
-    if (body) { out.p = vec(body.translation()); out.q = quat(body.rotation()); }
+    const at = this.poseOf(rec.id);
+    if (at) { out.p = at.p.map((v) => round(v)); out.q = at.q.map((v) => round(v, 1e4)); }
     if (rec.returning) out.returning = true;
     if (rec.kind === 'hornet' && this.hornet) out.doing = this.hornet.state();
     return out;
@@ -681,10 +731,9 @@ export class World {
   takeMoves() {
     const out = [];
     for (const id of this.moving) {
-      const body = this.bodies.get(id);
-      if (!body) continue;
-      const p = vec(body.translation()), q = quat(body.rotation()), tr = this.track.get(id);
-      const pose = [id, ...p, ...q];
+      const at = this.poseOf(id), tr = this.track.get(id) || this.edits.going.get(id);
+      if (!at || !tr) continue;
+      const pose = [id, ...at.p.map((v) => round(v)), ...at.q.map((v) => round(v, 1e4))];
       if (tr.sent && pose.every((v, i) => i === 0 || Math.abs(v - tr.sent[i]) < 0.0015)) continue;
       tr.sent = pose;
       out.push(pose);
@@ -777,9 +826,10 @@ export class World {
     return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
   }
 
-  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null
-  topAt(x, z, y = 3) {
-    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true);
+  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past
+  topAt(x, z, y = 3, except = null) {
+    const past = except ? this.bodies.get(except) : undefined;
+    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, undefined, undefined, past);
     return hit ? [y - hit.timeOfImpact, this.idOf(hit.collider)] : null;
   }
 
@@ -791,7 +841,7 @@ export class World {
     return true;
   }
 
-  // a nudge, as a change of speed (debug and tests only, until god mode in milestone 6)
+  // a nudge, as a change of speed (debug and tests only)
   push(id, dv) {
     const body = this.bodies.get(id);
     const rec = this.things.get(id);

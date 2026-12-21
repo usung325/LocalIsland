@@ -34,7 +34,7 @@ import { God } from './god.js';
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
@@ -119,6 +119,7 @@ const world = await World.create({ saved: loaded ? loaded.data : null, say: (tex
 // looks again ----
 const model = MODEL_NAME === 'none' ? null : MODEL_NAME === 'stand-in' ? new StandIn(Math.random) : new Ollama({ model: MODEL_NAME });
 const brain = new Brain(world.hornet, { saved: world.hornet.savedBrain, archive: (what, item) => archive(SAVE_DIR, what, item) });
+world.edits.archive = brain.archive;
 async function findModel(first) {
   if (!model || brain.jobs.model) return;
   if (await model.up()) {

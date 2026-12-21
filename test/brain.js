@@ -74,7 +74,7 @@ check(count(/no answer from the AI, so code chose/) + count(/\[built-in line\]/)
 const caught = count(/caught by the checker/);
 check(caught >= 3, `the checker catches made-up thoughts (${caught})`);
 const shown = lines.filter((l) => /Hornet \((sets out|decides|thinks)/.test(l));
-const madeUp = shown.filter((l) => /hums softly|warm to touch|smells of honey|gold stripes|glittering|\b(armchair|shell|cushion|butterfly|feather)\b/.test(l));
+const madeUp = shown.filter((l) => /hums softly|warm to touch|smells of honey|gold stripes|glittering|\b(armchair|basket|cushion|butterfly|feather)\b/.test(l));
 check(madeUp.length === 0, `no made-up thought gets through${madeUp.length ? `: ${madeUp[0]}` : ''}`);
 check(count(/Hornet \(thinks, in a thread\)/) >= HOURS * 2, `it thinks as it goes (${count(/Hornet \(thinks/)} thoughts)`);
 const kinds = new Set(lines.map((l) => (l.match(/Hornet, step \d+ of ([a-z]+)/) || [])[1]).filter(Boolean));

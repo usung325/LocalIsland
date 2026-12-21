@@ -112,9 +112,17 @@ export const KINDS = {
   plank:   { thick: 0.07, wide: 0.26, density: 0.55 },     // length is per plank (props.length)
   apple:   { radius: 0.1, density: 0.85 },
   book:    { radius: 0.15, squash: 0.16, tall: 0.26, thick: 0.045, wide: 0.19, density: 0.7 },   // radius and squash: how round things measure it
+  shell:   { radius: 0.095, squash: 0.62, density: 1.6 },
+  ball:    { radius: 0.105, density: 0.4 },
+  gift:    { radius: 0.15, size: 0.22, density: 0.3 },     // a wrapped box, as wide as it's tall
+  note:    { radius: 0.11, squash: 0.12, tall: 0.13, thick: 0.02, wide: 0.19, density: 0.5 },
   seed:    { radius: 0.085, glow: true, fixed: true },
   hornet:  { height: 1.0 },
 };
+
+export const SMALL = new Set(['pebble', 'apple', 'shell', 'ball']);   // what Hornet can roll, throw and put on top of things
+export const BIG = new Set(['plank', 'rock']);                        // and what it can only push and pull
+export const PLANKS = ['plank-short', 'plank-medium', 'plank-long'];  // the ones that were always here. Each has a name of its own
 
 // the tree's crown, as balls around its trunk (dx, dy, dz from the trunk's foot, and radius)
 export const CROWN = [

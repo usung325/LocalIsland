@@ -16,7 +16,7 @@ export const NAMES = {
   ground: 'the ground',
   ledge: 'the ledge',
 };
-const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book' };
+const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book', shell: 'a shell', ball: 'a ball', gift: 'a gift', note: 'a note' };
 
 export function nameOf(thing) {
   return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;

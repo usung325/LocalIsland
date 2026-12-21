@@ -8,10 +8,12 @@
 // - What it found out by trying: what moved when it pushed, and what stayed on top of what.
 // - The story of each thing: what Hornet saw happen to it.
 //
-// All of this is kept by topic, and its hunches are too (hunches.js). Each place and each plank is a topic of
-// its own. All pebbles are one topic, because a pebble is like any other pebble, and so are rocks and apples.
+// All of this is kept by topic, and its hunches are too (hunches.js). Each place and each of the three planks is a
+// topic of its own. All pebbles are one topic, because a pebble is like any other pebble, and so are rocks and apples,
+// and the shells, balls and planks that people leave.
 
 import { DETAILS, ONLY, WONDERS, MYSTERIES, detailText, inWords } from '../shared/details.js';
+import { density } from '../shared/catalog.js';
 import * as I from '../shared/island.js';
 import { nameOf, placeName } from '../server/places.js';
 import { ago, the } from './words.js';
@@ -25,14 +27,25 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---- topics ----
 const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed', 'island']);
-const NAMES = { pebble: 'the pebbles', rock: 'the rocks', apple: 'the apples', book: 'the books', pond: 'the pond', seed: 'the glowing thing', island: 'the island' };
+const NAMES = { pebble: 'the pebbles', rock: 'the rocks', apple: 'the apples', book: 'the books', pond: 'the pond', seed: 'the glowing thing', island: 'the island',
+  shell: 'the shell', ball: 'the ball', plank: 'the other plank' };   // the last three are only here when someone leaves one
 const ONE = { pebble: 'a pebble', rock: 'a rock', apple: 'an apple', book: 'a book' };
 
-// what a thing's details and hunches are kept under. id: a thing's or a place's
+// what a thing's details and hunches are kept under. id: a thing's or a place's. There's nothing to keep about a gift or
+// a note: it opens the one and reads the other
+const NONE = new Set(['hornet', 'gift', 'note']);
 export function topicOf(world, id) {
   if (PLACES.has(id)) return id;
   const kind = world.things.get(id)?.kind;
-  return !kind || kind === 'hornet' ? null : kind === 'plank' ? id : kind;
+  return !kind || NONE.has(kind) ? null : I.PLANKS.includes(id) ? id : kind;
+}
+
+// whether a written detail can be one of this very thing's. Some only one of its kind has, and a plank someone left can
+// be any length, so the two about that are only the three planks'
+const OF_THREE = new Set(['plank.length', 'plank.match']);
+export function fits(id, kind, key) {
+  const name = `${kind}.${key}`;
+  return (!ONLY[name] || ONLY[name] === id) && (!OF_THREE.has(name) || I.PLANKS.includes(id));
 }
 export const topicName = (topic) => NAMES[topic] || nameOf({ id: topic, kind: topic });   // "the stump", "the pebbles"
 export const oneOf = (topic) => ONE[topic] || topicName(topic);                            // "the stump", "a pebble"
@@ -84,7 +97,7 @@ export class Finds {
     const topic = topicOf(this.brain.world, id), kind = topic && kindOf(topic);
     for (const key of Object.keys(DETAILS[kind] || {})) {
       const name = `${kind}.${key}`;
-      if (this.has(topic, key) || (ONLY[name] && ONLY[name] !== id) || (WHEN[name] && !WHEN[name](this.brain, id))) continue;
+      if (this.has(topic, key) || !fits(id, kind, key) || (WHEN[name] && !WHEN[name](this.brain, id))) continue;
       return key;
     }
     return null;
@@ -175,7 +188,7 @@ export class Finds {
       else if (grown) out.push(`${grown === 1 ? 'an apple' : `${inWords(grown)} apples`} on it ${grown === 1 ? 'has' : 'have'} grown to full size since last time`);
     }
     if (is.in && was.in) {
-      for (const o of is.in) if (!was.in.includes(o) && !mine(o)) out.push(`${a(o)} is ${I.KINDS[things.get(o).kind].density < 1 ? 'floating in it' : 'lying at the bottom of it'} now`);
+      for (const o of is.in) if (!was.in.includes(o) && !mine(o)) out.push(`${a(o)} is ${density(things.get(o)) < 1 ? 'floating in it' : 'lying at the bottom of it'} now`);
       for (const o of was.in) if (!is.in.includes(o) && !mine(o)) out.push(`${the(a(o))} that was in it isn't there any more`);
     }
     if (is.on && was.on) {

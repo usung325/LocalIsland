@@ -66,7 +66,7 @@ export const DETAILS = {
   },
   rock: {
     corner: 'it has flat sides that meet in a sharp corner',
-    round: "it's rounder than the other one, with no sharp corners",
+    round: "it's round all over, with no sharp corners",
     bare: 'no moss on it at all, not like the big rock',
   },
   pebble: {
@@ -78,6 +78,15 @@ export const DETAILS = {
   apple: {
     leaf: 'a tiny green leaf still on its stem',
     shine: 'a shiny spot on one side',
+  },
+  shell: {   // shells and balls are only here when someone leaves one
+    spiral: 'a spiral that turns five times, smaller and smaller',
+    pink: "it's pink inside, and very smooth",
+    lines: 'thin brown lines that follow the spiral all the way in',
+  },
+  ball: {
+    stripes: 'two white stripes that go all the way around it, and cross on top',
+    star: 'a small yellow star on one side',
   },
   island: {   // found by wandering about
     flowers: 'tiny flowers here and there in the grass, some pink and some white',

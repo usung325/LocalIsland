@@ -45,7 +45,7 @@ async function run(world, seconds, until = null) {
 
 // 1. the written details: every line is whole, and only talks about things that are on the island
 const all = Object.entries(DETAILS).flatMap(([kind, keys]) => Object.keys(keys).map((key) => [kind, key, detailText(kind, key, { length: 2 })]));
-const home = 'tree stump lantern big rock glowing thing pond plank rock pebble apple mushroom flower bushes berries path grass island moss reeds';
+const home = 'tree stump lantern big rock glowing thing pond plank rock pebble apple shell ball mushroom flower bushes berries path grass island moss reeds';
 check(all.length >= 50 && all.every(([, , text]) => text && !/[{}]/.test(text)), `${all.length} written details, all with their numbers filled in`);
 check(all.every(([, , text]) => !notThere(text, home)), `none of them names something that isn't on the island${all.filter(([, , text]) => notThere(text, home)).map((x) => ` (${x})`)}`);
 check(Object.keys(ONLY).every((k) => { const [kind, key] = k.split('.'); return DETAILS[kind]?.[key]; }) && Object.keys(WONDERS).every((k) => DETAILS[k]), 'the lines only one rock or pebble has are still in the list');
@@ -138,7 +138,7 @@ check(!events.some((e) => ['throw', 'stack', 'roll'].includes(e.did) && /^book/.
 // the night
 const diary = brain.night.diary;
 check(diary.length === 1 && count(/Hornet's diary( \[built-in\])?: /, day) === 1, `asleep, it writes one diary entry: "${diary[0]?.text}"`);
-check(!/maybe|hunch|wonder|shell/i.test(diary[0]?.text || 'maybe'), 'with nothing in it that was only a guess, and nothing made up');
+check(!/maybe|hunch|wonder|basket/i.test(diary[0]?.text || 'maybe'), 'with nothing in it that was only a guess, and nothing made up');
 const told = diary[0].text.replace(/^Today I /, '').split('. ')[0], happened = record.concat(brain.record).some((e) => told.includes(e.text.slice(0, 40)));
 check(happened, 'only what really happened that day');
 check(brain.night.memories.length >= 2 && brain.night.memories.length <= 6, `its day becomes a few memories (${brain.night.memories.map((m) => m.text.slice(0, 40)).join(' / ')})`);

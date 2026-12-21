@@ -11,6 +11,7 @@
 // - Finding out: looking closely and trying things, it finds new things out (finds.js), and has hunches about
 //   them (hunches.js). The ones that fit the moment come to mind (recall.js).
 // - Nights: while it sleeps, its day becomes memories and a diary entry (night.js). Books: reading.js.
+// - People: gifts, notes, and ideas that reach it as a whisper on the wind (people.js).
 // - Everything goes in chat-log.txt the way v1 writes it, and the brain's events go in the event log.
 //
 // The body (server/hornet.js) asks decide() what to do whenever it's free, and tells did() what each move did.
@@ -25,12 +26,14 @@ import { Hunches, HUNCH_ON } from './hunches.js';
 import { matters, toMind } from './recall.js';
 import { Night } from './night.js';
 import { Reading } from './reading.js';
+import { People, tag } from './people.js';
 import { nameOf, placeName } from '../server/places.js';
 import * as I from '../shared/island.js';
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
 export const PICK_WAIT = 15;   // seconds it waits for the model to pick, then code picks from the same menu
-const PULL = { new: 3, want: 3, mind: 2, mood: 2, arrive: 1, small: 1, routine: 0.5 };
+const PULL = { friend: 5, new: 3, want: 3, mind: 2, mood: 2, arrive: 1, small: 1, routine: 0.5 };
+const FORKS = new Set(['friend', 'new', 'want']);   // what can stop it in the middle of a thread
 const FADE = 240;              // a moment's pull halves every 4 minutes
 const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play' };                    // how it feels
 const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began to feel like playing' };   // on its mind
@@ -40,6 +43,8 @@ const NOTICED = 12;            // lines about what it has found out, in one fact
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const r2 = (v) => Math.round(v * 100) / 100;
 const N = W.NAME;
+const alike = (rec) => /^an? /.test(nameOf(rec));   // a pebble is like any other pebble; the long plank is itself
+const said = (c) => c.say || c.line;                // a menu's line, with whose idea it was
 const BUD = 'a new apple started growing on the tree';
 
 // what a thread found, in one breath: "it wouldn't move when pushed, and moved a little way when pulled"
@@ -84,6 +89,7 @@ export class Brain {
     this.recalled = [];                  // the hunches in its last facts sheet, by topic
     this.night = new Night(this, s.night);
     this.reading = new Reading(this, s.reading);
+    this.people = new People(this, s.people);
     // a thread it was in when the island stopped: it goes back to it, or sets it aside if that was long ago
     if (this.thread && !this.thread.paused) this.thread.paused = s.at || this.world.now();
   }
@@ -104,7 +110,7 @@ export class Brain {
   toSave() {
     const { record, thoughts, threads, thread, threadN, freeUntil, drops, buds, seen } = this;
     return { at: this.world.now(), record, thoughts, threads, thread, threadN, freeUntil, drops, buds, seen,
-      finds: this.finds.toSave(), hunches: this.hunches.toSave(), night: this.night.toSave(), reading: this.reading.toSave() };
+      finds: this.finds.toSave(), hunches: this.hunches.toSave(), night: this.night.toSave(), reading: this.reading.toSave(), people: this.people.toSave() };
   }
 
   log(who, text) { this.world.say(text, who); }
@@ -117,6 +123,7 @@ export class Brain {
     this.nextLook = now + SEC;
     this.look(now);
     this.feelWants(now);
+    this.people.hear(now);
     if (this.hornet.doing.act === 'sleep') this.night.asleep(now);
   }
 
@@ -144,12 +151,15 @@ export class Brain {
   }
 
   // something happened that might be worth thinking about. A big moment in the middle of a thread is a fork:
-  // keep going, follow it, or stop
-  attend(kind, text, now, { want = null, thing = null } = {}) {
+  // keep going, follow it, or stop. idea: the number of someone's idea (people.js)
+  attend(kind, text, now, { want = null, thing = null, idea = null } = {}) {
     const th = this.thread;
-    if (th && !th.paused && PULL[kind] >= 3 && (kind === 'new' || kind === 'want') && (!thing || thing !== th.thing)) {
-      this.fork = { kind, text, want, thing, at: now };
+    if (th && !th.paused && FORKS.has(kind) && (idea || !thing || thing !== th.thing)) {
+      this.fork = { kind, text, want, thing, idea, at: now };
       this.hornet.cutShort(now);   // sitting or looking, it stops to think about it now
+    } else if (!th && kind === 'friend') {   // pottering about, it's free to do something about it right away
+      this.freeUntil = Math.min(this.freeUntil, now);
+      this.hornet.cutShort(now);
     }
     this.mind = this.mind.filter((m) => now - m.at < 4 * FADE * SEC).slice(-7);
     this.mind.push({ at: now, pull: PULL[kind], text, kind, want, thing });
@@ -187,8 +197,8 @@ export class Brain {
     const here = new Set(), p = h.body().translation(), far = h.isNight(now) ? P.SIGHT.night : P.SIGHT.day;
     for (const t of P.inSight(this.world, h, now)) {
       here.add(t.id);
-      const s = this.seen[t.id], alike = /^an? /.test(nameOf(t.rec));   // a pebble is like any other pebble; a plank is itself
-      if (!s || (s.missing && alike)) this.notice(t, now);
+      const s = this.seen[t.id];
+      if (!s || (s.missing && alike(t.rec))) this.notice(t, now);
       else if (s.missing) {   // something it lost track of, and can tell apart
         this.log('island', `${N} found ${nameOf(t.rec)} again, ${t.where}.`);
         this.remember(`found ${nameOf(t.rec)} again, ${t.where}`, 1, now);
@@ -201,11 +211,14 @@ export class Brain {
     }
     for (const [id, s] of Object.entries(this.seen)) {
       if (here.has(id) || s.missing || Math.hypot(s.at[0] - p.x, s.at[1] - p.z) > far * 0.6) continue;
-      const rec = this.world.things.get(id);
-      if (!rec) { delete this.seen[id]; this.finds.forget(id); continue; }   // eaten
-      if (rec.state === 'held' || rec.state === 'tree') continue;
+      const there = this.world.things.get(id), rec = there || this.world.edits.taken.find((t) => t.rec.id === id)?.rec;   // someone took it away
+      if (!rec) { delete this.seen[id]; this.finds.forget(id); continue; }   // gone for good
+      if (['held', 'tree', 'drifting'].includes(rec.state)) continue;
+      const at = this.world.poseOf(id)?.p;
+      if (at && !I.landAt(at[0], at[2])) continue;   // it's just gone over the edge: it sees it fall (heard())
       s.missing = now;   // it looked where it last saw it, and it isn't there
-      if (/^an? /.test(nameOf(rec))) this.finds.forget(id);   // if it turns up again, it's only "a pebble"
+      if (alike(rec)) this.finds.forget(id);   // if it turns up again, it's only "a pebble"
+      if (alike(rec) && !there) delete this.seen[id];
       const name = P.called(rec, s.where);
       this.remember(`${name} wasn't there any more`, 0.5, now);
       this.attend('small', `you just saw that ${name} isn't there any more`, now);
@@ -218,10 +231,10 @@ export class Brain {
   }
 
   notice(t, now) {
-    const name = nameOf(t.rec);
-    this.log('island', `${N} noticed ${name} ${t.where}.`);
-    this.remember(`noticed ${name} ${t.where}`, 1, now);
-    this.attend('new', `you just noticed ${name} ${t.where}`, now, { thing: t.id });
+    const what = `${nameOf(t.rec)} ${t.where}${tag(t.rec)}`;   // someone left it that, or it's only new here
+    this.log('island', `${N} noticed ${what}.`);
+    this.remember(`noticed ${what}`, tag(t.rec) ? 1.5 : 1, now);
+    this.attend(tag(t.rec) ? 'friend' : 'new', `you just noticed ${what}`, now, { thing: t.id });
     this.event({ mind: 'noticed', thing: t.id, place: t.where });
   }
 
@@ -271,7 +284,26 @@ export class Brain {
     } else if (e.what === 'bud' && near(I.TREE.x, I.TREE.z)) {
       this.remember(BUD, 0.3, now);
       this.buds++;
-    }
+    } else if (rec && ['left', 'moved', 'taken', 'put back'].includes(e.what) && (near(...e.at) || (e.from && near(e.from[0], e.from[2])))) this.floats(e, rec, now);
+  }
+
+  // someone put a thing down, moved it or took it away (server/edits.js), and it's near enough to see that. It never sees
+  // who: a thing only floats through the air, all by itself
+  floats(e, rec, now) {
+    const was = this.seen[e.thing], name = was && !was.missing ? P.called(rec, was.where) : nameOf(rec), up = 'rise into the air all by itself';
+    const down = e.place.replace(/^in the pond/, 'into the pond').replace(/^on top of /, 'onto ');
+    const what = { moved: `${name} ${up}, and come down again ${e.place}`, taken: `${name} ${up}, and disappear` }[e.what] || `${name} float down out of the sky ${down}${tag(rec)}`;
+    const topic = topicOf(this.world, e.thing), text = `saw ${what}`;
+    this.log('island', `${N} ${text}.`);
+    this.remember(text, 1.5, now);
+    this.finds.happened(topic, { moved: `rose into the air all by itself, and came down again ${e.place}`, taken: 'rose into the air all by itself, and disappeared' }[e.what] || `floated down out of the sky ${down}`, now);
+    if (e.what !== 'taken') {
+      if (e.place !== 'on the ledge') this.seen[e.thing] = { at: e.at, where: e.place, t: now };
+      this.finds.handled(e.thing, now);   // where it is now isn't news
+    } else if (alike(rec)) { delete this.seen[e.thing]; this.finds.forget(e.thing); }
+    else if (was) was.missing = now;
+    if (this.thread) this.thread.also.push(what.replace(/ rise /, ' rose ').replace(/ come /, ' came ').replace(/ disappear$/, ' disappeared').replace(/ float /, ' floated '));
+    this.attend(tag(rec) && e.what !== 'taken' ? 'friend' : 'new', `you just ${text}`, now, { thing: e.what === 'taken' || e.place === 'on the ledge' ? null : e.thing });
   }
 
   // ---- finding things out ----
@@ -325,6 +357,15 @@ export class Brain {
   // own line is dropped (returns null). Otherwise the line stands, and what matters goes in its record
   did(e, line, now, m = null) {
     const th = this.thread;
+    if (e.did === 'open' && e.inside) {   // what was in the gift is there now, and it saw it come out
+      const at = this.world.poseOf(e.inside).p;
+      this.seen[e.inside] = { at: [r2(at[0]), r2(at[2])], where: placeName(...at), t: now };
+      for (const id of [e.thing, e.inside]) this.finds.handled(id, now);
+      delete this.seen[e.thing];
+      this.people.opened(e, now);
+      if (th) th.inside = e.inside;
+    }
+    if (e.did === 'readnote' && e.note) { delete this.seen[e.thing]; this.people.read(e, now); }
     if (e.did === 'eat' && e.thing) { delete this.seen[e.thing]; this.finds.forget(e.thing); this.finds.handled(e.thing, now); }
     if (e.did === 'shake') this.finds.handled('tree', now);
     else if (['pickup', 'putdown', 'carry', 'throw', 'roll', 'push', 'pull', 'stack'].includes(e.did)) {
@@ -348,6 +389,10 @@ export class Brain {
       th.also.push(stayed ? `${T.plainName(this, e.thing)} stayed on top` : `${T.plainName(this, e.thing)} ${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`);
       if (this.striking(put)) th.news = put;
       return null;
+    }
+    if (e.inside || e.note) {
+      this.think(`${this.people.task(e)}${THOUGHT}`, this.people.line(e), now);
+      return line;
     }
     const news = put || (m && !m.step && (this.discover(m, e, now, false) || this.tried(m, e, now)));   // pottering about, it finds things out too
     if (news) {
@@ -387,7 +432,7 @@ export class Brain {
       if (left > 300) return this.thinking(left);
       const d = this.picking, c = T.codePicks(d.menu, this.random);   // the model was slow: code picks from the same menu
       this.picking = null;
-      this.log('island', `the AI was slow, so code chose for ${N}: ${c.line}, from: ${d.menu.map((x) => x.line).join(' / ')}`);
+      this.log('island', `the AI was slow, so code chose for ${N}: ${said(c)}, from: ${d.menu.map(said).join(' / ')}`);
       this.chosen(d, c, 'code', '', now);
     }
     const th = this.thread;
@@ -426,10 +471,10 @@ export class Brain {
   askThread(now) {
     const menu = T.offer(this, now);
     if (menu.length < 2) return false;
-    const lines = menu.map((c) => c.line), d = { kind: 'thread', menu, started: now };
+    const lines = menu.map(said), d = { kind: 'thread', menu, started: now };
     if (!this.jobs.model) {
       const c = T.codePicks(menu, this.random);
-      this.log('island', `code chose what ${N} does next: ${c.line}, from: ${lines.join(' / ')}`);
+      this.log('island', `code chose what ${N} does next: ${said(c)}, from: ${lines.join(' / ')}`);
       this.chosen(d, c, 'code', '', now);
       return false;
     }
@@ -460,14 +505,16 @@ export class Brain {
     this.fork = null;
     let follow = null;
     const rec = f.thing && this.world.things.get(f.thing);
-    if (rec && f.thing !== th.thing && rec.state === 'loose') {
+    if (f.idea) follow = this.people.onMenu(now);   // someone's idea
+    else if (rec && tag(rec)) follow = T.intentions(this, now).find((c) => c.always && c.thing === f.thing) || null;   // a gift, or a note
+    else if (rec && f.thing !== th.thing && ['loose', 'drifting'].includes(rec.state)) {
       const name = P.called(rec, this.seen[f.thing]?.where);
       follow = { kind: 'look', line: `take a closer look at ${name}`, doing: `taking a closer look at ${name}`, past: `took a closer look at ${name}`, thing: f.thing, about: name, score: 0 };
     } else if (f.want && th.kind !== f.want) {
       follow = T.intentions(this, now).filter((c) => c.kind === f.want).sort((a, b) => b.score - a.score)[0] || null;
     }
     if (!follow) return false;
-    const menu = [{ act: 'keep', line: `keep ${th.doing}`, score: 0.5 }, { act: 'follow', line: follow.line, intent: follow, score: 0.45 },
+    const menu = [{ act: 'keep', line: `keep ${th.doing}`, score: 0.5 }, { act: 'follow', line: said(follow), intent: follow, score: f.kind === 'friend' ? 0.7 : 0.45, idea: follow.idea },
       { act: 'stop', line: `stop ${th.doing} for now`, score: 0.3 }];
     const lines = menu.map((c) => c.line), d = { kind: 'fork', menu, started: now };
     if (!this.jobs.model) {
@@ -477,7 +524,7 @@ export class Brain {
       return false;
     }
     const sheet = this.sheet(now, [...lines, f.text].join('\n')), facts = JSON.stringify(sheet, null, 1);
-    const prompt = `Everything that is true for you right now:\n${facts}\n\nWhile you were ${th.doing}, ${f.text}.\n\nWhat now? You could:\n`
+    const prompt = `Everything that is true for you right now:\n${facts}\n\nWhile you were ${th.doing}, ${f.text}${/[.!?]"?$/.test(f.text) ? '' : '.'}\n\nWhat now? You could:\n`
       + `${lines.map((l, i) => `${i + 1}. ${l}`).join('\n')}\n\nFirst, a short thought about it, in one sentence under 15 words. It's the `
       + 'next thing you think: never repeat or reword what you were just thinking. Keep it gentle and content, never sad or lonely.'
       + `${this.notAgain()}${this.recalled.length ? HUNCH_ON : ''} Then pick by its number.`;
@@ -487,7 +534,7 @@ export class Brain {
   // the model thinks a thought, then picks from the menu. The thought is checked: one that talks about
   // something else, or makes something up, isn't shown. While it thinks, Hornet waits. If it's slow, code picks
   askMenu(d, prompt, sheet, mind, focus, now, wait = false) {
-    const lines = d.menu.map((c) => c.line), mine = this.recalled.map((k) => this.hunches.all[k].text);
+    const lines = d.menu.map(said), mine = this.recalled.map((k) => this.hunches.all[k].text);
     const real = this.real(sheet, mind), names = this.names(real);
     const shape = { type: 'object', properties: { thought: { type: 'string' }, choice: { type: 'integer', enum: lines.map((_, i) => i + 1) } }, required: ['thought', 'choice'] };
     const near = this.nearby(now, focus);
@@ -509,7 +556,7 @@ export class Brain {
       }
       if (!got) {
         const c = T.codePicks(d.menu, this.random);
-        this.log('island', `no answer from the AI, so code chose for ${N}: ${c.line}, from: ${lines.join(' / ')}`);
+        this.log('island', `no answer from the AI, so code chose for ${N}: ${said(c)}, from: ${lines.join(' / ')}`);
         this.chosen(d, c, 'code', '', at);
         return;
       }
@@ -520,7 +567,7 @@ export class Brain {
         if (!kept) this.log(`${N} [dropped: repeats itself]`, thought);
         thought = kept;
       }
-      this.log(`${N} (${d.kind === 'thread' ? 'sets out' : 'decides'}) [${secs.toFixed(1)}s]`, `${c.line}, from: ${lines.join(' / ')}${thought ? ` - "${thought}"` : ''}`);
+      this.log(`${N} (${d.kind === 'thread' ? 'sets out' : 'decides'}) [${secs.toFixed(1)}s]`, `${said(c)}, from: ${lines.join(' / ')}${thought ? ` - "${thought}"` : ''}`);
       if (thought) this.thought(thought, at);
       this.chosen(d, c, 'ai', thought, at);
     };
@@ -537,7 +584,8 @@ export class Brain {
       this.endThread(now, 'stopped', c.intent);
       if (c.intent) this.startThread(c.intent, by, thought, now);
     }
-    this.event({ mind: d.kind === 'thread' ? 'chose' : 'decided', line: c.line, from: d.menu.map((x) => x.line), by, ...(thought ? { thought } : {}) });
+    this.people.chose(d, c, thought);
+    this.event({ mind: d.kind === 'thread' ? 'chose' : 'decided', line: said(c), from: d.menu.map(said), by, ...(thought ? { thought } : {}) });
     this.hornet.interrupt(now);   // on with it now
   }
 
@@ -563,7 +611,8 @@ export class Brain {
         if (food) th.todo.unshift(...food);
         continue;
       }
-      let target = s.target === 'it' ? th.thing : s.target === 'small' ? th.small : s.target === 'fav' ? th.fav || h.favourite().id : s.target;
+      let target = s.target === 'it' ? th.thing : s.target === 'small' ? th.small : s.target === 'inside' ? th.inside : s.target === 'fav' ? th.fav || h.favourite().id : s.target;
+      if (s.target === 'inside' && !target) continue;   // it didn't get to open it
       if (target === 'around') {   // something close by it hasn't looked at in this thread
         target = P.inSight(this.world, h, now).find((t) => this.seen[t.id] && !th.looked.includes(t.id) && t.id !== th.thing && t.d > 0.4)?.id;
         if (!target) continue;
@@ -578,7 +627,7 @@ export class Brain {
           return { move: 'wait', target: null, secs: 1.5, step: false };
         }
       }
-      if (['putdown', 'throw', 'carry', 'stack', 'eat', 'read'].includes(s.move) && !h.holding) continue;
+      if (['putdown', 'throw', 'carry', 'stack', 'eat', 'read', 'readnote'].includes(s.move) && !h.holding) continue;
       if (s.move === 'read' && !this.reading.unread(h.held())) continue;   // it finished the book
       if (s.move === 'eat' && h.held()?.kind !== 'apple') continue;
       if (s.move === 'drink' && h.freshUntil > now) continue;
@@ -635,6 +684,11 @@ export class Brain {
     if (found) (result ? th.found : th.went).push(found);
     if (result && this.striking(result)) th.news ||= result;
     if (e.first) th.firstLook = true;
+    if (e.inside || e.note) {   // someone left it that: what it thinks of it comes before anything else
+      th.thoughts++;
+      this.think(`${this.people.task(e)}${THOUGHT}`, this.people.line(e), now, ', in a thread');
+      return;
+    }
     if (page) {   // its reading note is its thought about the page
       if (page.page) this.reading.note(page.page);
       return;
@@ -687,6 +741,8 @@ export class Brain {
       }
       case 'stack': return `put ${held} on top of ${it}`;
       case 'shake': return e.fell ? `shook the tree, and ${e.fell === 1 ? 'an apple' : `${COUNT[e.fell]} apples`} fell` : 'shook the tree, but nothing fell';
+      case 'open': return e.inside ? `opened the gift from ${e.from}, and inside was ${e.what}` : 'reached for the gift, but it was gone';
+      case 'readnote': return `read the note from ${e.from}`;
       case 'sleep': return 'had a nap';
       case 'wander': return 'wandered about';
       case 'wait': return 'stood still for a little while';
@@ -701,7 +757,7 @@ export class Brain {
       return e.moved < 0.05 ? `it wouldn't move when ${how}` : `it moved ${e.moved < 0.3 ? 'a little way' : 'quite a way'} when ${how}`;
     }
     if (m.move === 'shake') return e.fell ? `${e.fell === 1 ? 'an apple' : `${COUNT[e.fell]} apples`} came down` : 'nothing came down';
-    return null;
+    return e.inside ? `inside was ${e.what}` : null;
   }
 
   // its thread ends: something found, nothing new, done, or stopped for something else. That goes in its record,
@@ -715,6 +771,7 @@ export class Brain {
     const key = T.KEY[th.kind];
     if (!th.steps.length || (key && !how && !key.some((k) => (th.did || []).includes(k)))) {   // it never got to it: nothing to remember
       this.log('island', `${N} didn't get to ${th.line} after all.`);
+      this.people.ended(th, null);
       return;
     }
     const found = [...new Set(th.found)], went = [...new Set(th.went)].filter((x) => !found.includes(x));   // what's news, and how it went this time
@@ -728,8 +785,9 @@ export class Brain {
     }[how] || [went.length ? `${th.past}, and ${together(went)}` : th.past, went.length ? 0.7 : 0.5, { rest: 'That was nice.', pond: 'That was lovely.', tidy: 'Much tidier.', explore: "So this is what's here.",
       play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || ''];
     const spent = Math.max(0, (th.paused || now) - th.started - (th.away || 0)) / MIN, mins = Math.max(1, Math.round(spent));   // without a nap in the middle
-    this.remember(text, weight, now);
-    this.night.spend(th.thing ? topicName(topicOf(this.world, th.thing) || 'island') : { nap: 'napping', eat: 'eating' }[th.kind] || 'the island', spent);
+    if (!(T.isFor(th.kind) && how === 'done')) this.remember(text, weight, now);   // (a gift or a note is in its record already, with what was in it)
+    this.people.ended(th, text);
+    this.night.spend(th.thing ? topicName(topicOf(this.world, th.inside || th.thing) || 'island') : { nap: 'napping', eat: 'eating' }[th.kind] || 'the island', spent);
     this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, mins, steps: th.steps.length });
     if (this.threads.length > KEEP.threads) this.threads.shift();
     this.log('island', `${N} finished a thread (${how}, ${mins} min, chosen by ${th.by === 'ai' ? 'the AI' : 'code'}): ${text}.`);
@@ -796,7 +854,8 @@ export class Brain {
     if (this.picking) return this.picking.kind === 'fork' ? 'deciding what to do' : 'deciding what to do next';
     if (this.thread && !this.thread.paused) return this.thread.doing;
     const here = placeName(...this.where());
-    return { sit: `sitting ${here}`, read: 'reading a book', sleep: 'sleeping', walk: 'walking about', eat: 'eating an apple', drink: 'drinking from the pond',
+    return { sit: `sitting ${here}`, read: this.hornet.held()?.kind === 'note' ? 'reading a note' : 'reading a book', sleep: 'sleeping', walk: 'walking about', eat: 'eating an apple', drink: 'drinking from the pond',
+      open: 'opening a gift',
       look: 'looking at something', think: 'standing still, thinking' }[this.hornet.doing.act] || `pottering about ${here}`;
   }
 
@@ -847,7 +906,7 @@ export class Brain {
     if (near.length) f['around you right now'] = near;
     if (memories.length) f['your memories'] = memories.map((m) => `${W.ago(m.at, now)}: ${m.text}`);
     if (held) f["you're holding"] = this.reading.knows(held) ? `the book "${held.props.title}"` : nameOf(held);
-    Object.assign(f, this.reading.facts(now));
+    Object.assign(f, this.reading.facts(now), this.people.facts(now));
     const diary = this.night.diary[this.night.diary.length - 1];
     if (diary) f['your last diary entry'] = diary.text;
     if (this.finds.wonders.length) f["things you wonder about (you don't know the answers)"] = this.finds.wonders.map((w) => w.text);
@@ -885,7 +944,7 @@ export class Brain {
     const topics = [...matters(this, now, focus.join('\n')).keys(), 'island'], held = this.hornet.held(), page = this.reading.page;
     return [...around, placeName(...this.where()), this.thread?.doing || '', ...focus, held ? nameOf(held) : '',
       ...topics.flatMap((topic) => [topicName(topic), ...this.finds.known(topic, now, 99)]), ...this.finds.wonders.map((w) => w.text),
-      ...this.recalled.map((topic) => this.hunches.all[topic].text),
+      ...this.recalled.map((topic) => this.hunches.all[topic].text), ...this.people.notes.slice(-3).map((x) => x.text),
       page && now - page.at < HOUR ? page.text : ''].join('\n');
   }
 }

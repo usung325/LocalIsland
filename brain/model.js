@@ -116,7 +116,7 @@ function unthink(text) {
 // ---- the stand-in, for tests ----
 // made-up qualities its invented lines use, so its own checker can find them (the real checker reads the facts)
 const MADE_UP = ['hums softly', 'is warm to touch', 'smells of honey', 'has tiny gold stripes', 'is glittering'];
-const NOT_HERE = ['armchair', 'shell', 'cushion', 'butterfly', 'feather'];
+const NOT_HERE = ['armchair', 'basket', 'cushion', 'butterfly', 'feather'];
 const NOT_REAL = ['a tiny key', 'a hidden door', 'a sleeping frog'];   // what its invented hunches say is there
 const GUESSES = ['was here before everything else', 'likes the quiet', 'is older than the lantern', 'has a secret', 'is waiting for something',
   'came from far away', 'is part of something bigger', 'keeps this place together', 'was put here on purpose', 'changes when nobody looks',
@@ -153,7 +153,13 @@ export class StandIn {
     }
     if (/tonight's diary entry/.test(text)) {   // something that happened, and now and then something that didn't
       const day = [...text.matchAll(/"(?:in the|late in the) [\w ]+: ((?:[^"\\]|\\.)+)"/g)].map((m) => m[1].replaceAll('\\"', '"')), one = day[Math.floor(r() * day.length)] || 'pottered about';
-      return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a shell by the pond.' : 'I like it here.'}`, secs };
+      return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a basket by the pond.' : 'I like it here.'}`, secs };
+    }
+    if (/^Someone suggested this/.test(text)) {   // what someone meant: the line with the most words in common, if it has any
+      const words = (x) => new Set((x.toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length > 3 && !['take', 'with', 'over', 'that', 'will', 'closer'].includes(w)));
+      const asked = words(said(/creature: "([\s\S]*?)"\n/)), lines = [...text.matchAll(/^\d+\. (.+)$/gm)].map((m) => [...words(m[1])].filter((w) => asked.has(w)).length);
+      const best = Math.max(0, ...lines);
+      return { answer: { choice: best ? lines.indexOf(best) + 1 : 0 }, secs: 0.4 + r() * 0.5 };
     }
     if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };
     if (system === CHECKER) {   // its own made-up lines are the ones it says YES to

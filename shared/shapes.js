@@ -2,7 +2,7 @@
 // into is exactly what you see. Rocks and pebbles are lumpy, squashed balls: the page covers the outline in
 // grains, and the server wraps the same outline in a convex hull for the physics.
 
-import { noise3 } from './rng.js';
+import { mulberry32, noise3 } from './rng.js';
 import { KINDS, SEED } from './island.js';
 
 export function hashString(s) {
@@ -17,6 +17,10 @@ export function rockRadius(id, kind) {
   const seed = hashString(`${id}:shape`) % 1000003;
   return (ux, uy, uz) => R * (1 + (noise3(ux * 1.8 + 3, uy * 1.8, uz * 1.8, seed) - 0.5) * 0.3);
 }
+
+// how pale or dark a pebble is, -0.7 to 0.7. The ones people add are never as pale or as dark as the two that Hornet knows
+// for it (details.js)
+export const pebbleShade = (id) => (mulberry32(hashString(id))() - 0.5) * 1.4;
 
 // the big rock by the hill, which never moves
 export function bigRockRadius() {

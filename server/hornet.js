@@ -7,7 +7,8 @@
 // Sprout, and naps when it's tired), drink from the pond; and with its hands: pick up something small (a
 // pebble, an apple), put it down, carry it to its favourite place (v1's want to tidy), eat an apple, throw
 // it, put it on top of something (stack), roll it along the ground, push or pull something big (a plank, a
-// rock), and shake the tree for its ripe apples. A book it carries to the lantern, to sit and read there.
+// rock), and shake the tree for its ripe apples. A book it carries to the lantern, to sit and read there. A gift
+// from someone it opens, and a note it picks up, reads, and keeps.
 // Picking up, eating, reading, sitting and sleeping are faked (played on the page). Letting go, throwing, stacking,
 // rolling, pushing and pulling are real: Hornet's hands only push, as hard as it's strong, and the physics
 // decides what happens: where a thing lands, whether a stack stays up, whether a plank slides or a rock
@@ -17,6 +18,7 @@
 // and the physics only feels it as something that pushes. Its needs go by the real clock, like the world.
 
 import * as I from '../shared/island.js';
+import { SMALL, BIG } from '../shared/island.js';
 import { yawTiltQuat } from '../shared/shapes.js';
 import { Walk, FIXED, STAND, BODY } from './walk.js';
 import { nameOf, placeName } from './places.js';
@@ -75,12 +77,15 @@ const MOVES = {
   pull:    { effect: [0.05, -0.15, 0.06], stay: [2.5, 4], act: 'pull' },
   shake:   { effect: [0.04, -0.1, 0.04], stay: [2.5, 3.5], act: 'shake' },
   read:    { effect: [-0.02, -0.12, 0.06], stay: [60, 110], act: 'read' },   // a page
+  open:    { effect: [0, -0.15, 0.25], stay: [4, 5.5], act: 'open' },       // a gift
+  readnote: { effect: [0, -0.15, 0.25], stay: [9, 14], act: 'read' },       // a note someone left it
 };
 // moves that need its hands free: it puts down what it holds first
-const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake']);
-const SMALL = new Set(['pebble', 'apple']);            // what it can roll, throw and put on top of things
-const HOLDS = new Set([...SMALL, 'book']);             // what it can pick up. A book it only carries, reads and puts down
-const BIG = new Set(['plank', 'rock']);                // what it can push and pull
+const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake', 'open']);
+const HOLDS = new Set([...SMALL, 'book', 'gift', 'note']);   // what it can pick up. A book it only carries, reads and puts down
+const FOR_IT = new Set(['gift', 'note']);              // what people leave for it: it opens or reads them, and does nothing else with them
+const DRY = new Set(['book', 'gift', 'note']);         // what it never puts down in the water
+const toy = (kind) => SMALL.has(kind) && kind !== 'apple';
 // where it tries to set a thing down, in order: [to its left, ahead] in m
 const DOWN_AT = [[-0.05, 0.52], [0.22, 0.5], [-0.3, 0.47], [0.42, 0.38], [-0.48, 0.32], [0.05, 0.72], [0.35, 0.66], [-0.38, 0.64], [0.52, 0.05], [-0.52, 0.05], [0, -0.52]];
 const NUMBER = ['no', 'an', 'two', 'three', 'four', 'five', 'six'];
@@ -173,8 +178,9 @@ export class Hornet {
     if (this.holding) out.holding = this.holding;
     if (this.doing.hands !== undefined) out.hands = this.doing.hands;
     if (this.thinking) out.thought = this.thinking;
-    const th = this.brain && this.brain.thread;
+    const th = this.brain && this.brain.thread, idea = this.brain && this.brain.people.latest();
     if (th && !th.paused) out.thread = th.doing;   // what it set out to do
+    if (idea) out.idea = idea;   // the last thing someone suggested, and what came of it
     return out;
   }
 
@@ -192,8 +198,8 @@ export class Hornet {
   }
 
   // someone gets it up. Towards morning it's then up for the day, until its usual bedtime; earlier in the
-  // night, for a couple of hours. Returns false if it was up already
-  wake(now = this.world.now()) {
+  // night, for a couple of hours. Returns false if it was up already. by: who, when it's someone on a page
+  wake(now = this.world.now(), by = null) {
     if (!this.isNight(now)) return false;
     const bed = new Date(now), h = bed.getHours(), [from] = BODY_RULES.night;
     bed.setHours(from, 0, 0, 0);
@@ -206,6 +212,7 @@ export class Hornet {
       this.nextDecide = now + 1.5 * SEC;
     }
     this.tell({ who: 'hornet', did: 'woke', ...this.where(), woke: 'early' }, 'Hornet woke up early', now);
+    if (by && this.brain) this.brain.people.woken(by, now);
     return true;
   }
 
@@ -330,7 +337,10 @@ export class Hornet {
     yield ['wander', null, 0.5 + n.energy * 0.3];
     yield ['wait', null, 0.3];
     if (n.tired > 0.45 || night) yield ['sleep', null, n.tired * 1.9 - 0.9 + (night ? 0.7 : 0)];   // a nap only when it's tired
-    if (held) {
+    if (held && FOR_IT.has(held.kind)) {
+      if (held.kind === 'note') yield ['readnote', null, 3];
+      yield ['putdown', null, 1.5];
+    } else if (held) {
       const apple = held.kind === 'apple';   // food: eaten, or saved at its favourite place, and only now and then thrown
       if (apple) yield ['eat', null, (1 - n.full) * 1.6 - 0.1];
       const { play, tidy } = this.wants;
@@ -342,6 +352,11 @@ export class Hornet {
       if ((this.unreachable.get(spot.id) || 0) > now) continue;
       const k = this.known[spot.id] || { looks: 0, fond: 0 };
       const far = away(spot.x, spot.z);
+      if (FOR_IT.has(spot.kind)) {   // its mind sets out to open or read it. Without one, it just does
+        if (!this.brain && spot.kind === 'gift' && !held) yield ['open', spot.id, 2 - far];
+        if (!this.brain && spot.kind === 'note' && !held) yield ['pickup', spot.id, 2 - far];
+        continue;
+      }
       const fresh = k.looks ? 0 : 1;
       yield ['look', spot.id, n.curious * (0.5 + fresh * 1.4) * (spot.loose ? 0.7 : 1) + k.fond * 0.5 - far];
       if (spot.sit && n.tired > 0.15) yield ['sit', spot.id, n.tired * 1.1 + k.fond * 0.25 - 0.2 - far];
@@ -349,7 +364,7 @@ export class Hornet {
         yield ['drink', 'pond', 0.25 + n.tired * 0.4 + Math.max(0, 0.55 - n.mood) + k.fond * 0.4 - far];
       }
       const playful = Math.max(this.wants.play, this.wants.tidy) > 0.45;
-      if (!held && spot.loose && (spot.kind === 'apple' || (spot.kind === 'pebble' && playful))) {
+      if (!held && spot.loose && (spot.kind === 'apple' || (toy(spot.kind) && playful))) {
         const tidied = Math.hypot(spot.x - fav.x, spot.z - fav.z) < fav.r + 1 ? 0.3 : 0;   // already where it likes things
         const want = spot.kind === 'apple' ? Math.max((1 - n.full) * 1.5 - 0.2, this.wants.tidy * 0.9 - 0.35) : Math.max(this.wants.play, this.wants.tidy) * 0.9 - 0.25;
         yield ['pickup', spot.id, want + k.fond * 0.1 - tidied - far];
@@ -428,6 +443,21 @@ export class Hornet {
       if (next && next.step) this.brain.couldnt(next, now);
     }
     this.start('wait', null, now);
+  }
+
+  // whether it has its hands on a thing just now, or is watching whether something it put on top of it stays there
+  busyWith(id) {
+    const m = this.move, w = this.watch;
+    return !!(m && m.stage === 'there' && m.target === id && (HANDS.has(m.move) || m.move === 'stack')) || !!(w && (w.id === id || w.on === id));
+  }
+
+  // a thing it was on its way to, or looking at, is going: whatever it was going to do with it, it stops
+  lost(id, now = this.world.now()) {
+    if (this.then && this.then[1] === id) this.then = null;
+    if (!this.move || this.move.target !== id) return;
+    this.move = null;
+    this.setAct('stand', now);
+    this.nextDecide = now + 4 * SEC;   // it watches it go
   }
 
   // its mind has made up its mind while it stood thinking: it stops waiting, and decides now
@@ -599,17 +629,19 @@ export class Hornet {
     }
     if (!this.holding && (move === 'eat' || move === 'throw' || move === 'carry' || move === 'putdown')) return false;
     if (move === 'read' && this.held()?.kind !== 'book') return false;
+    if (move === 'readnote' && this.held()?.kind !== 'note') return false;
     const p = this.body().translation(), from = [p.x, p.z];
     let spot = target ? this.spots().find((s) => s.id === target) : null;
     if (target && !spot) return false;
     if (move === 'pickup' && (!spot.loose || !HOLDS.has(spot.kind))) return false;
+    if (move === 'open' && (spot.kind !== 'gift' || I.inPond(spot.x, spot.z))) return false;
     const hands = move === 'push' || move === 'pull' || move === 'roll';
     if (hands && (!spot.loose || !(move === 'roll' ? SMALL : BIG).has(spot.kind))) return false;
     if (move === 'stack' && (!spot.top || spot.id === this.holding)) return false;
     if (move === 'shake' && target !== 'tree') return false;
     // where to stand is worked out with the thing itself out of the way (Hornet stands right beside it), but
     // the way there goes around it, with only the last stretch straight in (route())
-    const beside = move === 'pickup' || hands || (move === 'stack' && spot.loose);
+    const beside = move === 'pickup' || move === 'open' || hands || (move === 'stack' && spot.loose);
     this.blockLoose(beside ? target : null);
     let dest = null, face = null;
     const m = { move, target, started: now, ...(how ? { step: !!how.step, secs: how.secs || null, thinking: !!how.thinking } : {}) };
@@ -630,16 +662,19 @@ export class Hornet {
       if (!nook) return false;
       ({ at: dest, face } = nook);
     } else if (spot) {
-      if (move === 'pickup') spot = { ...spot, r: I.KINDS[spot.kind].radius + REACH };
+      if (move === 'pickup' || move === 'open') spot = { ...spot, r: I.KINDS[spot.kind].radius + REACH };
       dest = this.approach(spot, from);
       if (!dest) return false;
       const gap = Math.hypot(dest[0] - spot.x, dest[1] - spot.z);
-      if (move === 'pickup' && gap > spot.r + 0.3) {
-        if (!I.inPond(spot.x, spot.z)) return false;   // out of reach
-        const k = (gap - spot.r) / gap;                // in the pond: it wades in from the bank until it can reach
-        m.wade = [dest[0] + (spot.x - dest[0]) * k, dest[1] + (spot.z - dest[1]) * k];
+      if ((move === 'pickup' || move === 'open') && gap > spot.r + 0.3) {
+        const wet = I.inPond(spot.x, spot.z), k = (gap - spot.r) / gap;
+        const near = (f) => [dest[0] + (spot.x - dest[0]) * k * f, dest[1] + (spot.z - dest[1]) * k * f];
+        let f = 1;   // in the pond, it wades in from the bank until it can reach. Up on the stump, it goes right up to that and leans over
+        while (!wet && f > 0 && FIXED.some(([, x, z, r]) => Math.hypot(near(f)[0] - x, near(f)[1] - z) < r + BODY + 0.02)) f -= 0.05;
+        m[wet ? 'wade' : 'lean'] = near(Math.max(0, f));
+        if (!wet && Math.hypot(m.lean[0] - spot.x, m.lean[1] - spot.z) > spot.r + 0.44) return false;   // out of reach
       }
-      face = this.faceOf(spot, m.wade || dest);
+      face = this.faceOf(spot, m.wade || m.lean || dest);
       if (move === 'sit' && spot.sit === 'away') face = [dest[0] * 2 - spot.x, dest[1] * 2 - spot.z];
     } else if (move === 'ashore') {
       dest = this.walk.nearestFree(p.x, p.z, 3, true);
@@ -673,7 +708,7 @@ export class Hornet {
       if (!path) return false;
       m.straightFrom = path.straight;
     }
-    if (m.wade) { path.push(m.wade); m.straightFrom = Math.min(m.straightFrom, path.length - 1); }   // the last stretch, into the water, is straight too
+    if (m.wade || m.lean) { path.push(m.wade || m.lean); m.straightFrom = Math.min(m.straightFrom, path.length - 1); }   // the last stretch, into the water, is straight too
     if (path.length) {
       Object.assign(m, { stage: 'walk', path, i: 0, checked: now });
       this.setAct('walk', now);
@@ -770,7 +805,7 @@ export class Hornet {
       m.from = t ? [t.x, t.z] : null;
       this.blockLoose(m.target);   // its feet may follow where the thing is now
     }
-    const timed = m.move === 'eat' || m.move === 'throw' || m.move === 'read';
+    const timed = m.move === 'eat' || m.move === 'throw' || m.move === 'read' || m.move === 'open' || m.move === 'readnote';
     this.setAct(MOVES[m.move].act, now, m.face, timed ? m.until : null, m.h);
     if (m.move === 'sleep') {
       const here = this.where(), place = m.face ? 'under the tree' : here.place;
@@ -861,7 +896,7 @@ export class Hornet {
     let at = null;
     for (const [side, ahead] of DOWN_AT) {
       const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
-      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || (rec.kind === 'book' && I.inPond(x, z))) continue;   // (it keeps its books dry)
+      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || (DRY.has(rec.kind) && I.inPond(x, z))) continue;
       const p = [x, g + (I.KINDS[rec.kind].thick / 2 || r) + 0.03, z];
       at ||= p;
       if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
@@ -903,6 +938,22 @@ export class Hornet {
         this.holding = m.target;
         if (m.wade) { e.waded = true; line = `Hornet waded into the pond and fished out ${spot.name}`; }
       } else e.missed = true;
+    }
+    if (m.move === 'open') {   // what was in it is there now, and it likes it already
+      const gift = this.world.things.get(m.target), from = gift?.left?.by, note = gift?.text, made = this.world.unwrap(m.target);
+      if (made) {
+        const what = nameOf(made);
+        Object.assign(e, { from, inside: made.id, what, ...(note ? { note } : {}) });
+        this.known[made.id] = { looks: 0, fond: 0.25 };
+        delete this.known[m.target];
+        line = `Hornet opened the gift from ${from}: ${what}${note ? `, with a note: "${note}"` : ''}`;
+      } else e.missed = true;
+    }
+    if (m.move === 'readnote' && held) {
+      Object.assign(e, { thing: held.id, from: held.left?.by, note: held.text });
+      this.world.keptNote(held.id);
+      this.holding = null;
+      line = `Hornet read the note from ${e.from}: "${e.note}"`;
     }
     if ((m.move === 'putdown' || m.move === 'carry') && held) {
       e.thing = held.id;
@@ -976,7 +1027,7 @@ export class Hornet {
     this.nextDecide = now + (this.then ? 0.3 : this.between([1, 4])) * SEC;
   }
 
-  // debug only (and later, god mode's suggestions): drop what it's doing, and do this instead
+  // debug only: drop what it's doing, and do this instead
   force(move, target) {
     const now = this.world.now();
     if (!MOVES[move]) return false;

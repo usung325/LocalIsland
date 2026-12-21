@@ -5,12 +5,12 @@
 import { DETAILS } from '../shared/details.js';
 import * as I from '../shared/island.js';
 import { nameOf } from '../shared/names.js';
-import { topicName } from '../brain/finds.js';
+import { fits, topicName, topicOf } from '../brain/finds.js';
 
 const last = (list, n) => list.slice(-n).reverse();   // the newest first
 const r2 = (v) => Math.round(v * 100) / 100;
-const KINDS = ['stump', 'tree', 'lantern', 'bigrock', 'pond', 'seed', 'plank', 'rock', 'pebble', 'apple', 'island'];
-const PLANKS = I.startingThings().filter((t) => t.kind === 'plank').map((t) => t.id);
+const TOPICS = ['stump', 'tree', 'lantern', 'bigrock', 'pond', 'seed', ...I.PLANKS, 'rock', 'pebble', 'apple', 'island'];
+const LEFT = ['shell', 'ball', 'plank'];   // only there when someone leaves one
 
 export const PARTS = {
   now(brain, now) {
@@ -21,7 +21,7 @@ export const PARTS = {
       thread: th && { line: th.line, why: th.why || '', by: th.by, since: th.started, paused: !!th.paused, steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
       choosing: pick && { fork: pick.kind === 'fork', from: pick.menu.map((c) => c.line) },
       ai: brain.jobs.model ? { name: brain.jobs.model.name, doing: brain.jobs.current?.why || '' } : null,
-      mind: brain.focus(now),
+      mind: brain.focus(now), ideas: last(brain.people.ideas, 3).map(({ n, from, text, state, said, what, at }) => ({ n, from, text, state, said, what, at })),
       thoughts: last(brain.thoughts, 8).map((x) => ({ at: x.at, text: x.text, hunch: !!x.hunch })),
       lately: last(brain.record, 12).map((e) => ({ at: e.at, text: e.text, n: e.n || 1 })),
     };
@@ -34,12 +34,13 @@ export const PARTS = {
   },
 
   found(brain, now) {
-    const f = brain.finds, topics = KINDS.flatMap((kind) => (kind === 'plank' ? PLANKS : [kind]));
+    const f = brain.finds, here = new Set([...brain.world.things.keys()].map((id) => topicOf(brain.world, id)));
+    const topics = [...TOPICS, ...LEFT.filter((topic) => here.has(topic) || f.found[topic] || f.tried[topic])];
     return {
       things: topics.map((topic) => {
-        const kind = topic.startsWith('plank-') ? 'plank' : topic, all = Object.keys(DETAILS[kind] || {});
+        const kind = topic.startsWith('plank-') ? 'plank' : topic, all = Object.keys(DETAILS[kind] || {}).filter((key) => topic !== 'plank' || fits('', kind, key));
         return { name: topicName(topic), of: all.length, found: (f.found[topic] || []).filter((key) => all.includes(key)).map((key) => f.words(topic, key)),
-          tried: f.results([topic], 6), looks: Object.entries(brain.hornet.known).filter(([id]) => id === topic || brain.world.things.get(id)?.kind === topic).reduce((n, [, k]) => n + k.looks, 0) };
+          tried: f.results([topic], 6), looks: Object.entries(brain.hornet.known).filter(([id]) => topicOf(brain.world, id) === topic).reduce((n, [, k]) => n + k.looks, 0) };
       }),
       favourite: nameOf({ id: brain.hornet.favourite().id }),
     };
@@ -49,6 +50,7 @@ export const PARTS = {
     return {
       diary: last(brain.night.diary, 30), memories: last(brain.night.memories, 48).map((m) => ({ at: m.at, text: m.text, feel: m.feel || '', w: r2(m.w) })),
       notes: last(brain.reading.notes, 12).map((x) => ({ title: x.title, n: x.n, text: x.text, at: x.at })),
+      kept: last(brain.people.notes, 40).map((x) => ({ from: x.from, text: x.text, at: x.at, with: x.with || '' })),   // the notes people left him
     };
   },
 };

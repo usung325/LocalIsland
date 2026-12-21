@@ -12,15 +12,15 @@ const FADE = 12 * 3600e3;                 // how new a hunch is counts half as m
 const NEAR = 3.5;                         // m: what's this close is around it
 
 // the names a text can use for each topic (words.js finds the names)
-const PLANKS = ['plank-short', 'plank-medium', 'plank-long'];
 const TOPICS = {
   'big rock': ['bigrock'], 'glowing thing': ['seed'], ledge: ['seed'], 'long plank': ['plank-long'], 'medium plank': ['plank-medium'],
-  'short plank': ['plank-short'], plank: PLANKS, tree: ['tree'], apple: ['apple', 'tree'], pebble: ['pebble'], rock: ['rock'], stump: ['stump'],
-  lantern: ['lantern'], pond: ['pond'], book: ['book'], mushroom: ['tree', 'stump'], bush: ['island'], flower: ['island'],
+  'short plank': ['plank-short'], plank: [...I.PLANKS, 'plank'], tree: ['tree'], apple: ['apple', 'tree'], pebble: ['pebble'], rock: ['rock'], stump: ['stump'],
+  lantern: ['lantern'], pond: ['pond'], book: ['book'], mushroom: ['tree', 'stump'], bush: ['island'], flower: ['island'], shell: ['shell'],
 };
 
+// "ball" isn't among the names (words.js), since a thought may well call something else "a little ball of light"
 export function topicsIn(text) {
-  return new Set(named(text).flatMap((name) => TOPICS[name] || []));
+  return new Set([...named(text).flatMap((name) => TOPICS[name] || []), ...(/\bballs?\b/i.test(text) ? ['ball'] : [])]);
 }
 
 // how much each topic matters right now, 0 to 1: what it's doing or just did 1, what it's choosing between or has

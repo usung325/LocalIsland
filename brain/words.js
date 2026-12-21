@@ -26,8 +26,8 @@ export const CHECKER = 'You check what a small creature says against a list of f
 // things a thought might name. The ones on the island are in its facts when it knows them; the rest aren't here, or
 // it hasn't found them out yet, so a thought that names one made it up (v1 checked every kind of thing it knew). Only plain
 // things: words it may well use for something else ("a quiet friend", "will it stick") are left to the model's check
-export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom'];
-const NEVER = ['flower', 'cushion', 'shell', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'bridge', 'waterfall',
+export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom', 'shell'];
+const NEVER = ['flower', 'cushion', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'bridge', 'waterfall',
   'bush', 'berry', 'berries', 'fish', 'frog', 'bird', 'butterfly', 'bee', 'boat', 'rope', 'ladder', 'house', 'hut', 'fence',
   'cave', 'river', 'mountain', 'pear', 'nest', 'egg', 'bench', 'table', 'basket', 'hat', 'coin', 'gem',
   'crystal', 'feather', 'seed',
