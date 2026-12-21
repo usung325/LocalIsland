@@ -80,6 +80,8 @@ async function start() {
       t = { group: makeGroup(view, parts || bodyParts(view)), glow: null };
       if (view.kind === 'hornet') {
         t.body = t.group.getObjectByName('body');
+        t.face = [t.group.getObjectByName('eyes'), t.group.getObjectByName('lids')];
+        t.face[1].visible = false;
         t.hands = [t.group.getObjectByName('handL'), t.group.getObjectByName('handR')];
       }
       things.set(view.id, t);
@@ -118,12 +120,12 @@ async function start() {
     look:  { lift: 0, lean: 0.3, tilt: 0, L: [0.36, 0.42, 0.2], R: [-0.36, 0.42, 0.2] },
     think: { lift: 0, lean: -0.05, tilt: 0, L: [0.43, 0.38, 0.07], R: [-0.24, 0.5, 0.3] },
     sit:   { lift: -0.14, lean: -0.06, tilt: 0, L: [0.38, 0.22, 0.14], R: [-0.38, 0.22, 0.14] },
-    sleep: { lift: -0.16, lean: 0.24, tilt: 0.08, L: [0.34, 0.17, 0.16], R: [-0.34, 0.17, 0.16] },
+    sleep: { lift: -0.16, lean: 0.12, tilt: 0.12, L: [0.34, 0.17, 0.16], R: [-0.34, 0.17, 0.16] },
     drink: { lift: -0.1, lean: 0.6, tilt: 0, L: [0.13, 0.1, 0.44], R: [-0.13, 0.1, 0.44] },
   };
   const pose = structuredClone(POSES.stand);
   const lastAt = new THREE.Vector3();
-  let stride = 0;
+  let stride = 0, nextBlink = 0, blinkUntil = 0;
   function poseHornet(dt, t) {
     const h = hornet(), act = h.rec.doing?.act || 'stand', want = POSES[act] || POSES.stand;
     const k = 1 - Math.exp(-dt * 7);
@@ -142,6 +144,11 @@ async function start() {
     h.body.position.y = pose.lift + bob;
     h.body.rotation.set(pose.lean, 0, pose.tilt + waddle + muse);
     h.body.scale.set(1, 1 + breathe, 1);
+    if (t > nextBlink) { blinkUntil = t + 0.13; nextBlink = t + 2 + Math.random() * 5; }
+    if (nextBlink - t > 8) nextBlink = t + 2;   // after a jump in the page's time
+    const shut = act === 'sleep' || t < blinkUntil;
+    for (const part of h.face) { part.position.copy(h.body.position); part.rotation.copy(h.body.rotation); part.scale.copy(h.body.scale); }
+    h.face[0].visible = !shut; h.face[1].visible = shut;
     const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
     h.hands.forEach((hand, i) => {
       const [x, y0, z0] = i ? pose.R : pose.L;

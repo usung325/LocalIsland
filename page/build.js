@@ -575,21 +575,23 @@ function apple(rand) {
 // antennae, two feet, and two hands that float beside it. It faces +z. About 1 tall: 15 cells from the
 // starting view. Denser grains than the world, so its parts read as smooth flat blocks of colour
 function hornet() {
-  const body = new Grains(8192);
+  const body = new Grains(8192), eyes = new Grains(512), lids = new Grains(256);
   const sp = 0.021, gs = sp * 1.8;
   const cy = 0.47, R = 0.31;
-  const eyes = [norm3([0.34, 0.3, 0.89]), norm3([-0.34, 0.3, 0.89])];
+  const eyeDirs = [norm3([0.34, 0.3, 0.89]), norm3([-0.34, 0.3, 0.89])];
   const shines = [norm3([0.29, 0.38, 0.88]), norm3([-0.39, 0.38, 0.84])];
   const cheeks = [norm3([0.52, 0.05, 0.85]), norm3([-0.52, 0.05, 0.85])];
   spherePoints(R, sp, (ux, uy, uz) => {
     const y = cy + uy * R * 0.97;
-    let fam = 'honey', bias = 0.3, out = 1;
-    if (eyes.some((e) => dot3(e, ux, uy, uz) > 0.988)) {
-      fam = 'dark'; bias = 0; out = 1.012;
-      if (shines.some((e) => dot3(e, ux, uy, uz) > 0.9985)) { fam = 'bloom'; bias = 2; }
+    let fam = 'honey', bias = 0.3;
+    const eye = eyeDirs.find((e) => dot3(e, ux, uy, uz) > 0.988);
+    if (eye) {   // its eyes, open, and shut (a slit, a little low): parts of their own, so they can blink
+      const shine = shines.some((e) => dot3(e, ux, uy, uz) > 0.9985);
+      eyes.add(ux * R * 1.012, y, uz * R * 1.012, ux, uy, uz, gs, shine ? 'bloom' : 'dark', shine ? 2 : 0);
+      if (Math.abs(uy - (eye[1] - 0.02)) < 0.035) lids.add(ux * R * 1.012, y, uz * R * 1.012, ux, uy, uz, gs, 'dark', 0.3);
     } else if (cheeks.some((e) => dot3(e, ux, uy, uz) > 0.993)) { fam = 'flower'; bias = 0.5; }
     else if (y > 0.33 && y < 0.42) { fam = 'dark'; bias = 0.5; }
-    body.add(ux * R * out, y, uz * R * out, ux, uy, uz, gs, fam, bias);
+    body.add(ux * R, y, uz * R, ux, uy, uz, gs, fam, bias);
   });
   for (const sx of [1, -1]) {
     spherePoints(0.085, sp, (ux, uy, uz) => body.add(sx * 0.11 + ux * 0.075, 0.05 + uy * 0.05, 0.02 + uz * 0.1, ux, uy, uz, gs, 'dark', 0.8));
@@ -604,6 +606,8 @@ function hornet() {
   };
   return [
     { name: 'body', grains: body, offset: [0, 0, 0] },
+    { name: 'eyes', grains: eyes, offset: [0, 0, 0] },
+    { name: 'lids', grains: lids, offset: [0, 0, 0] },
     { name: 'handL', grains: hand(), offset: [0.43, 0.4, 0.07] },   // its left: Hornet faces +z
     { name: 'handR', grains: hand(), offset: [-0.43, 0.4, 0.07] },
   ];
