@@ -78,7 +78,10 @@ async function start() {
     let t = things.get(view.id);
     if (!t) {
       t = { group: makeGroup(view, parts || bodyParts(view)), glow: null };
-      if (view.kind === 'hornet') t.hands = [t.group.getObjectByName('handL'), t.group.getObjectByName('handR')];
+      if (view.kind === 'hornet') {
+        t.body = t.group.getObjectByName('body');
+        t.hands = [t.group.getObjectByName('handL'), t.group.getObjectByName('handR')];
+      }
       things.set(view.id, t);
     }
     t.rec = view;
@@ -105,6 +108,47 @@ async function start() {
 
   for (const b of built.bodies) setThing(startingView(b.thing), b.parts);
   const hornet = () => things.get('hornet');
+
+  // ---- Hornet's body: how it stands, walks, looks, sits, sleeps, from what the island says it's doing ----
+  // Each pose moves its body (lifted, leaned forward, tilted sideways) and its hands (left: +x, it faces +z).
+  // Poses ease into each other. Walking bobs and swings its hands with each step it actually takes
+  const POSES = {
+    stand: { lift: 0, lean: 0, tilt: 0, L: [0.43, 0.4, 0.07], R: [-0.43, 0.4, 0.07] },
+    walk:  { lift: 0, lean: 0.07, tilt: 0, L: [0.42, 0.37, 0.05], R: [-0.42, 0.37, 0.05] },
+    look:  { lift: 0, lean: 0.3, tilt: 0, L: [0.36, 0.42, 0.2], R: [-0.36, 0.42, 0.2] },
+    think: { lift: 0, lean: -0.05, tilt: 0, L: [0.43, 0.38, 0.07], R: [-0.24, 0.5, 0.3] },
+    sit:   { lift: -0.14, lean: -0.06, tilt: 0, L: [0.38, 0.22, 0.14], R: [-0.38, 0.22, 0.14] },
+    sleep: { lift: -0.16, lean: 0.24, tilt: 0.08, L: [0.34, 0.17, 0.16], R: [-0.34, 0.17, 0.16] },
+    drink: { lift: -0.1, lean: 0.6, tilt: 0, L: [0.13, 0.1, 0.44], R: [-0.13, 0.1, 0.44] },
+  };
+  const pose = structuredClone(POSES.stand);
+  const lastAt = new THREE.Vector3();
+  let stride = 0;
+  function poseHornet(dt, t) {
+    const h = hornet(), act = h.rec.doing?.act || 'stand', want = POSES[act] || POSES.stand;
+    const k = 1 - Math.exp(-dt * 7);
+    for (const key of ['lift', 'lean', 'tilt']) pose[key] += (want[key] - pose[key]) * k;
+    for (const side of ['L', 'R']) for (let i = 0; i < 3; i++) pose[side][i] += (want[side][i] - pose[side][i]) * k;
+    const moved = Math.hypot(h.group.position.x - lastAt.x, h.group.position.z - lastAt.z);
+    lastAt.copy(h.group.position);
+    if (moved < 0.2) stride += (moved / 0.3) * Math.PI;   // a step every 30 cm. A jump (a new hello) isn't a step
+    const walking = act === 'walk' ? 1 : 0;
+    const bob = walking * 0.035 * Math.abs(Math.sin(stride));
+    const waddle = walking * 0.07 * Math.sin(stride);
+    const swing = walking * 0.09 * Math.sin(stride);
+    const breathe = act === 'sleep' ? 0.025 * Math.sin(t * 1.3) : 0.008 * Math.sin(t * 2.1);
+    const muse = act === 'think' ? 0.12 * Math.sin(t * 0.9) : 0;
+    const idle = act === 'stand' || act === 'look' || act === 'think';
+    h.body.position.y = pose.lift + bob;
+    h.body.rotation.set(pose.lean, 0, pose.tilt + waddle + muse);
+    h.body.scale.set(1, 1 + breathe, 1);
+    const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
+    h.hands.forEach((hand, i) => {
+      const [x, y0, z0] = i ? pose.R : pose.L;
+      const z = z0 + (i ? -swing : swing), y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
+      hand.position.set(x, pose.lift + bob + y * c - z * s, y * s + z * c);
+    });
+  }
 
   // the lantern's light and its dotted glow, and the seed's glow on the ledge
   const lamp = built.lamp;
@@ -288,9 +332,6 @@ async function start() {
     uniforms.uTime.value = t;
     uniforms.uFlicker.value = flicker(t);
     seedGlow.material.uniforms.uDensity.value = 0.6 + 0.2 * Math.sin(t * 1.4);
-    const hands = hornet().hands;
-    hands[0].position.y = 0.4 + 0.02 * Math.sin(t * 2.1);
-    hands[1].position.y = 0.4 + 0.02 * Math.sin(t * 2.1 + 0.9);
 
     // the island's moment being drawn: where things are, what has changed, the wind
     const rt = live.now(now);
@@ -305,6 +346,7 @@ async function start() {
       uniforms.uWind.value.lerp(windTarget, 1 - Math.exp(-dt * 2));
       updateDrops(rt);
     }
+    poseHornet(dt, t);
     updateBlobs();
 
     const snap = rig.update(dt, view);
@@ -324,7 +366,8 @@ async function start() {
         for (const list of live.tracks.values()) if (list.length > 1) moving++;
         const w = live.offset === null ? null : windAt(live.now(now));
         debugEl.textContent = `${fps} fps · ${total.toLocaleString()} grains · ${view.cw - 2 * MARGIN}×${view.ch - 2 * MARGIN} cells of ${view.px}px · cell ${rig.cell.toFixed(4)}`
-          + `\n${things.size} things · ${moving} moving` + (w ? ` · wind ${w.speed.toFixed(1)} m/s` : '') + (live.debug ? ' · island in debug mode' : '');
+          + `\n${things.size} things · ${moving} moving` + (w ? ` · wind ${w.speed.toFixed(1)} m/s` : '') + ` · Hornet: ${hornet().rec.doing?.act || 'stand'}`
+          + (live.debug ? ' · island in debug mode' : '');
       }
     }
   }
