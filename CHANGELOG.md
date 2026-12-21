@@ -2,6 +2,47 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.4 (2026-12-21): milestone 4, Hornet's brain, part 1
+
+**Hornet sets out to do things** (`brain/`)
+- v1's mind, rewritten in JavaScript. Code runs its life; the model only picks from code's menus and words its thoughts, and every answer comes back in a fixed shape (Ollama's `format`).
+- When it's free, code offers 3 things it could set out to do, each a different kind about something different. The model thinks one short thought about which and why, and picks one. The 12 kinds:
+  - take a closer look at something, sit somewhere for a while, go and watch the pond, look across the gap at the glowing thing, wander around the island
+  - have something to eat, have a nap, take something over to its favourite place
+  - play with a pebble or an apple, see if something will stay on top of something else, see if a plank or a rock will budge, shake the tree and see what falls
+- What's offered is what's possible from where it is, scored v1's way by its needs and wants, less for things far away and for what it did in its last threads. A strong want to tidy or play always gets a place on the menu.
+- Each thread is a few steps, and each step is a real move of its body, so physics answers: the pebble stays on top or rolls off, the rock won't budge, two apples come down. What it found goes in the thread, then in its record.
+- Needs still come first: it stops what it's doing to eat or sleep, then goes back to it (or sets it aside if that was more than an hour ago). Between threads it potters about for a minute or two, the way its body chooses. At night it sleeps, and nothing new is started.
+- Forks, as in v1: when something new turns up in the middle of a thread, or a want gets strong, it stops to think: keep going, follow it, or stop.
+- Attention and the record, as in v1: what happened lately pulls at it and fades in minutes, and the strongest three are on its mind when it chooses. Its record keeps the last 80 things that happened.
+
+**It perceives the island** (`brain/perceive.js`)
+- It only knows what it has noticed. It sees about 6 m by day and 3.5 m at night. Something new coming into sight gets a line ("Hornet noticed an apple under the tree"). When it looks where it last saw something and it's gone, it notices that too.
+- It sees how things sit, from the physics: "the long plank is leaning on the rock", "two pebbles are by the pond", "a pebble is on top of the big rock", and the ripe apples on the tree.
+- It sees what happens around it: apples falling, the pond's drops falling out of nowhere, lost things falling out of the sky into the pond, things going over the edge.
+- Its facts sheet (what the model is given, and nothing else) is built from all that, with v1's keys: where it is, what it knows is on the island, what's around it, what happened lately, what it's doing and why, its last threads and thoughts.
+
+**The checker** (`brain/checker.js`)
+- Every thought is checked before it's shown, as in v1: code first (does it name something that isn't in its facts?), then the model itself, asked YES or NO. A caught thought is written as caught, and the model gets one more try. Thoughts that talk about something other than what it's doing are dropped, and so are thoughts that repeat what it just thought.
+- New in v2: when the checker gives no answer, the thought isn't shown either (v1 let it through).
+
+**The model** (`brain/model.js`)
+- The only part that talks to a model, so another could replace the 9B later. It talks only to Ollama on this computer, with the same settings as v1 (so Sprout's model isn't loaded twice), one question at a time.
+- The server uses qwen3.5:9b. If Ollama isn't answering, code chooses and built-in lines are used, and it looks again every 5 minutes. `--model stand-in` runs a quick pretend model instead, and `--model none` leaves code to choose everything. The test islands in `.claude/launch.json` use the stand-in.
+- If the model takes more than 15 seconds to pick, code picks from the same menu, as in v1.
+- It doesn't unload the model itself. While Sprout runs, v1 does that for both islands (when the model grows past 10 GB). If Sprout ever stops, that check has to move here.
+
+**chat-log.txt reads like v1's**
+- `Hornet (sets out) [2.8s]: take a closer look at the pebble by the pond, from: ... - "its thought"`, `island: Hornet, step 2 of ...`, `Hornet (thinks, in a thread) [3.1s]: ...`, `island: Hornet finished a thread (found, 3 min, chosen by the AI): ...`, and the caught and dropped lines.
+- Hornet's own lines now say `island:` as in v1. The world's say `world:`.
+- With `--debug`, the page's debug line also shows what Hornet set out to do ("Hornet: sit, sitting under the tree"). Thought bubbles and the brain page come in milestone 6.
+- The event log also gets its picks, thoughts, caught thoughts, what it noticed, and how each thread ended, and each move that was a step of a thread says which.
+- With the stand-in, a day is about 100 lines an hour: about 15 threads, and 55 questions to the model.
+
+**Checks**
+- `test/brain.js` runs a day with the stand-in on a pretend clock: threads start and finish, the model picks most, code picks when it's slow or silent, no made-up thought gets through, a fork is decided, a need comes first, nothing is started at night and the model is left alone, every log line has one of v1's shapes, and a save (also one from 0.3, without a brain) brings it back.
+- Not done yet: the milestone's own check, a short run with the real 9B on a test copy. It shares the model with Sprout, so that waits for Yoo Sung's OK.
+
 ### 0.3 (2026-12-21): milestone 3, Hornet's body
 
 **Hornet goes about its day** (`server/hornet.js`, `server/walk.js`)

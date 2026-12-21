@@ -434,7 +434,7 @@ async function start() {
         for (const list of live.tracks.values()) if (list.length > 1) moving++;
         const w = live.offset === null ? null : windAt(live.now(now));
         debugEl.textContent = `${fps} fps · ${total.toLocaleString()} grains · ${view.cw - 2 * MARGIN}×${view.ch - 2 * MARGIN} cells of ${view.px}px · cell ${rig.cell.toFixed(4)}`
-          + `\n${things.size} things · ${moving} moving` + (w ? ` · wind ${w.speed.toFixed(1)} m/s` : '') + ` · Hornet: ${hornet().rec.doing?.act || 'stand'}`
+          + `\n${things.size} things · ${moving} moving` + (w ? ` · wind ${w.speed.toFixed(1)} m/s` : '') + ` · Hornet: ${hornet().rec.doing?.act || 'stand'}${hornet().rec.doing?.thread ? `, ${hornet().rec.doing.thread}` : ''}`
           + (live.debug ? ' · island in debug mode' : '');
       }
     }

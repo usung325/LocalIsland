@@ -167,6 +167,8 @@ export class Hornet {
     if (this.holding) out.holding = this.holding;
     if (this.doing.hands !== undefined) out.hands = this.doing.hands;
     if (this.thinking) out.thought = this.thinking;
+    const th = this.brain && this.brain.thread;
+    if (th && !th.paused) out.thread = th.doing;   // what it set out to do
     return out;
   }
 

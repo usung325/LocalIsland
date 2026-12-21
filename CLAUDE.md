@@ -1,6 +1,6 @@
 # Island v2: start here
 
-You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art grains, running all the time on the Mac mini. Yoo Sung watches it from a browser over Tailscale. Work happens in this folder (`v2/`). The folder above is v1 and is context only (see `../CLAUDE.md`).
+You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art grains, running all the time on the Mac mini. Hornet thinks with the local 9B (qwen3.5:9b, through Ollama), the same model v1's Sprout uses. Yoo Sung watches it from a browser over Tailscale. Work happens in this folder (`v2/`). The folder above is v1 and is context only (see `../CLAUDE.md`).
 
 ## Read in this order
 1. This file: where we are, how to run it, the rules.
@@ -8,7 +8,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 3. `CHANGELOG.md`: what's been done, newest first.
 4. Only as needed, for context:
    - `../reference/amix-video-notes.md`: the look reference, frame by frame.
-   - `../island.py`: v1's brain. Milestones 4 and 5 rewrite it here in JavaScript.
+   - `../island.py`: v1's brain. Milestone 4 rewrote its threads, attention, record and checker in `brain/`; milestone 5 rewrites the rest (details, hunches, what comes to mind, memories, the sleep job, the diary, books).
    - `../PROJECT.md`: v1's record. Section 8 has the rules, section 10 what the creature did.
 
 ## Where we are
@@ -18,7 +18,8 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 1. The look | built (2026-12-21): waiting for Yoo Sung to check it on the MacBook and an iPhone |
 | 2. A living world | done (2026-12-21) |
 | 3. Hornet's body | built (2026-12-21): waiting for Yoo Sung to watch it for five minutes. Reading and making wait for books (5) and the making system (to-do) |
-| 4 to 8 | not started |
+| 4. Hornet's brain, part 1 | built (2026-12-21) and checked with a stand-in model: waiting for Yoo Sung's OK for a short run with the real 9B on a test copy (it shares the model with Sprout) |
+| 5 to 8 | not started |
 
 Keep this table current: update it at the end of every session.
 
@@ -29,10 +30,11 @@ From this folder:
 ```
 Or double-click `start.command`. The server prints its addresses: `http://127.0.0.1:7171` on the mini, plus the mini's Tailscale address for other devices. It listens only on this computer and on Tailscale, never on the home network.
 
-The island keeps its save, its chat log and its event log (`hornet/events/`) in `hornet/`. To try things, run a test island on a copy, on another port, with the debug commands on (see `CHANGELOG.md` 0.2 and 0.3):
+The island keeps its save, its chat log and its event log (`hornet/events/`) in `hornet/`. Hornet asks qwen3.5:9b through Ollama on this computer; if Ollama isn't answering, code chooses for it until it is. To try things, run a test island on a copy, on another port, with the debug commands on and the quick stand-in model instead of the 9B (see `CHANGELOG.md` 0.2 to 0.4):
 ```
-../tools/node/bin/node server/main.js --save /path/to/scratch/copy --port 7172 --hosts 127.0.0.1 --debug
+../tools/node/bin/node server/main.js --save /path/to/scratch/copy --port 7172 --hosts 127.0.0.1 --debug --model stand-in
 ```
+`--model none` leaves code to choose everything. Don't run a test island on the real 9B without asking Yoo Sung: Sprout uses the same model.
 
 From a phone over SSH, keep it running in `screen`:
 ```
@@ -47,7 +49,13 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 |---|---|
 | `server/main.js` | Starts everything: loads the save, runs the world 60 steps a second, sends pages what moved 10 times a second, saves every minute and on stop |
 | `server/world.js` | The world: Rapier physics for what moves, and the world's rules (wind, fruit, the pond's drops, lost things coming back). `RULES` at the top has every number |
-| `server/hornet.js` | Hornet: its needs and wants, the autopilot that picks what to do (v1's), and every move, real and faked. `BODY_RULES` and `MOVES` at the top have the numbers |
+| `server/hornet.js` | Hornet's body: its needs and wants, every move (real and faked), and the autopilot (v1's) that chooses when its mind has nothing for it. `BODY_RULES` and `MOVES` at the top have the numbers |
+| `brain/brain.js` | Hornet's mind (v1's): attention, its record, threads and their steps, forks, the model's picks, thoughts, the facts sheet. The body asks it what to do whenever it's free |
+| `brain/threads.js` | What it could set out to do from where it is (12 kinds), scored v1's way, the menu of 3, and each thread's steps |
+| `brain/perceive.js` | What it can see from where it is, and how things sit ("the long plank is leaning on the rock") |
+| `brain/checker.js` | The checker: catches thoughts that say things its facts don't |
+| `brain/model.js` | The only part that talks to a model: Ollama on this computer, a stand-in for tests, one question at a time |
+| `brain/words.js` | Its character (the model's instructions), and v1's small text checks: repeats, talking about something else |
 | `server/walk.js` | Hornet's paths: a grid of 20 cm cells, closed near the edge, the pond and everything on the island |
 | `server/save.js` | Writes `hornet/world.json` safely and reads it back, adds lines to `hornet/chat-log.txt`, and events to `hornet/events/YYYY-MM.jsonl` |
 | `server/places.js` | Names for things and places in log lines ("the long plank", "by the pond") |
@@ -66,7 +74,8 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `page/shaders.js` | The grain look: light levels, palette, Bayer dither, the checker shadows, the sky |
 | `page/camera.js` | The god-mode camera: orbit, zoom, pan, follow, snapped to whole cells so panning stays steady |
 | `test/grains.js` | Builds the island in Node and prints grain counts and timings: `../tools/node/bin/node test/grains.js` |
-| `test/world.js` | Runs hours of the world and Hornet on a pretend clock and checks them: `../tools/node/bin/node test/world.js 12 <scratch folder>` |
+| `test/world.js` | Runs hours of the world and Hornet's body (no mind) on a pretend clock and checks them: `../tools/node/bin/node test/world.js 12 <scratch folder>` |
+| `test/brain.js` | Runs a day of Hornet with its mind and the stand-in model on a pretend clock, and checks it: `../tools/node/bin/node test/brain.js 12` |
 
 ## Rules
 - **Work in `v2/` only.** Never change v1's files, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: Sprout's island is running live.

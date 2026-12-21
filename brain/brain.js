@@ -24,7 +24,8 @@ const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
 export const PICK_WAIT = 15;   // seconds it waits for the model to pick, then code picks from the same menu
 const PULL = { new: 3, want: 3, mind: 2, mood: 2, arrive: 1, small: 1, routine: 0.5 };
 const FADE = 240;              // a moment's pull halves every 4 minutes
-const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play' };
+const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play' };                    // how it feels
+const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began to feel like playing' };   // on its mind
 const KEEP = { record: 80, thoughts: 12, threads: 30 };
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -115,7 +116,7 @@ export class Brain {
   // keep going, follow it, or stop
   attend(kind, text, now, { want = null, thing = null } = {}) {
     const th = this.thread;
-    if (th && !th.paused && PULL[kind] >= 3 && (kind === 'new' || kind === 'want') && thing !== th.thing) {
+    if (th && !th.paused && PULL[kind] >= 3 && (kind === 'new' || kind === 'want') && (!thing || thing !== th.thing)) {
       this.fork = { kind, text, want, thing, at: now };
       this.hornet.cutShort(now);   // sitting or looking, it stops to think about it now
     }
@@ -131,7 +132,7 @@ export class Brain {
 
   feelWants(now) {
     for (const [k, v] of Object.entries(this.hornet.wants)) {
-      if ((this.wantWas[k] ?? v) < 0.6 && v >= 0.6 && WANT_FELT[k]) this.attend('want', `you're ${WANT_FELT[k]}`, now, { want: k });
+      if ((this.wantWas[k] ?? v) < 0.6 && v >= 0.6 && WANT_CAME[k]) this.attend('want', WANT_CAME[k], now, { want: k });
       this.wantWas[k] = v;
     }
   }
@@ -155,9 +156,9 @@ export class Brain {
     const here = new Set(), p = h.body().translation(), far = h.isNight(now) ? P.SIGHT.night : P.SIGHT.day;
     for (const t of P.inSight(this.world, h, now)) {
       here.add(t.id);
-      const s = this.seen[t.id];
-      if (!s) this.notice(t, now);
-      else if (s.missing && !/^an? /.test(nameOf(t.rec))) {   // something it lost track of, and can tell apart
+      const s = this.seen[t.id], alike = /^an? /.test(nameOf(t.rec));   // a pebble is like any other pebble; a plank is itself
+      if (!s || (s.missing && alike)) this.notice(t, now);
+      else if (s.missing) {   // something it lost track of, and can tell apart
         this.log('island', `${N} found ${nameOf(t.rec)} again, ${t.where}.`);
         this.remember(`found ${nameOf(t.rec)} again, ${t.where}`, 1, now);
         this.attend('new', `you just found ${nameOf(t.rec)} again, ${t.where}`, now, { thing: t.id });
@@ -206,10 +207,12 @@ export class Brain {
       if (th && !th.also.includes(text) && (th.kind === 'pond' || now - (this.lastDrop || 0) > 30 * MIN)) th.also.push(text);
       this.drops++;
       this.lastDrop = now;
-    } else if (e.what === 'fell from the tree' && e.by !== 'hornet' && near(I.TREE.x, I.TREE.z)) {
-      this.remember('saw an apple fall from the tree', 0.5, now);
-      this.attend('small', 'you just saw an apple fall from the tree', now, { thing: e.thing });
+    } else if (e.what === 'fell from the tree' && near(I.TREE.x, I.TREE.z)) {
       this.seen[e.thing] = { at: [I.TREE.x, I.TREE.z], where: 'under the tree', t: now };
+      if (e.by !== 'hornet') {   // the ones it shook down, its step already says
+        this.remember('saw an apple fall from the tree', 0.5, now);
+        this.attend('small', 'you just saw an apple fall from the tree', now, { thing: e.thing });
+      }
     } else if (e.what === 'fell off' && this.seen[e.thing] && near(...this.seen[e.thing].at)) {
       const name = P.called(rec || { kind: 'thing' }, this.seen[e.thing].where);
       this.remember(`saw ${name} fall off the edge of the island`, 1, now);
@@ -233,6 +236,7 @@ export class Brain {
     if (e.did === 'eat' && e.thing) delete this.seen[e.thing];
     if (m && m.step && th) {
       this.stepDone(m, e, now);
+      Object.assign(e, { thread: th.n, step: th.steps.length });   // the event log says which thread and step it was
       return null;
     }
     if (e.saw && th && th.kind === 'stack' && e.on === th.thing) {   // the thing it put on top: did it stay?
@@ -270,7 +274,7 @@ export class Brain {
       this.chosen(d, c, 'code', '', now);
     }
     const th = this.thread;
-    if (th && th.paused) {
+    if (th && th.paused && !this.hornet.isNight(now)) {   // stirring in the night, it doesn't go back to it
       if (now - th.paused > HOUR) this.endThread(now, 'set aside');
       else {
         th.paused = null;
@@ -370,7 +374,10 @@ export class Brain {
       if (this.picking !== d) return;   // it moved on while the model was choosing
       this.picking = null;
       const at = this.world.now();
-      if (got?.caught) this.log(got.unchecked ? `${N} [dropped: the checker gave no answer]` : `${N} [caught by the checker: its thought]`, got.caught);
+      if (got?.caught) {
+        this.log(got.unchecked ? `${N} [dropped: the checker gave no answer]` : `${N} [caught by the checker: its thought]`, got.caught);
+        this.event({ mind: 'caught', text: got.caught, why: got.unchecked ? UNCHECKED : 'its thought' });
+      }
       if (!got) {
         const c = T.codePicks(d.menu, this.random);
         this.log('island', `no answer from the AI, so code chose for ${N}: ${c.line}, from: ${lines.join(' / ')}`);
@@ -412,6 +419,7 @@ export class Brain {
       n: this.threadN, by, why: thought, started: now, last: now, steps: [], thoughts: 0, paused: null, found: [], also: [], looked: [] };
     th.todo = T.plan(this, th);
     this.thread = th;
+    this.world.changed.add('hornet');   // pages show what it set out to do
     this.fork = null;
     this.remember(`set out to ${c.line}`, 0.3, now);
   }
@@ -536,6 +544,7 @@ export class Brain {
     const th = this.thread;
     if (!th) return;
     this.thread = null;
+    this.world.changed.add('hornet');
     this.freeUntil = now + (T.BETWEEN[0] + this.random() * (T.BETWEEN[1] - T.BETWEEN[0])) * SEC;
     const key = T.KEY[th.kind];
     if (!th.steps.length || (key && !how && !key.some((k) => (th.did || []).includes(k)))) {   // it never got to it: nothing to remember
@@ -576,7 +585,10 @@ export class Brain {
     const facts = this.facts(now);
     this.jobs.start('a thought', (ai) => write(ai, facts, task), (got, secs) => {
       const at = this.world.now();
-      for (const [line, why] of got?.caught || []) this.log(why === UNCHECKED ? `${N} [dropped: the checker gave no answer]` : `${N} [caught by the checker: it ${why}]`, line);
+      for (const [line, why] of got?.caught || []) {
+        this.log(why === UNCHECKED ? `${N} [dropped: the checker gave no answer]` : `${N} [caught by the checker: it ${why}]`, line);
+        this.event({ mind: 'caught', text: line, why });
+      }
       let text = got?.line || '';
       if (text) {
         const was = text;
