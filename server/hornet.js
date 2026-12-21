@@ -77,6 +77,8 @@ const MOVES = {
 const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake']);
 const SMALL = new Set(['pebble', 'apple']);            // what it can pick up, and roll
 const BIG = new Set(['plank', 'rock']);                // what it can push and pull
+// where it tries to set a thing down, in order: [to its left, ahead] in m
+const DOWN_AT = [[-0.05, 0.52], [0.22, 0.5], [-0.3, 0.47], [0.42, 0.38], [-0.48, 0.32], [0.05, 0.72], [0.35, 0.66], [-0.38, 0.64], [0.52, 0.05], [-0.52, 0.05], [0, -0.52]];
 const NUMBER = ['no', 'an', 'two', 'three', 'four', 'five', 'six'];
 const EDGE_STOP = 0.9;   // pushing or pulling, its feet stop this far out (the island's edge is 1)
 const RELEASE = 0.45;                                   // s into a throw when the thing leaves its hand
@@ -747,12 +749,20 @@ export class Hornet {
   }
 
   // puts a held thing down on the ground in front of it
+  // a thing goes down in front of it, or a little to one side if something is already there. Where it's
+  // crowded all round, it goes down on top (world.letGo lifts it clear), and physics sees if it stays
   setDown(id) {
-    const rec = this.world.things.get(id);
-    let [x, , z] = this.beside([-0.05, 0, 0.52]);
-    if (I.heightAt(x, z) === null) { const p = this.body().translation(); x = p.x; z = p.z; }
-    const r = I.KINDS[rec.kind].radius || 0.1;
-    this.world.letGo(id, [x, I.heightAt(x, z) + r + 0.03, z], this.yaw);
+    const rec = this.world.things.get(id), r = I.KINDS[rec.kind].radius || 0.1;
+    let at = null;
+    for (const [side, ahead] of DOWN_AT) {
+      const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
+      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9) continue;
+      const p = [x, g + r + 0.03, z];
+      at ||= p;
+      if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
+    }
+    if (!at) { const p = this.body().translation(); at = [p.x, p.y + 0.85 + r, p.z]; }   // nowhere: off its head
+    this.world.letGo(id, at, this.yaw);
     if (this.holding === id) this.holding = null;
   }
 

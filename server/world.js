@@ -403,12 +403,20 @@ export class World {
       const p = body.translation();
       if (p.y < RULES.lostBelow || Math.hypot(p.x, p.z) > 40) { this.lose(rec, now); continue; }
       const ground = I.heightAt(p.x, p.z);
-      if (ground !== null && p.y < ground - 0.2 && rec.kind !== 'hornet') {
-        // the ground is a thin skin, and a hard shove can push a thing through it. Over land, nothing
-        // belongs underneath, so it goes back on top
-        body.setTranslation({ x: p.x, y: ground + MATERIAL[rec.kind].half + 0.05, z: p.z }, true);
-        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        continue;
+      if (ground !== null && rec.kind !== 'hornet') {
+        // the ground is a thin skin, and a hard shove can push a thing through it, or something pressing down
+        // can sink a resting thing into it. Over land, nothing belongs underneath, so it goes back on top
+        // (sunk: its middle under the ground for a sixth of a second, so not something passing through as it
+        // lands. Resting things sit with their middle at least 1.6 cm over it)
+        const half = MATERIAL[rec.kind].half, through = p.y < ground - 0.2;
+        tr.under = !I.inPond(p.x, p.z) && p.y < ground - 0.005 ? (tr.under || 0) + 1 : 0;
+        if (through || tr.under > 10) {
+          tr.under = 0;
+          body.setTranslation({ x: p.x, y: ground + half + 0.05, z: p.z }, true);
+          body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          this.happened({ what: 'lifted out of the ground', thing: id, depth: round(ground + half - p.y, 100) });
+          continue;
+        }
       }
       const asleep = body.isSleeping();
       if (!asleep || tr.awake) this.moving.add(id);
@@ -536,6 +544,9 @@ export class World {
   letGo(id, p, yaw, v = null) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'held') return false;
+    // never into something: a little higher until it's clear, and it drops onto whatever is there
+    const r = (I.KINDS[rec.kind].radius || 0.1) + 0.005;
+    for (let k = 0; k < 25 && !this.clearAt(p, r); k++) p = [p[0], p[1] + 0.02, p[2]];
     Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
     this.makeBody(rec, v);
     this.changed.add(id);
@@ -673,6 +684,18 @@ export class World {
   nameOfId(id) {
     const rec = this.things.get(id);
     return nameOf(rec || { id, kind: id });
+  }
+
+  // whether a ball of radius r at p would be clear of everything but the land: somewhere to put a thing
+  clearAt(p, r) {
+    let clear = true;
+    this.physics.intersectionsWithShape({ x: p[0], y: p[1], z: p[2] }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(r), (c) => {
+      const who = this.idOf(c);
+      if (who === 'ground' || who === 'ledge') return true;
+      clear = false;
+      return false;
+    });
+    return clear;
   }
 
   // whether a body is touching anything just now (the ground, or something it lies on)

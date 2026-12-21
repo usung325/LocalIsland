@@ -111,7 +111,9 @@ for (let h = 0; h < HOURS * 60; h++) {
   for (const [id, body] of world.bodies) {
     if (id === 'hornet' || !body.isSleeping()) continue;
     const p = body.translation(), g = I.heightAt(p.x, p.z);
-    if (g !== null && !I.inPond(p.x, p.z) && p.y < g - 0.01) sunk ||= `${id} ${(g - p.y).toFixed(2)} under`;
+    if (g !== null && !I.inPond(p.x, p.z) && p.y < g - 0.01) {
+      sunk ||= `${id} ${(g - p.y).toFixed(2)} under, at ${p.x.toFixed(2)}, ${p.z.toFixed(2)} (${I.landEdge(I.MAIN, p.x, p.z).toFixed(2)} out, ${Math.hypot(p.x - I.POND.x, p.z - I.POND.z).toFixed(2)} from the pond's middle), touching ${world.touching(id).join(', ')}`;
+    }
   }
   if (world.hornet.isNight(clock)) nightHours += 1 / 60;
   mostAwake = Math.max(mostAwake, world.awake());
@@ -139,6 +141,8 @@ check(did('push') + did('pull') + did('roll') + did('stack') + did('shake') > 0,
 const verdicts = events.filter((e) => e.saw).length;
 check(verdicts >= did('stack') - 1, `it saw how each stack went (${verdicts} of ${did('stack')}: ${events.filter((e) => e.saw === 'it stayed').length} stayed up)`);
 check(!sunk, `nothing resting sank into the ground${sunk ? ` (${sunk})` : ''}`);
+const lifted = events.slice(before).filter((e) => e.what === 'lifted out of the ground');
+check(lifted.length <= 2, `the ground hardly ever had to push something back up (${lifted.length}${lifted.length ? ': ' + lifted.map((e) => e.thing).join(', ') : ''})`);
 check(moves.length > HOURS * 20, `Hornet kept busy (${moves.length} moves: ${did('look')} looks, ${did('sit')} sits, ${did('wander')} wanders, ${did('drink')} drinks)`);
 check(nightHours < 1 || did('fell asleep') >= 1, `Hornet slept at night (${nightHours.toFixed(1)} hours of night, ${did('fell asleep')} times asleep)`);
 check(Object.values(world.hornet.needs).every((v) => v >= 0 && v <= 1), `its needs stayed between 0 and 1 (${Object.entries(world.hornet.needs).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')})`);
