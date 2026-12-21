@@ -2,13 +2,15 @@
 // it opens its popup (popup.js).
 
 import * as THREE from 'three';
-import { $, el } from './ui.js';
+import { $, typing } from './ui.js';
 import { Popup } from './popup.js';
+import { Mind } from './mind.js';
+import { Bubbles } from './bubbles.js';
 import { pick } from './pick.js';
 import { nameOf } from '../shared/names.js';
 import * as I from '../shared/island.js';
 
-const PHONE = matchMedia('(max-width: 560px)');
+const PHONE = matchMedia('(max-width: 560px)'), NARROW = matchMedia('(max-width: 900px)');
 const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, seed: 0.25 };   // m: how high above it the marker floats
 const starting = new Map(I.startingThings().map((t) => [t.id, t]));
 
@@ -17,8 +19,10 @@ export class God {
     Object.assign(this, { rig, live, things, closeup, plan });
     this.you = { name: '', edit: false };
     this.popup = new Popup({ closeup, ask: (type, what) => live.ask(type, what), buttons: (about) => this.buttons(about), yaw: () => rig.yaw,
-      onDrawn: () => this.makeRoom(), onClose: () => this.goBack() });
-    this.moved = null;     // on a phone: where the camera was before a popup moved it, and where it was moved to
+      onDrawn: () => this.makeRoom(), onClose: () => this.makeRoom() });
+    this.mind = new Mind({ ask: (type, what) => live.ask(type, what), onClose: () => { $('think').classList.remove('on'); this.makeRoom(); } });
+    this.bubbles = new Bubbles({ rig, onTap: () => this.openMind('now') });
+    $('think').addEventListener('click', () => (this.mind.open ? this.mind.close() : this.openMind()));
     this.label = $('label');
     this.mark = $('mark');
     this.at = new THREE.Vector3();
@@ -28,7 +32,19 @@ export class God {
     const stage = $('stage');
     stage.addEventListener('pointermove', (e) => { this.mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
     stage.addEventListener('pointerleave', () => { this.mouse = null; });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.popup.close(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return this.popup.open ? this.popup.close() : this.mind.close();
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'm' || e.key === 'M') $('think').click();
+    });
+  }
+
+  // his mind is on the left, so a popup moves to the right. A narrow page only has room for one of them
+  openMind(part) {
+    if (NARROW.matches) this.popup.close(); else if (this.popup.open) this.popup.side('right');
+    $('think').classList.add('on');
+    this.mind.show(part);
+    this.makeRoom();
   }
 
   hello({ you }) { this.you = you; }
@@ -52,25 +68,25 @@ export class God {
 
   // x: where on the page the thing was tapped, so its popup opens on the other side
   show(what, x = null) {
-    const side = x === null ? (this.popup.box.classList.contains('left') ? 'left' : 'right') : x > innerWidth * 0.5 ? 'left' : 'right';
+    if (NARROW.matches) this.mind.close();
+    const side = this.mind.open ? 'right' : x === null ? (this.popup.box.classList.contains('left') ? 'left' : 'right') : x > innerWidth * 0.5 ? 'left' : 'right';
     this.popup.show(what, side);
   }
 
-  // on a phone a popup covers the lower part of the page: the camera brings the thing up into what's left, and goes back
-  // when the popup closes, unless someone has moved it since
+  // the island stands aside for what's open over it. On a phone a popup covers the lower part of the page, so the thing it's
+  // about moves up into what's left. On a computer his mind covers the left: the island moves to the middle of the rest
   makeRoom() {
-    const p = PHONE.matches && this.whereIs(this.popup.what);
-    if (!p) return;
-    const y = this.rig.project(p).y, room = this.popup.box.getBoundingClientRect().top, was = this.moved?.was || this.rig.goal.target.clone();
-    if (y < room - 50 && y > 70) return;
-    this.rig.bring(p, innerWidth / 2, 40 + room * 0.45);
-    this.moved = { was, to: this.rig.goal.target.clone() };
-  }
-
-  goBack() {
-    const m = this.moved;
-    this.moved = null;
-    if (m && m.to.equals(this.rig.goal.target)) this.rig.goal.target.copy(m.was);
+    const { rig, popup, mind } = this, box = popup.box.getBoundingClientRect();
+    if (PHONE.matches) {
+      const p = popup.open && this.whereIs(popup.what);
+      if (!p) return rig.aside();
+      const at = rig.project(p), x = at.x - rig.shift.x, y = at.y - rig.shift.y;   // where it is when the view doesn't stand aside
+      if (y > 70 && y < box.top - 50) return rig.aside();
+      return rig.aside(innerWidth / 2 - x, 40 + box.top * 0.45 - y);
+    }
+    if (!mind.open || NARROW.matches) return rig.aside();
+    const left = mind.box.getBoundingClientRect().right, right = popup.open ? box.left : innerWidth;
+    rig.aside((left + right - innerWidth) / 2);
   }
 
   // where a thing is, in the world: the middle of one that moves, and the foot of one that doesn't
@@ -86,8 +102,11 @@ export class God {
   nameHere(what) { const t = this.things.get(what.id); return what.name || nameOf(t ? t.rec : { id: what.id, kind: what.id }); }
 
   // ---- every frame, before the close-up is drawn ----
-  frame() {
+  frame(rt) {
     this.popup.frame();
+    this.mind.frame();
+    const h = this.things.get('hornet');
+    if (h) this.bubbles.frame(h, rt);
     // the name of what's under the mouse
     const m = this.mouse, what = m && this.find(m.x, m.y, false);
     $('stage').classList.toggle('over', !!what);

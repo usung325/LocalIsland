@@ -18,7 +18,7 @@ for (const t of things) {
 // rect: the view's box on the page. scale: how many metres one CSS pixel is
 export function ray(rig, rect, scale, x, y) {
   const { R, U, D } = rig.basis();
-  const o = rig.target.clone().addScaledVector(R, (x - rect.left - rect.width / 2) * scale).addScaledVector(U, -(y - rect.top - rect.height / 2) * scale).addScaledVector(D, 60);
+  const o = rig.eye.clone().addScaledVector(R, (x - rect.left - rect.width / 2) * scale).addScaledVector(U, -(y - rect.top - rect.height / 2) * scale).addScaledVector(D, 60);
   return { o, d: D.negate() };
 }
 

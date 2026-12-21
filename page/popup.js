@@ -38,11 +38,13 @@ export class Popup {
     fill(this.title, what.name ? cap(what.name) : ' ');
     fill(this.now, ' ');
     fill(this.body); fill(this.foot);
-    this.box.className = `panel ${side}`;
+    this.side(side);
     this.box.hidden = false;
     this.closeup.open(what.id, this.yaw(), this.detail, what.at);
     this.refresh();
   }
+
+  side(side) { this.box.className = `panel ${side}`; }
 
   close() {
     if (!this.open) return;

@@ -249,6 +249,26 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 #loading.gone { opacity: 0; }
 #loading.error { color: var(--ink); padding: 0 24px; text-align: center; }
 
+/* ---- what Hornet thinks, over his head ---- */
+
+#bubble > *, #zs { position: absolute; left: 0; top: 0; }
+#bubble canvas { display: block; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated; }
+#bubble button { clip-path: none; box-shadow: none; background: none; padding: 0; color: var(--panel); text-align: left; line-height: calc(var(--p) * 12); }
+#bubble button canvas { position: absolute; left: 0; top: 0; }
+#bubble p { position: absolute; left: calc(var(--p) * 7); top: calc(var(--p) * 7); width: max-content; max-width: min(calc(var(--p) * 158), 74vw); box-sizing: border-box; padding: calc(var(--p) * 3) calc(var(--p) * 5) calc(var(--p) * 3); text-wrap: pretty; }
+#bubble .pop canvas, #bubble .pop p { animation: pop 0.28s steps(4) both; transform-origin: 30% 100%; }
+@keyframes pop { from { transform: scale(0.5); opacity: 0; } }
+
+#zs i { position: absolute; font-style: normal; color: var(--ink); left: 0; top: calc(var(--p) * -14); opacity: 0; animation: z 4.5s linear infinite; }
+#zs i:nth-child(2) { animation-delay: 1.5s; }
+#zs i:nth-child(3) { animation-delay: 3s; }
+@keyframes z {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  70% { opacity: 0.6; }
+  100% { transform: translate(calc(var(--p) * 14), calc(var(--p) * -30)) scale(1.6); opacity: 0; }
+}
+
 /* ---- the name of what the mouse is on, and the arrow over what a popup is about ---- */
 
 #label { position: absolute; left: 0; top: 0; padding: calc(var(--p) * 2) calc(var(--p) * 6) calc(var(--p) * 3); pointer-events: none; white-space: nowrap; }
@@ -290,6 +310,59 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 #popup footer:empty { padding-bottom: calc(var(--p) * 3); }
 #popup .key { display: flex; flex-wrap: wrap; gap: 0 calc(var(--p) * 10); color: var(--faint); }
 
+/* ---- Hornet's mind ---- */
+
+#mind {
+  position: absolute;
+  left: var(--left);
+  top: calc(var(--top) + var(--p) * 34);
+  bottom: var(--bottom);
+  width: calc(var(--p) * 230);
+  box-sizing: border-box;
+  padding: calc(var(--p) * 7) 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 6);
+}
+#mind header, #mind nav, #mind .scroll, #mind .key { padding: 0 calc(var(--p) * 9); }
+#mind header { justify-content: space-between; }
+#mind .x { padding: calc(var(--p) * 4) calc(var(--p) * 6); }
+#mind .scroll { flex: 1; display: grid; gap: calc(var(--p) * 11); align-content: start; }
+#mind .key { display: flex; gap: calc(var(--p) * 10); color: var(--faint); }
+.dot.ai::before { background: var(--ai); border-color: var(--ai); }
+.dot.tried::before { background: none; border-color: var(--honey); }
+
+#mind section, #mind article { display: grid; gap: calc(var(--p) * 4); }
+#mind h3 { color: var(--ink); display: flex; justify-content: space-between; gap: calc(var(--p) * 6); }
+#mind .count { color: var(--faint); flex: none; }
+#mind section.none h3 { color: var(--faint); }
+
+/* lines with a time in front */
+.log { display: grid; gap: calc(var(--p) * 3); color: var(--dim); }
+.log li { padding-left: calc(var(--p) * 7); border-left: calc(var(--p) * 2) solid var(--honey-dark); }
+.log.ai li { border-color: #55487f; color: var(--ink); }
+.log.past li { color: var(--dim); }
+.log time { color: var(--faint); margin-right: calc(var(--p) * 5); }
+.log .feel { display: block; color: var(--ai); }
+
+/* how much of something, in ten blocks */
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--p) * 3) calc(var(--p) * 12); color: var(--dim); }
+.bars li { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--p) * 4); white-space: nowrap; }
+.bars li:nth-child(n + 6) { grid-column: 1 / -1; }
+.bar { display: flex; gap: var(--p); }
+.bar i { width: calc(var(--p) * 2); height: calc(var(--p) * 6); background: var(--panel-2); }
+.bar i.on { background: var(--honey); }
+
+/* a page of his diary: paper, with lines */
+#mind .page {
+  color: #2b2140;
+  padding: calc(var(--p) * 8) calc(var(--p) * 10) calc(var(--p) * 10) calc(var(--p) * 16);
+  background: linear-gradient(90deg, transparent calc(var(--p) * 10), #d98f86 calc(var(--p) * 10), #d98f86 calc(var(--p) * 11), transparent calc(var(--p) * 11)),
+    repeating-linear-gradient(#efe3c2 0, #efe3c2 calc(var(--p) * 6), #d6c79d calc(var(--p) * 6), #d6c79d calc(var(--p) * 7), #efe3c2 calc(var(--p) * 7), #efe3c2 calc(var(--p) * 13));
+  gap: 0;
+}
+#mind .page h3 { color: #8a5a1c; }
+
 /* ---- the door ---- */
 
 #door {
@@ -311,7 +384,9 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 @media (max-width: 560px) {
   #popup, #popup.left, #popup.right { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 74%; padding-bottom: env(safe-area-inset-bottom); }
   #popup .view { height: calc(var(--p) * 124); }
+  #mind { left: 0; right: 0; top: 0; bottom: 0; width: auto; padding-top: max(calc(var(--p) * 7), env(safe-area-inset-top)); padding-bottom: max(calc(var(--p) * 7), env(safe-area-inset-bottom)); }
   #tools { top: auto; left: 0; right: 0; bottom: var(--bottom); justify-content: center; }
+  #tools span { display: none; }
   #hint { bottom: calc(var(--bottom) + var(--p) * 28); padding: 0 16px; }
   #debug { bottom: calc(var(--bottom) + var(--p) * 48); white-space: pre-wrap; right: 14px; }
 }

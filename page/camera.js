@@ -29,7 +29,9 @@ export class CameraRig {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 800);
     this.yaw = 0.45; this.pitch = 0.58; this.cell = 0.05;
     this.target = new THREE.Vector3();
-    this.goal = { yaw: this.yaw, pitch: this.pitch, cell: this.cell, target: new THREE.Vector3() };
+    this.shift = { x: 0, y: 0 };         // CSS pixels: how far the view stands aside for what's open over it (a popup)
+    this.eye = new THREE.Vector3();      // the point of the world in the very middle of the view
+    this.goal = { yaw: this.yaw, pitch: this.pitch, cell: this.cell, target: new THREE.Vector3(), shift: { x: 0, y: 0 } };
     this.home = null;
     this.centre = new THREE.Vector3();   // sliding stays within LIMITS.reach of this
     this.follow = null;                  // a function giving the point to follow, or null
@@ -79,6 +81,7 @@ export class CameraRig {
     this.pitch += (this.goal.pitch - this.pitch) * k;
     this.cell = Math.exp(Math.log(this.cell) + (Math.log(this.goal.cell) - Math.log(this.cell)) * k);
     this.target.lerp(this.goal.target, k);
+    for (const a of ['x', 'y']) this.shift[a] = Math.abs(this.goal.shift[a] - this.shift[a]) < 0.05 ? this.goal.shift[a] : this.shift[a] + (this.goal.shift[a] - this.shift[a]) * k;
     if (Math.abs(this.goal.yaw - this.yaw) < 1e-5) this.yaw = this.goal.yaw;
     if (Math.abs(this.goal.pitch - this.pitch) < 1e-5) this.pitch = this.goal.pitch;
     if (Math.abs(this.goal.cell / this.cell - 1) < 1e-5) this.cell = this.goal.cell;
@@ -86,9 +89,10 @@ export class CameraRig {
 
     const { R, U, D } = this.basis();
     const c = this.cell;
-    const tr = this.target.dot(R) / c, tu = this.target.dot(U) / c;
+    this.eye.copy(this.target).addScaledVector(R, -this.shift.x * this.scale).addScaledVector(U, this.shift.y * this.scale);
+    const tr = this.eye.dot(R) / c, tu = this.eye.dot(U) / c;
     const ir = Math.round(tr), iu = Math.round(tu);
-    const snapped = this.target.clone().addScaledVector(R, (ir - tr) * c).addScaledVector(U, (iu - tu) * c);
+    const snapped = this.eye.clone().addScaledVector(R, (ir - tr) * c).addScaledVector(U, (iu - tu) * c);
     const cam = this.camera;
     cam.position.copy(snapped).addScaledVector(D, 200);
     cam.up.set(0, 1, 0);
@@ -106,17 +110,11 @@ export class CameraRig {
   // where a point of the world is on the page, in CSS pixels, for a view that fills the window
   project(p) {
     const { R, U } = this.basis(), s = this.scale;
-    return { x: innerWidth / 2 + (p.dot(R) - this.target.dot(R)) / s, y: innerHeight / 2 - (p.dot(U) - this.target.dot(U)) / s };
+    return { x: innerWidth / 2 + (p.dot(R) - this.eye.dot(R)) / s, y: innerHeight / 2 - (p.dot(U) - this.eye.dot(U)) / s };
   }
 
-  // slides so that a point of the world comes to (x, y) on the page
-  bring(p, x, y) {
-    const { R, U, F } = this.basis(this.goal.yaw, this.goal.pitch), g = this.goal, s = (this.view.dpr / this.view.px) * g.cell;
-    this.setFollow(null);
-    const r = p.dot(R) - g.target.dot(R) - (x - innerWidth / 2) * s, u = p.dot(U) - g.target.dot(U) + (y - innerHeight / 2) * s;
-    g.target.addScaledVector(R, r).addScaledVector(F, u / Math.sin(g.pitch));
-    this.keepNear();
-  }
+  // the view stands aside by this much (CSS pixels, right and down), so what matters isn't behind something open over it
+  aside(x = 0, y = 0) { this.goal.shift.x = x; this.goal.shift.y = y; }
 
   // ---- what the hands do ----
 
@@ -145,7 +143,7 @@ export class CameraRig {
     if (!this.follow) {
       const { R, F } = this.basis(this.goal.yaw, this.goal.pitch);
       const perPx = (this.view.dpr / this.view.px) * this.goal.cell;
-      const ox = (x - innerWidth / 2) * perPx, oy = -(y - innerHeight / 2) * perPx;
+      const ox = (x - innerWidth / 2 - this.goal.shift.x) * perPx, oy = -(y - innerHeight / 2 - this.goal.shift.y) * perPx;
       this.goal.target.addScaledVector(R, ox * (1 - f)).addScaledVector(F, (oy * (1 - f)) / Math.sin(this.goal.pitch));
       this.keepNear();
     }
@@ -155,8 +153,7 @@ export class CameraRig {
   keepNear() {
     const t = this.goal.target;
     const dx = t.x - this.centre.x, dz = t.z - this.centre.z, d = Math.hypot(dx, dz);
-    // no further than LIMITS.reach, or than what it's about can go and still be seen, when the view is wider than that
-    const wide = ((innerHeight / 2) * (this.view.dpr / this.view.px) * this.goal.cell) / Math.sin(this.goal.pitch), reach = Math.max(this.limits.reach, wide * 0.8);
+    const { reach } = this.limits;
     if (d > reach) { t.x = this.centre.x + (dx / d) * reach; t.z = this.centre.z + (dz / d) * reach; }
     t.y = clamp(t.y, -4, 4);
   }

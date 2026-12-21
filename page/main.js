@@ -472,7 +472,7 @@ async function start() {
     const top = (view.H - view.ch * view.px) / 2 + snap.du * view.px;
     canvas.style.transform = `translate(${Math.round(left) / view.dpr}px, ${Math.round(top) / view.dpr}px)`;
     renderer.render(scene, rig.camera);
-    god.frame();
+    god.frame(rt);
     closeup.draw(dt);
 
     frames++;

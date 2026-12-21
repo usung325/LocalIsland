@@ -10,6 +10,7 @@ import * as I from '../shared/island.js';
 import { nameOf } from '../shared/names.js';
 import { oneOf, topicOf } from '../brain/finds.js';
 import { sits } from '../brain/perceive.js';
+import { PARTS } from './mindview.js';
 
 const MIN = 60_000;
 const ASKS = { every: 10_000, most: 120 };   // how many messages one person may send in that long
@@ -89,6 +90,11 @@ export class God {
     return k?.looks ? '' : "he hasn't had a proper look at it yet";
   }
 
+  // one part of Hornet's mind, for the brain page
+  mind(person, { part }) {
+    return Object.hasOwn(PARTS, part) ? { part, ...PARTS[part](this.brain, this.now()) } : { no: "there's no such part" };
+  }
+
   aboutHornet(now) {
     const { brain, world } = this, h = world.hornet, asleep = h.doing.act === 'sleep';
     return {
@@ -98,4 +104,4 @@ export class God {
   }
 }
 
-const ASK = { about: God.prototype.about };
+const ASK = { about: God.prototype.about, mind: God.prototype.mind };
