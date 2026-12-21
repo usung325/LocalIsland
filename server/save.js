@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const pad = (n) => String(n).padStart(2, '0');
 export function localTime(d = new Date()) {
@@ -16,6 +17,53 @@ export function localTime(d = new Date()) {
 export function openSaveFolder(dir) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+// ---- one island per save ----
+// Two islands on one save would overwrite each other. So a running island holds macOS's own lock on
+// running.json in its save folder, which also says which program it is. The lock goes when the program does,
+// however it ends. As in v1, the newest start wins: it asks the running one to save and stop, and waits for it.
+const O_EXLOCK = 0x20;   // macOS: open a file and lock it in one go. Node passes it on but has no name for it
+
+function lock(file) {
+  try {
+    return fs.openSync(file, fs.constants.O_CREAT | fs.constants.O_RDWR | fs.constants.O_NONBLOCK | O_EXLOCK, 0o644);
+  } catch (err) {
+    if (err.code === 'EAGAIN') return null;   // another island has it
+    throw err;
+  }
+}
+
+// the island that has the save open: its process id, or null if the note is an old one
+function holder(file) {
+  try {
+    const { pid } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const command = execFileSync('/bin/ps', ['-p', String(Number(pid)), '-o', 'command='], { encoding: 'utf8' });
+    return pid !== process.pid && command.includes('server/main.js') ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+// Makes this program the only island on the save. Returns { ours, asked }: whether it is, and the process id
+// of the island it asked to stop, if there was one. wait: how long that one gets to save and stop, in seconds
+export async function claimFolder(dir, wait = 10) {
+  const file = path.join(dir, 'running.json');
+  let asked = null;
+  for (const until = Date.now() + wait * 1000; ;) {
+    const fd = lock(file);
+    if (fd !== null) {   // kept open, and so locked, until this program ends
+      fs.ftruncateSync(fd);
+      fs.writeSync(fd, `${JSON.stringify({ pid: process.pid, started: localTime() })}\n`, 0);
+      return { ours: true, asked };
+    }
+    const pid = holder(file);
+    if (pid && pid !== asked) {
+      try { process.kill(pid, 'SIGTERM'); asked = pid; } catch { /* it has just ended */ }
+    }
+    if (Date.now() > until) return { ours: false, asked };
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 
 // the saved world, or null for a fresh one. say(text) reports anything unusual

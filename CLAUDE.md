@@ -42,6 +42,8 @@ cd "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/v2" && screen -S horn
 ```
 Ctrl-A then D leaves it running. `screen -r hornet` comes back.
 
+To restart it, or to pick up a new version, start it again: the running one saves and stops first, and the new one takes over. To only stop it: `../tools/node/bin/node server/main.js --stop`. Quitting the `screen` session doesn't stop it: on a Mac the island inside lives on.
+
 Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before adding any new package.
 
 ## Code map
@@ -57,7 +59,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `brain/model.js` | The only part that talks to a model: Ollama on this computer, a stand-in for tests, one question at a time |
 | `brain/words.js` | Its character (the model's instructions), and v1's small text checks: repeats, talking about something else |
 | `server/walk.js` | Hornet's paths: a grid of 20 cm cells, closed near the edge, the pond and everything on the island |
-| `server/save.js` | Writes `hornet/world.json` safely and reads it back, adds lines to `hornet/chat-log.txt`, and events to `hornet/events/YYYY-MM.jsonl` |
+| `server/save.js` | Writes `hornet/world.json` safely and reads it back, adds lines to `hornet/chat-log.txt`, and events to `hornet/events/YYYY-MM.jsonl`. Also keeps a save to one island at a time (`running.json`) |
 | `server/places.js` | Names for things and places in log lines ("the long plank", "by the pond") |
 | `server/web.js` | Serves the page, `shared/` and three.js. Listens on 127.0.0.1 and Tailscale addresses only |
 | `shared/rng.js` | Seeded random numbers and noise, the same on the server and in the page |
@@ -75,6 +77,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `page/camera.js` | The god-mode camera: orbit, zoom, pan, follow, snapped to whole cells so panning stays steady |
 | `test/grains.js` | Builds the island in Node and prints grain counts and timings: `../tools/node/bin/node test/grains.js` |
 | `test/world.js` | Runs hours of the world and Hornet's body (no mind) on a pretend clock and checks them: `../tools/node/bin/node test/world.js 12 <scratch folder>` |
+| `test/one-island.js` | Starts real servers on a scratch folder and checks that a save never has two islands: `../tools/node/bin/node test/one-island.js <scratch folder>` |
 | `test/brain.js` | Runs a day of Hornet with its mind and the stand-in model on a pretend clock, and checks it: `../tools/node/bin/node test/brain.js 12` |
 
 ## Rules

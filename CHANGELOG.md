@@ -2,6 +2,15 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.4.1 (2026-12-22): one island per save
+
+- **Starting the island again now restarts it.** The one that's running is asked to save and stop, and the new one opens the save after it has left (v1's rule: the newest start wins). If the running one can't stop within 10 seconds, the new one gives up and says so in `chat-log.txt`, instead of joining it.
+- `--stop` asks the running island to save and stop, and starts nothing.
+- Why: on 2026-12-22 the real island ran twice on one save for a while, each copy overwriting the other's `world.json` every minute. Quitting a `screen` session on a Mac doesn't stop the island inside it, so a restart left the old one running. The new one found its port taken and carried on without a page.
+- How: a running island holds macOS's own file lock on `running.json` in its save folder, which also has its process id. The lock goes when the program does, even in a crash.
+- Islands from before 0.4.1 don't hold the lock, so the first start of this version can't see them. Stop those by hand first (`pkill -f server/main.js` on the mini stops every v2 island, test ones too).
+- `test/one-island.js` checks it with real servers on a scratch folder, in about 5 seconds.
+
 ### 0.4 (2026-12-21): milestone 4, Hornet's brain, part 1
 
 **Hornet sets out to do things** (`brain/`)

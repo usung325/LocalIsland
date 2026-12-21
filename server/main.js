@@ -11,16 +11,20 @@
 //   debug  --debug alone: lets pages nudge things, start a drop, and bring lost things back, for testing
 //   model  what Hornet thinks with: qwen3.5:9b by default, through Ollama on this computer. "stand-in" is a
 //          quick pretend model for trying things, "none" leaves code to choose everything
+//   stop   --stop alone: asks the island running on this save to save and stop, and starts nothing
+//
+// Only one island runs on a save. Starting another asks the one that's running to save and stop, and takes over.
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startWeb } from './web.js';
 import { World } from './world.js';
-import { openSaveFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
+import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
@@ -55,10 +59,23 @@ function duration(ms) {
   return [part(d, 'day'), part(h, 'hour'), d ? '' : part(mm, 'minute')].filter(Boolean).join(' ');
 }
 
-// ---- the world, as it was saved ----
+// ---- only stopping ----
+if (process.argv.includes('--stop')) {
+  const { ours, asked } = fs.existsSync(SAVE_DIR) ? await claimFolder(SAVE_DIR) : { ours: true, asked: null };
+  log(!ours ? "the island is running, but it didn't stop" : asked ? 'the island has saved and stopped' : "the island wasn't running");
+  process.exit(ours ? 0 : 1);
+}
+
+// ---- the world, as it was saved, once no other island has the save open ----
 log(`Island v2 ${VERSION} starting`);
 openSaveFolder(SAVE_DIR);
 log(`saving to ${SAVE_DIR}`);
+const claim = await claimFolder(SAVE_DIR);
+if (!claim.ours) {
+  note('island', "didn't start: the island is already running, and it didn't stop when asked");
+  process.exit(1);
+}
+if (claim.asked) log('the island was already running: it has saved and stopped, and this one takes over');
 const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
 if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
 else note('island', `started (${VERSION}) with a fresh island`);
