@@ -1,6 +1,6 @@
 // Island v2: starts everything. One program on the mini: the world and its physics, the web server and the
-// live link, and (from milestone 3) Hornet. The world runs whether or not anyone is watching; pages only
-// draw what it sends them.
+// live link, Hornet, and (from milestone 4) its mind, which asks the local model. The world runs whether or
+// not anyone is watching; pages only draw what it sends them.
 //
 //   ../tools/node/bin/node server/main.js
 //
@@ -9,14 +9,18 @@
 //   hosts  comma-separated addresses to listen on, instead of this computer (127.0.0.1) plus Tailscale
 //   save   the folder for the island's save and log (v2/hornet). Tests point it at a scratch folder
 //   debug  --debug alone: lets pages nudge things, start a drop, and bring lost things back, for testing
+//   model  what Hornet thinks with: qwen3.5:9b by default, through Ollama on this computer. "stand-in" is a
+//          quick pretend model for trying things, "none" leaves code to choose everything
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startWeb } from './web.js';
 import { World } from './world.js';
 import { openSaveFolder, loadWorld, saveWorld, logLine, recordEvent } from './save.js';
+import { Brain } from '../brain/brain.js';
+import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves
@@ -30,6 +34,7 @@ const PORT = Number(setting('port')) || 7171;
 const HOSTS = setting('hosts').split(',').map((s) => s.trim()).filter(Boolean);
 const SAVE_DIR = path.resolve(setting('save') || path.join(ROOT, 'hornet'));
 const DEBUG = process.argv.includes('--debug');
+const MODEL_NAME = setting('model') || MODEL;
 
 function log(line) {
   const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
@@ -57,7 +62,22 @@ log(`saving to ${SAVE_DIR}`);
 const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
 if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
 else note('island', `started (${VERSION}) with a fresh island`);
-const world = await World.create({ saved: loaded ? loaded.data : null, say: (text) => note('world', text), record: (e) => recordEvent(SAVE_DIR, e) });
+const world = await World.create({ saved: loaded ? loaded.data : null, say: (text, who = 'world') => note(who, text), record: (e) => recordEvent(SAVE_DIR, e) });
+
+// ---- Hornet's mind, and the model it asks. If the model isn't there, code chooses, and every 5 minutes it
+// looks again ----
+const model = MODEL_NAME === 'none' ? null : MODEL_NAME === 'stand-in' ? new StandIn(Math.random) : new Ollama({ model: MODEL_NAME });
+const brain = new Brain(world.hornet, { saved: world.hornet.savedBrain });
+async function findModel(first) {
+  if (!model || brain.jobs.model) return;
+  if (await model.up()) {
+    brain.jobs.model = model;
+    note('island', `${first ? '' : 'the AI is back: '}Hornet thinks with ${model.name}`);
+  } else if (first) note('island', `the AI (${model.name}) isn't answering, so code chooses for Hornet for now`);
+}
+if (model) await findModel(true);
+else note('island', 'no AI: code chooses for Hornet');
+const lookForModel = setInterval(() => findModel(false), 5 * 60_000);
 
 function save() {
   try {
@@ -121,7 +141,7 @@ const saver = setInterval(save, SAVE_EVERY);
 const web = startWeb({ port: PORT, hosts: HOSTS, onLink, log });
 
 function stop(why) {
-  clearInterval(physics); clearInterval(sender); clearInterval(saver);
+  clearInterval(physics); clearInterval(sender); clearInterval(saver); clearInterval(lookForModel);
   save();
   note('island', `stopped (${why})`);
   web.close();

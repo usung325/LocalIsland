@@ -137,6 +137,9 @@ export class Hornet {
     this.shookAt = -Infinity;          // when it last shook the tree
     this.said = new Map();             // the lines it last wrote in chat-log.txt, and when
     this.watch = null;                 // something it put on top of something else, until it sees whether it stays
+    this.brain = null;                 // its mind (brain/brain.js), when the server gives it one. Without, the autopilot runs it
+    this.savedBrain = s.brain || null; // what its mind was, kept as it was until a brain takes it
+    this.thinking = null;              // its last thought, for pages: { text, at }
     // the save and its hands agree: anything held that it isn't holding goes on the ground beside it
     if (this.holding && world.things.get(this.holding)?.state !== 'held') this.holding = null;
     for (const rec of [...world.things.values()]) if (rec.state === 'held' && rec.id !== this.holding) this.setDown(rec.id);
@@ -150,7 +153,10 @@ export class Hornet {
   }
 
   toSave() {
-    return { needs: this.needs, wants: this.wants, known: this.known, recent: this.recent, freshUntil: this.freshUntil, holding: this.holding };
+    const out = { needs: this.needs, wants: this.wants, known: this.known, recent: this.recent, freshUntil: this.freshUntil, holding: this.holding };
+    const brain = this.brain ? this.brain.toSave() : this.savedBrain;
+    if (brain) out.brain = brain;
+    return out;
   }
 
   // for pages: how to draw it now
@@ -160,6 +166,7 @@ export class Hornet {
     if (this.doing.until) out.until = this.doing.until;
     if (this.holding) out.holding = this.holding;
     if (this.doing.hands !== undefined) out.hands = this.doing.hands;
+    if (this.thinking) out.thought = this.thinking;
     return out;
   }
 
@@ -180,6 +187,7 @@ export class Hornet {
     const dt = Math.min(1, Math.max(0, (now - this.last) / SEC));
     this.last = now;
     this.drift(dt, now);
+    if (this.brain) this.brain.step(now);
     if (this.watch) this.watchOutcome(now);
     if (!this.move) {
       if (now < this.nextDecide) return;
@@ -249,14 +257,13 @@ export class Hornet {
     if (!gone && !body.isSleeping() && now < w.until) return;
     this.watch = null;
     if (gone || !body.isSleeping()) {   // it fell off the island, or it's still going: no verdict
-      const line = this.fresh(w.put, now);
-      if (line) this.world.say(line);
+      this.tell({ who: 'hornet', saw: gone ? 'it was gone' : 'it was still moving', thing: w.id, on: w.on }, w.put, now);
       return;
     }
     const touching = this.world.touching(w.id);
     const stayed = touching.includes(w.on) && !touching.includes('ground');
-    this.world.happened({ who: 'hornet', saw: stayed ? 'it stayed' : 'it fell off', thing: w.id, on: w.on },
-      this.fresh(`${w.put}, ${stayed ? 'and it stayed' : `but it ${rec.kind === 'plank' ? 'slid' : 'rolled'} off`}`, now));
+    this.tell({ who: 'hornet', saw: stayed ? 'it stayed' : 'it fell off', thing: w.id, on: w.on },
+      `${w.put}, ${stayed ? 'and it stayed' : `but it ${rec.kind === 'plank' ? 'slid' : 'rolled'} off`}`, now);
   }
 
   // a line for chat-log.txt, unless it wrote just the same one in the last 45 minutes: that isn't news (the
@@ -376,16 +383,54 @@ export class Hornet {
     const p = this.body().translation();
     if (I.inPond(p.x, p.z) && this.start('ashore', null, now)) return;   // it doesn't stay in the water
     if (this.then) {   // its hands are free now: on with what it was going to do
-      const [move, target] = this.then;
+      const [move, target, how] = this.then;
       this.then = null;
-      if (this.start(move, target, now)) return;
+      if (this.start(move, target, now, how)) return;
+      if (how && how.step) this.brain?.couldnt(how, now);
     }
+    // needs come first. Then its mind: a step of what it set out to do, or a pause while it chooses. When its
+    // mind has nothing for it (pottering between threads, or no brain), the autopilot chooses
     for (let tries = 0; tries < 4; tries++) {
-      const must = this.urgent(now), [move, target] = must || this.choose(now);
-      if (this.start(move, target, now)) { if (must) this.move.urgent = true; return; }
+      const must = this.urgent(now);
+      if (must && this.brain) this.brain.needs(must, now);
+      const next = !must && this.brain ? this.brain.decide(now) : null;
+      const [move, target] = must || (next ? [next.move, next.target] : this.choose(now));
+      if (this.start(move, target, now, next)) { if (must) this.move.urgent = true; return; }
       if (target) this.unreachable.set(target, now + 10 * MIN);   // no way there just now
+      if (next && next.step) this.brain.couldnt(next, now);
     }
     this.start('wait', null, now);
+  }
+
+  // its mind has made up its mind while it stood thinking: it stops waiting, and decides now
+  interrupt(now) {
+    if (this.move && this.move.thinking) { this.move = null; this.setAct('stand', now); }
+    this.nextDecide = Math.min(this.nextDecide, now);
+  }
+
+  // something has come up: a calm move (sitting, looking, standing about) ends now, so it can think about it
+  cutShort(now) {
+    const m = this.move;
+    if (!m || m.thinking || !(m.move === 'sit' || m.move === 'look' || m.move === 'wait')) return;
+    if (m.stage === 'there') m.until = Math.min(m.until, now);
+    else m.short = true;   // on its way: it only stays a moment when it gets there
+  }
+
+  // a thought, for pages to show for a while
+  thinks(text, now) {
+    this.thinking = { text, at: now };
+    this.world.changed.add('hornet');
+  }
+
+  // something happened in the world: its mind sees what it can of it
+  heard(e, line) {
+    if (this.brain) this.brain.heard(e, line, this.world.now());
+  }
+
+  // what it did, in the event log, with a line for chat-log.txt. Its mind words a step of a thread itself
+  tell(e, line, now, m = null) {
+    if (this.brain) line = this.brain.did(e, line, now, m);
+    this.world.happened(e, e.first ? line : this.fresh(line, now));
   }
 
   // ---- what's around ----
@@ -506,9 +551,10 @@ export class Hornet {
   }
 
   // ---- doing ----
-  start(move, target, now) {
+  // how: from its mind, { step, secs, thinking }: a step of a thread, how long to stay, a pause while it chooses
+  start(move, target, now, how = null) {
     if (this.holding && HANDS.has(move)) {   // its hands are full: it puts the thing down first
-      this.then = [move, target];
+      this.then = [move, target, how];
       return this.start('putdown', null, now);
     }
     if (!this.holding && (move === 'eat' || move === 'throw' || move === 'carry' || move === 'putdown')) return false;
@@ -525,7 +571,7 @@ export class Hornet {
     const beside = move === 'pickup' || hands || (move === 'stack' && spot.loose);
     this.blockLoose(beside ? target : null);
     let dest = null, face = null;
-    const m = { move, target, started: now };
+    const m = { move, target, started: now, ...(how ? { step: !!how.step, secs: how.secs || null, thinking: !!how.thinking } : {}) };
     if (hands) {
       const how = this.handsOn(spot, move);
       if (!how) return false;
@@ -669,7 +715,8 @@ export class Hornet {
   arrive(m, now) {
     m.stage = 'there';
     m.arrived = now;
-    m.until = now + (m.move === 'sleep' ? this.sleepFor(now) : this.between(MOVES[m.move].stay) * SEC);
+    m.until = now + (m.move === 'sleep' ? this.sleepFor(now) : (m.secs || this.between(MOVES[m.move].stay)) * SEC);
+    if (m.short) m.until = Math.min(m.until, now + 2 * SEC);
     if (m.move === 'throw') m.releaseAt = now + RELEASE * SEC;
     if (m.move === 'roll') m.releaseAt = now + 0.45 * SEC;
     if (m.move === 'shake') { m.ripe = this.world.ripeApples(now); m.fell = this.world.shake(now); this.shookAt = now; }
@@ -684,7 +731,7 @@ export class Hornet {
       const here = this.where(), place = m.face ? 'under the tree' : here.place;
       const bedtime = this.isNight(now) && !this.inBed, nap = !this.isNight(now);
       if (this.isNight(now)) this.inBed = true;
-      this.world.happened({ who: 'hornet', did: 'fell asleep', ...here, place }, bedtime || nap ? `Hornet fell asleep ${place}` : null);
+      this.tell({ who: 'hornet', did: 'fell asleep', ...here, place }, bedtime || nap ? `Hornet fell asleep ${place}` : null, now);
     }
   }
 
@@ -875,7 +922,7 @@ export class Hornet {
         line = `Hornet woke up from a nap, after ${Math.max(1, Math.round(e.mins))} minutes`;
       }
     }
-    this.world.happened(e, e.first ? line : this.fresh(line, now));
+    this.tell(e, line, now, m);
     this.recent.push([m.move, m.target]);
     if (this.recent.length > BODY_RULES.recent) this.recent.shift();
     this.move = null;
@@ -889,6 +936,7 @@ export class Hornet {
     if (!MOVES[move]) return false;
     this.move = null;
     this.then = null;
+    if (this.brain && this.brain.thread) this.brain.endThread(now, 'stopped');
     const ok = this.start(move, target, now);
     if (!ok) { this.setAct('stand', now); this.nextDecide = now + SEC; }
     return ok;
@@ -900,6 +948,7 @@ export class Hornet {
     this.move = null;
     this.then = null;
     this.yaw = this.bodyYaw();
+    if (this.brain) this.brain.dazed(now);
     if (this.holding) this.setDown(this.holding);
     this.start('wait', null, now);
     this.move.until = now + 8 * SEC;

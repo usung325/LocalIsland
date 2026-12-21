@@ -524,9 +524,12 @@ export class World {
 
   // what really happened, for the event log: every move Hornet makes and how it went, and everything the
   // world does. line: a line for chat-log.txt as well, for the things worth reading
+  // an event for the event log, and maybe a line for chat-log.txt: Hornet's own doings say "island:", the
+  // world's "world:". Hornet's mind sees what it can of the world's
   happened(e, line = null) {
     this.record({ t: localTime(new Date(this.now())), ...e });
-    if (line) this.say(line);
+    if (line) this.say(line, e.who === 'hornet' ? 'island' : 'world');
+    if (this.hornet && e.who !== 'hornet') this.hornet.heard(e, line);
   }
 
   // ---- Hornet's hands ----
