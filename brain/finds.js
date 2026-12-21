@@ -197,7 +197,7 @@ export class Finds {
   handled(id, now) { if (id) this.mine[id] = { at: now }; }
 
   // it lost track of a thing that's like any other, or the thing is gone: there's nothing to compare it with
-  forget(id) { delete this.was[id]; delete this.mine[id]; }
+  forget(id) { delete this.was[id]; }
 
   // ---- what it found out by trying ----
   // how: what it tried ('push', 'pull', 'a pebble on top'). went: how it went, in a word. text: in words, with
@@ -245,8 +245,12 @@ export class Finds {
 
   wondersAbout(topic) { return this.wonders.find((w) => w.topic === kindOf(topic))?.text || null; }
 
-  // a night's sleep settles what it wondered about, after three of them. The two mysteries it never lets go of
-  settle() {
+  // a night's sleep settles what it wondered about, after three of them. The two mysteries it never lets go of. And
+  // things that are long gone (apples it ate) are let go
+  settle(now) {
+    const there = (id) => PLACES.has(id) || this.brain.world.things.has(id);
+    for (const id of Object.keys(this.was)) if (!there(id)) delete this.was[id];
+    for (const id of Object.keys(this.mine)) if (!there(id) && now - this.mine[id].at > 24 * HOUR) delete this.mine[id];
     for (const w of this.wonders) w.nights++;
     this.wonders = this.wonders.filter((w) => MYSTERIES.has(w.topic) || w.nights < 3);
   }

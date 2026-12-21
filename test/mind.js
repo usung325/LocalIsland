@@ -115,7 +115,8 @@ check(verdicts.has('new') && [...verdicts].some((v) => v !== 'new'), `and they g
 check(!hunches.some((e) => /tiny key|hidden door|sleeping frog/.test(e.text)) && count(/hunch caught by the checker/) > 0, `a hunch that makes something up is caught (${count(/hunch caught by the checker/)} times)`);
 check(new Set(hunches.map((e) => `${e.topic} ${e.found}`)).size === hunches.length, 'the same find never makes it think about its hunch twice');
 const checks = asked.filter((q) => q.text.startsWith('FACTS:'));
-check(checks.length > 50 && !checks.some((q) => /your own guesses, not facts/.test(q.text)), "the checker's facts never have its hunches in them");
+const leaks = checks.map((q) => q.text.split(/\n\n(?:LINE|HUNCH): "/)[0]).filter((x) => /own guesses|hunch about|: maybe/i.test(x));
+check(checks.length > 50 && leaks.length === 0, `the checker's facts never have its hunches in them${leaks.length ? `: ${leaks[0].match(/.*(?:own guesses|hunch about|: maybe).*/i)[0]}` : ''}`);
 const most = Math.max(...asked.map((q) => q.text.length + (q.system || '').length));
 check(most < 9500, `the longest thing the model is asked fits easily (${most} letters, about ${Math.round(most / 3.4)} tokens of 4,096)`);
 
@@ -171,6 +172,13 @@ put('plank-short', plank.x + 0.8, plank.y + 0.3, plank.z);
 settle();
 const moved = f.changed('plank-short', clock);
 check(/it has moved/.test(moved?.text || ''), `a plank that has moved is news (${moved?.text})`);
+
+f.handled('apple-eaten', clock);
+f.was['apple-eaten'] = { at: clock };
+f.settle(clock + HOUR);
+const soon = 'apple-eaten' in f.mine && !('apple-eaten' in f.was);
+f.settle(clock + 25 * HOUR);
+check(soon && !('apple-eaten' in f.mine), 'things that are gone are let go after a day');
 
 // 5. a save brings it all back, and one from before all this (0.4.2) opens
 const data = JSON.parse(JSON.stringify(world.toSave()));

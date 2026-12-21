@@ -59,9 +59,9 @@ export class Hunches {
       let kept = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         const got = await ai.ask({ system: W.CHARACTER + RULE, text: prompt, shape: SHAPE, limit: 70, heat: 0.8 });
-        const text = W.clean(got?.hunch).slice(0, 160);
+        const text = W.sentences(got?.hunch)[0] || '';   // one short sentence, as it was asked
         if (!text) return { caught, kept, why: 'no answer' };
-        const why = /^maybe\b/i.test(text) ? await guessed(ai, real, text, names) : "isn't said as a guess";
+        const why = text.length > 160 ? 'is too long' : /^maybe\b/i.test(text) ? await guessed(ai, real, text, names) : "isn't said as a guess";
         if (why) {
           caught.push([text, why]);
           if (why === UNCHECKED) return { caught, kept, why: 'the checker gave no answer' };

@@ -35,7 +35,7 @@ const FADE = 240;              // a moment's pull halves every 4 minutes
 const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play' };                    // how it feels
 const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began to feel like playing' };   // on its mind
 const KEEP = { record: 80, thoughts: 12, threads: 30 };
-const HUNCHES_ARE = 'your hunches (your own guesses, not facts)';   // in its facts sheet. The checker doesn't get these
+const HUNCHES_ARE = 'your hunches (your own guesses, not facts)';   // in its facts sheet. The checker doesn't get these (real())
 const NOTICED = 12;            // lines about what it has found out, in one facts sheet: there's only so much room
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -325,7 +325,7 @@ export class Brain {
   // own line is dropped (returns null). Otherwise the line stands, and what matters goes in its record
   did(e, line, now, m = null) {
     const th = this.thread;
-    if (e.did === 'eat' && e.thing) { delete this.seen[e.thing]; this.finds.forget(e.thing); }
+    if (e.did === 'eat' && e.thing) { delete this.seen[e.thing]; this.finds.forget(e.thing); this.finds.handled(e.thing, now); }
     if (e.did === 'shake') this.finds.handled('tree', now);
     else if (['pickup', 'putdown', 'carry', 'throw', 'roll', 'push', 'pull', 'stack'].includes(e.did)) {
       this.finds.handled(e.thing, now);
@@ -488,7 +488,7 @@ export class Brain {
   // something else, or makes something up, isn't shown. While it thinks, Hornet waits. If it's slow, code picks
   askMenu(d, prompt, sheet, mind, focus, now, wait = false) {
     const lines = d.menu.map((c) => c.line), mine = this.recalled.map((k) => this.hunches.all[k].text);
-    const real = `${this.real(sheet)}\n\n${mind}`, names = this.names(real);
+    const real = this.real(sheet, mind), names = this.names(real);
     const shape = { type: 'object', properties: { thought: { type: 'string' }, choice: { type: 'integer', enum: lines.map((_, i) => i + 1) } }, required: ['thought', 'choice'] };
     const near = this.nearby(now, focus);
     const work = async (ai) => {
@@ -864,8 +864,13 @@ export class Brain {
 
   facts(now, about = '', doing = null) { return JSON.stringify(this.sheet(now, about, doing), null, 1); }
 
-  // the same, for the checker: without its hunches, so a guess can't pass for a fact
-  real(sheet) { return JSON.stringify({ ...sheet, [HUNCHES_ARE]: undefined }, null, 1); }
+  // the same, for the checker: without its hunches, in its record, its last thoughts and its memories too, so a guess
+  // can't pass for a fact. mind: what's on its mind, as it was told
+  real(sheet, mind = '') {
+    const guess = (x) => typeof x === 'string' && (/\bhunch about\b/.test(x) || /^(- )?([^":]*: )?maybe\b/i.test(x));
+    const facts = JSON.stringify({ ...sheet, [HUNCHES_ARE]: undefined }, (key, v) => (Array.isArray(v) ? v.filter((x) => !guess(x)) : v), 1);
+    return mind ? `${facts}\n\n${mind.split('\n').filter((x) => !guess(x)).join('\n')}` : facts;
+  }
 
   // every thing it knows the name of: the ones in its facts, in all it has ever found out, and in its hunches (it can
   // think on about the bridge it guessed at. That there is one, the model's check catches)

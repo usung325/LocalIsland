@@ -107,10 +107,11 @@ export class Night {
     const b = this.brain, now = b.world.now();
     for (const m of this.memories) m.w = Math.round(m.w * FADE * 1000) / 1000;
     for (const e of must) this.keep(e);
-    const picks = got?.picks || [];
-    if (picks.length) for (const { e, feel } of picks) this.keep(e, feel, BIG);   // what it chose lasts like a big moment
-    else for (const e of this.biggest(maybe, 2)) this.keep(e);   // without the model, the two biggest
-    if (picks.length) b.log(`${W.NAME} (keeps memories)`, picks.map(({ e, feel }) => `${e.text}${feel ? ` ("${feel}")` : ''}`).join(' / '));
+    // what the model chose lasts like a big moment. Without it, the two biggest
+    const chose = got?.picks?.length ? got.picks : this.biggest(maybe, 2).map((e) => ({ e, feel: '' }));
+    for (const { e, feel } of chose) this.keep(e, feel, got?.picks?.length ? BIG : 0);
+    const keeps = [...must.map((e) => ({ e, feel: '' })), ...chose];
+    if (keeps.length) b.log(`${W.NAME} (keeps memories)${got?.picks?.length ? '' : ' [code chose]'}`, keeps.map(({ e, feel }) => `${e.text}${feel ? ` ("${feel}")` : ''}`).join(' / '));
     const strong = [...this.memories].sort((x, y) => y.w - x.w);
     for (const m of this.memories.filter((x) => x.w < GONE || strong.indexOf(x) >= KEEP.memories)) {
       if (b.archive('a memory that faded', m)) this.memories.splice(this.memories.indexOf(m), 1);
@@ -130,7 +131,7 @@ export class Night {
     while (this.diary.length > KEEP.diary && b.archive('a diary entry', this.diary[0])) this.diary.shift();
     b.log(`${W.NAME}'s diary${got?.diary ? '' : ' [built-in]'}`, text);
     b.event({ mind: 'diary', text, memories: this.memories.length });
-    b.finds.settle();
+    b.finds.settle(now);
     this.slept = now;
     if (b.hornet.isNight(now)) this.night = nightOf(now);
     this.spent = {};
