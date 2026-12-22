@@ -105,6 +105,21 @@ export class Walk {
     return true;
   }
 
+  // whether a way goes through loose things, so that he'd push them along. Getting away from what he stands among doesn't
+  // count, and neither does cutting a corner
+  through(from, path) {
+    let [ax, az] = from, among = -0.35;   // m: how far he has gone among things. The first bit is free
+    for (const [bx, bz] of path) {
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / (CELL * 0.4)));
+      for (let k = 1; k <= n; k++) {
+        if (this.free(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) among = 0;
+        else if ((among += d / n) > 0.25) return true;
+      }
+      [ax, az] = [bx, bz];
+    }
+    return false;
+  }
+
   // the way from one point to another: a list of [x, z] corners, ending at `to` (or the nearest open spot
   // to it). Null if there's no way.
   // Hornet may be standing among loose things (one rolled up while it sat): it can walk out between them, but

@@ -94,6 +94,24 @@ export class Clay {
     w.changed.add(rec.id);
   }
 
+  // Hornet comes down on it with both feet: soft, it's squashed under him. Dry, it breaks, but for a gift
+  trodden(id, now) {
+    const w = this.world, rec = w.things.get(id), body = w.bodies.get(id);
+    if (!rec || !body) return {};
+    if (!this.level(rec, now)) return rec.props.open || rec.left?.gift ? {} : { broke: true, into: this.breaks(rec, body, 'hornet', now) };
+    const down = turned(turnBack(body.rotation()), [0, -1, 0]);
+    this.becomes(rec, C.pressed(C.metres(rec.props.pts), rec.props.segs, down, 0.5), rec.props.segs, !!rec.props.open);
+    body.wakeUp();
+    return { squashed: true, form: rec.props.form };
+  }
+
+  // he puts one piece on another thing, and presses: where they meet, wet clay sticks
+  pressOn(id, on, now) {
+    const rec = this.world.things.get(id), other = this.world.things.get(on), tr = this.world.track.get(id);
+    if (rec?.kind !== 'clay' || !tr || this.world.isSoft(on) || !(this.level(rec, now) === 2 || (other?.kind === 'clay' && this.level(other, now) === 2))) return;
+    if (!this.bowl(other)) tr.press = { on, until: now + 2 * SEC };
+  }
+
   // ---- every physics step: what was knocked, and how hard ----
   // how fast each piece goes, just before the physics moves it
   before() {
@@ -104,6 +122,11 @@ export class Clay {
     const w = this.world;
     for (const rec of this.all()) {
       const body = w.bodies.get(rec.id), tr = body && w.track.get(rec.id);
+      if (tr?.press) {
+        const { on, until } = tr.press, t = body.translation();
+        if (w.touching(rec.id).includes(on)) { tr.press = tr.hit = null; w.joins.add(rec.id, on, [t.x, t.y - w.half(rec), t.z], 'stuck'); continue; }
+        if (now > until) tr.press = null;
+      }
       if (!body || body.isSleeping() || !body.isDynamic() || !tr.was) continue;
       const k = this.pushedBy(rec.id, body, tr.was), hit = tr.hit;
       if (k.speed > 0.4) {
@@ -165,7 +188,7 @@ export class Clay {
         [v.x * 0.4 + (out[0] / l) * go, Math.max(0, v.y * 0.3) + 0.5 * w.random(), v.z * 0.4 + (out[2] / l) * go], [w.random() - 0.5, w.random() - 0.5, w.random() - 0.5].map((x) => x * 6));
     }
     w.events.push({ type: 'crack', of: 'clay', x: r2(t.x), y: r2(t.y), z: r2(t.z), at: now });
-    w.happened({ what: 'broke', thing: rec.id, kind: 'clay', form, into, hit: who, speed: r2(speed), place: placeName(t.x, t.y, t.z) }, `${name} broke into ${NUMBER[into.length]} pieces`);
+    w.happened({ what: 'broke', thing: rec.id, kind: 'clay', form, name, into, hit: who, at: [r2(t.x), r2(t.y), r2(t.z)], ...(speed ? { speed: r2(speed) } : {}), place: placeName(t.x, t.y, t.z) }, who === 'hornet' ? null : `${name} broke into ${NUMBER[into.length]} pieces`);   // (what he did himself, his own line says)
     return into;
   }
 
@@ -220,7 +243,15 @@ export class Clay {
     w.happened({ what: 'dried', thing: rec.id, form: rec.props.form, ...(stuck.length ? { let: stuck.map((j) => (j.a === rec.id ? j.b : j.a)) } : {}) }, `${nameOf(rec)} dried, and it's hard now`);
   }
 
-  // ---- water in a bowl ----
+  // ---- what's in a bowl ----
+  // the things lying in it
+  inside(id) {
+    const w = this.world, rec = w.things.get(id), body = w.bodies.get(id);
+    if (!this.bowl(rec) || !body) return [];
+    const t = body.translation();
+    return w.touching(id).filter((o) => { const p = o !== 'hornet' && w.bodies.get(o)?.translation(); return p && Math.hypot(p.x - t.x, p.z - t.z) < 0.13 && p.y > t.y - 0.05; });
+  }
+
   fill(rec, now) { if (!this.bowl(rec)) return false; rec.water = 1; rec.waterUntil = now + R.holds; this.world.changed.add(rec.id); return true; }
   spill(rec, now) {
     const w = this.world, at = w.poseOf(rec.id)?.p;

@@ -204,7 +204,7 @@ export class Brain {
         this.remember(`found ${nameOf(t.rec)} again, ${t.where}`, 1, now);
         this.attend('new', `you just found ${nameOf(t.rec)} again, ${t.where}`, now, { thing: t.id });
       }
-      else if (s && now - s.t < 5 * SEC && Math.hypot(t.x - s.at[0], t.z - s.at[1]) > 0.03 && !this.world.track.get(t.id)?.wet) {
+      else if (s && now - s.t < 5 * SEC && Math.hypot(t.x - s.at[0], t.z - s.at[1]) > 0.03 && !this.world.wet(t.id)) {
         this.finds.handled(t.id, now);   // it saw it move just now (bumped by its own feet, say), so that it moved isn't news later
       }
       this.seen[t.id] = { at: [r2(t.x), r2(t.z)], where: t.where, t: now };

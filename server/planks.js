@@ -116,7 +116,7 @@ export class Planks {
     for (const t of ties) { const other = t.j.a === id ? t.j.b : t.j.a, piece = t.u < cut ? into[0] : into[1]; w.joins.list = w.joins.list.filter((x) => x !== t.j); if (!w.joins.add(piece, other, t.at, t.j.how, t.j.cord) && t.j.cord) w.soft.untied(t.j.cord, t.at); }
     const at = [0, 1, 2].map((k) => mid[k] + along[k] * cut);
     w.events.push({ type: 'crack', of: 'plank', x: r2(at[0]), y: r2(at[1]), z: r2(at[2]), at: now });
-    w.happened({ what: 'broke', thing: id, kind: 'plank', into: [...into], by: who, at: at.map(r2), place: placeName(...at) }, who === 'hornet' ? null : `${name} broke in two${who ? ` under ${the(w.nameOfId(who))}` : ''}`);
+    w.happened({ what: 'broke', thing: id, kind: 'plank', name, into: [...into], hit: who, at: at.map(r2), place: placeName(...at) }, who === 'hornet' ? null : `${name} broke in two${who ? ` under ${the(w.nameOfId(who))}` : ''}`);
     return [...into];
   }
 

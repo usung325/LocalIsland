@@ -20,7 +20,7 @@ import { Hornet } from './hornet.js';
 import { Joins } from './joins.js';
 import { Clay } from './clay.js';
 import { Planks } from './planks.js';
-import { Soft, FEET } from './soft.js';
+import { Soft, FEET, HARD } from './soft.js';
 import { Water } from './water.js';
 import { localTime } from './save.js';
 
@@ -385,6 +385,13 @@ export class World {
     };
   }
 
+  // whether a thing is in the pond's water
+  wet(id) {
+    if (!this.isSoft(id)) return !!this.track.get(id)?.wet;
+    const p = this.bodies.get(id)?.translation();
+    return !!p && I.inPond(p.x, p.z) && p.y < I.POND.level + 0.08;
+  }
+
   // ---- time ----
   advance(seconds) {
     this.leftover += Math.min(seconds, 0.25);   // after a long pause, don't try to catch up all at once
@@ -424,6 +431,7 @@ export class World {
       const tr = this.track.get(id), rec = this.things.get(id);
       if (body.isSleeping()) { if (tr) tr.still = null; continue; }   // when it wakes, it starts counting again
       if (rec.kind === 'hornet' || I.SOFT.has(rec.kind) || rec.returning || (tr.wet && density(rec) < 1) || !body.isDynamic()) continue;
+      for (const o of this.touching(id)) if (o !== 'hornet' && !this.isSoft(o) && this.bodies.get(o)?.isSleeping()) this.bodies.get(o).wakeUp();   // (a cord brushed against it: what it lies on wakes with it, see below)
       const p = body.translation(), q = body.rotation();
       const s = tr.still;
       const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
@@ -676,13 +684,19 @@ export class World {
   letGo(id, p, yaw, v = null) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'held') return false;
-    if (I.SOFT.has(rec.kind)) { this.soft.release(id, v); rec.state = 'loose'; this.changed.add(id); return true; }
+    if (I.SOFT.has(rec.kind)) {   // it hangs from his hand already, and falls from there
+      if (this.soft.of(id)) this.soft.release(id, v); else this.soft.make(Object.assign(rec, { p: rec.p || p }), { pts: rec.pts?.map((x) => x / 1000) });   // (out of a save)
+      rec.state = 'loose';
+      this.changed.add(id);
+      return true;
+    }
     // never into something: a little higher until it's clear, and it drops onto whatever is there
     const r = (rec.kind === 'clay' ? Math.min(this.half(rec), this.radius(rec)) : I.KINDS[rec.kind].radius || 0.1) + 0.005;
     for (let k = 0; k < 25 && !this.clearAt(p, r); k++) p = [p[0], p[1] + 0.02, p[2]];
     Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
     this.makeBody(rec, v);
     this.changed.add(id);
+    if (v && rec.water) this.clay.spill(rec, this.now());   // he threw a bowl with water in it
     return true;
   }
 
@@ -768,7 +782,7 @@ export class World {
     for (const [id, body] of this.bodies) {   // it bumps whatever floats where it lands
       const p = body.translation(), tr = this.track.get(id);
       const d = Math.hypot(p.x - drop.x, p.z - drop.z);
-      if (!tr.wet || d > 0.5 || density(this.things.get(id)) >= 1) continue;
+      if (!tr?.wet || d > 0.5 || density(this.things.get(id)) >= 1) continue;
       const k = body.mass() * 0.4 * (1 - d / 0.5);
       body.applyImpulse({ x: ((p.x - drop.x) / (d || 1)) * k, y: 0, z: ((p.z - drop.z) / (d || 1)) * k }, true);
     }
@@ -910,10 +924,11 @@ export class World {
     return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
   }
 
-  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past
-  topAt(x, z, y = 3, except = null) {
-    const past = except ? this.bodies.get(except) : undefined;
-    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, undefined, undefined, past);
+  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past.
+  // hard: it looks past what bends too
+  topAt(x, z, y = 3, except = null, hard = false) {
+    const past = except && !this.isSoft(except) ? this.bodies.get(except) : undefined;
+    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, hard || this.isSoft(except) ? HARD : undefined, undefined, past);
     return hit ? [y - hit.timeOfImpact, this.idOf(hit.collider)] : null;
   }
 

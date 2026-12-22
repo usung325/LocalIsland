@@ -2,7 +2,7 @@
 // planks snap only where they should, do cords and blankets hang, drape and come to rest, and does water run downhill?
 //
 //   ../tools/node/bin/node test/soft.js                 everything
-//   ../tools/node/bin/node test/soft.js clay            one part: clay, planks, bends, water, save or moves
+//   ../tools/node/bin/node test/soft.js clay            one part: clay, planks, bends, water, save, moves, haul or ghost
 
 import { World, STEP } from '../server/world.js';
 import * as I from '../shared/island.js';
@@ -239,6 +239,132 @@ if (wants('save')) {
   check(v.soft.of('blanket-1').laid && pa.every((x, i) => Math.abs(x - pb[i]) < 0.002), 'the blanket hangs just as it did');
   check(stuck && v.joins.between('clay-2', 'tree') && v.bodies.get('clay-2').isSleeping(), 'and the clay still sticks to the tree');
   check([...v.bodies].filter(([, b]) => !b.isSleeping()).length <= 1, 'and everything rests');
+}
+
+// an island where Hornet does what he's told: does() sets out to do one thing, and does it to the end. It returns what the log
+// says about it, or null when he couldn't
+async function handy() {
+  const all = await island(), { w, t, said, events, run } = all, h = w.hornet;
+  const does = (move, target = null, how = null, secs = 90) => {
+    const from = said.length;
+    h.move = null; h.then = null; h.watch = null;
+    if (!h.start(move, target, t.now, how)) return null;
+    for (let k = 0; k < secs * 4 && (h.move || h.then || h.watch); k++) { h.nextDecide = h.then ? 0 : Infinity; run(0.25); }
+    h.nextDecide = Infinity;
+    return said.slice(from).join(' / ') || '(nothing)';
+  };
+  const put = (x, p, q = [0, 0, 0, 1]) => { const rec = w.things.get(x); w.removeBody(x); Object.assign(rec, { p, q, state: 'loose' }); w.makeBody(rec); };
+  return { ...all, h, does, put, last: (did) => events.findLast((e) => e.did === did) || {} };
+}
+
+// what Hornet does with his own hands and feet: every move in doings.js, one after another
+if (wants('moves')) {
+  console.log("\nHornet's moves");
+  const { w, h, t, said, run, over, does, put, last } = await handy();
+
+  let line = does('dig', 'bank');
+  const c1 = h.holding;
+  check(w.things.get(c1)?.kind === 'clay' && w.things.get(c1).props.wet === 2 && /dug a lump of clay out of the bank/.test(line), `he digs a lump of clay: "${line}"`);
+  does('putdown'); run(1.5);
+  line = does('shape', c1, { form: 'bowl' });
+  check(w.things.get(c1).props.form === 'bowl' && /made a clay bowl out of a lump of clay/.test(line), `puts it down, and makes something of it: "${line}"`);
+  does('dig', 'bank'); const c2 = h.holding; does('putdown'); run(1.5);
+  line = does('shape', c2, { form: 'tall' });
+  check(w.things.get(c2).props.form === 'tall' && /tall piece of clay out of .*, (and it stands|but it fell over)/.test(line), `something tall stands or falls over: "${line}"`);
+  line = does('jump', c2);
+  check(/jumped on a tall piece of clay, and squashed it/.test(line) && w.things.get(c2).props.form !== 'tall', `and he can jump on it: "${line}"`);
+  // two pieces, one on the other
+  does('shape', c2, { form: 'ball' }); does('dig', 'bank'); const c3 = h.holding;
+  line = does('stack', c2); run(1);
+  check(w.joins.between(c2, c3) && /and it stayed/.test(line), `one put on another sticks to it: "${line}"`);
+  // a bowl, dry, with something in it, and then water
+  const bowl = w.things.get(c1); bowl.dryAt = t.now - 1; w.lastRules = -Infinity; run(0.1);
+  does('pickup', 'pebble-1'); line = does('stack', c1); run(1);
+  check(w.clay.inside(c1).includes('pebble-1') && h.start('pickup', c1, t.now) === false, `a pebble goes in the bowl, and then he leaves the bowl where it is: "${line}"`);
+  h.move = null; does('pickup', 'pebble-1'); does('putdown');
+  does('pickup', c1); line = does('fill', 'pond');
+  check(h.held()?.water === 1 && /filled a clay bowl with water from the pond/.test(line), `he fills it at the pond: "${line}"`);
+  let drops = 0; const pour = () => { drops = Math.max(drops, w.water.drops.length); };
+  { const from = said.length; h.start('pour', 'tree', t.now); for (let k = 0; k < 200 && h.move; k++) { h.nextDecide = Infinity; run(0.25, pour); } line = said.slice(from).join(' / '); }
+  check(!h.held()?.water && drops > 8 && /watered the tree/.test(line), `and waters the tree with it (${drops} drops at once): "${line}"`);
+  does('putdown');
+  line = does('splash', 'pond');
+  check(/splashed about in the pond/.test(line), `he splashes in the pond: "${line}"`);
+  // dry clay breaks under him
+  put(c1, over(-0.2, 2.1, 0.12)); run(1.5);
+  line = does('jump', c1);
+  check(!w.things.has(c1) && /jumped on a clay bowl, and it broke to pieces/.test(line) && last('jump').broke?.length >= 3, `dry clay breaks when he jumps on it: "${line}"`);
+
+  check(sound(w), 'and everything is somewhere');
+}
+
+// a cord, and two planks
+if (wants('moves')) {
+  const { w, h, run, over, does, put } = await handy();
+  let line = does('twist');
+  const cord = h.holding;
+  check(w.things.get(cord)?.kind === 'cord' && w.soft.of(cord)?.grip && /twisted a cord out of reeds/.test(line), `he twists a cord: "${line}"`);
+  put('plank-medium', over(-0.4, 1.9, 0.06), yawTiltQuat(0.2)); run(1.5);
+  const pm = w.bodies.get('plank-medium').translation(); put('plank-short', [pm.x + 1.15, pm.y + 0.12, pm.z - 0.2], yawTiltQuat(0.2)); run(2.5);
+  line = does('tie', 'plank-medium', { with: 'plank-short' });
+  check(w.joins.between('plank-medium', 'plank-short')?.how === 'tied' && w.things.get(cord).state === 'tied' && !h.holding && /tied the medium plank to the short plank with a cord/.test(line), `and ties two planks together with it: "${line}"`);
+  line = does('pull', 'plank-medium');
+  check(w.joins.between('plank-medium', 'plank-short') && /pulled the medium plank/.test(line), `they stay together when he pulls: "${line}"`);
+  line = does('untie', 'plank-medium');
+  check(!w.joins.of('plank-medium').length && w.things.get(cord).state === 'loose' && /untied the medium plank from the short plank/.test(line), `and he can untie them: "${line}"`);
+  check(sound(w), 'and everything is somewhere');
+}
+
+// lifting one end of a plank, from all sorts of places onto all sorts of things
+if (wants('haul')) {
+  console.log('\nplanks and their ends');
+  const all = [];
+  for (const [plank, at, yaw, on] of [['plank-short', [1.9, -3.9], 0.4, 'stump'], ['plank-medium', [1.5, -4.6], 0.2, 'stump'], ['plank-long', [-1.6, -4.4], -0.2, 'stump'], ['plank-short', [-0.6, 1.9], 1.2, 'bigrock'], ['plank-medium', [0.2, 4.4], 0.1, 'bigrock'], ['plank-long', [-3.9, 1.3], -0.25, 'bigrock'],
+    ['plank-short', [3.4, -3.4], 0.8, 'rock-1'], ['plank-medium', [3.6, -1.4], 0.1, 'rock-1'], ['plank-long', [2.6, -3.6], 0.3, 'rock-1'], ['plank-short', [-2.6, 2.6], 0.3, 'plank-long'], ['plank-medium', [-1.2, 1.2], 0.6, 'plank-long']]) {
+    const { w, t, said, run, over } = await island(), h = w.hornet, rec = w.things.get(plank);
+    w.removeBody(plank); Object.assign(rec, { p: over(...at, 0.16), q: yawTiltQuat(yaw) }); w.makeBody(rec); run(2.5);
+    const from = said.length, ok = h.start('haul', plank, t.now, { on }), t0 = t.now;
+    for (let k = 0; k < 400 && ok && (h.move || h.watch); k++) { h.nextDecide = Infinity; run(0.25); }
+    all.push([plank, on, ok ? said.slice(from).join(' / ') : "couldn't start", Math.round((t.now - t0) / 1000), w.touching(plank).includes(on), sound(w) && Math.abs(w.bodies.get('hornet').translation().y - I.heightAt(w.bodies.get('hornet').translation().x, w.bodies.get('hornet').translation().z)) < 0.01]);
+  }
+  for (const [plank, on, line, secs, up, ok] of all) console.log(`     ${plank} on ${on}: ${line} (${secs} s)${up ? '' : ' -- NOT UP'}${ok ? '' : ' -- UNSOUND'}`);
+  const stayed = all.filter((x) => x[4]).length, tried = all.filter((x) => x[2] !== "couldn't start").length;
+  check(tried >= 9 && stayed >= 8 && all.every((x) => x[5]), `${stayed} of ${all.length} ends stay up where he put them (${tried} tried)`);
+}
+
+// what bends, and Hornet: under a blanket, over things, and at night
+if (wants('ghost')) {
+  console.log('\nHornet and blankets');
+  const { w, t, said, events, run, over } = await island();
+  const h = w.hornet, p = w.bodies.get('hornet').translation();
+  w.add({ id: 'blanket-1', kind: 'blanket', props: {}, state: 'loose', p: [p.x, p.y + 1.3, p.z], q: [0, 0, 0, 1] });
+  run(3);
+  check(h.under === 'blanket-1' && h.state().under === 'blanket-1' && events.some((e) => e.what === 'covered'), 'a blanket that comes down on him is over his head');
+  h.nextDecide = 0; let secs = 0; for (; secs < 90 && h.under; secs++) run(1);
+  run(4);
+  check(secs > 15 && !h.under && said.some((l) => /pulled the blanket off his head/.test(l)), `he goes about like that for ${secs} s, and takes it off`);
+  h.stop(); h.setAct('stand', t.now); h.nextDecide = Infinity; run(4);
+  h.start('pickup', 'blanket-1', t.now); for (let k = 0; k < 160 && h.move; k++) { h.nextDecide = Infinity; run(0.25); }
+  check(h.holding === 'blanket-1' && w.soft.of('blanket-1').grip, 'he picks it up by a corner');
+  h.start('spread', 'stump', t.now); for (let k = 0; k < 200 && h.move; k++) { h.nextDecide = Infinity; run(0.25); } run(3);
+  check(!h.holding && w.soft.of('blanket-1').laid && Math.max(...w.soft.of('blanket-1').pts.filter((_, i) => i % 3 === 1)) > I.startingThings().find((x) => x.id === 'stump').y + 0.4 && said.some((l) => /spread the blanket over the stump/.test(l)), 'and spreads it over the stump');
+  // bedtime
+  t.now = new Date(2026, 11, 22, 23, 30).getTime(); h.last = t.now; h.nextDecide = 0; h.bedAt = 0;
+  for (let k = 0; k < 400 && !(h.doing.act === 'sleep'); k++) run(0.25);
+  run(7);
+  const s = w.soft.of('blanket-1'), me = w.bodies.get('hornet').translation(), row = s.pts.slice(0, 30);
+  check(h.tucked === 'blanket-1' && s.laid && said.some((l) => /fell asleep under the tree, with a blanket/.test(l)), 'at bedtime he fetches it, and sleeps under it, under the tree');
+  check(row.every((v, i) => i % 3 !== 1 || (v > me.y + 0.2 && v < me.y + 0.34)) && Math.max(...s.pts.filter((_, i) => i % 3 === 1)) < me.y + 0.45, 'pulled up to his chin, and not over his face');
+  const saved = JSON.parse(JSON.stringify(w.toSave()));
+  h.wake(t.now); h.nextDecide = Infinity; run(5);
+  check(!h.tucked && !s.tucked && s.laid, 'when he gets up it falls down there');
+  const two = await island({ saved, at: [2026, 11, 22, 23, 31] }); two.run(2);
+  check(two.w.soft.of('blanket-1') && sound(two.w), 'and a save from the night opens again');
+  // a save with a cord in his hand
+  const i3 = await island(); i3.w.hornet.start('twist', null, i3.t.now); for (let k = 0; k < 200 && i3.w.hornet.move; k++) { i3.w.hornet.nextDecide = Infinity; i3.run(0.25); }
+  const i4 = await island({ saved: JSON.parse(JSON.stringify(i3.w.toSave())), at: [2026, 11, 22, 11, 3] }); i4.run(1.5);
+  const cord = i4.w.hornet.holding;
+  check(cord && i4.w.soft.of(cord)?.grip && i4.w.things.get(cord).state === 'held', 'and a cord he held still hangs from his hand');
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

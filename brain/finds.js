@@ -28,16 +28,18 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // ---- topics ----
 const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed', 'island']);
 const NAMES = { pebble: 'the pebbles', rock: 'the rocks', apple: 'the apples', book: 'the books', pond: 'the pond', seed: 'the glowing thing', island: 'the island',
+  clay: 'the clay', cord: 'the cords', blanket: 'the blanket',
   shell: 'the shell', ball: 'the ball', plank: 'the other plank' };   // the last three are only here when someone leaves one
-const ONE = { pebble: 'a pebble', rock: 'a rock', apple: 'an apple', book: 'a book' };
+const ONE = { pebble: 'a pebble', rock: 'a rock', apple: 'an apple', book: 'a book', clay: 'a piece of clay', cord: 'a cord' };
 
 // what a thing's details and hunches are kept under. id: a thing's or a place's. There's nothing to keep about a gift or
 // a note: it opens the one and reads the other
 const NONE = new Set(['hornet', 'gift', 'note']);
 export function topicOf(world, id) {
   if (PLACES.has(id)) return id;
-  const kind = world.things.get(id)?.kind;
-  return !kind || NONE.has(kind) ? null : I.PLANKS.includes(id) ? id : kind;
+  if (id === 'bank') return 'clay';   // where the clay comes from
+  const rec = world.things.get(id), kind = rec?.kind, of = rec?.props?.of;   // of: the plank a piece broke off, which is what he knows it as
+  return !kind || NONE.has(kind) ? null : I.PLANKS.includes(id) ? id : I.PLANKS.includes(of) ? of : kind;
 }
 
 // whether a written detail can be one of this very thing's. Some only one of its kind has, and a plank someone left can
@@ -138,7 +140,7 @@ export class Finds {
       out.apples = {};
       for (const t of w.things.values()) if (t.kind === 'apple' && t.state === 'tree') out.apples[t.id] = w.grown(t, now) >= 1 ? 1 : 0;
     }
-    if (id === 'pond') out.in = [...w.bodies.keys()].filter((o) => o !== 'hornet' && w.track.get(o).wet && !w.things.get(o).returning);
+    if (id === 'pond') out.in = [...w.bodies.keys()].filter((o) => o !== 'hornet' && w.wet(o) && !w.things.get(o).returning);
     if (id === 'stump' || id === 'bigrock' || rec?.kind === 'rock' || rec?.kind === 'plank') out.on = this.onTop(id);
     if (body) {
       const p = body.translation(), q = body.rotation();
