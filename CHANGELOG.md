@@ -40,6 +40,8 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 
 **Also**
 - A thin thing in the pond (a book, a note) floats quietly. It used to bob up and down without end.
+- When something falls off the island while Hornet is going to look at it, he stops. He used to go on, and "looked" at what wasn't there any more.
+- Apples hang just outside the leaves, so you can see them grow. Most were half inside.
 - The page is made for fingers on a phone and a mouse on a computer. Keys: F follow, R the whole island, M his mind, L leave something, T turn it, Esc close.
 - A save from 0.4 or 0.5 opens. To go back, copy `hornet/world.json` somewhere safe first. An older version keeps the gifts, notes, shells and balls in it but doesn't show them, brings back a plank or a rock that was taken away, and loses the list of what can be put back.
 - New tests: `test/door.js` (keys), `test/edits.js` (what people can do), `test/god.js` (what Hornet makes of it), `test/point.js` (pointing at things).

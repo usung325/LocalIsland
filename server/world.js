@@ -666,6 +666,7 @@ export class World {
     Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
     this.changed.add(rec.id);
     this.happened({ what: 'fell off', thing: rec.id }, `${nameOf(rec)} fell off the island`);
+    if (this.hornet && !this.hornet.handsOn(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
   }
 
   // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from

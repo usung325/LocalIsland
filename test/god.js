@@ -73,6 +73,19 @@ const went = x.ask(ME, 'take', { id: ball.id });
 await run(x, 12);
 check(went.which && since(n, /rise into the air all by itself, and disappear/).length === 1 && !x.brain.seen[ball.id], 'and one that is taken away disappear');
 
+// one that falls off by itself, while he's on his way to look at it or looking: he stops, and never looks at what isn't there
+let stops = 0, falls = 0;
+for (; falls < 6; falls++) {
+  const looking = () => { const m = x.h.move, r = m?.move === 'look' && x.world.things.get(m.target); return !!r && x.world.bodies.has(m.target) && r.kind !== 'hornet' && (m.stage === 'there') === (falls % 2 > 0); };
+  if (!await run(x, 240 * MIN, looking)) break;
+  const id = x.h.move.target, looks = () => x.h.known[id]?.looks || 0, before = looks();
+  x.world.bodies.get(id).setTranslation({ x: 0, y: -30, z: 0 }, true);
+  await run(x, 1);
+  const gone = x.world.things.get(id).state === 'away' && x.h.move?.target !== id;
+  if (gone && !await run(x, 20, () => x.h.move?.target === id) && looks() === before) stops++;
+}
+check(falls === 6 && stops === 6, `and when a thing falls off while he goes to look at it, he stops: ${stops} of ${falls}`);
+
 // ---- 2. behind his back: he still thinks it's where he saw it last, until he looks ----
 const placed = (id) => x.world.poseOf(id)?.p, seenAt = (id) => x.brain.seen[id]?.at;
 await run(x, 40 * MIN, () => x.h.doing.act !== 'sleep' && ['plank-long', 'plank-medium', 'rock-1', 'rock-2'].some((id) => seenAt(id) && farFrom(id) > 6.2));

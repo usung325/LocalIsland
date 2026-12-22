@@ -445,11 +445,14 @@ export class Hornet {
     this.start('wait', null, now);
   }
 
-  // whether it has its hands on a thing just now, or is watching whether something it put on top of it stays there
-  busyWith(id) {
-    const m = this.move, w = this.watch;
-    return !!(m && m.stage === 'there' && m.target === id && (HANDS.has(m.move) || m.move === 'stack')) || !!(w && (w.id === id || w.on === id));
+  // whether it has its hands on a thing just now
+  handsOn(id) {
+    const m = this.move;
+    return !!(m && m.stage === 'there' && m.target === id && (HANDS.has(m.move) || m.move === 'stack'));
   }
+
+  // or is busy with it: it may also be watching whether something it put on top of it stays there
+  busyWith(id) { return this.handsOn(id) || (!!this.watch && (this.watch.id === id || this.watch.on === id)); }
 
   // a thing it was on its way to, or looking at, is going: whatever it was going to do with it, it stops
   lost(id, now = this.world.now()) {

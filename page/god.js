@@ -20,6 +20,7 @@ import * as I from '../shared/island.js';
 const PHONE = matchMedia('(max-width: 560px)'), NARROW = matchMedia('(max-width: 900px)');
 const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, seed: 0.25 };   // m: how high above it the marker floats
 const starting = new Map(I.startingThings().map((t) => [t.id, t]));
+const EYE = 30_000;   // ms: how long the page keeps an eye on what you just put down, to tell you when it falls off
 const yawOf = (q) => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
 
 export class God {
@@ -28,7 +29,11 @@ export class God {
     Object.assign(this, { rig, live, things, closeup, plan, follow, door });
     this.you = { name: '', edit: false };
     this.version = '';
-    const ask = this.ask = (type, what) => live.ask(type, what);
+    const ask = this.ask = async (type, what) => {
+      const got = await live.ask(type, what);
+      if (got.id && (type === 'leave' || type === 'move' || type === 'back')) this.eye = { id: got.id, until: performance.now() + EYE };
+      return got;
+    };
     this.popup = new Popup({ closeup, ask, you: () => this.you, buttons: (about) => this.buttons(about), yaw: () => rig.yaw,
       onDrawn: () => this.makeRoom(), onClose: () => this.makeRoom() });
     this.mind = new Mind({ ask, onClose: () => { $('think').classList.remove('on'); this.makeRoom(); } });
@@ -235,6 +240,11 @@ export class God {
     this.place.frame(this.mouse);
     const h = this.things.get('hornet');
     if (h) { this.bubbles.frame(h, rt); if (rt !== null) this.watch.see(h.rec.doing?.idea, this.you.name); }
+    if (this.eye) {   // near the edge the ground slopes, and round things roll
+      const rec = this.things.get(this.eye.id)?.rec, fell = rec?.state === 'away';
+      if (fell) say(`${cap(the(nameOf(rec)))} fell off the edge. In about half an hour it comes back out of the sky, over the pond.`);
+      if (fell || performance.now() > this.eye.until) this.eye = null;
+    }
     // the name of what's under the mouse
     const m = this.mouse, what = m && !this.place.on && this.find(m.x, m.y, false);
     $('stage').classList.toggle('over', !!what);

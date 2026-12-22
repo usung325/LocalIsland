@@ -788,7 +788,7 @@ export class Brain {
       play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || ''];
     const spent = Math.max(0, (th.paused || now) - th.started - (th.away || 0)) / MIN, mins = Math.max(1, Math.round(spent));   // without a nap in the middle
     if (!(T.isFor(th.kind) && how === 'done')) this.remember(text, weight, now);   // (a gift or a note is in its record already, with what was in it)
-    this.people.ended(th, text);
+    this.people.ended(th, how === 'stopped' ? `was ${th.doing} ${follow ? `until he wanted to ${follow.line}` : 'for a while'}` : text);   // for the page: "That was your idea: he was watching the pond ..."
     this.night.spend(th.thing ? topicName(topicOf(this.world, th.inside || th.thing) || 'island') : { nap: 'napping', eat: 'eating' }[th.kind] || 'the island', spent);
     this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, mins, steps: th.steps.length });
     if (this.threads.length > KEEP.threads) this.threads.shift();
