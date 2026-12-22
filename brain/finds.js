@@ -12,7 +12,7 @@
 // topic of its own. All pebbles are one topic, because a pebble is like any other pebble, and so are rocks and apples,
 // and the shells, balls and planks that people leave.
 
-import { DETAILS, ONLY, WONDERS, MYSTERIES, detailText, inWords } from '../shared/details.js';
+import { DETAILS, ONLY, WHILE, WONDERS, MYSTERIES, detailText, inWords } from '../shared/details.js';
 import { density } from '../shared/catalog.js';
 import * as I from '../shared/island.js';
 import { nameOf, placeName } from '../server/places.js';
@@ -42,13 +42,15 @@ export function topicOf(world, id) {
   return !kind || NONE.has(kind) ? null : I.PLANKS.includes(id) ? id : I.PLANKS.includes(of) ? of : kind;
 }
 
-// whether a written detail can be one of this very thing's. Some only one of its kind has, and a plank someone left can
-// be any length, so the two about that are only the three planks'
+// whether a written detail can be one of this very thing's. Some only one of its kind has, some show only while it's like
+// that (wet, or broken), and a plank someone left can be any length, so the two about that are only the three planks'.
+// rec: what the island knows about it
 const OF_THREE = new Set(['plank.length', 'plank.match']);
-export function fits(id, kind, key) {
+export function fits(id, kind, key, rec = null) {
   const name = `${kind}.${key}`;
-  return (!ONLY[name] || ONLY[name] === id) && (!OF_THREE.has(name) || I.PLANKS.includes(id));
+  return (!ONLY[name] || ONLY[name] === id) && (!OF_THREE.has(name) || I.PLANKS.includes(id)) && (!WHILE[name] || (!!rec && WHILE[name](rec)));
 }
+const NOT_BROKEN = new Set(['length', 'nails', 'match']);   // what isn't so any more once a plank broke, until someone mends it
 export const topicName = (topic) => NAMES[topic] || nameOf({ id: topic, kind: topic });   // "the stump", "the pebbles"
 export const oneOf = (topic) => ONE[topic] || topicName(topic);                            // "the stump", "a pebble"
 const kindOf = (topic) => (topic.startsWith('plank-') ? 'plank' : topic);
@@ -99,10 +101,16 @@ export class Finds {
     const topic = topicOf(this.brain.world, id), kind = topic && kindOf(topic);
     for (const key of Object.keys(DETAILS[kind] || {})) {
       const name = `${kind}.${key}`;
-      if (this.has(topic, key) || !fits(id, kind, key) || (WHEN[name] && !WHEN[name](this.brain, id))) continue;
+      if (this.has(topic, key) || !fits(id, kind, key, this.brain.world.things.get(id)) || (WHEN[name] && !WHEN[name](this.brain, id))) continue;
       return key;
     }
     return null;
+  }
+
+  // all there is to find out about a topic. A plank's splinters only count once one broke
+  all(topic) {
+    const { world } = this.brain, kind = kindOf(topic), broke = this.has(topic, 'splinters') || [...world.things.values()].some((t) => t.props?.broken && topicOf(world, t.id) === topic);
+    return Object.keys(DETAILS[kind] || {}).filter((key) => (kind !== 'plank' || key !== 'splinters' || broke) && (topic !== 'plank' || !OF_THREE.has(`plank.${key}`)));
   }
 
   // whether a closer look at a thing now would show it something new. It doesn't know what: something about the
@@ -117,7 +125,7 @@ export class Finds {
 
   // a detail in words. close: said about the very thing it's looking at, and otherwise about its topic
   words(topic, key, close = false) {
-    const kind = kindOf(topic), text = detailText(kind, key, this.brain.world.things.get(topic)?.props);
+    const { things, planks } = this.brain.world, kind = kindOf(topic), text = detailText(kind, key, (things.get(topic) || planks.whole[topic]?.rec)?.props);
     return close ? text : ofTopic(topic, text, !ONLY[`${kind}.${key}`]);
   }
 
@@ -146,6 +154,7 @@ export class Finds {
       const p = body.translation(), q = body.rotation();
       out.p = [r2(p.x), r2(p.z)];
       out.where = placeName(p.x, p.y, p.z);
+      if (rec.kind === 'clay') out.wet = rec.props.wet;
       if (rec.kind === 'plank') out.lies = r2(Math.atan2(2 * (q.x * q.z - q.w * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)));   // which way it lies
     }
     return out;
@@ -200,6 +209,7 @@ export class Finds {
       }
       for (const o of was.on) if (!is.on.includes(o) && !mine(o)) out.push(`${the(a(o))} that was on top of it isn't there any more`);
     }
+    if (is.wet !== undefined && was.wet !== undefined && !is.wet !== !was.wet) out.push(is.wet ? "it was hard last time, and it's soft now" : "it was soft last time, and it has dried hard");
     if (is.p && was.p && !mine(id)) {
       const turned = is.lies !== undefined && was.lies !== undefined ? Math.abs(Math.sin(is.lies - was.lies)) : 0;
       if (Math.hypot(is.p[0] - was.p[0], is.p[1] - was.p[1]) > 0.4) out.push(is.where === was.where ? 'it has moved a little since last time' : `it has moved: last time it was ${was.where}`);
@@ -243,7 +253,8 @@ export class Finds {
 
   // what it knows about a topic, in words: the details it found, then what happened to it lately
   known(topic, now, most = 4) {
-    const details = (this.found[topic] || []).map((key) => this.words(topic, key)).filter(Boolean).slice(-most);
+    const broken = !!this.brain.world.planks.whole[topic];
+    const details = (this.found[topic] || []).filter((key) => !broken || !NOT_BROKEN.has(key)).map((key) => this.words(topic, key)).filter(Boolean).slice(-most);
     const one = NAMES[topic] && ONE[topic] ? 'one of them' : 'it';
     return [...details, ...(this.story[topic] || []).slice(-2).map((x) => `${ago(x.at, now)}, ${one} ${x.text}`)];
   }

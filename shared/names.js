@@ -11,6 +11,7 @@ export const NAMES = {
   lantern: 'the lantern',
   bigrock: 'the big rock',
   pond: 'the pond',
+  bank: 'the clay bank',
   seed: 'the glowing thing',
   island: 'the island',
   ground: 'the ground',
@@ -22,10 +23,16 @@ const KIND_NAMES = { cord: 'a cord', blanket: 'a blanket', apple: 'an apple', ro
 const CLAY = { lump: 'a lump of clay', ball: 'a ball of clay', flat: 'a flat cake of clay', tall: 'a tall piece of clay', bowl: 'a clay bowl', piece: 'a piece of broken clay' };
 
 export function nameOf(thing) {
-  if (thing.kind === 'clay') return CLAY[thing.props?.form] || CLAY.lump;
+  if (thing.kind === 'clay' && thing.id !== 'bank') return CLAY[thing.props?.form] || CLAY.lump;
   if (thing.kind === 'plank' && thing.props?.broken) return NAMES[thing.props.of] ? `a piece of ${NAMES[thing.props.of]}` : 'a broken plank';
   return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
 }
 
 // "a pebble" once it's clear which one: "the pebble"
 export const the = (name) => name.replace(/^an? /, 'the ');
+
+// and more than one of them: "pebbles", "lumps of clay"
+export function several(name) {
+  const [, one, of = ''] = name.replace(/^an? /, '').match(/^(.*?)( of .*)?$/);
+  return `${one}${/(ch|sh)$/.test(one) ? 'es' : 's'}${of}`;
+}

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { $, cap, el, fill, letter, say, typing, why } from './ui.js';
+import { placeOf } from './bend.js';
 import { Popup } from './popup.js';
 import { Mind } from './mind.js';
 import { Bubbles } from './bubbles.js';
@@ -18,7 +19,8 @@ import { nameOf, the } from '../shared/names.js';
 import * as I from '../shared/island.js';
 
 const PHONE = matchMedia('(max-width: 560px)'), NARROW = matchMedia('(max-width: 900px)');
-const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, seed: 0.25 };   // m: how high above it the marker floats
+const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, bank: 0.12, seed: 0.25, cord: 0.1 };   // m: how high above it the marker floats
+const topOf = (kind, t) => (t?.size ? t.size.high + 0.08 : t?.bend ? t.bend.size().hi[1] + 0.08 : TOPS[kind] ?? (I.KINDS[kind]?.radius || 0.1) + 0.08);
 const starting = new Map(I.startingThings().map((t) => [t.id, t]));
 const EYE = 30_000;   // ms: how long the page keeps an eye on what you just put down, to tell you when it falls off
 const yawOf = (q) => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
@@ -150,8 +152,9 @@ export class God {
   whereIs({ id, at }) {
     if (at) return this.at.fromArray(at);
     if (id === 'pond') return this.at.set(I.POND.x, I.POND.level, I.POND.z);
+    if (id === 'bank') return this.at.set(I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z);
     const t = this.things.get(id), s = starting.get(id);
-    return t ? (t.group.visible ? this.at.copy(t.group.position) : null) : s && I.KINDS[s.kind].fixed ? this.at.set(s.x, s.y, s.z) : null;
+    return t ? (t.group.visible ? placeOf(t, this.at) : null) : s && I.KINDS[s.kind].fixed ? this.at.set(s.x, s.y, s.z) : null;
   }
 
   nameHere(what) { const t = this.things.get(what.id); return what.name || nameOf(t ? t.rec : { id: what.id, kind: what.id }); }
@@ -170,6 +173,7 @@ export class God {
       a.kind === 'island' ? null : b('give him an idea', () => this.idea(a), 'something Hornet could do with it', 'wide'),
       ...[[can.move, 'move', () => this.move(a)], [can.change, 'change', () => this.change()], [can.take, 'take away', () => this.take(a)]]
         .map(([may, name, go]) => (may ? b(name, go, '', '', !can.now) : null)),   // grey while he holds it, or it's in the air
+      can.untie ? b('untie', () => this.untie(a), 'the cord comes off') : null, can.mend ? b('mend', () => this.mend(a), 'put its pieces together again') : null,
     ];
   }
 
@@ -194,12 +198,27 @@ export class God {
   move(a) {
     const t = this.things.get(a.id);
     if (!t) return;
-    const { x, z } = t.group.position, name = the(a.name);
+    const { x, z } = t.group.position, name = the(a.name), along = (a.with || []).map((id) => this.things.get(id)).filter(Boolean), all = [a.id, ...(a.with || [])];
+    const cords = [...this.things.values()].filter((o) => o.rec.tie && all.includes(o.rec.tie.a));   // that hold them together
     this.popup.close();
     this.place.begin({
-      thing: { id: a.id, kind: a.kind, props: t.rec.props }, at: [x, z], yaw: yawOf(t.group.quaternion), says: `Where should ${name} go?`,
+      thing: { id: a.id, kind: a.kind, props: t.rec.props }, at: [x, z], yaw: yawOf(t.group.quaternion), along: [...along, ...cords],
+      says: `Where should ${name} go?${along.length ? ` ${cap(along.map((o) => the(nameOf(o.rec))).join(' and '))} ${along.length > 1 ? 'go' : 'goes'} with it.` : ''}`,
       put: (at, yaw) => this.ask('move', { id: a.id, at, yaw }), done: () => say(`${cap(name)} is on its way.`),
     });
+  }
+
+  async untie(a) {
+    const got = await this.ask('untie', { id: a.id });
+    say(got.no ? why(got.no) : 'The cord came off, and fell down there.', { bad: !!got.no });
+    this.popup.refresh();
+  }
+
+  async mend(a) {
+    const got = await this.ask('mend', { id: a.id });
+    if (got.no) return say(why(got.no), { bad: true });
+    this.popup.close();
+    say('Its pieces are finding each other.');
   }
 
   change() {
@@ -208,7 +227,7 @@ export class God {
       if (got.no) say(why(got.no), { bad: true });
       this.popup.refresh();
     };
-    this.popup.turn((a) => [el('div', { class: 'choices' }, choices(a.props, pick, { lengths: a.kind === 'plank' && !!(a.left || a.gift) })),
+    this.popup.turn((a) => [el('div', { class: 'choices' }, choices(a.kind, a.props, pick, { lengths: a.kind === 'plank' && !!(a.left || a.gift) })),
       el('p', { class: 'quiet' }, 'Nobody tells Hornet. He finds out when he does something with it.')], true);
   }
 
@@ -257,10 +276,10 @@ export class God {
     }
     // a small arrow over the thing the popup is about, or over what's being placed
     const ghost = this.place.ghost, p = ghost ? this.at.copy(ghost.group.position) : this.popup.open && this.popup.id !== 'island' && this.whereIs(this.popup.what);
-    const kind = ghost ? ghost.rec.kind : this.things.get(this.popup.id)?.rec.kind || this.popup.id;
+    const it = ghost || this.things.get(this.popup.id);
     this.mark.hidden = !p;
     if (p) {
-      p.y += TOPS[kind] ?? (I.KINDS[kind]?.radius || 0.1) + 0.08;
+      p.y += topOf(it?.rec.kind || this.popup.id, it);
       const { x, y } = this.rig.project(p), bob = Math.round(Math.abs(Math.sin(performance.now() / 400)) * 3);
       this.mark.style.transform = `translate(${Math.round(x)}px, ${Math.round(y) - bob}px)`;
     }

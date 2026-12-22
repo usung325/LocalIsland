@@ -924,11 +924,11 @@ export class World {
     return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
   }
 
-  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past.
-  // hard: it looks past what bends too
+  // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past,
+  // or a Set of them. hard: it looks past what bends too
   topAt(x, z, y = 3, except = null, hard = false) {
-    const past = except && !this.isSoft(except) ? this.bodies.get(except) : undefined;
-    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, hard || this.isSoft(except) ? HARD : undefined, undefined, past);
+    const many = except instanceof Set, past = !many && except && !this.isSoft(except) ? this.bodies.get(except) : undefined;
+    const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, hard || (!many && this.isSoft(except)) ? HARD : undefined, undefined, past, many ? (c) => !except.has(this.idOf(c)) : undefined);
     return hit ? [y - hit.timeOfImpact, this.idOf(hit.collider)] : null;
   }
 

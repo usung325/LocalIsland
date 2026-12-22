@@ -7,14 +7,14 @@ import { CATALOG, LIMITS } from '../shared/catalog.js';
 import { nameOf, the } from '../shared/names.js';
 
 const PARTS = [['gift', 'a gift'], ['note', 'a note'], ['thing', 'a thing'], ['back', 'put back']];
-const short = (kind) => nameOf({ kind }).replace(/^an? /, '');
+const short = (what) => nameOf(CATALOG.find((c) => c.what === what)).replace(/^an? /, '');
 
 export class Leave {
   // ask(type, what): asks the island. place: place.js's. pictures: pictures.js's. onOpen(), onClose(): the page makes room
   constructor({ ask, place, pictures, onOpen, onClose }) {
     Object.assign(this, { ask, place, pictures, onOpen, onClose });
     this.part = 'gift';
-    this.want = { inside: null, gift: '', note: '', kind: null, props: {} };   // what's chosen and written so far
+    this.want = { inside: null, gift: '', note: '', what: null, props: {} };   // what's chosen and written so far
     this.box = $('leave');
     this.tabs = el('nav', { class: 'row wrap' }, PARTS.map(([part, name]) => el('button', { type: 'button', onclick: () => this.turn(part) }, name)));
     this.body = el('div', { class: 'scroll' });
@@ -47,9 +47,9 @@ export class Leave {
 
   // buttons with a picture of each thing. now: the one that's chosen
   shelf(list, now, choose) {
-    return el('div', { class: 'shelf' }, list.map(({ kind, props }) => el('button', {
-      type: 'button', class: kind === now ? 'on' : '', 'aria-pressed': kind === now ? 'true' : 'false', onclick: () => choose(kind),
-    }, this.pictures.of({ kind, props: props || {} }), el('span', {}, short(kind)))));
+    return el('div', { class: 'shelf' }, list.map(({ what, kind, props }) => el('button', {
+      type: 'button', class: what === now ? 'on' : '', 'aria-pressed': what === now ? 'true' : 'false', onclick: () => choose(what),
+    }, this.pictures.of({ kind, props: props || {} }), el('span', {}, short(what)))));
   }
 
   // somewhere to write, and how many letters are left once it gets full
@@ -66,7 +66,7 @@ export class Leave {
   gift() {
     fill(this.body,
       el('p', {}, 'What goes in it?'),
-      this.shelf(CATALOG.filter((c) => c.inside), this.want.inside, (kind) => { this.want.inside = kind; this.gift(); }),
+      this.shelf(CATALOG.filter((c) => c.inside), this.want.inside, (what) => { this.want.inside = what; this.gift(); }),
       this.paper('gift', LIMITS.note, 'a few words to go with it, if you like'),
       el('p', { class: 'quiet' }, 'He finds it by himself, and opens it. Your words go in his diary.'));
     this.ready();
@@ -80,12 +80,12 @@ export class Leave {
   }
 
   thing() {
-    const { want } = this, { kind, props } = want, c = CATALOG.find((x) => x.kind === kind), all = { ...(c?.props || {}), ...props };
+    const { want } = this, { what, props } = want, c = CATALOG.find((x) => x.what === what), all = { ...(c?.props || {}), ...props };
     const pick = (name, v) => { want.props = { ...want.props, [name]: v }; this.thing(); };
     fill(this.body,
-      this.shelf(CATALOG, kind, (k) => { if (k !== want.kind) want.props = {}; want.kind = k; this.thing(); }),
-      kind ? el('div', { class: 'choices' }, choices(all, pick, { lengths: kind === 'plank' })) : null,
-      el('p', { class: 'quiet' }, kind ? 'Hornet finds out for himself what it is like.' : 'It stays on the island, until it falls off, or someone takes it away.'));
+      this.shelf(CATALOG.map((x) => (x === c ? { ...x, props: all } : x)), what, (k) => { if (k !== want.what) want.props = {}; want.what = k; this.thing(); }),
+      c ? el('div', { class: 'choices' }, choices(c.kind, all, pick, { lengths: c.kind === 'plank' })) : null,
+      el('p', { class: 'quiet' }, c ? 'Hornet finds out for himself what it is like.' : 'It stays on the island, until it falls off, or someone takes it away.'));
     this.ready();
   }
 
@@ -93,7 +93,7 @@ export class Leave {
     fill(this.body, el('p', { class: 'quiet' }, ' '));
     const { taken = [], t } = await this.ask('taken');
     if (this.part !== 'back') return;
-    fill(this.body, taken.length ? el('ul', { class: 'taken' }, taken.map((x) => el('li', {}, this.pictures.of({ kind: x.kind, props: { length: 1.4 } }),
+    fill(this.body, taken.length ? el('ul', { class: 'taken' }, taken.map((x) => el('li', {}, this.pictures.of({ kind: x.kind, props: x.props }),
       el('span', {}, cap(x.name), el('small', {}, `${x.by} took it away, ${when(x.at, t)}`)),
       el('button', { type: 'button', onclick: () => this.putBack(x) }, 'put it back')))) : el('p', { class: 'quiet' }, 'Nothing was taken away. When something is, you can put it back from here.'));
   }
@@ -109,8 +109,8 @@ export class Leave {
     const w = this.want;
     if (this.part === 'gift') return w.inside ? { what: 'gift', thing: { id: 'ghost', kind: 'gift', props: {} }, more: { inside: w.inside, text: w.gift } } : null;
     if (this.part === 'note') return w.note.trim() ? { what: 'note', thing: { id: 'ghost', kind: 'note', props: {} }, more: { text: w.note } } : null;
-    const c = CATALOG.find((x) => x.kind === w.kind);
-    return c ? { what: w.kind, thing: { id: 'ghost', kind: w.kind, props: { ...(c.props || {}), ...w.props } }, more: { props: { ...(c.props || {}), ...w.props } } } : null;
+    const c = CATALOG.find((x) => x.what === w.what), props = { ...(c?.props || {}), ...w.props };
+    return c ? { what: w.what, thing: { id: 'ghost', kind: c.kind, props }, more: { props: w.props } } : null;
   }
 
   ready() {
@@ -124,7 +124,7 @@ export class Leave {
     const it = this.chosen(), { part } = this;
     if (!it) return;
     this.close();
-    const name = it.what === 'gift' ? 'gift' : short(it.what);
+    const name = it.what === 'gift' || it.what === 'note' ? it.what : short(it.what);
     this.place.begin({
       thing: it.thing, says: `Where should the ${name} go?`,
       put: (at, yaw) => this.ask('leave', { what: it.what, at, yaw, ...it.more }),

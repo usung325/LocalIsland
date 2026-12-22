@@ -20,7 +20,7 @@ import { $, fitPixels, letter, setZone, typing, watchKeys } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
-import { metres, sizeOf } from '../shared/clay.js';
+import { reach } from '../shared/clay.js';
 
 const MARGIN = 2;          // spare cells around the canvas, so shifting it never shows an edge
 const CELLS = 280;         // about this many cells on the screen's short side
@@ -100,7 +100,7 @@ async function start() {
     if (!t) {
       const bend = I.SOFT.has(view.kind) && !view.tie ? new Bend(uniforms, view.kind) : null;
       t = { group: makeGroup(view, parts || bodyParts(view), bend), glow: null, drawn: drawnAs(view), bend };
-      if (view.kind === 'clay') { const { lo, hi } = sizeOf(metres(view.props.pts)); t.size = { low: -lo[1], high: hi[1], wide: Math.max(hi[0], hi[2], -lo[0], -lo[2]) }; }   // from its middle
+      if (view.kind === 'clay') t.size = reach(view.props);
       if (view.kind === 'hornet') {
         t.body = t.group.getObjectByName('body');
         t.face = [t.group.getObjectByName('eyes'), t.group.getObjectByName('lids')];

@@ -178,6 +178,8 @@ export function hulls({ pts, segs, open, form }) {
 
 // ---- keeping it ----
 export const metres = (pts) => pts.map((v) => v / 1000);
+// how far a piece goes from its own middle: down, up, and to its sides (m)
+export function reach({ pts }) { const { lo, hi } = sizeOf(metres(pts)); return { low: -lo[1], high: hi[1], wide: Math.max(hi[0], hi[2], -lo[0], -lo[2]) }; }
 export const whole = (p) => p.map((v) => Math.round(v * 1000));   // to whole mm
 
 // a lump as it comes out of the bank

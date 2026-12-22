@@ -932,7 +932,7 @@ export class Hornet {
     DOINGS[m.move]?.arrive?.(this, m, now);
     const timed = m.move === 'eat' || m.move === 'throw' || m.move === 'read' || m.move === 'open' || m.move === 'readnote' || !!DOINGS[m.move];
     const under = m.move === 'sleep' && this.held()?.kind === 'blanket' ? this.holding : null;
-    if (under) { this.world.things.get(under).state = 'loose'; this.world.changed.add(under); this.holding = null; this.tucked = under; }   // it pulls it up to its chin
+    if (under) { this.world.things.get(under).state = 'loose'; this.world.changed.add(under); this.holding = null; this.tucked = under; this.bedAt = 0; }   // it pulls it up to its chin (and may fetch it again, if something wakes it)
     this.setAct(MOVES[m.move].act, now, m.face, timed ? m.until : null, { hands: m.h, where: m.where, grip: m.grip });
     if (under) this.world.soft.tuck(under);
     if (m.move === 'sleep') {

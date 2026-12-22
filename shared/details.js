@@ -63,6 +63,7 @@ export const DETAILS = {
     nails: 'two little nails at each end, holding nothing',
     lines: 'wavy lines in the wood, running all the way along it',
     match: 'the same nails, and just the same width, as the other planks',
+    splinters: 'pale splinters at the broken end, some long and some short',   // only once it broke
   },
   rock: {
     corner: 'it has flat sides that meet in a sharp corner',
@@ -88,6 +89,25 @@ export const DETAILS = {
     stripes: 'two white stripes that go all the way around it, and cross on top',
     star: 'a small yellow star on one side',
   },
+  // for clay and cords, leave out "it": what he finds on one goes for all of them ("a lump of clay", "a clay bowl")
+  clay: {
+    bank: 'a bare brown patch by the water, where the clay comes from',
+    shine: 'a dark, wet shine that goes away as the clay dries',
+    cracks: 'fine cracks all over, where the clay dried',
+    hollow: 'a round hollow in the middle, big enough for a pebble or two',
+    rough: 'rough, pale edges where the clay broke',
+  },
+  cord: {
+    twist: 'three reeds twisted round each other, all the way along',
+    knots: 'a small knot near each end, to keep the reeds together',
+    tips: 'loose reed tips beyond the knots, like two tiny brooms',
+  },
+  blanket: {   // only here when someone leaves one
+    stripes: 'two stripes at each end, a wide one and a thin one',
+    patch: 'a square patch near one corner, sewn on with big stitches',
+    fringe: 'a fringe along two of its sides',
+    threads: 'threads that go over and under each other, all the way across',
+  },
   island: {   // found by wandering about
     flowers: 'tiny flowers here and there in the grass, some pink and some white',
     bushes: 'round bushes near the edge, with a few red berries on them',
@@ -99,7 +119,14 @@ export const DETAILS = {
 };
 
 // the ones that only one of its kind has: that's the one to look at (its shape and shade come from its id)
-export const ONLY = { 'rock.corner': 'rock-1', 'rock.round': 'rock-2', 'pebble.dark': 'pebble-6', 'pebble.pale': 'pebble-3' };
+export const ONLY = { 'rock.corner': 'rock-1', 'rock.round': 'rock-2', 'pebble.dark': 'pebble-6', 'pebble.pale': 'pebble-3', 'clay.bank': 'bank' };
+
+// and the ones that show only while a thing is like that. t: what the island knows about it
+export const WHILE = {
+  'clay.shine': (t) => t.props?.wet === 2, 'clay.cracks': (t) => t.props?.wet === 0, 'clay.hollow': (t) => t.props?.form === 'bowl', 'clay.rough': (t) => t.props?.form === 'piece',
+  'cord.knots': (t) => t.state !== 'tied', 'cord.tips': (t) => t.state !== 'tied',
+  'plank.nails': (t) => !t.props?.broken, 'plank.splinters': (t) => !!t.props?.broken,
+};
 
 // what it may come to wonder about, once it has found out a little about a thing. Nobody ever tells it the
 // answer: the pond's and the glowing thing's it never stops wondering about
@@ -111,6 +138,9 @@ export const WONDERS = {
   pond: 'where the drops come from',
   seed: 'what is glowing across the gap',
   plank: 'what the planks were for',
+  clay: 'whether clay remembers the shapes it has been',
+  cord: 'how much one cord can hold',
+  blanket: 'who sewed the patch on the blanket',
   island: 'who walked here before, to wear down the path',
 };
 export const MYSTERIES = new Set(['pond', 'seed']);

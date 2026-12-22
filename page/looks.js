@@ -10,14 +10,22 @@
 //   long:  a plank: seen from its long side, with all of its length in view
 //   facing: a side of the thing, in its own axes, that should be seen, wherever that is now. both: or the opposite one,
 //          when that's the one that isn't underneath
+//   fits:  for what has no size of its own (clay, a blanket): how many times as wide as it is fits across the view's shorter side
+//   lies:  a cord: all of it, from its long side
+//   on:    for what bends: places on it, as if it lay flat ([m across, m along] from its middle), and the one that's seen best is
+//          looked at, from the side it faces
+//   'torn': the end of a plank, or the sides of a piece of clay, where it broke
 //   hanging: when apples hang on the tree, the biggest one is in the middle of the view instead, and this is its size
 
 import * as I from '../shared/island.js';
 import { STAR } from './gifts.js';
+import { PATCH } from './cloth.js';
 
 const seed = I.startingThings().find((t) => t.id === 'seed');
 const end = I.PATH[I.PATH.length - 1];   // where the worn path stops, at the edge facing the glowing thing
 const toEnd = [end[0] - seed.x, end[1] - seed.z], P = I.POND.r;
+const water = [I.POND.x - I.CLAY.x, I.POND.z - I.CLAY.z];   // the clay bank is seen from over the water
+const W = I.KINDS.blanket.wide / 2, C = I.KINDS.cord.long / 2;
 
 export const WHOLE = {
   tree: { at: [0, 1.55, 0], pitch: 0.42, size: 3.9 },
@@ -36,6 +44,10 @@ export const WHOLE = {
   ball: { at: [0, 0, 0], pitch: 0.5, size: 0.36 },
   gift: { at: [0, 0.03, 0], pitch: 0.62, size: 0.48 },
   note: { at: [0, 0, 0], pitch: 1.0, size: 0.3 },
+  clay: { at: [0, 0, 0], pitch: 0.55, fits: 1.75, turns: true },
+  bank: { at: [0, 0, 0], from: water, pitch: 0.75, size: 1.5 },
+  cord: { at: [0, 0.02, 0], pitch: 0.95, size: 0.42, lies: true },   // (or as big as that when it's tied round something)
+  blanket: { at: [0, 0, 0], pitch: 0.75, fits: 1.1 },
   hornet: { at: [0, 0.5, 0], pitch: 0.3, size: 1.5 },
 };
 
@@ -79,6 +91,7 @@ export const LOOKS = {
   'plank.nails': { at: ['end', 0.03, 0], from: [0.25, 1], pitch: 1.05, size: 0.42, turns: true },
   'plank.lines': { at: [0.15, 0.03, 0], from: [0, 1], pitch: 1.2, size: 0.42, turns: true },
   'plank.match': { at: [0, 0, 0], pitch: 0.8, long: true },
+  'plank.splinters': { at: ['torn', 0, 0], from: [0.45, 1], pitch: 0.75, size: 0.44, turns: true },
   'rock.corner': { at: [0, 0, 0], pitch: 0.35, size: 0.7 },
   'rock.round': { at: [0, 0, 0], pitch: 0.35, size: 0.7 },
   'rock.bare': { at: [0, 0.05, 0], pitch: 0.9, size: 0.75 },
@@ -93,6 +106,18 @@ export const LOOKS = {
   'shell.lines': { at: [0, 0, 0], facing: [-0.45, 0.8, 0.5], size: 0.13 },
   'ball.stripes': { at: [0, 0, 0], facing: [0.25, 1, 0.2], both: true, size: 0.28 },
   'ball.star': { at: [0, 0, 0], facing: STAR, size: 0.26 },
+  'bank.bank': { at: [0, -0.02, 0], from: water, pitch: 0.95, size: 1.0 },
+  'clay.shine': { at: [0, 0, 0], pitch: 0.75, fits: 1.2, turns: true },
+  'clay.cracks': { at: [0, 0, 0], pitch: 0.45, fits: 0.8, turns: true },
+  'clay.hollow': { at: [0, 0, 0], facing: [0.3, 1, 0.35], fits: 1.25, turns: true },
+  'clay.rough': { at: [0, 0, 0], facing: 'torn', fits: 1.2, turns: true },
+  'cord.twist': { at: [0, 0.02, 0], pitch: 0.95, size: 0.17, on: [[0]] },
+  'cord.knots': { at: [0, 0, 0], pitch: 0.95, size: 0.17, on: [[C - 0.07], [0.07 - C]] },
+  'cord.tips': { at: [0, 0, 0], pitch: 0.95, size: 0.14, on: [[C - 0.02], [0.02 - C]] },
+  'blanket.stripes': { at: [0, 0, 0], size: 0.42, on: [[0, W - 0.17], [0, 0.17 - W]] },
+  'blanket.patch': { at: [0, 0, 0], size: 0.3, on: [[PATCH[0], PATCH[1]]] },
+  'blanket.fringe': { at: [0, 0, 0], size: 0.26, on: [[0, W - 0.005], [0, 0.005 - W]] },
+  'blanket.threads': { at: [0, 0, 0], size: 0.15, on: [[-0.12, 0.05]] },
 };
 
 // what the island's own details are about. They're nowhere near each other, so each has a place of its own: the first

@@ -12,13 +12,15 @@ import { nameOf } from '../shared/names.js';
 import { fits, oneOf, topicOf } from '../brain/finds.js';
 import { sits } from '../brain/perceive.js';
 import { clean } from '../brain/words.js';
+import { canDig } from './doings.js';
 import { fromCatalog } from './edits.js';
 import { PARTS } from './mindview.js';
 
 const MIN = 60_000;
 const ASKS = { every: 10_000, most: 120 };   // how many messages one person may send in that long
 const IDEAS = 20_000;                        // and how long between two ideas for Hornet
-const STILL = new Map([...I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t.kind]), ['pond', 'pond'], ['island', 'island']]);
+const STILL = new Map([...I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t.kind]), ['pond', 'pond'], ['bank', 'clay'], ['island', 'island']]);
+const DAMP = ['dry and hard', 'nearly dry', 'soft and wet'];   // clay, by how wet it is
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const count = (n) => COUNT[n] ?? String(n);
 // what someone wrote: one line, with nothing in it that can't be seen, and not too long
@@ -49,12 +51,12 @@ export class God {
     const rec = typeof id === 'string' ? world.things.get(id) : null, kind = rec ? rec.kind : STILL.get(id);
     if (!kind) return { no: "it isn't there any more" };
     const topic = topicOf(world, id), found = brain.finds.found[topic] || [], hunch = brain.hunches.all[topic];
-    const several = topic && [...world.things.keys()].filter((o) => topicOf(world, o) === topic).length > 1, one = several ? nameOf({ kind }) : oneOf(topic);   // he can't tell them apart
+    const several = topic && kind !== 'clay' && [...world.things.keys()].filter((o) => topicOf(world, o) === topic).length > 1, one = several ? nameOf({ kind }) : oneOf(topic);   // he can't tell them apart
     return {
       id, kind, name: nameOf(rec || { id, kind }),
       now: rec ? this.howItIs(rec, now) : this.stillNow(id, now),
       ...this.whoseIs(person, rec),
-      details: Object.keys(DETAILS[kind] || {}).filter((key) => fits(id, kind, key)).map((key) => ({ key, text: detailText(kind, key, rec?.props), found: found.includes(key) })),
+      details: Object.keys(DETAILS[kind] || {}).filter((key) => fits(id, kind, key, rec)).map((key) => ({ key, text: detailText(kind, key, rec?.props), found: found.includes(key) })),
       likes: this.likes(id),
       ...(hunch ? { hunch: { text: hunch.text, verdict: hunch.verdict, at: hunch.at } } : {}),
       wonders: topic && brain.finds.wondersAbout(topic),
@@ -67,11 +69,15 @@ export class God {
   // note Hornet hasn't read yet
   whoseIs(person, rec) {
     if (!rec) return {};
-    const mine = rec.left?.by === person.name, may = person.edit || mine;
+    const { edits, joins, planks } = this.world, mine = rec.left?.by === person.name, may = person.edit || mine, also = edits.withIt(rec.id).map((m) => m.id);
     return {
       ...(rec.left && !rec.left.gift ? { left: rec.left } : {}), ...(rec.left?.gift ? { gift: rec.left } : {}),
       ...(mine && rec.inside ? { inside: nameOf(rec.inside) } : {}), ...(mine && rec.text ? { text: rec.text } : {}),
-      can: { move: may, take: may, change: may && changes(rec.kind), now: !this.world.edits.cant(rec, rec.id) }, props: rec.props,
+      can: {
+        move: may && rec.state !== 'tied', take: may && rec.state !== 'tied', change: may && changes(rec.kind) && !rec.props.broken, now: ![rec.id, ...also].some((id) => edits.cant(this.world.things.get(id), id)),
+        ...(may && joins.list.some((j) => j.cord && [j.cord, j.a, j.b].includes(rec.id)) ? { untie: true } : {}), ...(may && planks.mendable(rec.id) ? { mend: true } : {}),
+      },
+      ...(also.length ? { with: also } : {}), props: rec.props,   // with: what goes along when it's moved
     };
   }
 
@@ -82,8 +88,20 @@ export class God {
     if (rec.state === 'tree') { const g = this.world.grown(rec, now); return g >= 1 ? 'ripe, on the tree' : `growing on the tree, ${Math.round(g * 100)}% of its size`; }
     if (rec.state === 'away') return `fell off the island. It drops into the pond in about ${Math.max(1, Math.round((rec.returnsAt - now) / MIN))} minutes`;
     if (rec.returning) return 'falling out of the sky';
-    const where = sits(this.world, rec.id) || '';
-    return this.world.hornet.busyWith(rec.id) ? `${where}${where && ', and '}Hornet is busy with it` : where;
+    const lines = [sits(this.world, rec.id), ...this.whatItIs(rec, now)].filter(Boolean).join(', ');
+    return this.world.hornet.busyWith(rec.id) ? `${lines}${lines && ', and '}Hornet is busy with it` : lines;
+  }
+
+  // what else there is to say about clay, about what's tied or stuck together, and about a blanket
+  whatItIs(rec, now) {
+    const { clay, joins, soft, nameOfId } = this.world, names = (list) => list.map((id) => nameOfId.call(this.world, id)).join(' and '), out = [];
+    if (rec.kind === 'clay') {
+      const inside = clay.inside(rec.id);
+      out.push(DAMP[clay.level(rec, now)], rec.water ? 'full of water' : '', inside.length ? `with ${names(inside)} in it` : '');
+    }
+    for (const how of ['tied', 'stuck']) { const to = joins.of(rec.id).filter((j) => j.how === how).map((j) => (j.a === rec.id ? j.b : j.a)); if (to.length) out.push(`${how} to ${names(to)}`); }
+    if (rec.kind === 'blanket') { const s = soft.of(rec.id); out.push(s?.tucked ? 'over Hornet, to keep him warm' : s && soft.onHornet(s) ? "over Hornet's head" : ''); }
+    return out;
   }
 
   // and one that never moves
@@ -98,6 +116,7 @@ export class God {
       const n = world.pond.drops || 0, wet = brain.finds.asItIs('pond', now).in;
       return [n ? `${n === 1 ? 'one drop has' : `${n} drops have`} fallen into it so far` : '', wet.length ? `${wet.map((o) => nameOf(world.things.get(o))).join(' and ')} ${wet.length === 1 ? 'is' : 'are'} in it` : ''].filter(Boolean).join('. ');
     }
+    if (id === 'bank') return canDig(world) ? 'soft clay, where Hornet can dig some out' : 'he has dug out all he can for now. Clay that goes soft in the pond comes back here';
     if (id === 'seed') return 'on the ledge, across the gap';
     return '';
   }
@@ -148,6 +167,8 @@ export class God {
 
   move(person, { id, at, yaw }) { return this.does(person, id, () => this.world.edits.move(id, at, yaw, person.name)); }
   take(person, { id }) { return this.does(person, id, () => { const got = this.world.edits.take(id, person.name); return got.no ? got : { which: got.n }; }); }   // which: to put it back
+  untie(person, { id }) { return this.does(person, id, () => this.world.edits.untie(id, person.name)); }
+  mend(person, { id }) { return this.does(person, id, () => this.world.edits.mend(id, person.name)); }
   change(person, { id, props }) { return this.does(person, id, () => this.world.edits.change(id, props && typeof props === 'object' ? props : {}, person.name)); }
   does(person, id, how) {
     if (typeof id !== 'string') return { no: "it isn't there any more" };
@@ -155,7 +176,7 @@ export class God {
   }
 
   // what was taken away, newest first, and putting one of them back
-  taken() { return { taken: this.world.edits.taken.map(({ n, rec, by, at }) => ({ which: n, name: nameOf(rec), kind: rec.kind, by, at })).reverse() }; }
+  taken() { return { taken: this.world.edits.taken.map(({ n, rec, by, at }) => ({ which: n, name: nameOf(rec), kind: rec.kind, props: rec.props, by, at })).reverse() }; }
   back(person, { which }) {
     const t = this.world.edits.taken.find((x) => x.n === which);
     return !t || this.may(person, t.rec) ? this.world.edits.back(which, person.name) : { no: 'your key is only for watching, leaving things and suggesting' };
@@ -186,4 +207,4 @@ export class God {
 }
 
 const P = God.prototype;
-const ASK = { about: P.about, mind: P.mind, leave: P.leave, move: P.move, take: P.take, change: P.change, taken: P.taken, back: P.back, could: P.could, suggest: P.suggest, wake: P.wake };
+const ASK = { about: P.about, mind: P.mind, leave: P.leave, move: P.move, take: P.take, change: P.change, untie: P.untie, mend: P.mend, taken: P.taken, back: P.back, could: P.could, suggest: P.suggest, wake: P.wake };

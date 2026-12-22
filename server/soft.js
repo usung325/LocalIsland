@@ -29,6 +29,8 @@ export const HARD = ((0xffff << 16) | 0xfffd) >>> 0;   // for a ray that looks p
 const SKIN = new Uint32Array(triangles());
 // pulled up to his chin: how far from his middle and how high its first rows are, in m. The rest lies on the grass
 const TUCK = [[0.335, 0.27], [0.375, 0.16], [0.43, 0.06]];
+// and what never moves that one can lie over: how high it has to be there, and how near its middle
+const TOPS = I.startingThings().filter((t) => t.id === 'stump' || t.id === 'bigrock').map(({ id, x, y, z }) => ({ id, x, z, y: y + (id === 'stump' ? I.KINDS.stump.height - 0.04 : 0.24), r: I.KINDS[id].radius * 0.8 }));
 const v3 = ([x, y, z]) => ({ x, y, z });
 
 // one of them, for everything that asks a body where it is, how fast it goes and whether it sleeps
@@ -153,6 +155,11 @@ export class Soft {
   covers(id) {
     const s = this.all.get(id);
     return !s?.laid ? [] : s.over.map((o) => o[0]).filter((o) => { const t = this.world.bodies.get(o)?.translation(); if (!t) return false; for (let i = 0; i < s.pts.length; i += 3) if (s.pts[i + 1] > t.y && Math.hypot(s.pts[i] - t.x, s.pts[i + 2] - t.z) < 0.16) return true; return false; });
+  }
+  // and the same with the stump and the big rock
+  lieson(id) {
+    const s = this.all.get(id);
+    return !s?.laid ? [] : [...this.covers(id), ...TOPS.filter((o) => { let n = 0; for (let i = 0; i < s.pts.length; i += 3) if (s.pts[i + 1] > o.y && Math.hypot(s.pts[i] - o.x, s.pts[i + 2] - o.z) < o.r) n++; return n > 3; }).map((o) => o.id)];
   }
   // the blanket that lies over a thing, or over Hornet's head
   coverOf(id) { for (const s of this.all.values()) if (s.kind === 'blanket' && !s.grip && !s.led && !s.tucked && (id === 'hornet' ? this.onHornet(s) : this.covers(s.id).includes(id))) return s.id; return null; }

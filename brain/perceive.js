@@ -4,6 +4,7 @@
 
 import * as I from '../shared/island.js';
 import { nameOf, placeName, the } from '../server/places.js';
+import { several } from '../shared/names.js';
 
 export const SIGHT = { day: 6, night: 3.5 };   // how far it sees, in m (the island is about 14 m across)
 const NEAR = 3;                                 // "around you right now": this close
@@ -12,13 +13,12 @@ const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 // what it is, the way you'd first say it: "a pebble", "the long plank"
 export const kindName = (rec) => nameOf(rec);
 export { the };
-const plural = (kind) => (kind.endsWith('ch') || kind.endsWith('sh') ? `${kind}es` : `${kind}s`);
 
 // what Hornet calls a thing in a menu or a line: its own name ("the long plank"), or what it is and where it
 // last saw it ("the pebble by the pond")
 export function called(rec, where) {
   const own = nameOf(rec);
-  return /^an? /.test(own) ? `the ${rec.kind}${where ? ` ${where}` : ''}` : own;
+  return /^an? /.test(own) ? `${the(own)}${where ? ` ${where}` : ''}` : own;
 }
 
 // how a thing sits just now, as words after "is": "on top of the big rock", "leaning on the rock", "in the
@@ -28,15 +28,18 @@ export function sits(world, id) {
   if (!rec) return null;
   if (rec.state === 'held') return 'in your hands';
   if (rec.state === 'tree') return 'on the tree';
+  if (rec.state === 'tied') { const j = world.joins.list.find((x) => x.cord === id); return j ? `tied round ${the(world.nameOfId(j.a))} and ${the(world.nameOfId(j.b))}` : null; }
   if (!body || rec.returning) return null;
   const p = body.translation(), place = placeName(p.x, p.y, p.z);
   if (place === 'in the pond' || place === 'past the edge') return place;
-  const touching = world.touching(id).filter((w) => w !== 'hornet');
+  if (rec.kind === 'blanket') { const [over] = world.soft.lieson(id); if (over) return `over ${the(world.nameOfId(over))}`; }
+  const not = new Set(['hornet', ...world.joins.others(id), ...(rec.kind === 'clay' ? world.clay.inside(id) : [])]);   // (what's in a bowl isn't what the bowl is on)
+  const touching = world.touching(id).filter((w) => !not.has(w));
   const land = touching.filter((w) => w === 'ground' || w === 'ledge');
   const others = touching.filter((w) => w !== 'ground' && w !== 'ledge');
   if (land.length === 2) return 'across the gap';
   if (others.length) {
-    const on = the(world.nameOfId(others[0]));
+    const other = world.nameOfId(others[0]), on = other === nameOf(rec) ? other.replace(/^an? /, 'another ') : the(other);   // ("a pebble" isn't "up against the pebble")
     if (!land.length) return `on top of ${on}`;
     return rec.kind === 'plank' ? `leaning on ${on}` : `up against ${on}`;
   }
@@ -64,14 +67,13 @@ export function around(world, hornet, now, seen) {
     if (t.d > NEAR || !seen[t.id]) continue;
     const how = sits(world, t.id);
     if (!how) continue;
-    const own = nameOf(t.rec), key = `${/^an? /.test(own) ? t.rec.kind : own}|${how}`;
+    const key = `${nameOf(t.rec)}|${how}`;
     groups.set(key, [...(groups.get(key) || []), t.rec]);
   }
   const out = [];
   for (const [key, recs] of groups) {
     const [what, how] = key.split('|'), n = recs.length;
-    if (n === 1) out.push(`${/^the /.test(what) ? what : nameOf(recs[0])} is ${how}`);
-    else out.push(`${COUNT[n] || n} ${plural(what)} are ${how}`);
+    out.push(n === 1 ? `${what} is ${how}` : `${COUNT[n] || n} ${several(what)} are ${how}`);
   }
   const p = hornet.body().translation();
   if (Math.hypot(p.x - I.TREE.x, p.z - I.TREE.z) < NEAR + 1.5) {

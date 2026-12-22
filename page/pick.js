@@ -38,8 +38,16 @@ export function groundAt({ o, d }, top = ground) {
   return null;
 }
 
-function ballsOf({ rec, group }) {
+function ballsOf({ rec, group, bend, size }) {
   const p = group.position, k = I.KINDS[rec.kind];
+  if (rec.tie) { const [x, y, z] = turned(group.quaternion, rec.tie.pa); return [[p.x + x, p.y + y, p.z + z, 0.09, 0.3]]; }
+  if (bend) { const b = bend.points, r = rec.kind === 'cord' ? 0.03 : 0.09; return Array.from({ length: bend.n }, (_, i) => [p.x + b[i * 4], p.y + b[i * 4 + 1], p.z + b[i * 4 + 2], r]); }
+  if (size) {   // clay, up its height. A bowl is its floor and its rim, so what's in it can be hit
+    const at = (v, r) => { const [x, y, z] = turned(group.quaternion, v); return [p.x + x, p.y + y, p.z + z, r]; }, { low, high, wide } = size;
+    if (rec.props.form === 'bowl') return [at([0, 0.03 - low, 0], wide * 0.5), ...Array.from({ length: 10 }, (_, i) => at([Math.cos(i * 0.628) * (wide - 0.03), high * 0.3, Math.sin(i * 0.628) * (wide - 0.03)], 0.045))];
+    const n = Math.max(1, Math.round((low + high) / (wide * 2)));
+    return Array.from({ length: n }, (_, i) => at([0, ((i + 0.5) / n) * (low + high) - low, 0], wide));
+  }
   if (rec.kind === 'hornet') return [0.2, 0.45, 0.7, 0.95].map((h, i) => [p.x, p.y + h, p.z, [0.28, 0.34, 0.28, 0.16][i]]);
   if (rec.kind === 'plank') {
     const L = rec.props.length, n = Math.max(2, Math.round(L / 0.2)), q = group.quaternion;
@@ -49,6 +57,11 @@ function ballsOf({ rec, group }) {
   return [[p.x, p.y, p.z, k?.radius || 0.1]];
 }
 
+function turned({ x, y, z, w }, [a, b, c]) {
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
+}
+
 // what's at a point of the view: { id, name?, at? }, or null. live: main.js's things. touch: a finger needs more room.
 // The island's own parts that aren't things (a bush, a floating rock) say where they are, and what
 export function pick({ rig, rect, scale, plan, things: live, x, y, touch }) {
@@ -56,12 +69,12 @@ export function pick({ rig, rect, scale, plan, things: live, x, y, touch }) {
   const found = [];
   const test = (id, balls, more = {}) => {
     let best = null, size = 0;
-    for (const [bx, by, bz, br] of balls) {
+    for (const [bx, by, bz, br, front = 0] of balls) {   // front: how far in front of itself it counts (a cord round two planks)
       const vx = bx - r.o.x, vy = by - r.o.y, vz = bz - r.o.z, along = vx * r.d.x + vy * r.d.y + vz * r.d.z;
       const off = Math.sqrt(Math.max(0, vx * vx + vy * vy + vz * vz - along * along)), miss = Math.max(0, off - br);
       size = Math.max(size, br);
       if (miss > slack) continue;
-      const far = along - Math.sqrt(Math.max(0, br * br - off * off));
+      const far = along - Math.sqrt(Math.max(0, br * br - off * off)) - front;
       if (!best || miss < best.miss || (miss === best.miss && far < best.far)) best = { id, miss, far, ...more };
     }
     if (best) found.push({ ...best, size });
@@ -75,5 +88,5 @@ export function pick({ rig, rect, scale, plan, things: live, x, y, touch }) {
   const cost = (f) => f.miss / slack + (f.size > 0.4 ? 0.8 : 0) + f.far * 1e-3;
   const best = found.filter((f) => f.far <= wall).sort((a, b) => cost(a) - cost(b))[0];
   if (best) return { id: best.id, name: best.name, at: best.at, detail: best.detail };
-  return ground && I.inPond(ground.x, ground.z) ? { id: 'pond' } : null;
+  return !ground ? null : I.inPond(ground.x, ground.z) ? { id: 'pond' } : I.clayAt(ground.x, ground.z) > 0.1 ? { id: 'bank' } : null;
 }

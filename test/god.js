@@ -211,6 +211,34 @@ check(offer(x.brain, clock).length >= 2, 'a menu still has a choice on it');
 await run(x, 240 * MIN, () => x.h.holding);
 const held = x.ask(ME, 'about', { id: x.h.holding });
 check(falling.can.take && !falling.can.now && lying.can.now && held.now === "in Hornet's hands" && !held.can.now, 'and one about a thing says when nothing can be done with it: in the air, or in his hands');
+
+// ---- 9. clay, cords, blankets, and planks that are tied together or broken ----
+const z = await island({ model: false, n: 7 }), Z = z.world, says = (id, who = ME) => z.ask(who, 'about', { id }), keys = (a) => a.details.map((d) => d.key).join(' ');
+z.h.step = () => {};   // he stands still for these
+const gives = async (who, what, at) => { const got = z.ask(who, 'leave', { what, at }); await run(z, 6); return got.id; };
+const bowl = await gives(ME, 'bowl', [1.5, 4.4]), lump = await gives(ME, 'lump', [0.4, 4.5]), reed = await gives('Watcher', 'cord', [-0.4, 4.7]), wool = await gives(ME, 'blanket', [0.45, -2.95]);
+const pebble = await gives(ME, 'pebble', [1.5, 4.4]);
+Z.clay.fill(Z.things.get(bowl), clock);
+const b1 = says(bowl), l1 = says(lump), w1 = says(wool);
+check(b1.name === 'a clay bowl' && b1.now === 'in the grass, dry and hard, full of water, with a pebble in it' && keys(b1) === 'cracks hollow', `a bowl's popup: ${b1.now}`);
+check(l1.now === 'in the grass, soft and wet' && keys(l1) === 'shine' && !l1.can.change && l1.can.move && l1.can.take, `and a lump's: ${l1.now}`);
+check(/stump/.test(w1.now) && keys(w1) === 'stripes patch fringe threads', `and a blanket's: ${w1.now}`);
+const bank = says('bank');
+check(bank.name === 'the clay bank' && keys(bank) === 'bank' && /dig/.test(bank.now) && !bank.can, `and the clay bank's: ${bank.now}`);
+z.ask(ME, 'move', { id: 'plank-medium', at: [-0.6, 3.6], yaw: 0.2 }); await run(z, 6);
+z.ask(ME, 'move', { id: 'plank-short', at: [-0.2, 3.6], yaw: 1.5 }); await run(z, 6);
+Z.soft.tie(Z.things.get(reed)); Z.joins.add('plank-medium', 'plank-short', Z.poseOf('plank-short').p, 'tied', reed); await run(z, 1);
+const t1 = says(reed), p1 = says('plank-short'), t2 = says(reed, 'Watcher'), p2 = says('plank-short', 'Watcher');
+check(t1.now === 'tied round the medium plank and the short plank' && t1.can.untie && !t1.can.move && keys(t1) === 'twist', `a cord that's tied: ${t1.now}`);
+check(/tied to the medium plank/.test(p1.now) && p1.can.untie && p1.with.join() === 'plank-medium' && t2.can.untie && !p2.can.untie, `and a plank that is: ${p1.now}`);
+check(z.ask('Watcher', 'untie', { id: 'plank-short' }).no && !z.ask('Watcher', 'untie', { id: reed }).no && !Z.joins.list.length && !says('plank-short').can.untie, 'someone who only watches can untie their own cord, and nothing else');
+const bits = Z.planks.snap('plank-long', 0.3, clock, 'hornet'); await run(z, 3);
+const c1 = says(bits[0]);
+check(c1.name === 'a piece of the long plank' && c1.can.mend && !c1.can.change && keys(c1) === 'lines splinters' && !says('plank-short').can.mend && !says(bits[0], 'Watcher').can.mend, 'a piece of a broken plank can be mended');
+const mended = z.ask(ME, 'mend', { id: bits[1] }); await run(z, 6);
+check(!mended.no && Z.things.has('plank-long') && keys(says('plank-long')) === 'length nails lines match', 'and then it is as it was');
+z.ask(ME, 'take', { id: bowl }); await run(z, 4);
+check(z.ask(ME, 'taken').taken[0].props.form === 'bowl' && z.ask(ME, 'leave', { what: 'gift', inside: 'bowl', at: [2, 4.5] }).no && z.ask(ME, 'leave', { what: 'gift', inside: 'blanket', at: [2, 4.5] }).id, 'what was taken away is told with its shape, and a blanket goes in a gift, which a bowl does not');
 const odd = lines.filter((l) => !SHAPES.some((re) => re.test(l)));
 check(!odd.length, `all ${lines.length} log lines have one of their shapes${odd.length ? `: ${odd[0]}` : ''}`);
 

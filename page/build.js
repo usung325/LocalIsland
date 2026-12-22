@@ -603,7 +603,7 @@ export function bodyParts(t, near = false, fine = 1) {
   if (t.kind === 'plank') return [{ name: 'body', grains: plank(cloud(4096), rand, t.props, near) }];
   if (t.kind === 'clay') return [{ name: 'body', grains: clay(cloud(2048), t, hashString(t.id), near) }, ...(t.water ? [{ name: 'water', grains: waterIn(cloud(512), t, hashString(t.id), near) }] : [])];
   if (t.kind === 'cord') return [t.tie ? { name: 'tied', grains: tied(cloud(1024), t.tie, hashString(t.id) % 9973, near) } : { name: 'body', grains: cord(cloud(512), hashString(t.id) % 9973, near) }];
-  if (t.kind === 'blanket') return [{ name: 'body', grains: blanket(cloud(4096), hashString(t.id), near) }];
+  if (t.kind === 'blanket') return [{ name: 'body', grains: blanket(cloud(4096), hashString(t.id), near, t.props) }];
   if (t.kind === 'apple') return [{ name: 'body', grains: apple(cloud(512), rand, near) }];
   if (t.kind === 'shell') return [{ name: 'body', grains: shell(cloud(1024), near) }];
   if (t.kind === 'ball') return [{ name: 'body', grains: ball(cloud(1024), near) }];

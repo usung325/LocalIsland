@@ -2,8 +2,9 @@
 // this, and the island on the mini checks everything a page asks for against it.
 
 import { KINDS } from './island.js';
+import { freshLump, readyMade } from './clay.js';
 
-// the things there are to put down. inside: small enough to go in a gift
+// the things there are to put down. what: how a page asks for one, when its kind doesn't say it. inside: it goes in a gift
 export const CATALOG = [
   { kind: 'shell', inside: true },
   { kind: 'ball', inside: true },
@@ -11,8 +12,12 @@ export const CATALOG = [
   { kind: 'pebble', inside: true },
   { kind: 'rock' },
   { kind: 'plank', props: { length: 1.4 } },
-];
-export const catalog = (kind) => CATALOG.find((c) => c.kind === kind) || null;
+  { kind: 'blanket', inside: true, props: { stripes: 'red' } },
+  { kind: 'cord', inside: true },
+  { what: 'lump', kind: 'clay', props: freshLump(11) },   // soft, for him to make something of
+  { what: 'bowl', kind: 'clay', props: readyMade('bowl', 5) },
+].map((c) => ({ what: c.kind, ...c }));
+export const catalog = (what) => CATALOG.find((c) => c.what === what) || null;
 
 export const LIMITS = {
   added: 12,     // things people have left that are still on the island, gifts and notes too
@@ -37,9 +42,11 @@ export const SAYS = {   // the same, in a sentence: "Yoo Sung made the long plan
 };
 // how long a plank someone added can be, in m. The three that were always here keep their length: it's in their names
 export const LENGTHS = [0.6, 1, 1.4, 1.9, 2.5, 3.2];
+// and what colour a blanket's wide stripes can be
+export const WOOL = ['red', 'blue', 'pink'];
 
 export const has = (props, name) => (Object.hasOwn(PROPS[name], props?.[name]) ? props[name] : 'usual');
 export const density = (rec) => (KINDS[rec.kind].density || 1) * PROPS.weight[has(rec.props, 'weight')];
 
-// which of these a thing can have changed. Not for what it opens, reads or keeps
+// which of these a thing can have changed. Not for what it opens, reads or shapes, and not for what bends
 export const changes = (kind) => ['plank', 'rock', 'pebble', 'apple', 'shell', 'ball'].includes(kind);

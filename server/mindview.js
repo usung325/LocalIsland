@@ -2,15 +2,14 @@
 // remembers and wrote in its diary. Only reading: nothing here changes anything. One part (a tab of the page) at a time, so
 // a page asks for what it shows and no more.
 
-import { DETAILS } from '../shared/details.js';
 import * as I from '../shared/island.js';
 import { nameOf } from '../shared/names.js';
-import { fits, topicName, topicOf } from '../brain/finds.js';
+import { topicName, topicOf } from '../brain/finds.js';
 
 const last = (list, n) => list.slice(-n).reverse();   // the newest first
 const r2 = (v) => Math.round(v * 100) / 100;
 const TOPICS = ['stump', 'tree', 'lantern', 'bigrock', 'pond', 'seed', ...I.PLANKS, 'rock', 'pebble', 'apple', 'island'];
-const LEFT = ['shell', 'ball', 'plank'];   // only there when someone leaves one
+const LEFT = ['clay', 'cord', 'blanket', 'shell', 'ball', 'plank'];   // only there once he made one, or someone left one
 
 export const PARTS = {
   now(brain, now) {
@@ -38,7 +37,7 @@ export const PARTS = {
     const topics = [...TOPICS, ...LEFT.filter((topic) => here.has(topic) || f.found[topic] || f.tried[topic])];
     return {
       things: topics.map((topic) => {
-        const kind = topic.startsWith('plank-') ? 'plank' : topic, all = Object.keys(DETAILS[kind] || {}).filter((key) => topic !== 'plank' || fits('', kind, key));
+        const all = f.all(topic);
         return { name: topicName(topic), of: all.length, found: (f.found[topic] || []).filter((key) => all.includes(key)).map((key) => f.words(topic, key)),
           tried: f.results([topic], 6), looks: Object.entries(brain.hornet.known).filter(([id]) => topicOf(brain.world, id) === topic).reduce((n, [, k]) => n + k.looks, 0) };
       }),

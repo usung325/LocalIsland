@@ -8,6 +8,7 @@
 // What shared/details.js says about them has to be there to see. near: finer, for a close-up.
 
 import { G, spherePoints } from './grains.js';
+import { WOOL } from '../shared/catalog.js';
 import { ACROSS, POINTS } from '../shared/cloth.js';
 import { hash3, mulberry32, noise2 } from '../shared/rng.js';
 import * as I from '../shared/island.js';
@@ -16,10 +17,10 @@ const TAU = Math.PI * 2;
 const WIDE = I.KINDS.blanket.wide, LONG = I.KINDS.cord.long, T = I.KINDS.plank.thick, W = I.KINDS.plank.wide;
 
 // cream wool with two stripes at each end, a fringe there, and a patch near one corner. [wide stripe, thin stripe, patch]
-const WOOL = [['apple', 'honey', 'water'], ['water', 'flame', 'apple'], ['flower', 'seed', 'honey']];
+const WOOLS = { red: ['apple', 'honey', 'water'], blue: ['water', 'flame', 'apple'], pink: ['flower', 'seed', 'honey'] };
 export const PATCH = [0.33, 0.27, 0.075];   // where the patch is, from the middle, and half as wide as it is (m)
-export function blanket(g, seed, near) {
-  const [wide, thin, patch] = WOOL[seed % WOOL.length], sp = near ? 0.0048 : 0.026, n = Math.round(WIDE / sp), up = near ? 0.004 : 0.018, rand = mulberry32(seed);
+export function blanket(g, seed, near, { stripes } = {}) {
+  const [wide, thin, patch] = WOOLS[stripes] || WOOLS[WOOL[seed % WOOL.length]], sp = near ? 0.0048 : 0.026, n = Math.round(WIDE / sp), up = near ? 0.004 : 0.018, rand = mulberry32(seed);
   const at = (m) => (m / WIDE + 0.5) * (ACROSS - 1);
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const x = (i / n - 0.5) * WIDE, z = (j / n - 0.5) * WIDE, d = WIDE / 2 - Math.abs(z), dx = Math.abs(x - PATCH[0]), dz = Math.abs(z - PATCH[1]), p = Math.max(dx, dz) - PATCH[2];
@@ -38,14 +39,24 @@ export function blanket(g, seed, near) {
 }
 
 // three reeds twisted round each other, with a knot near each end and the tips loose beyond it
-const TWIST = 0.085, KNOT = 0.055;   // m: how long one turn of the twist is, and how far from its ends the knots are
+const TWIST = 0.085, KNOT = 0.07;   // m: how long one turn of the twist is, and how far from its ends the knots are
 export function cord(g, seed, near) {
-  const at = (m) => (m / LONG) * (POINTS.cord - 1), rand = mulberry32(seed), sp = near ? 0.0042 : 0.018;
-  strands(LONG, sp, near, (d, y, z, ny, nz, bias) => {
-    const tip = Math.min(d, LONG - d), loose = tip < KNOT * 0.8 ? 1 + (KNOT * 0.8 - tip) * 22 : 1;   // the reeds come apart at the tips
-    g.add(at(d), y * loose, z * loose + (near ? 0 : 0.008), 0, ny, nz, near ? 0.0066 : 0.042, 'reed', bias);
-  }, seed);
-  for (const d of [KNOT, LONG - KNOT]) spherePoints(0.021, near ? 0.0042 : 0.021, (x, y, z) => g.add(at(d + x * 0.019), y * 0.021, z * 0.021, x, y, z, near ? 0.0066 : 0.032, 'reed', Math.sin((x * 2 + y + z) * 6) * 0.5 + 0.1 + (rand() - 0.5) * 0.3));
+  const at = (m) => (m / LONG) * (POINTS.cord - 1), rand = mulberry32(seed), sp = near ? 0.0042 : 0.018, size = near ? 0.0066 : 0.042;
+  strands(LONG - KNOT * 2, sp, near, (d, y, z, ny, nz, bias) => g.add(at(KNOT + d), y, z, 0, ny, nz, size, 'reed', bias), seed);
+  for (const out of [-1, 1]) {
+    const knot = out < 0 ? KNOT : LONG - KNOT;
+    spherePoints(1, near ? 0.14 : 0.8, (x, y, z) => {   // it goes round and round: a groove between each turn
+      const round = Math.sin(x * 9 + Math.atan2(z, y) * 1.0);
+      g.add(at(knot + x * 0.021), y * 0.031, z * 0.031, x * 0.6 + (near ? round * 0.4 : 0), y, z, near ? 0.0068 : 0.046, 'reed', near ? 0.35 + round * 0.75 : 0.95);
+    });
+    for (let k = 0, n = near ? 9 : 4; k < n; k++) {   // every reed ends somewhere else, and points its own way
+      const a = ((k + rand() * 0.6) / n) * TAU, open = 0.3 + rand() * 0.5, long = 0.035 + rand() * 0.045, light = 0.2 + rand() * 0.9, ways = near ? 6 : 1, r = near ? 0.0042 : 0;
+      for (let d = 0; d <= long; d += sp * 0.75) for (let i = 0; i < ways; i++) {
+        const b = (i / ways) * TAU, far = 0.007 + d * open;
+        g.add(at(knot + out * (0.016 + d)), Math.cos(a) * far + Math.cos(b) * r, Math.sin(a) * far + Math.sin(b) * r, 0, near ? Math.cos(b) : Math.cos(a), near ? Math.sin(b) : Math.sin(a), near ? 0.0062 : 0.03, 'reed', light - (d / long) * 0.3);
+      }
+    }
+  }
   return g;
 }
 

@@ -40,7 +40,7 @@ check(w.things.get(ball).state === 'loose' && w.bodies.has(ball) && Math.abs(at(
 const shell = put(w, 'shell', [STUMP.x, STUMP.z]).id;
 run(w, 6);
 check(near(at(w, shell), STUMP.x, STUMP.z) && w.touching(shell).includes('stump'), 'one put on the stump ends up on top of it');
-check(CATALOG.every(({ kind }) => { const x = fromCatalog(kind); return x && x.kind === kind; }) && ['tree', 'hornet', 'gift', 'gold', 'constructor', '__proto__', null, 5, ['ball']].every((x) => fromCatalog(x) === null), 'only what is in the catalog can be put down');
+check(CATALOG.every(({ what, kind }) => { const x = fromCatalog(what); return x && x.kind === kind; }) && ['clay', 'tree', 'hornet', 'gift', 'gold', 'constructor', '__proto__', null, 5, ['ball']].every((x) => fromCatalog(x) === null), 'only what is in the catalog can be put down');
 const hornet = at(w, 'hornet'), before = w.things.size;
 const rim = I.coastRadius(I.MAIN, 0) * 0.98;
 const no = [[I.TREE.x, I.TREE.z], [I.MAIN.x + rim, I.MAIN.z], [30, 0], [8, -2], [I.LEDGE.x, I.LEDGE.z], [hornet[0], hornet[2]], ['x', 1], [NaN, 0], [1], null, 'here'].map((spot) => put(w, 'pebble', spot).no);
@@ -184,6 +184,72 @@ check(w.edits.taken.length === 24 && kept.length >= 30 && kept.every(([, x]) => 
 let apples = 0;
 for (let i = 0; i < 12; i++) { if (put(w, 'apple', [-2 + i * 0.3, 0.2]).id) apples++; }
 check([...w.things.values()].filter((x) => x.kind === 'apple').length <= 10 && apples < 12, 'and there are never more than ten apples');
+
+// what bends, clay, and things that hang together
+w = await island();
+const lies = (id) => { const s = w.soft.of(id); return s && !s.body && s.pts; }, highest = (pts) => Math.max(...pts.filter((_, i) => i % 3 === 1)), lowest = (pts) => Math.min(...pts.filter((_, i) => i % 3 === 1));
+const wool = put(w, 'blanket', [STUMP.x, STUMP.z]).id;
+run(w, 1);
+const flying = w.view(w.things.get(wool)), bends = w.takeBends().some(([id, ...pts]) => id === wool && pts.length === 303);
+run(w, 7);
+check(flying.pts?.length === 300 && bends && lies(wool) && highest(lies(wool)) > STUMP.y + 0.42 && lowest(lies(wool)) < STUMP.y + 0.2, 'a blanket floats down flat, and hangs over the stump');
+w.edits.move(wool, [-0.5, 1.6], 0.6, 'X');
+run(w, 1);
+const saved1 = save(w).things.find((t) => t.id === wool);
+run(w, 7);
+check(near(at(w, wool), -0.5, 1.6, 0.2) && highest(lies(wool)) < I.heightAt(-0.5, 1.6) + 0.25, 'moved, it lies in the grass');
+check(saved1.state === 'loose' && saved1.pts.length === 300 && Math.abs(saved1.pts[0] / 1000 + 0.5) < 0.9, 'and while it floats it is saved where it is going');
+const me = w.bodies.get('hornet').translation(), over = w.edits.move(wool, [me.x, me.z], 0, 'X');
+run(w, 5);
+check(!over.no && w.soft.coverOf('hornet') === wool, 'it can come down on Hornet, and then it is over his head');
+w.edits.take(wool, 'X'); run(w, 4);
+const bowl = put(w, 'bowl', [1.5, 4.4]).id, soft = put(w, 'lump', [0.6, 4.5]).id, reed = put(w, 'cord', [-0.4, 4.6]).id;
+run(w, 8);
+check(w.things.get(bowl).props.form === 'bowl' && !w.things.get(bowl).props.wet && w.things.get(soft).props.wet === 2 && lies(reed) && CATALOG.find((c) => c.what === 'lump').props.pts !== w.things.get(soft).props.pts, 'a dry bowl, a soft lump of clay and a cord can be left too');
+w.edits.change(soft, { weight: 'cork' }, 'X');
+check(w.edits.change(soft, { weight: 'cork' }, 'X').no && w.edits.change(wool, { grip: 'ice' }, 'X').no && !fromCatalog('lump', { weight: 'cork' }).props.weight, "and stay what they're like");
+
+// two planks tied together
+const pose = (id) => w.poseOf(id), apart = (a, b) => { const p = w.edits.withIt(a).find((m) => m.id === b); return [...p.p, p.q.x, p.q.y, p.q.z, p.q.w]; };
+w.edits.move('plank-medium', [1.2, 3.9], 0.2, 'X'); run(w, 5);
+w.edits.move('plank-short', [1.7, 3.8], 1.5, 'X'); run(w, 6);
+const p1 = at(w, 'plank-short');
+w.things.get(reed).state = 'held'; w.soft.tie(w.things.get(reed));
+w.joins.add('plank-medium', 'plank-short', [1.65, p1[1] - 0.035, 3.8], 'tied', reed);
+run(w, 1.5);
+const before2 = apart('plank-medium', 'plank-short');
+check(/tied round the medium plank and the short plank/.test(w.edits.cant(w.things.get(reed), reed)) && w.edits.move(reed, [0, 2], 0, 'X').no && w.edits.take(reed, 'X').no, "a cord that's tied round something stays there");
+const both = w.edits.move('plank-medium', [-0.6, 5], -0.5, 'Yoo Sung');
+run(w, 1);
+const flies = !both.no && ['plank-medium', 'plank-short'].every((id) => w.things.get(id).state === 'drifting' && at(w, id)[1] > 0.4) && w.view(w.things.get(reed)).tie, half = save(w);
+run(w, 6);
+const after2 = apart('plank-medium', 'plank-short');
+check(flies && near(at(w, 'plank-medium'), -0.6, 5, 0.25) && w.joins.between('plank-medium', 'plank-short')?.joint.isValid() && before2.every((v, i) => Math.abs(v - after2[i]) < 0.04), 'two planks that are tied together float as one, and stay tied');
+const w3 = await island(half); for (let i = 0; i < 4 / STEP; i++) { clock += STEP * 1000; w3.step(); }
+check(w3.joins.between('plank-medium', 'plank-short') && w3.things.get(reed).state === 'tied' && Math.hypot(w3.poseOf('plank-medium').p[0] + 0.6, w3.poseOf('plank-medium').p[2] - 5) < 0.4, 'and so they are in a save from halfway');
+w.edits.change('plank-short', { weight: 'light' }, 'X'); run(w, 1);
+check(w.joins.between('plank-medium', 'plank-short')?.joint.isValid() && w.things.get(reed).state === 'tied', "changing one doesn't untie it");
+check(!w.edits.untie('plank-short', 'Yoo Sung').no && !w.joins.list.length && w.things.get(reed).state === 'loose' && w.edits.untie('plank-short', 'X').no, 'people can untie them');
+run(w, 5);
+w.soft.tie(w.things.get(reed)); w.joins.add('plank-medium', 'plank-short', at(w, 'plank-short'), 'tied', reed);
+w.edits.take('plank-short', 'X'); run(w, 5);
+check(!w.joins.list.length && w.things.get(reed).state === 'loose' && w.things.has('plank-medium'), 'and when one is taken away, the cord falls down there');
+
+// mending
+const L0 = w.things.get('plank-long').props.length, bits = w.planks.snap('plank-long', 0.4, clock, 'hornet');
+run(w, 3);
+w.edits.move(bits[0], [-3, 3], 0.9, 'X'); run(w, 6);
+check(w.edits.mend('plank-medium', 'X').no && w.edits.change(bits[0], { length: 1 }, 'X').no && w.planks.mendable(bits[1])?.of === 'plank-long', 'a broken plank can be mended, and a whole one not');
+w.edits.take(bits[1], 'X'); run(w, 4);
+const missing = w.edits.mend(bits[0], 'X').no;
+w.edits.back(w.edits.taken.at(-1).n, 'X'); run(w, 5);
+const mends = w.edits.mend(bits[0], 'Yoo Sung');
+run(w, 1);
+const mending = save(w);
+run(w, 6);
+const long = w.things.get('plank-long');
+check(/not all/.test(missing) && !mends.no && long?.state === 'loose' && long.props.length === L0 && !long.props.broken && bits.every((id) => !w.things.has(id)) && !w.planks.whole['plank-long'], `its pieces float together, and it is the long plank again${mends.no ? `: ${mends.no}` : ''}`);
+check(bits.every((id) => mending.things.some((t) => t.id === id && t.state === 'loose')) && mending.broken['plank-long'], 'and in a save from halfway its pieces are still there');
 const odd = lines.filter((l) => !SHAPES.some((re) => re.test(l)));
 check(!odd.length && lines.some((l) => /world: Yoo Sung left a ball in the grass/.test(l)), `every line for the chat log has one of its shapes${odd.length ? `: ${odd[0]}` : ''}`);
 

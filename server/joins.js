@@ -71,6 +71,11 @@ export class Joins {
     if (j.cord) this.world.soft.untied(j.cord, at, j);
   }
 
+  // things came back into the physics that never stopped being joined: what holds them together does again
+  again() {
+    for (const j of this.list.filter((x) => !x.joint?.isValid() && this.body(x.a) && this.body(x.b))) { this.list = this.list.filter((x) => x !== j); this.fasten(j); }
+  }
+
   // a thing is leaving the physics: nothing holds on to it
   loose(id) { if (!this.suspended) for (const j of this.of(id)) this.end(j); }
 

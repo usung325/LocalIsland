@@ -8,16 +8,25 @@ import { CameraRig } from './camera.js';
 import { geometry } from './cloud.js';
 import { grainMaterial } from './shaders.js';
 import { FINE } from './grains.js';
+import { placeOf } from './bend.js';
 import { WHOLE, LOOKS, islandLooks } from './looks.js';
 import { el } from './ui.js';
 import * as I from '../shared/island.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), V = new THREE.Vector3();
 const FAR = 0.03;        // m a cell: seen from further than this, the usual grains are as good
 const KEEP = 24;         // finer versions kept, for when they're looked at again
 const STILL = Object.fromEntries(I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t]));
 const REACH = { tree: 2.2, stump: 0.7, lantern: 0.7, bigrock: 0.8, seed: 0.3 };   // m from their foot to their far side
-const PLACES = { pond: [I.POND.x, I.POND.level, I.POND.z], island: [I.MAIN.x, 0, I.MAIN.z] };
+const PLACES = { pond: [I.POND.x, I.POND.level, I.POND.z], bank: [I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z], island: [I.MAIN.x, 0, I.MAIN.z] };
+
+// how big a thing is that has no size of its own, and where its middle is from where it is: clay, and what bends
+function extent({ bend, size }) {
+  if (size) return { mid: [0, (size.high - size.low) / 2, 0], wide: Math.max(size.high + size.low, size.wide * 2) };
+  if (!bend) return { mid: [0, 0, 0], wide: 0.26 };   // a cord that's tied round something
+  const { lo, hi } = bend.size();
+  return { mid: lo.map((v, k) => (v + hi[k]) / 2), wide: Math.max(...lo.map((v, k) => hi[k] - v)) };
+}
 
 export class Closeup {
   // still: id → the drawing of a still thing. things: main.js's, for the ones that move. land: the drawing of the ground.
@@ -63,7 +72,7 @@ export class Closeup {
     if (this.gone(id)) id = 'pond';
     if (PLACES[id]) return this.base.fromArray(PLACES[id]);
     const t = STILL[id];
-    return t ? this.base.set(t.x, t.y, t.z) : this.things.has(id) ? this.base.copy(this.things.get(id).group.position) : null;
+    return t ? this.base.set(t.x, t.y, t.z) : this.things.has(id) ? placeOf(this.things.get(id), this.base) : null;
   }
 
   gone(id = this.id) { return this.things.get(id)?.rec.state === 'away'; }
@@ -95,14 +104,33 @@ export class Closeup {
       if (from && from.x * Math.sin(rig.goal.yaw) + from.z * Math.cos(rig.goal.yaw) < 0) from.negate();
     }
     if (x === 'end') x = thing.rec.props.length / 2 - 0.08;
-    const at = new THREE.Vector3(x, y, z);
+    if (x === 'torn') { const side = thing.rec.props.ends?.[1] ? 1 : -1; x = (side * thing.rec.props.length) / 2; from.x *= side; }
+    if (look.fits && thing) { const { mid, wide } = extent(thing); [x, y, z] = [x + mid[0], y + mid[1], z + mid[2]]; size = Math.max(0.12, look.fits * wide); }
+    const at = new THREE.Vector3(x, y, z), here = new THREE.Vector3(Math.sin(rig.goal.yaw), 0.7, Math.cos(rig.goal.yaw)), near = (v) => (v.dot(here) < v.y * 0.7 ? v.negate() : v);   // from whichever side is nearest to how it's seen now
+    if (thing?.bend && look.lies) {   // the whole of it, from its long side
+      const { dir, long, wide } = thing.bend.lies(), short = Math.min(this.view.cw, this.view.ch);
+      from = near(new THREE.Vector3(-dir[1], 0, dir[0]));
+      size = Math.max((long * 1.16 * short) / this.view.cw, wide * 1.3, 0.3);
+    }
+    if (thing?.bend && look.on) {   // a place on it, wherever that is now. Of a few that would do, the one that's seen best
+      const [spot] = look.on.map((uv) => thing.bend.at(...uv)).sort((a, b) => new THREE.Vector3(...b.n).dot(here) - new THREE.Vector3(...a.n).dot(here));
+      at.fromArray(spot.p);
+      if (thing.rec.kind === 'cord') from = near(new THREE.Vector3(-spot.along[2], 0, spot.along[0]));
+      else {
+        from = new THREE.Vector3(spot.n[0], 0, spot.n[2]);
+        pitch = clamp(Math.asin(spot.n[1]), 0.3, 1.15);
+        if (from.length() < 0.3) from = null;   // it lies flat: from any side
+      }
+    }
     if (look.hanging) {
       const [apple] = [...this.things.values()].filter((t) => t.rec.state === 'tree').sort((a, b) => b.rec.grown - a.rec.grown);
       if (apple) { from = at.copy(apple.group.position).sub(this.where()); size = look.hanging; }
     }
     if (look.turns && thing) { at.applyQuaternion(thing.group.quaternion); from?.applyQuaternion(thing.group.quaternion); }
     if (look.facing && thing) {
-      from = new THREE.Vector3(...look.facing).normalize().applyQuaternion(thing.group.quaternion);
+      let side = look.facing;
+      if (side === 'torn') { const { pts } = thing.rec.props, n = pts.length; side = [pts[0] + pts[n - 3], 90, pts[2] + pts[n - 1]]; }   // broken clay: both of its rough sides, from what was the middle of the whole
+      from = new THREE.Vector3(...side).normalize().applyQuaternion(thing.group.quaternion);
       if (look.both && from.y < 0) from.negate();
       pitch = clamp(Math.asin(from.y), 0.12, 1.45);
       if (Math.hypot(from.x, from.z) < 0.12) from = null;   // straight from above: it doesn't matter from which side
@@ -176,10 +204,10 @@ export class Closeup {
       });
     };
     for (const [id, thing] of Object.entries(STILL)) want(id, thing.x, thing.z, REACH[id], 'still', { still: thing });
-    for (const [id, { rec, group }] of this.things) {
-      if (!group.visible) continue;
-      const { kind, props } = rec, p = group.position;
-      want(id, p.x, p.z, kind === 'plank' ? props.length / 2 : 0.4, `${kind} ${JSON.stringify(props)}`, { body: { id, kind, props } });
+    for (const [id, thing] of this.things) {
+      if (!thing.group.visible) continue;
+      const { kind, props, tie, water } = thing.rec, p = placeOf(thing, V);
+      want(id, p.x, p.z, kind === 'plank' ? props.length / 2 : thing.bend ? extent(thing).wide : 0.4, thing.drawn, { body: { id, kind, props, tie, water } });
     }
     for (const [id, one] of this.near) {   // let the oldest go
       if (this.near.size <= KEEP || performance.now() - one.used < 5000) continue;
@@ -222,7 +250,7 @@ export class Closeup {
         if (!parts.has(name)) continue;
         swapped.push([o, o.geometry, o.material]);
         o.geometry = parts.get(name);
-        o.material = name === 'still' ? this.mats.still : id === 'hornet' ? this.mats.hornet : this.mats.body;
+        o.material = name === 'still' ? this.mats.still : id === 'hornet' ? this.mats.hornet : this.things.get(id).bend?.near || this.mats.body;
       }
     }
     if (points && rig.cell < FAR * 1.5) { points.visible = true; this.hole.set(at[0], at[1], at[2] - 0.02); }

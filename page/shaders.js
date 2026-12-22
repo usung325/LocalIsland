@@ -83,6 +83,7 @@ void bend(inout vec3 p, inout vec3 n) {
   T = normalize(T);
   vec3 B = normalize(cross(T, vec3(0.36, 0.48, 0.8))), N = cross(B, T);
   p = P + T * (p.x - at) * BEND_GAP + N * p.y + B * p.z;
+  p.y += BEND_LIFT;                                        // from further away, the grass would hide something so thin
   n = T * n.x + N * n.y + B * n.z;
 #endif
 }
@@ -244,7 +245,7 @@ export function makeUniforms(palette, families) {
 // for something that isn't there yet. bend: { points, across, gap } for a cord or a blanket (bend.js)
 export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1, ghost = false, bend = null } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { MAX_BLOBS, ...(ghost ? { GHOST: 1 } : {}), ...(bend ? { BEND: 1, BEND_ACROSS: bend.across, BEND_GAP: bend.gap.toFixed(5) } : {}) },
+    defines: { MAX_BLOBS, ...(ghost ? { GHOST: 1 } : {}), ...(bend ? { BEND: 1, BEND_ACROSS: bend.across, BEND_GAP: bend.gap.toFixed(5), BEND_LIFT: fine === 1 ? '0.026' : '0.0' } : {}) },
     uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive }, uSizeScale: { value: 1 / fine }, uHole: { value: new THREE.Vector3() }, ...(bend ? { uPoints: { value: bend.points } } : {}) },
     vertexShader: GRAIN_VERTEX,
     fragmentShader: GRAIN_FRAGMENT,
