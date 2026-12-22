@@ -1,7 +1,7 @@
 // The sheet for leaving something on the island: a gift for Hornet, a note, or just a thing. And for putting back what was
 // taken away. Once it's chosen, the sheet makes room, and you say where it goes (place.js).
 
-import { $, cap, el, fill, say, when } from './ui.js';
+import { $, cap, el, fill, say, when, why } from './ui.js';
 import { choices } from './choices.js';
 import { CATALOG, LIMITS } from '../shared/catalog.js';
 import { nameOf, the } from '../shared/names.js';
@@ -100,7 +100,7 @@ export class Leave {
 
   async putBack(x) {
     const got = await this.ask('back', { which: x.which });
-    say(got.no ? cap(got.no) : `${cap(the(x.name))} is on its way back.`, { bad: !!got.no });
+    say(got.no ? why(got.no) : `${cap(the(x.name))} is on its way back.`, { bad: !!got.no });
     if (!got.no && this.part === 'back') this.back();
   }
 

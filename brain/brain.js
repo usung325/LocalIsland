@@ -290,18 +290,21 @@ export class Brain {
   // someone put a thing down, moved it or took it away (server/edits.js), and it's near enough to see that. It never sees
   // who: a thing only floats through the air, all by itself
   floats(e, rec, now) {
-    const was = this.seen[e.thing], name = was && !was.missing ? P.called(rec, was.where) : nameOf(rec), up = 'rise into the air all by itself';
-    const what = { moved: `${name} ${up}, and come down again ${e.place}`, taken: `${name} ${up}, and disappear` }[e.what] || `${name} float down out of the sky, and land ${e.place}${tag(rec)}`;
-    const topic = topicOf(this.world, e.thing), text = `saw ${what}`;
+    const was = this.seen[e.thing], name = was && !was.missing ? P.called(rec, was.where) : nameOf(rec), came = e.what !== 'moved' && e.what !== 'taken';
+    const [doing, did] = {   // for "saw it …", and for "it …"
+      moved: [`rise into the air all by itself, and come down again ${e.place}`, `rose into the air all by itself, and came down again ${e.place}`],
+      taken: ['rise into the air all by itself, and disappear', 'rose into the air all by itself, and disappeared'],
+    }[e.what] || [`float down out of the sky, and land ${e.place}`, `floated down out of the sky, and landed ${e.place}`];
+    const topic = topicOf(this.world, e.thing), whose = came ? tag(rec) : '', text = `saw ${name} ${doing}${whose}`;
     this.log('island', `${N} ${text}.`);
     this.remember(text, 1.5, now);
-    this.finds.happened(topic, { moved: `rose into the air all by itself, and came down again ${e.place}`, taken: 'rose into the air all by itself, and disappeared' }[e.what] || `floated down out of the sky, and landed ${e.place}`, now);
+    this.finds.happened(topic, did, now);
     if (e.what !== 'taken') {
       if (e.place !== 'on the ledge') this.seen[e.thing] = { at: e.at, where: e.place, t: now };
       this.finds.handled(e.thing, now);   // where it is now isn't news
     } else if (alike(rec)) { delete this.seen[e.thing]; this.finds.forget(e.thing); }
     else if (was) was.missing = now;
-    if (this.thread) this.thread.also.push(what.replace(/ rise /, ' rose ').replace(/ come /, ' came ').replace(/ disappear$/, ' disappeared').replace(/ float /, ' floated '));
+    if (this.thread) this.thread.also.push(`${name} ${did}${whose}`);
     this.attend(tag(rec) && e.what !== 'taken' ? 'friend' : 'new', `you just ${text}`, now, { thing: e.what === 'taken' || e.place === 'on the ledge' ? null : e.thing });
   }
 

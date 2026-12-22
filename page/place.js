@@ -3,7 +3,7 @@
 // way it can be turned first. The island has the last word, and says why when a place won't do (server/edits.js).
 
 import * as THREE from 'three';
-import { $, cap, el, fill } from './ui.js';
+import { $, el, fill, why } from './ui.js';
 import { bodyParts } from './build.js';
 import { cloud } from './cloud.js';
 import { grainMaterial } from './shaders.js';
@@ -74,7 +74,7 @@ export class Place {
       onpointerdown: () => { this.turn(STEP); this.spin = performance.now(); },
       onclick: (e) => { if (!e.detail) this.turn(STEP); },   // from the keyboard
     }, 'turn');
-    fill(this.bar, el('p', { class: bad ? 'bad' : '' }, bad ? cap(bad) : says, el('small', {}, this.finger ? 'tap a spot, or drag it there' : 'click a spot')),
+    fill(this.bar, el('p', { class: bad ? 'bad' : '' }, bad ? why(bad) : says, el('small', {}, this.finger ? 'tap a spot, or drag it there' : 'click a spot')),
       el('div', { class: 'row' }, TURNS.has(thing.kind) ? turn : null,
         this.finger ? el('button', { type: 'button', class: 'main', onclick: () => this.put() }, 'put it here') : null,
         el('button', { type: 'button', title: 'Esc', onclick: () => this.cancel() }, 'cancel')));

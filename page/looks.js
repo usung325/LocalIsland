@@ -10,6 +10,7 @@
 //   long:  a plank: seen from its long side, with all of its length in view
 //   facing: a side of the thing, in its own axes, that should be seen, wherever that is now. both: or the opposite one,
 //          when that's the one that isn't underneath
+//   hanging: when apples hang on the tree, the biggest one is in the middle of the view instead, and this is its size
 
 import * as I from '../shared/island.js';
 import { STAR } from './gifts.js';
@@ -45,7 +46,7 @@ export const LOOKS = {
   'tree.mushrooms': { at: [0.05, 0.02, 0.5], from: [0.1, 1], pitch: 0.55, size: 0.95 },
   'tree.lights': { at: [0, 1.2, 0], pitch: 0.3, size: 4.4 },
   'tree.leaves': { at: [0.5, 2.1, 0.9], from: [0.5, 1], pitch: 0.3, size: 1.3 },
-  'tree.apples': { at: [0, 1.75, 0], pitch: 0.08, size: 2.6 },
+  'tree.apples': { at: [0, 1.75, 0], pitch: 0.08, size: 2.6, hanging: 1.5 },
   'stump.rings': { at: [0.215, I.KINDS.stump.height, 0], from: [0, 1], pitch: 1.5, size: 0.4 },
   'stump.fungus': { at: [-0.29, 0.13, 0.4], pitch: 0.35, size: 0.42 },
   'stump.mushrooms': { at: [-0.6, 0.04, 0.3], from: [0.2, 1], pitch: 0.5, size: 0.4 },
@@ -103,7 +104,7 @@ export function islandLooks(plan) {
     'island.flowers': { at: at(flower), pitch: 0.7, size: 0.24 },
     'island.bushes': { at: at(bush, 0.2), pitch: 0.4, size: 1.2 },
     'island.path': { at: [3.6, -0.1, -0.6], from: [0.2, 1], pitch: 0.85, size: 5 },
-    'island.rubble': { at: at(rock), from: [rock.z, -rock.x], pitch: 0.4, size: 1.3 },   // from the side, with the sky behind it
+    'island.rubble': { at: at(rock), from: [rock.z, -rock.x], pitch: 0.3, size: 1.1 },   // from the side, with the sky behind it
     'island.clouds': { at: [0, -5, 0], pitch: 0.5, size: 30 },
     'island.vines': { at: [-1.5, -1.4, 7.2], from: [-0.2, 1], pitch: 0.22, size: 2.6 },
   };

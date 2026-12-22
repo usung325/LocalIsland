@@ -3,6 +3,7 @@
 
 export const $ = (id) => document.getElementById(id);
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+export const why = (no) => `${cap(no)}.`;   // the island's "no", as a sentence
 
 // makes an element: el('p', { class: 'quiet', onclick: () => {} }, 'some text', another, [a, list]). Text always goes in
 // as text, never as HTML: thoughts, notes and names can hold anything

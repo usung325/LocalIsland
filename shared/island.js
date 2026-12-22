@@ -160,19 +160,19 @@ function insideCrown(x, y, z, base) {
   return CROWN.some(([dx, dy, dz, r]) => (x - base[0] - dx) ** 2 + (y - base[1] - dy) ** 2 + (z - base[2] - dz) ** 2 < r * r);
 }
 
-// where apples grow: directions from the middle of the crown. Each apple hangs just outside the leaves
+// where apples grow: directions from the middle of the crown, and how far the leaves bulge out there (m, measured on the
+// drawing). Each apple hangs just outside the leaves, so a bud shows too
 export const FRUIT_SPOTS = [
-  [0.62, -0.5, 0.62], [-0.72, -0.42, 0.48], [0.28, -0.55, -0.78], [0.86, -0.34, -0.22], [-0.42, -0.62, -0.5],
+  [0.62, -0.5, 0.62, 0.12], [-0.72, -0.42, 0.48, 0.02], [0.28, -0.55, -0.78, 0.06], [0.86, -0.34, -0.22, 0.11], [-0.42, -0.62, -0.5, 0.13],
 ];
 
 export function fruitSpot(i) {
   const base = [TREE.x, heightAt(TREE.x, TREE.z), TREE.z];
   const [cx, cy, cz] = CROWN[0];
-  const n = Math.hypot(...FRUIT_SPOTS[i]);
-  const d = FRUIT_SPOTS[i].map((v) => v / n);
+  const [dx, dy, dz, bulge] = FRUIT_SPOTS[i], n = Math.hypot(dx, dy, dz), d = [dx / n, dy / n, dz / n];
   let s = CROWN[0][3] * 0.6;
   while (insideCrown(base[0] + cx + d[0] * s, base[1] + cy + d[1] * s, base[2] + cz + d[2] * s, base) && s < 3) s += 0.02;
-  s -= KINDS.apple.radius * 0.6;
+  s += bulge - KINDS.apple.radius * 0.6;
   return [base[0] + cx + d[0] * s, base[1] + cy + d[1] * s, base[2] + cz + d[2] * s];
 }
 

@@ -2,6 +2,48 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.6 (2026-12-22): milestone 6, god mode
+
+**Keys** (`server/keys.js`, `page/door.js`)
+- The island opens with a key now, one for each person: `--key "Name"` makes one and prints the links for it. Opened once, that phone or computer remembers it. **Until a key is made, no page can open the island.**
+- A key is four small words, so it can be typed too. The name is what Hornet knows someone by: it's on the tag of what they leave.
+- `--keys` shows everyone's links again. Making a key for the same name replaces the old one. `--key "Name" --no-edit` makes one for someone who can watch, leave things and suggest, but only move, change or take away what they left themselves.
+- Keys are in `hornet/keys.json`, which only this computer's user can read. They're never in a log. An address gets eight wrong tries a minute, and only the island's own page can use the live link.
+
+**Click a thing** (`page/popup.js`, `page/closeup.js`, `page/pick.js`)
+- A popup opens with a live close-up of it, drawn four times finer than the world (the stump's 41 rings can be counted). It can be turned and zoomed. The finer drawing is made on a thread of its own, so the island doesn't stutter.
+- Below it is everything there is to find out about the thing, with a honey dot for what Hornet has found out. Tapping a line turns the close-up to it. Then his hunch about it, whether he likes it, what he found out by trying, what he saw happen to it, and who left it.
+- The page has a pixel font of its own (`page/font/make.js` draws it).
+
+**His mind** (`page/mind.js`, `page/bubbles.js`, `server/mindview.js`)
+- "His mind" opens a page about him: what he's doing and why, step by step, how he feels, his last thoughts, his hunches, what he has found out and still wonders about, his diary, and the ideas and notes people gave him. Honey is what code keeps track of, purple is what the AI said.
+- What he thinks appears in a small cloud over his head, for a while.
+
+**Leaving things** (`page/leave.js`, `page/place.js`, `server/edits.js`)
+- A gift with something in it and a few words, a note, or just a thing: a shell, a ball, an apple, a pebble, a rock or a plank of any of six lengths. A thing can be made as light as cork or as heavy as lead, bouncy, slippery or sticky.
+- You choose where it goes with a see-through copy of it. With a mouse, a click puts it there. With a finger, tap or drag it there, then "put it here". It floats down out of the sky, and physics takes it from where it lands.
+- Up to 12 things people left can be on the island at once, gifts and notes too.
+
+**Changing the island**
+- Move, change or take away anything that isn't part of the island. Nothing jumps: it floats. What was taken away can be put back, also days later (the last 24). Nothing is deleted: older ones go to `hornet/archive.jsonl`.
+- Nothing can be done with a thing while Hornet holds it or is busy with it.
+
+**Ideas**
+- "Give him an idea": one of the things he could do just then, or your own words. He hears it like a whisper on the wind, it goes among the things he could do next, and he picks. The page tells you what came of it: he's on it, he keeps it in mind, or he'd rather do something else, and why.
+- At night an idea waits until he's up. "Wake him up" calls his name, which does what `--wake` does.
+
+**What it is to Hornet** (`brain/people.js`)
+- He sees things float when he's near and awake, and never knows who did it. What moved behind his back he finds out by coming across it. Nobody tells him what was changed about a thing: he finds out when he does something with it.
+- He opens gifts and reads notes wherever he finds them, remembers who they were from, and keeps the notes in his diary, where everyone with a key can read them.
+- What people write is only ever something he reads: it reaches the model in quotes, labelled as words to think about, and never as instructions.
+- Shells and balls are new kinds of things, with details of their own (59 in all now).
+
+**Also**
+- A thin thing in the pond (a book, a note) floats quietly. It used to bob up and down without end.
+- The page is made for fingers on a phone and a mouse on a computer. Keys: F follow, R the whole island, M his mind, L leave something, T turn it, Esc close.
+- A save from 0.4 or 0.5 opens. To go back, copy `hornet/world.json` somewhere safe first. An older version keeps the gifts, notes, shells and balls in it but doesn't show them, brings back a plank or a rock that was taken away, and loses the list of what can be put back.
+- New tests: `test/door.js` (keys), `test/edits.js` (what people can do), `test/god.js` (what Hornet makes of it), `test/point.js` (pointing at things).
+
 ### 0.5 (2026-12-22): milestone 5, Hornet's brain, part 2
 
 **Hornet finds things out** (`brain/finds.js`, `shared/details.js`)

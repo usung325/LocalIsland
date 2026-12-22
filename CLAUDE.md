@@ -8,7 +8,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 3. `CHANGELOG.md`: what's been done, newest first.
 4. Only as needed, for context:
    - `../reference/amix-video-notes.md`: the look reference, frame by frame.
-   - `../island.py`: v1's brain. All of it is rewritten in `brain/` now, except talking, gifts and notes (milestone 6).
+   - `../island.py`: v1's brain. All of it is rewritten in `brain/` now, except talking.
    - `../PROJECT.md`: v1's record. Section 8 has the rules, section 10 what the creature did.
 
 ## Where we are
@@ -20,7 +20,8 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 3. Hornet's body | built (2026-12-21): waiting for Yoo Sung to watch it for five minutes. Reading and making wait for books (5) and the making system (to-do) |
 | 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
 | 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. Waiting for a day on a scratch copy with the real 9B (ask Yoo Sung first) |
-| 6 to 8 | not started |
+| 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
+| 7 and 8 | not started |
 
 Keep this table current: update it at the end of every session.
 
@@ -31,11 +32,17 @@ From this folder:
 ```
 Or double-click `start.command`. The server prints its addresses: `http://127.0.0.1:7171` on the mini, plus the mini's Tailscale address for other devices. It listens only on this computer and on Tailscale, never on the home network.
 
+A page opens the island with a key, one for each person (`hornet/keys.json`). To make one, which also prints the link to open on their phone or computer:
+```
+../tools/node/bin/node server/main.js --key "Name"
+```
+`--no-edit` after it makes a key that can watch, leave things and suggest, but not change the island. `--keys` shows everyone's links again. It works while the island runs. Real keys are Yoo Sung's to make: never put one in a chat, a log or Git.
+
 The island keeps its save, its chat log, its event log (`hornet/events/`) and what has left Hornet's mind (`hornet/archive.jsonl`) in `hornet/`. A `.txt` put in `hornet/books/` turns up on the stump as a book for Hornet to read, when Hornet isn't looking; its title is the file's name. Hornet asks qwen3.5:9b through Ollama on this computer; if Ollama isn't answering, code chooses for it until it is. To try things, run a test island on a copy, on another port, with the debug commands on and the quick stand-in model instead of the 9B (see `CHANGELOG.md` 0.2 to 0.4):
 ```
 ../tools/node/bin/node server/main.js --save /path/to/scratch/copy --port 7172 --hosts 127.0.0.1 --debug --model stand-in
 ```
-`--model none` leaves code to choose everything. Don't run a test island on the real 9B without asking Yoo Sung: the real Hornet uses it, and so does Sprout when v1 is open.
+It needs a key of its own (`--save /path/to/scratch/copy --port 7172 --hosts 127.0.0.1 --key "Tester"`). `--model none` leaves code to choose everything. Don't run a test island on the real 9B without asking Yoo Sung: the real Hornet uses it, and so does Sprout when v1 is open.
 
 From a phone over SSH, keep it running in `screen`:
 ```
@@ -60,26 +67,44 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `brain/recall.js` | What comes to mind: which hunches and memories fit the moment and get into the facts sheet |
 | `brain/night.js` | The night's work while it sleeps: its day becomes memories and a diary entry, and old ones fade into the archive |
 | `brain/reading.js` | Reading: bookmarks, the last page, and its notes |
+| `brain/people.js` | The people who look after the island, as Hornet knows them: their gifts and notes, and their ideas, from a whisper to what came of it |
 | `brain/perceive.js` | What it can see from where it is, and how things sit ("the long plank is leaning on the rock") |
 | `brain/checker.js` | The checker: catches thoughts that say things its facts don't, and hunches that claim something is there that isn't |
 | `brain/model.js` | The only part that talks to a model: Ollama on this computer, a stand-in for tests, one question at a time |
 | `brain/words.js` | Its character (the model's instructions), and v1's small text checks: repeats, talking about something else |
 | `server/walk.js` | Hornet's paths: a grid of 20 cm cells, closed near the edge, the pond and everything on the island |
 | `server/books.js` | The books folder (`hornet/books/`): opens only the `.txt` files really in it, a page at a time |
+| `server/keys.js` | Who may open the island: a key for each person |
+| `server/god.js` | God mode, on the island's side: answers everything a page asks (`ASK` has the list), and checks who may do it |
+| `server/edits.js` | What people do to the island: leave, move, change, take away and put back. Where a thing can go, and floating it there |
+| `server/mindview.js` | Hornet's mind, as the page shows it |
 | `server/save.js` | Writes `hornet/world.json` safely and reads it back, adds lines to `hornet/chat-log.txt`, events to `hornet/events/YYYY-MM.jsonl`, and what leaves Hornet's mind to `hornet/archive.jsonl`. Also keeps a save to one island at a time (`running.json`) |
-| `server/places.js` | Names for things and places in log lines ("the long plank", "by the pond") |
+| `server/places.js` | Names for places in log lines ("by the pond") |
 | `server/web.js` | Serves the page, `shared/` and three.js. Listens on 127.0.0.1 and Tailscale addresses only |
 | `shared/rng.js` | Seeded random numbers and noise, the same on the server and in the page |
 | `shared/island.js` | The island itself: coastline, ground height, the pond, the ledge, every thing on it and where. The server's physics and the page's drawing both come from here |
+| `shared/names.js` | What things are called ("the long plank", "a pebble") |
+| `shared/catalog.js` | What people can leave, how much of it, and what about a thing can be changed |
 | `shared/details.js` | **Yoo Sung's to edit:** everything there is to find out about each thing by looking closely. Each line has to be something the drawing shows |
 | `shared/shapes.js` | Shapes both sides use, so a rock's grains and its physics outline match |
 | `shared/wind.js` | The wind, worked out from the clock: the same on the server and in every page |
 | `page/index.html`, `page/style.css` | The page and its overlay UI (sharp web elements over the canvas) |
-| `page/main.js` | Starts the page: builds the island, the sky, Hornet, and runs the draw loop. Draws things where the island says, with drops and ripples, and Hornet's poses for each move |
-| `page/live.js` | The live link: the island's clock, and gliding each thing between the positions the island sends |
-| `page/palette.js` | Every colour: 5 tones per material, plus warm versions for lamp light |
-| `page/grains.js` | Turns shapes (ground, cliffs, spheres, boxes, cylinders) into grains |
-| `page/build.js` | Builds the whole island out of grains, from `shared/island.js` |
+| `page/main.js` | Starts the page: builds the island, the sky, Hornet, and runs the draw loop. Draws things where the island says, with drops and ripples |
+| `page/hornet.js` | Hornet's body on the page: his poses for each move, his steps, and what he holds |
+| `page/live.js` | The live link: the island's clock, gliding each thing between the positions the island sends, and asking it things |
+| `page/door.js` | The key: from the link, from this browser's memory, or typed |
+| `page/god.js` | God mode on the page: what a tap or a click does, the buttons in a popup, the keyboard, and making room for what's open |
+| `page/pick.js` | What's under the mouse or a finger |
+| `page/popup.js`, `page/closeup.js`, `page/looks.js` | A thing's popup, its live close-up, and where the close-up looks from for each written detail |
+| `page/fine.js`, `page/near.js` | The worker that draws things and the ground finer for close-ups |
+| `page/mind.js`, `page/bubbles.js` | Hornet's mind and diary, and his thoughts over his head |
+| `page/leave.js`, `page/choices.js`, `page/pictures.js` | The sheet for leaving something, the buttons for what a thing is like, and small pictures of things |
+| `page/place.js` | Choosing where something goes, with a see-through copy of it |
+| `page/ideas.js` | Giving Hornet an idea, and saying what came of it |
+| `page/ui.js` | Small helpers for everything that isn't the drawing. `page/font/make.js` draws the pixel font |
+| `page/palette.js`, `page/colours.js` | Every colour: 5 tones per material, plus warm versions for lamp light |
+| `page/grains.js`, `page/cloud.js` | Turns shapes (ground, cliffs, spheres, boxes, cylinders) into grains, and grains into what three.js draws |
+| `page/build.js`, `page/gifts.js` | Builds the whole island out of grains, from `shared/island.js`, and what people leave |
 | `page/bake.js` | Works out once which still grains are in shadow from the moon |
 | `page/shaders.js` | The grain look: light levels, palette, Bayer dither, the checker shadows, the sky |
 | `page/camera.js` | The god-mode camera: orbit, zoom, pan, follow, snapped to whole cells so panning stays steady |
@@ -88,7 +113,11 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/one-island.js` | Starts real servers on a scratch folder and checks that a save never has two islands: `../tools/node/bin/node test/one-island.js <scratch folder>` |
 | `test/brain.js` | Runs a day of Hornet with its mind and the stand-in model on a pretend clock, and checks it: `../tools/node/bin/node test/brain.js 12` |
 | `test/mind.js` | The same for what it finds out, its hunches, its nights and its books, in about a minute: `../tools/node/bin/node test/mind.js <scratch folder>` |
-| `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for both |
+| `test/door.js` | Starts a real server and checks the keys, and what a page can and can't ask: `../tools/node/bin/node test/door.js <scratch folder>` |
+| `test/edits.js` | What people can do to the island, on a pretend clock: `../tools/node/bin/node test/edits.js` |
+| `test/god.js` | What Hornet makes of it all: gifts, notes, ideas, being woken: `../tools/node/bin/node test/god.js` |
+| `test/point.js` | What's under the mouse, from every side, the open sky included: `../tools/node/bin/node test/point.js` |
+| `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for all of them |
 | `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute |
 
 ## Rules

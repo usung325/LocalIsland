@@ -4,7 +4,7 @@
 // What can be done, and what comes of it, is for the island to say (server/god.js).
 
 import * as THREE from 'three';
-import { $, cap, el, fill, say, typing } from './ui.js';
+import { $, cap, el, fill, say, typing, why } from './ui.js';
 import { Popup } from './popup.js';
 import { Mind } from './mind.js';
 import { Bubbles } from './bubbles.js';
@@ -152,7 +152,7 @@ export class God {
 
   // ---- what you can do with the thing its popup is about ----
   buttons(a) {
-    const b = (name, go, title = '', cls = '') => el('button', { type: 'button', class: cls, title, onclick: go }, name);
+    const b = (name, go, title = '', cls = '', disabled = false) => el('button', { type: 'button', class: cls, title, disabled, onclick: go }, name);
     if (a.kind === 'hornet') {
       return [
         b('give him an idea', () => this.idea(a), '', 'wide'), a.asleep && a.night ? b('wake him up', () => this.wake()) : null,
@@ -162,21 +162,22 @@ export class God {
     const { can = {} } = a;
     return [
       a.kind === 'island' ? null : b('give him an idea', () => this.idea(a), 'something Hornet could do with it', 'wide'),
-      can.move ? b('move', () => this.move(a)) : null, can.change ? b('change', () => this.change()) : null, can.take ? b('take away', () => this.take(a)) : null,
+      ...[[can.move, 'move', () => this.move(a)], [can.change, 'change', () => this.change()], [can.take, 'take away', () => this.take(a)]]
+        .map(([may, name, go]) => (may ? b(name, go, '', '', !can.now) : null)),   // grey while he holds it, or it's in the air
     ];
   }
 
   async idea(a) {
     const { lines = [], no } = await this.ask('could', { id: a.id }), { popup } = this;
     if (popup.id !== a.id) return;
-    if (no) return say(cap(no), { bad: true });
+    if (no) return say(why(no), { bad: true });
     let sent = false;
     const give = async (what, input = null) => {
       if (sent) return;
       sent = true;
       const got = await this.ask('suggest', what);
       sent = false;
-      if (got.no) return say(cap(got.no), { bad: true });
+      if (got.no) return say(why(got.no), { bad: true });
       input?.blur();
       if (popup.id === a.id) popup.back();
       say(got.asleep ? 'He is asleep. He hears it once he wakes up.' : 'Your idea is on the wind. He hears it in a moment.');
@@ -198,7 +199,7 @@ export class God {
   change() {
     const pick = async (name, v) => {
       const got = await this.ask('change', { id: this.popup.id, props: { [name]: v } });
-      if (got.no) say(cap(got.no), { bad: true });
+      if (got.no) say(why(got.no), { bad: true });
       this.popup.refresh();
     };
     this.popup.turn((a) => [el('div', { class: 'choices' }, choices(a.props, pick, { lengths: a.kind === 'plank' && !!(a.left || a.gift) })),
@@ -207,7 +208,7 @@ export class God {
 
   async take(a) {
     const got = await this.ask('take', { id: a.id }), name = cap(the(a.name));
-    if (got.no) return say(cap(got.no), { bad: true });
+    if (got.no) return say(why(got.no), { bad: true });
     this.popup.close();
     say(`${name} is gone.`, { act: { name: 'put it back', go: () => this.back(got.which, name) } });
   }
@@ -218,12 +219,12 @@ export class God {
       await new Promise((r) => setTimeout(r, 700));
       got = await this.ask('back', { which });
     }
-    say(got.no ? cap(got.no) : `${name} is on its way back.`, { bad: !!got.no });
+    say(got.no ? why(got.no) : `${name} is on its way back.`, { bad: !!got.no });
   }
 
   async wake() {
     const got = await this.ask('wake');
-    say(got.no ? cap(got.no) : 'You called his name.', { bad: !!got.no });
+    say(got.no ? why(got.no) : 'You called his name.', { bad: !!got.no });
     this.popup.refresh();
   }
 

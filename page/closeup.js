@@ -57,14 +57,17 @@ export class Closeup {
   }
 
   // ---- what it looks at ----
-  // where a thing is now: a still thing's foot, or the middle of one that moves
+  // where a thing is now: a still thing's foot, or the middle of one that moves. One that fell off the island comes back
+  // over the pond, so until then that's the place to look
   where(id = this.id) {
+    if (this.gone(id)) id = 'pond';
     if (PLACES[id]) return this.base.fromArray(PLACES[id]);
     const t = STILL[id];
     return t ? this.base.set(t.x, t.y, t.z) : this.things.has(id) ? this.base.copy(this.things.get(id).group.position) : null;
   }
 
-  kind(id = this.id) { return PLACES[id] ? id : STILL[id]?.kind || this.things.get(id)?.rec.kind; }
+  gone(id = this.id) { return this.things.get(id)?.rec.state === 'away'; }
+  kind(id = this.id) { return this.gone(id) ? 'pond' : PLACES[id] ? id : STILL[id]?.kind || this.things.get(id)?.rec.kind; }
 
   // yaw: which way the page's own camera looks, so a thing is first seen from the same side. at: the middle of the view,
   // for a part of the island that isn't a thing (a bush)
@@ -82,12 +85,21 @@ export class Closeup {
 
   // turns to a written detail, or to the whole thing
   look(detail = null, now = false) {
+    Object.assign(this, { detail, wasGone: this.gone() });
     const kind = this.kind(), look = (detail && this.looks[`${kind}.${detail}`]) || WHOLE[kind] || WHOLE.pebble, rig = this.rig, thing = this.things.get(this.id);
     if (!this.where()) return;
     let [x, y, z] = look.at, from = look.from && new THREE.Vector3(look.from[0], 0, look.from[1]), { size, pitch } = look;
-    if (this.at && now) { [x, y, z] = [this.at[0] - I.MAIN.x, this.at[1], this.at[2] - I.MAIN.z]; from = null; }
+    if (this.at && now) {   // the very bush or floating rock that was tapped
+      [x, y, z] = [this.at[0] - I.MAIN.x, this.at[1], this.at[2] - I.MAIN.z];
+      from = detail === 'rubble' ? new THREE.Vector3(z, 0, -x) : null;   // a rock from the side, with the sky behind it
+      if (from && from.x * Math.sin(rig.goal.yaw) + from.z * Math.cos(rig.goal.yaw) < 0) from.negate();
+    }
     if (x === 'end') x = thing.rec.props.length / 2 - 0.08;
     const at = new THREE.Vector3(x, y, z);
+    if (look.hanging) {
+      const [apple] = [...this.things.values()].filter((t) => t.rec.state === 'tree').sort((a, b) => b.rec.grown - a.rec.grown);
+      if (apple) { from = at.copy(apple.group.position).sub(this.where()); size = look.hanging; }
+    }
     if (look.turns && thing) { at.applyQuaternion(thing.group.quaternion); from?.applyQuaternion(thing.group.quaternion); }
     if (look.facing && thing) {
       from = new THREE.Vector3(...look.facing).normalize().applyQuaternion(thing.group.quaternion);
@@ -100,6 +112,11 @@ export class Closeup {
       if (from.length() < 0.3) from = null;
       else if (from.x * Math.sin(rig.goal.yaw) + from.z * Math.cos(rig.goal.yaw) < 0) from.negate();
       size = (thing.rec.props.length * 1.14 * Math.min(this.view.cw, this.view.ch)) / this.view.cw;
+    }
+    if (thing?.rec.state === 'tree') {   // from outside the tree, and not through the leaves above it
+      from = thing.group.position.clone().sub(this.where('tree'));
+      pitch = Math.min(pitch, 0.1);
+      at.multiplyScalar(thing.group.scale.x);   // it's still small
     }
     if (!from && detail && !PLACES[this.id] && Math.hypot(at.x, at.z) > 0.05) from = at;
     let yaw = from ? Math.atan2(from.x, from.z) : rig.goal.yaw;
@@ -192,6 +209,7 @@ export class Closeup {
   // ---- every frame, after the page's own ----
   draw(dt) {
     if (!this.id || !this.where()) return;
+    if (this.gone() !== this.wasGone) this.look(this.detail);
     const { rig, view, uniforms: u } = this, { points, at } = this.ground || {};
     const snap = rig.update(dt, view);
     this.refine();

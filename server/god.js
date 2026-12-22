@@ -49,7 +49,7 @@ export class God {
     const rec = typeof id === 'string' ? world.things.get(id) : null, kind = rec ? rec.kind : STILL.get(id);
     if (!kind) return { no: "it isn't there any more" };
     const topic = topicOf(world, id), found = brain.finds.found[topic] || [], hunch = brain.hunches.all[topic];
-    const several = topic === kind && [...world.things.values()].filter((t) => t.kind === kind).length > 1, one = several ? nameOf({ kind }) : oneOf(topic);   // he can't tell them apart
+    const several = topic && [...world.things.keys()].filter((o) => topicOf(world, o) === topic).length > 1, one = several ? nameOf({ kind }) : oneOf(topic);   // he can't tell them apart
     return {
       id, kind, name: nameOf(rec || { id, kind }),
       now: rec ? this.howItIs(rec, now) : this.stillNow(id, now),
@@ -71,7 +71,7 @@ export class God {
     return {
       ...(rec.left && !rec.left.gift ? { left: rec.left } : {}), ...(rec.left?.gift ? { gift: rec.left } : {}),
       ...(mine && rec.inside ? { inside: nameOf(rec.inside) } : {}), ...(mine && rec.text ? { text: rec.text } : {}),
-      can: { move: may, take: may, change: may && changes(rec.kind) }, props: rec.props,
+      can: { move: may, take: may, change: may && changes(rec.kind), now: !this.world.edits.cant(rec, rec.id) }, props: rec.props,
     };
   }
 
@@ -82,7 +82,8 @@ export class God {
     if (rec.state === 'tree') { const g = this.world.grown(rec, now); return g >= 1 ? 'ripe, on the tree' : `growing on the tree, ${Math.round(g * 100)}% of its size`; }
     if (rec.state === 'away') return `fell off the island. It drops into the pond in about ${Math.max(1, Math.round((rec.returnsAt - now) / MIN))} minutes`;
     if (rec.returning) return 'falling out of the sky';
-    return sits(this.world, rec.id) || '';
+    const where = sits(this.world, rec.id) || '';
+    return this.world.hornet.busyWith(rec.id) ? `${where}${where && ', and '}Hornet is busy with it` : where;
   }
 
   // and one that never moves

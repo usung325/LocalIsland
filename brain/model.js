@@ -120,7 +120,7 @@ const NOT_HERE = ['armchair', 'basket', 'cushion', 'butterfly', 'feather'];
 const NOT_REAL = ['a tiny key', 'a hidden door', 'a sleeping frog'];   // what its invented hunches say is there
 const GUESSES = ['was here before everything else', 'likes the quiet', 'is older than the lantern', 'has a secret', 'is waiting for something',
   'came from far away', 'is part of something bigger', 'keeps this place together', 'was put here on purpose', 'changes when nobody looks',
-  'belongs to someone', 'is the last one of its kind', 'knows where the drops begin', 'was made by small hands', 'only looks still'];
+  'belongs to someone', 'is the last one of its kind', 'knows where the drops begin', 'came here on the wind', 'only looks still'];
 const FEELINGS = ['warm', 'curious', 'a little proud', 'very cosy', 'full of wonder'];
 const MUSINGS = [
   'I like how still everything is.', 'That was a nice little moment.', 'Small things are the best things.',

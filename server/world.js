@@ -43,6 +43,8 @@ export const RULES = {
   books: { lookEvery: 20 * SEC, away: 6 },   // how often it looks for a new book, and how far (m) from the stump Hornet must be before one turns up: as far as it sees
 };
 
+const THIN = 0.07;   // m: things thinner than this float more gently (a note, a book)
+
 // how much grass holds back what rolls, like a rolling-resistance coefficient
 const ROLLING = { apple: 0.4, pebble: 0.4, shell: 0.5, ball: 0.14 };
 
@@ -398,8 +400,13 @@ export class World {
       const p = body.translation();
       body.resetForces(false);
       let wet = 0;
-      if (I.inPond(p.x, p.z)) wet = clamp((I.POND.level - (p.y - m.half)) / (2 * m.half), 0, 1);
-      const dense = density(rec);
+      const dense = density(rec), tall = 2 * m.half;
+      if (I.inPond(p.x, p.z)) {
+        // how much of it is under water. Something thin would go from dry to wet so fast that it never stopped bouncing, so
+        // for a note or a book that's stretched out a little, around the height it floats at
+        const deep = I.POND.level - (p.y - m.half), at = Math.min(1, dense);
+        wet = clamp(tall < THIN ? at + (deep - at * tall) / THIN : deep / tall, 0, 1);
+      }
       if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / dense, z: 0 }, dense < 1);
       if (ROLLING[rec.kind] && wet === 0 && !body.isSleeping()) {
         // grass (or wood, or stone) holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops

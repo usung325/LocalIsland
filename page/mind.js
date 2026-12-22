@@ -2,7 +2,7 @@
 // wrote in his diary. Honey is what code keeps track of, and purple is what the AI said, the way v1's brain page had it.
 // It asks the island for the part you're looking at, again and again while it's open (server/mindview.js).
 
-import { $, cap, clock, dayName, el, fill, when } from './ui.js';
+import { $, cap, clock, dayName, el, fill, when, why } from './ui.js';
 import { cameOf } from './ideas.js';
 
 const PARTS = [['now', 'now'], ['hunches', 'hunches'], ['found', 'found out'], ['diary', 'diary']];
@@ -59,7 +59,7 @@ export class Mind {
     if (said === this.said) return;
     this.said = said;
     const at = this.body.scrollTop;
-    fill(this.body, a.no ? el('p', { class: 'quiet' }, cap(a.no)) : this[part](a, t));
+    fill(this.body, a.no ? el('p', { class: 'quiet' }, why(a.no)) : this[part](a, t));
     this.body.scrollTop = at;
   }
 

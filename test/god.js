@@ -54,7 +54,7 @@ let n = lines.length;
 // somewhere close by him, on dry land
 const beside = (v, d = 1.1) => { const [hx, , hz] = spot(v); for (let k = 0; k < 24; k++) { const at = [hx + Math.cos(k * 0.26) * d, hz + Math.sin(k * 0.26) * d]; if (!I.inPond(...at) && !v.world.edits.landing({ id: 'x', kind: 'ball', props: {} }, at, 0).no) return at; } return null; };
 await run(x, 60 * MIN, () => x.h.doing.act !== 'sleep' && beside(x));
-const ball = x.ask(ME, 'leave', { what: 'ball', at: beside(x) });
+const ball = x.ask(ME, 'leave', { what: 'ball', at: beside(x) }), falling = x.ask(ME, 'about', { id: ball.id });
 await run(x, 12);
 check(ball.id && since(n, /Hornet saw a ball float down out of the sky/).length === 1, 'he sees a new thing float down when he is near');
 check(!since(n, /Hornet saw .*Yoo Sung/).length && !JSON.stringify(x.brain.record.slice(-3)).includes(ME), 'and nothing tells him who did it');
@@ -63,6 +63,7 @@ const free = () => !x.world.edits.cant(x.world.things.get(ball.id), ball.id, 'mo
 const farFrom = (id) => { const p = x.world.poseOf(id)?.p, h = spot(x); return p ? Math.hypot(p[0] - h[0], p[2] - h[2]) : 0; };
 const could = await run(x, 90 * MIN, free);
 n = lines.length;
+const lying = x.ask(ME, 'about', { id: ball.id });
 x.ask(ME, 'move', { id: ball.id, at: beside(x, 1.6) });
 await run(x, 12);
 check(could && since(n, /Hornet saw the ball .*rise into the air all by itself, and come down again/).length === 1, 'he sees one that is moved rise by itself, and come down again');
@@ -193,6 +194,9 @@ check(parts.every((p) => !p.no) && parts[0].ideas.length === 3 && parts[3].kept.
 const about = x.ask(ME, 'about', { id: 'hornet' });
 check(about.idea && about.idea.state && x.ask(ME, 'could', { id: 'stump' }).lines.length >= 2 && x.ask(ME, 'could', {}).lines.length >= 3, 'and a popup has what came of the last idea, and what people could suggest');
 check(offer(x.brain, clock).length >= 2, 'a menu still has a choice on it');
+await run(x, 240 * MIN, () => x.h.holding);
+const held = x.ask(ME, 'about', { id: x.h.holding });
+check(falling.can.take && !falling.can.now && lying.can.now && held.now === "in Hornet's hands" && !held.can.now, 'and one about a thing says when nothing can be done with it: in the air, or in his hands');
 const odd = lines.filter((l) => !SHAPES.some((re) => re.test(l)));
 check(!odd.length, `all ${lines.length} log lines have one of their shapes${odd.length ? `: ${odd[0]}` : ''}`);
 

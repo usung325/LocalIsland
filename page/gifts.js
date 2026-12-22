@@ -97,7 +97,7 @@ export function note(g, seed, near) {
     const ink = near && line >= 1 && line <= 6 && at > 0.32 && at < 0.62 && x > -W * 0.41 && x < end && Math.abs(x) > 0.004 && words(x, line);
     const hx = (x - W * 0.32) / 0.0105, hz = (z + H * 0.33) / 0.0105, heart = near ? (hx * hx + hz * hz - 1) ** 3 - hx * hx * hz ** 3 < 0 : Math.hypot(hx, hz) < 1.1;
     g.add(x, y + out, z, lean, 1, 0, sp * G, heart ? 'apple' : ink ? 'stone' : 'mushroom', heart ? 0.9 : ink ? 0.1 : 1.0 - (Math.abs(x) < sp * 0.6 ? 0.5 : 0));
-    g.add(x, y - out, z, -lean, -1, 0, sp * G, 'mushroom', 0.6);
+    g.add(x, y - out, z, -lean, -1, 0, sp * G, 'mushroom', 1.9);   // its back: only seen while he holds it up, with light coming through
   }
   return g;
 }

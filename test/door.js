@@ -69,11 +69,11 @@ check(![...me.got, ...watcher.got].some((m) => JSON.stringify(m).includes(KEY) |
 const NOT = /your key is only for/;
 const tries = [await watcher.ask('move', { id: 'plank-long', at: [0, 1], yaw: 0 }), await watcher.ask('take', { id: 'plank-long' }), await watcher.ask('change', { id: 'plank-long', props: { weight: 'cork' } })];
 check(tries.every((a) => NOT.test(a?.no)), "a key made with --no-edit can't move, take away or change things");
-const left = await watcher.ask('leave', { what: 'shell', at: [-1, 1.2], yaw: 0 });
-await until(() => watcher.got.some((m) => m.things?.some((t) => t.id === left?.id && t.state === 'loose')), 8);
-check(left?.id && (await watcher.ask('move', { id: left.id, at: [-0.6, 1.4], yaw: 0 }))?.id === left.id, 'but it can leave things, and move what it left');
-const taken = await watcher.ask('take', { id: left.id }), list = await watcher.ask('taken');
-await until(() => watcher.got.some((m) => m.things?.some((t) => t.id === left.id && t.state === 'gone')), 8);
+// does something with a thing, and waits until the island says that thing is so
+const then = async (ask, id, state) => { const from = watcher.got.length, got = await ask; await until(() => watcher.got.slice(from).some((m) => m.things?.some((t) => t.id === (id || got?.id) && t.state === state)), 8); return got; };
+const left = await then(watcher.ask('leave', { what: 'shell', at: [-1, 1.2], yaw: 0 }), null, 'loose');
+check(left?.id && (await then(watcher.ask('move', { id: left.id, at: [-0.6, 1.4], yaw: 0 }), left.id, 'loose'))?.id === left.id, 'but it can leave things, and move what it left');
+const taken = await then(watcher.ask('take', { id: left.id }), left.id, 'gone'), list = await watcher.ask('taken');
 const again1 = await watcher.ask('back', { which: taken?.which });
 check(taken?.which && list?.taken[0]?.which === taken.which && list.taken[0].name === 'a shell' && again1?.id === left.id, 'and take it away, and put it back');
 const secret = 'for nobody but Hornet';
