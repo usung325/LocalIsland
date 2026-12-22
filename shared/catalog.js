@@ -18,6 +18,7 @@ export const LIMITS = {
   added: 12,     // things people have left that are still on the island, gifts and notes too
   note: 300,     // letters in a note
   idea: 160,     // and in a suggestion
+  edge: 0.93,    // how far out on the island something can go (its edge is 1)
 };
 
 // what a thing is like, in words, and what each word does to it. usual: as its kind is (server/world.js).

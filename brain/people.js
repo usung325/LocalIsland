@@ -227,7 +227,7 @@ export class People {
     if (!idea) return;
     if (c.idea === idea.n) { if (this.brain.thread) this.brain.thread.idea = idea.n; this.settle(idea, 'doing', thought); }
     else if (d.kind === 'fork' && c.act === 'keep' && idea.state === 'heard') this.settle(idea, 'later', thought);   // he finishes this first, then thinks again
-    else { idea.what = c.act === 'keep' ? `keep ${this.brain.thread?.doing}` : c.line; this.settle(idea, 'no', thought); }   // what he'd rather do
+    else { idea.what = c.act === 'keep' ? `keep ${this.brain.thread?.doing}` : c.act === 'stop' ? '' : c.line; this.settle(idea, 'no', thought); }   // what he'd rather do, if anything
   }
 
   // what he set out to do for an idea is over: how it went, in words, or null when he didn't get to it

@@ -145,7 +145,7 @@ export class God {
   may(person, rec) { return person.edit || (!!rec?.left && rec.left.by === person.name); }
 
   move(person, { id, at, yaw }) { return this.does(person, id, () => this.world.edits.move(id, at, yaw, person.name)); }
-  take(person, { id }) { return this.does(person, id, () => this.world.edits.take(id, person.name)); }
+  take(person, { id }) { return this.does(person, id, () => { const got = this.world.edits.take(id, person.name); return got.no ? got : { which: got.n }; }); }   // which: to put it back
   change(person, { id, props }) { return this.does(person, id, () => this.world.edits.change(id, props && typeof props === 'object' ? props : {}, person.name)); }
   does(person, id, how) {
     if (typeof id !== 'string') return { no: "it isn't there any more" };

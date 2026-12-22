@@ -158,7 +158,7 @@ export function offer(brain, now, n = 3) {
   const forIt = every.filter((c) => c.always).sort((a, b) => b.score - a.score)[0], idea = brain.people.onMenu(now);
   if (forIt && !out.some((c) => c.always)) out.length < n ? out.push(forIt) : (out[out.length - 1] = forIt);
   if (idea) {
-    const same = out.findIndex((c) => c.kind === idea.kind && c.thing === idea.thing), at = same >= 0 ? same : out.length < n ? out.length : out.findIndex((c) => !c.always);
+    const same = out.findIndex((c) => c.kind === idea.kind && (c.thing === idea.thing || c.line === idea.line)), at = same >= 0 ? same : out.length < n ? out.length : out.findIndex((c) => !c.always);
     out[at] = { ...idea, score: Math.max(idea.score, 0.6) };
   }
   for (let i = out.length - 1; i > 0; i--) {   // so the order doesn't sway it

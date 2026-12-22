@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { MOON } from './bake.js';
 
-export const MAX_BLOBS = 32;
+export const MAX_BLOBS = 40;
 
 const COMMON = /* glsl */ `
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -157,10 +157,12 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   if (dot(c, c) > 0.25) discard;   // round grains: they show when the camera comes close
   vec3 col = vColor;
-  if (vShadow > 0.5) {             // a checkerboard of dark cells, fixed to the world
-    vec2 cell = floor(gl_FragCoord.xy) + uCellPhase;
-    if (mod(cell.x + cell.y, 2.0) < 1.0) col = vShadowColor;
-  }
+  vec2 cell = floor(gl_FragCoord.xy) + uCellPhase;
+  bool odd = mod(cell.x + cell.y, 2.0) < 1.0;
+#ifdef GHOST
+  if (odd) discard;                // see-through: only every second cell of it
+#endif
+  if (vShadow > 0.5 && odd) col = vShadowColor;   // a checkerboard of dark cells, fixed to the world
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -193,10 +195,11 @@ export function makeUniforms(palette, families) {
 }
 
 // dither: 1 blends tones with the ordered dither, 0 gives flat blocks of tone (for Hornet).
-// receive: 1 if checker shadows of moving things fall on it. fine: for Grains made with the same number
-export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1 } = {}) {
+// receive: 1 if checker shadows of moving things fall on it. fine: for Grains made with the same number. ghost: see-through,
+// for something that isn't there yet
+export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1, ghost = false } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { MAX_BLOBS },
+    defines: ghost ? { MAX_BLOBS, GHOST: 1 } : { MAX_BLOBS },
     uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive }, uSizeScale: { value: 1 / fine }, uHole: { value: new THREE.Vector3() } },
     vertexShader: GRAIN_VERTEX,
     fragmentShader: GRAIN_FRAGMENT,

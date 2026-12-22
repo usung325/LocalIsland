@@ -8,8 +8,11 @@
 //   size:  how many metres fit across the view's shorter side
 //   turns: at and from go by the thing's own axes, so they turn with it (a plank's end is its end, wherever it lies)
 //   long:  a plank: seen from its long side, with all of its length in view
+//   facing: a side of the thing, in its own axes, that should be seen, wherever that is now. both: or the opposite one,
+//          when that's the one that isn't underneath
 
 import * as I from '../shared/island.js';
+import { STAR } from './gifts.js';
 
 const seed = I.startingThings().find((t) => t.id === 'seed');
 const end = I.PATH[I.PATH.length - 1];   // where the worn path stops, at the edge facing the glowing thing
@@ -28,6 +31,10 @@ export const WHOLE = {
   pebble: { at: [0, 0, 0], pitch: 0.55, size: 0.36 },
   apple: { at: [0, 0.02, 0], pitch: 0.4, size: 0.42 },
   book: { at: [0, 0, 0], pitch: 0.85, size: 0.5 },
+  shell: { at: [0, 0, 0], pitch: 0.95, size: 0.32 },
+  ball: { at: [0, 0, 0], pitch: 0.5, size: 0.36 },
+  gift: { at: [0, 0.03, 0], pitch: 0.62, size: 0.48 },
+  note: { at: [0, 0, 0], pitch: 1.0, size: 0.3 },
   hornet: { at: [0, 0.5, 0], pitch: 0.3, size: 1.5 },
 };
 
@@ -79,7 +86,12 @@ export const LOOKS = {
   'pebble.faces': { at: [0, 0, 0], pitch: 0.8, size: 0.26 },
   'pebble.dark': { at: [0, 0, 0], pitch: 0.6, size: 0.4 },
   'apple.leaf': { at: [0.02, 0.1, 0], from: [0.3, 1], pitch: 0.55, size: 0.24, turns: true },
-  'apple.shine': { at: [0, 0.02, 0], from: [-0.45, 0.55], pitch: 0.5, size: 0.3, turns: true },
+  'apple.shine': { at: [0, 0, 0], facing: [-0.45, 0.6, 0.55], size: 0.3 },
+  'shell.spiral': { at: [0, 0, 0], facing: [0.2, 1, 0.12], size: 0.23 },
+  'shell.pink': { at: [0, 0, 0], facing: [0.9, 0.45, -0.3], size: 0.21 },
+  'shell.lines': { at: [0, 0, 0], facing: [-0.45, 0.8, 0.5], size: 0.13 },
+  'ball.stripes': { at: [0, 0, 0], facing: [0.25, 1, 0.2], both: true, size: 0.28 },
+  'ball.star': { at: [0, 0, 0], facing: STAR, size: 0.26 },
 };
 
 // what the island's own details are about. They're nowhere near each other, so each has a place of its own: the first

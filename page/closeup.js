@@ -84,11 +84,17 @@ export class Closeup {
   look(detail = null, now = false) {
     const kind = this.kind(), look = (detail && this.looks[`${kind}.${detail}`]) || WHOLE[kind] || WHOLE.pebble, rig = this.rig, thing = this.things.get(this.id);
     if (!this.where()) return;
-    let [x, y, z] = look.at, from = look.from && new THREE.Vector3(look.from[0], 0, look.from[1]), size = look.size;
+    let [x, y, z] = look.at, from = look.from && new THREE.Vector3(look.from[0], 0, look.from[1]), { size, pitch } = look;
     if (this.at && now) { [x, y, z] = [this.at[0] - I.MAIN.x, this.at[1], this.at[2] - I.MAIN.z]; from = null; }
     if (x === 'end') x = thing.rec.props.length / 2 - 0.08;
     const at = new THREE.Vector3(x, y, z);
     if (look.turns && thing) { at.applyQuaternion(thing.group.quaternion); from?.applyQuaternion(thing.group.quaternion); }
+    if (look.facing && thing) {
+      from = new THREE.Vector3(...look.facing).normalize().applyQuaternion(thing.group.quaternion);
+      if (look.both && from.y < 0) from.negate();
+      pitch = clamp(Math.asin(from.y), 0.12, 1.45);
+      if (Math.hypot(from.x, from.z) < 0.12) from = null;   // straight from above: it doesn't matter from which side
+    }
     if (look.long && thing) {   // from its long side: the one that's nearest to how it's seen now
       from = new THREE.Vector3(0, 0, 1).applyQuaternion(thing.group.quaternion).setY(0);
       if (from.length() < 0.3) from = null;
@@ -100,10 +106,10 @@ export class Closeup {
     yaw += Math.round((rig.yaw - yaw) / (Math.PI * 2)) * Math.PI * 2;   // the short way round
     const cell = size / Math.min(this.view.cw, this.view.ch);
     rig.limits.cellMax = Math.max(0.06, cell);
-    Object.assign(rig.goal, { yaw, pitch: look.pitch, cell: Math.max(cell, rig.limits.cellMin) });
+    Object.assign(rig.goal, { yaw, pitch, cell: Math.max(cell, rig.limits.cellMin) });
     rig.offset.copy(at);
     rig.limits.reach = at.length() + size;
-    if (now) { rig.yaw = yaw; rig.pitch = look.pitch; rig.cell = rig.goal.cell; rig.target.copy(this.where()).add(at); rig.goal.target.copy(rig.target); }
+    if (now) { rig.yaw = yaw; rig.pitch = pitch; rig.cell = rig.goal.cell; rig.target.copy(this.where()).add(at); rig.goal.target.copy(rig.target); }
   }
 
   // its canvas, as many cells as fit in its box: one for each pixel of the page's font

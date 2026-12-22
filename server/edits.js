@@ -13,7 +13,6 @@ import { nameOf, placeName } from './places.js';
 
 const SEC = 1000;
 const HIGH = 2.4;            // m: how far above the ground a new thing starts, and a taken one ends
-const EDGE = 0.93;           // how far out on the island something can go (its edge is 1)
 const WAITS = 8 * SEC, OVER = 1;   // how long a thing waits for its place to be free, and how far up, in m
 const TAKEN = 24;            // how many taken things can be put back. Older ones people had added go to the archive
 const DARKEST = 0.55;        // new pebbles stay well inside the shades of the ones Hornet knows (shapes.js)
@@ -157,7 +156,7 @@ export class Edits {
     if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) return { no: 'that is nowhere on the island' };
     const w = this.world, [x, z] = at, land = I.landAt(x, z), turn = Number.isFinite(yaw) ? yaw : 0, q = yawTiltQuat(turn);
     if (!land) return { no: 'it has to go on the island' };
-    if (I.landEdge(land, x, z) > EDGE) return { no: "that's too near the edge" };
+    if (I.landEdge(land, x, z) > LIMITS.edge) return { no: "that's too near the edge" };
     if (Math.hypot(x - seed.x, z - seed.z) < 0.3) return { no: 'the glowing thing is there' };
     const under = [[x, z]];
     if (rec.kind === 'plank') {   // it's held up by the highest thing anywhere under it

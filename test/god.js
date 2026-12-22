@@ -70,7 +70,7 @@ await run(x, 90 * MIN, free);
 n = lines.length;
 const went = x.ask(ME, 'take', { id: ball.id });
 await run(x, 12);
-check(went.n && since(n, /rise into the air all by itself, and disappear/).length === 1 && !x.brain.seen[ball.id], 'and one that is taken away disappear');
+check(went.which && since(n, /rise into the air all by itself, and disappear/).length === 1 && !x.brain.seen[ball.id], 'and one that is taken away disappear');
 
 // ---- 2. behind his back: he still thinks it's where he saw it last, until he looks ----
 const placed = (id) => x.world.poseOf(id)?.p, seenAt = (id) => x.brain.seen[id]?.at;

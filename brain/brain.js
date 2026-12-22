@@ -291,12 +291,11 @@ export class Brain {
   // who: a thing only floats through the air, all by itself
   floats(e, rec, now) {
     const was = this.seen[e.thing], name = was && !was.missing ? P.called(rec, was.where) : nameOf(rec), up = 'rise into the air all by itself';
-    const down = e.place.replace(/^in the pond/, 'into the pond').replace(/^on top of /, 'onto ');
-    const what = { moved: `${name} ${up}, and come down again ${e.place}`, taken: `${name} ${up}, and disappear` }[e.what] || `${name} float down out of the sky ${down}${tag(rec)}`;
+    const what = { moved: `${name} ${up}, and come down again ${e.place}`, taken: `${name} ${up}, and disappear` }[e.what] || `${name} float down out of the sky, and land ${e.place}${tag(rec)}`;
     const topic = topicOf(this.world, e.thing), text = `saw ${what}`;
     this.log('island', `${N} ${text}.`);
     this.remember(text, 1.5, now);
-    this.finds.happened(topic, { moved: `rose into the air all by itself, and came down again ${e.place}`, taken: 'rose into the air all by itself, and disappeared' }[e.what] || `floated down out of the sky ${down}`, now);
+    this.finds.happened(topic, { moved: `rose into the air all by itself, and came down again ${e.place}`, taken: 'rose into the air all by itself, and disappeared' }[e.what] || `floated down out of the sky, and landed ${e.place}`, now);
     if (e.what !== 'taken') {
       if (e.place !== 'on the ledge') this.seen[e.thing] = { at: e.at, where: e.place, t: now };
       this.finds.handled(e.thing, now);   // where it is now isn't news

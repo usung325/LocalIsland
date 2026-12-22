@@ -31,6 +31,7 @@ console.log(`the island: ${still} grains (built in ${Math.round(t1 - t0)} ms, sh
 console.log('in parts:', clouds.map(([id, g]) => `${id} ${g.n}`).join(', '));
 console.log('by colour:', Object.entries(byFam).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
 console.log(`moving things: ${built.bodies.length} (${built.bodies.reduce((n, b) => n + count(b.parts), 0)} grains):`, built.bodies.map((b) => `${b.thing.id} ${count(b.parts)}`).join(', '));
+console.log('what people leave:', ['shell', 'ball', 'gift', 'note'].map((kind) => `${kind} ${count(bodyParts({ id: `${kind}-1`, kind, props: {} }))}`).join(', '));
 console.log('lamp at', built.lamp, 'seed at', built.seed);
 console.log('ledge centre', I.LEDGE.x.toFixed(2), I.LEDGE.z.toFixed(2));
 
@@ -38,5 +39,6 @@ const timed = (name, make) => { const a = performance.now(), n = make(); return 
 console.log('finer, for close-ups:', [
   ...built.things.filter((t) => I.KINDS[t.kind].fixed).map((t) => timed(t.id, () => { const g = nearStill(t, built.plan, FINE); bake(g); return g.n; })),
   ...['pebble-1', 'rock-1', 'plank-long', 'apple-1', 'hornet'].map((id) => timed(id, () => count(bodyParts(built.things.find((t) => t.id === id), true, FINE)))),
+  ...['shell', 'ball', 'gift', 'note', 'book'].map((kind) => timed(kind, () => count(bodyParts({ id: `${kind}-1`, kind, props: {} }, true, FINE)))),
   timed('2 m of ground', () => { const g = nearGround(built.plan, 0.45, -2.9, 1, 0.006, FINE); bake(g); return g.n; }),
 ].join(', '));

@@ -2,8 +2,8 @@
 // same ground, the same blades of grass and the same mushrooms as in build.js (its plan says where each one is), only
 // made of smaller grains. While a close-up shows it, the coarse ground leaves a hole there (uHole in shaders.js).
 
-import { Grains, KIND, spherePoints, tubePoints } from './grains.js';
-import { material, G } from './build.js';
+import { G, Grains, KIND, spherePoints, tubePoints } from './grains.js';
+import { material } from './build.js';
 import { mulberry32, noise3, hash3 } from '../shared/rng.js';
 import * as I from '../shared/island.js';
 

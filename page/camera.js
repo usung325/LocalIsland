@@ -17,12 +17,16 @@ export const LIMITS = { cellMin: 0.008, cellMax: 0.12, pitchMin: 0.22, pitchMax:
 const TAP = { ms: 500, mouse: 5, touch: 12 };   // a press shorter than this, that moved less than this (px), is a tap
 
 export class CameraRig {
-  // onTap(x, y, touch): a tap or a click that turned nothing. limits: in place of some of LIMITS. keys: whether the
-  // keyboard moves it. held: always looking at the thing it follows, so sliding only moves the view off it a little
+  // onTap(x, y, touch): a tap or a click that turned nothing. onGrab(x, y, touch): whether something there is dragged
+  // instead of the view, and then onDrag(x, y). limits: in place of some of LIMITS. keys: whether the keyboard moves it.
+  // held: always looking at the thing it follows, so sliding only moves the view off it a little
   constructor(el, { onFollow, onTap, limits = {}, keys = true, held = false } = {}) {
     this.el = el;
     this.limits = { ...LIMITS, ...limits };
     this.onTap = onTap || (() => {});
+    this.onGrab = () => false;
+    this.onDrag = () => {};
+    this.grabbed = false;
     this.keys = keys;
     this.held = held;
     this.offset = new THREE.Vector3();   // held: how far the view has slid off what it follows
@@ -166,6 +170,7 @@ export class CameraRig {
       const pan = e.button === 1 || e.button === 2 || e.shiftKey;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan });
       this.tap = this.pointers.size === 1 && !pan ? { x: e.clientX, y: e.clientY, at: performance.now(), touch: e.pointerType !== 'mouse' } : null;
+      this.grabbed = !!this.tap && this.onGrab(e.clientX, e.clientY, this.tap.touch);   // a second finger lets go of it
       this.pinch = null;
     });
     const up = (e) => { this.pointers.delete(e.pointerId); this.pinch = null; };
@@ -186,7 +191,8 @@ export class CameraRig {
       }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
-      if (this.pointers.size === 1) {
+      if (this.grabbed) this.onDrag(e.clientX, e.clientY);
+      else if (this.pointers.size === 1) {
         if (p.pan || e.shiftKey) this.pan(dx, dy); else this.orbit(dx, dy);
       } else if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];

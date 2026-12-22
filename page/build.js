@@ -9,13 +9,13 @@
 // grass stands, which way the stump's cracks go) is kept in a plan, so the close-up can draw the very same things again,
 // finer (near: see fine.js).
 
-import { Grains, KIND, spherePoints, boxPoints, tubePoints, facets, facetOf } from './grains.js';
+import { G, Grains, KIND, spherePoints, boxPoints, tubePoints, facets, facetOf } from './grains.js';
+import { shell, ball, gift, note } from './gifts.js';
 import { mulberry32, noise2, noise3, fbm2, hash3 } from '../shared/rng.js';
 import { hashString, rockRadius, bigRockRadius } from '../shared/shapes.js';
 import * as I from '../shared/island.js';
 
 const SPACE = 0.05, S = SPACE;    // how far apart the land's grains are
-export const G = 1.55;            // a grain's size, as a multiple of how far apart grains are
 const TAU = Math.PI * 2;
 
 const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -592,6 +592,10 @@ export function bodyParts(t, near = false, fine = 1) {
   if (t.kind === 'pebble') return [{ name: 'body', grains: rock(cloud(1024), t, rand, near ? 0.0045 : 0.022, (rand() - 0.5) * 1.4) }];
   if (t.kind === 'plank') return [{ name: 'body', grains: plank(cloud(4096), rand, t.props.length, near) }];
   if (t.kind === 'apple') return [{ name: 'body', grains: apple(cloud(512), rand, near) }];
+  if (t.kind === 'shell') return [{ name: 'body', grains: shell(cloud(1024), near) }];
+  if (t.kind === 'ball') return [{ name: 'body', grains: ball(cloud(1024), near) }];
+  if (t.kind === 'gift') return [{ name: 'body', grains: gift(cloud(2048), hashString(t.id), near) }];
+  if (t.kind === 'note') return [{ name: 'body', grains: note(cloud(1024), hashString(t.id), near) }];
   if (t.kind === 'book') return book(cloud, hashString(t.props?.title || t.id), near);
   if (t.kind === 'hornet') return hornet(cloud, near);
   throw new Error('no drawing for ' + t.kind);

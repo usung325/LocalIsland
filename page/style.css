@@ -117,7 +117,7 @@ button {
 @media (hover: hover) { button:hover { background: #2d2a52; } }
 button:active { background: #35315e; }
 button.on, button.main { background: var(--honey-dark); box-shadow: inset 0 var(--p) 0 var(--honey), inset 0 calc(var(--p) * -1) 0 var(--edge); }
-button:disabled { color: var(--faint); background: var(--panel); cursor: default; }
+button:disabled { color: var(--faint); background: var(--panel-2); cursor: default; box-shadow: none; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: calc(var(--p) * 1) solid var(--honey); outline-offset: calc(var(--p) * -2); }
 
 input, textarea, select {
@@ -197,7 +197,8 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
   text-shadow: 0 var(--p2) 0 var(--edge);
 }
 
-#status { position: relative; color: var(--dim); padding-left: calc(var(--p) * 8); }
+#status { position: relative; color: var(--dim); padding: 0 0 0 calc(var(--p) * 8); background: none; box-shadow: none; clip-path: none; line-height: calc(var(--p) * 13); }
+@media (hover: hover) { #status:hover { color: var(--ink); } }
 #status::before {
   content: "";
   position: absolute;
@@ -285,6 +286,86 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
   clip-path: polygon(0 0, 100% 0, 100% 25%, 85.7% 25%, 85.7% 50%, 71.4% 50%, 71.4% 75%, 57.1% 75%, 57.1% 100%, 42.9% 100%, 42.9% 75%, 28.6% 75%, 28.6% 50%, 14.3% 50%, 14.3% 25%, 0 25%);
 }
 
+/* what just happened, for a few seconds, and who you are here */
+#say, #you, #bar { position: absolute; }
+#say {
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(calc(var(--p) * 230), 100vw - var(--left) - var(--right));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 8);
+  padding: calc(var(--p) * 5) calc(var(--p) * 8) calc(var(--p) * 6);
+  text-wrap: pretty;
+  animation: say 0.2s steps(3) both;
+}
+#say button { flex: none; }
+#say.bad p, #bar .bad { color: var(--off); }
+@keyframes say { from { translate: 0 calc(var(--p) * -5); } }
+#you { left: var(--left); top: calc(var(--top) + var(--p) * 28); width: calc(var(--p) * 200); box-sizing: border-box; display: grid; gap: calc(var(--p) * 6); }
+
+/* ---- choosing where something goes ---- */
+
+#bar {
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 10);
+  width: max-content;
+  max-width: calc(100vw - var(--left) - var(--right));
+  box-sizing: border-box;
+}
+#bar p { text-wrap: pretty; }
+.placing #stage { cursor: crosshair; }
+.placing #hint { display: none; }
+
+/* ---- leaving something ---- */
+
+#leave {
+  position: absolute;
+  right: var(--right);
+  top: calc(var(--top) + var(--p) * 34);
+  max-height: calc(100% - var(--top) - var(--bottom) - var(--p) * 34);
+  width: calc(var(--p) * 230);
+  box-sizing: border-box;
+  padding: calc(var(--p) * 7) 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 7);
+}
+#leave header, #leave nav, #leave .scroll, #leave footer { padding: 0 calc(var(--p) * 9); }
+#leave header { justify-content: space-between; }
+#leave .x { padding: calc(var(--p) * 4) calc(var(--p) * 6); }
+#leave .scroll { display: grid; gap: calc(var(--p) * 7); align-content: start; }
+#leave footer:empty { display: none; }
+textarea { width: 100%; box-sizing: border-box; resize: none; line-height: calc(var(--p) * 13); }
+#leave textarea + p:empty { display: none; }
+
+/* things with their pictures, to choose from */
+.shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--p) * 4); }
+.shelf button { display: grid; justify-items: center; gap: calc(var(--p) * 2); padding: calc(var(--p) * 4) 0 calc(var(--p) * 5); }
+.picture { display: block; width: calc(var(--p) * 36); height: calc(var(--p) * 36); image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated; }
+.taken { display: grid; gap: calc(var(--p) * 5); }
+.taken li { display: flex; align-items: center; gap: calc(var(--p) * 6); }
+.taken li span { flex: 1; }
+.taken li button { flex: none; }
+
+/* what a thing is like */
+.choices { display: grid; gap: calc(var(--p) * 6); }
+.choice { display: grid; gap: calc(var(--p) * 3); }
+.choice .row { gap: calc(var(--p) * 3); }
+.choice button { padding: calc(var(--p) * 4) calc(var(--p) * 5); }
+
+/* what he could do, one under the other */
+.lines { display: grid; gap: calc(var(--p) * 3); }
+.lines button { text-align: left; line-height: calc(var(--p) * 12); padding: calc(var(--p) * 4) calc(var(--p) * 7); }
+form.row input { flex: 1; }
+
 /* ---- a popup about a thing ---- */
 
 #popup {
@@ -308,6 +389,9 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 #popup .scroll { display: grid; gap: calc(var(--p) * 8); align-content: start; }
 #popup footer { padding-bottom: calc(var(--p) * 8); }
 #popup footer:empty { padding-bottom: calc(var(--p) * 3); }
+#popup footer button { flex: 1 0 auto; }
+#popup footer button.wide { flex-basis: 100%; }
+#popup footer button.back { flex: none; }
 #popup .key { display: flex; flex-wrap: wrap; gap: 0 calc(var(--p) * 10); color: var(--faint); }
 
 /* ---- Hornet's mind ---- */
@@ -384,6 +468,10 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 @media (max-width: 560px) {
   #popup, #popup.left, #popup.right { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 74%; padding-bottom: env(safe-area-inset-bottom); }
   #popup .view { height: calc(var(--p) * 124); }
+  #leave { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 86%; padding-bottom: max(calc(var(--p) * 8), env(safe-area-inset-bottom)); }
+  #say { top: calc(var(--top) + var(--p) * 26); }
+  #bar { left: var(--left); right: var(--right); width: auto; transform: none; flex-direction: column; gap: calc(var(--p) * 6); }
+  .placing #tools { display: none; }
   #mind { left: 0; right: 0; top: 0; bottom: 0; width: auto; padding-top: max(calc(var(--p) * 7), env(safe-area-inset-top)); padding-bottom: max(calc(var(--p) * 7), env(safe-area-inset-bottom)); }
   #tools { top: auto; left: 0; right: 0; bottom: var(--bottom); justify-content: center; }
   #tools span { display: none; }

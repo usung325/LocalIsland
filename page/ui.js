@@ -2,6 +2,7 @@
 // content, sharp and finer than the world, in the island's own pixel font (font/make.js).
 
 export const $ = (id) => document.getElementById(id);
+export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // makes an element: el('p', { class: 'quiet', onclick: () => {} }, 'some text', another, [a, list]). Text always goes in
 // as text, never as HTML: thoughts, notes and names can hold anything
@@ -62,6 +63,17 @@ export function ago(ms, now) {
   if (h < 24) return `${h} h ago`;
   const d = Math.floor(h / 24);
   return d === 1 ? 'a day ago' : `${d} days ago`;
+}
+
+// a line about what just happened, for a few seconds. act: { name, go }: something to do about it. bad: it didn't work
+let quiet = 0;
+export function say(text, { act = null, bad = false } = {}) {
+  const box = $('say');
+  clearTimeout(quiet);
+  fill(box, el('p', {}, text), act ? el('button', { type: 'button', onclick: () => { box.hidden = true; act.go(); } }, act.name) : null);
+  box.className = `panel ${bad ? 'bad' : ''}`;
+  box.hidden = false;
+  quiet = setTimeout(() => { box.hidden = true; }, 3500 + text.length * 60 + (act ? 3000 : 0));
 }
 
 // whether someone is typing: then letters are letters, and not shortcuts

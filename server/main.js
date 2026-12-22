@@ -200,7 +200,7 @@ function onMessage(ws, person, msg) {
     log(`god mode: ${err.stack || err.message}`);
     answer = { no: "that didn't work" };
   }
-  if (answer) ws.send(JSON.stringify({ type: 'answer', n: msg.n, t: Date.now(), ...answer }));
+  if (answer) ws.send(JSON.stringify({ ...answer, type: 'answer', n: msg.n, t: Date.now() }));   // n last: it's how the page knows which question this answers
   else if (DEBUG) debugMessage(msg);
 }
 

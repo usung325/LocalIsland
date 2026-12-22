@@ -13,6 +13,7 @@ import { Closeup } from './closeup.js';
 import { Live } from './live.js';
 import { Door } from './door.js';
 import { God } from './god.js';
+import { Body } from './hornet.js';
 import { $, fitPixels, setZone, typing } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
@@ -21,6 +22,7 @@ import { yawTiltQuat } from '../shared/shapes.js';
 const MARGIN = 2;          // spare cells around the canvas, so shifting it never shows an edge
 const CELLS = 280;         // about this many cells on the screen's short side
 const TAU = Math.PI * 2;
+const MOVES = new Set(['loose', 'standing', 'drifting']);   // the states of things that are wherever the island says, moment by moment
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const debug = new URLSearchParams(location.search).has('debug');
 
@@ -70,7 +72,8 @@ async function start() {
   const hornetMat = grainMaterial(uniforms, { dither: 0 });
   const glowShape = new THREE.PlaneGeometry(1, 1);
   const returnGlow = glowMaterial(uniforms, { family: FAMILY.seed, size: 0.95, core: 0.2, density: 0.7, lift: -0.45 });
-  const things = new Map();   // id → { rec: what the island said last, group, glow, hands }
+  const things = new Map();   // id → { rec: what the island said last, group, glow, drawn, hands }
+  const drawnAs = (view) => (view.kind === 'plank' ? view.props.length : '');   // what its drawing depends on, and people can change
 
   function makeGroup(rec, parts) {
     const group = new THREE.Group();
@@ -86,8 +89,9 @@ async function start() {
 
   function setThing(view, parts) {
     let t = things.get(view.id);
+    if (t && t.drawn !== drawnAs(view)) { forgetThing(view.id); t = null; }   // it's another shape now
     if (!t) {
-      t = { group: makeGroup(view, parts || bodyParts(view)), glow: null };
+      t = { group: makeGroup(view, parts || bodyParts(view)), glow: null, drawn: drawnAs(view) };
       if (view.kind === 'hornet') {
         t.body = t.group.getObjectByName('body');
         t.face = [t.group.getObjectByName('eyes'), t.group.getObjectByName('lids')];
@@ -123,94 +127,7 @@ async function start() {
   }
 
   for (const b of built.bodies) setThing(startingView(b.thing), b.parts);
-  const hornet = () => things.get('hornet');
-
-  // ---- Hornet's body: how it stands, walks, looks, sits, sleeps, from what the island says it's doing ----
-  // Each pose moves its body (lifted, leaned forward, tilted sideways) and its hands (left: +x, it faces +z).
-  // Poses ease into each other. Walking bobs and swings its hands with each step it actually takes
-  const POSES = {
-    stand: { lift: 0, lean: 0, tilt: 0, L: [0.43, 0.4, 0.07], R: [-0.43, 0.4, 0.07] },
-    walk:  { lift: 0, lean: 0.07, tilt: 0, L: [0.42, 0.37, 0.05], R: [-0.42, 0.37, 0.05] },
-    look:  { lift: 0, lean: 0.3, tilt: 0, L: [0.36, 0.42, 0.2], R: [-0.36, 0.42, 0.2] },
-    think: { lift: 0, lean: -0.05, tilt: 0, L: [0.43, 0.38, 0.07], R: [-0.24, 0.5, 0.3] },
-    sit:   { lift: -0.14, lean: -0.06, tilt: 0, L: [0.38, 0.22, 0.14], R: [-0.38, 0.22, 0.14] },
-    sleep: { lift: -0.16, lean: 0.12, tilt: 0.12, L: [0.34, 0.17, 0.16], R: [-0.34, 0.17, 0.16] },
-    drink: { lift: -0.1, lean: 0.6, tilt: 0, L: [0.13, 0.1, 0.44], R: [-0.13, 0.1, 0.44] },
-    reach: { lift: -0.12, lean: 0.55, tilt: 0, L: [0.3, 0.25, 0.2], R: [-0.12, 0.06, 0.48] },   // picking up, putting down
-    eat:   { lift: 0, lean: 0.08, tilt: 0, L: [0.1, 0.44, 0.34], R: [-0.1, 0.44, 0.34] },     // both hands at its mouth
-    throw: { lift: 0, lean: -0.12, tilt: 0, L: [0.4, 0.42, 0.12], R: [-0.3, 0.72, -0.22] },   // winding up; see below
-    shake: { lift: 0, lean: 0.1, tilt: 0, L: [0.16, 0.6, 0.53], R: [-0.16, 0.6, 0.53] },      // hands on the trunk
-    place: { lift: -0.03, lean: 0.2, tilt: 0, L: [0.36, 0.34, 0.14], R: [-0.1, 0.45, 0.55] },  // reaching out over something
-    read:  { lift: -0.14, lean: 0.17, tilt: 0, L: [0.2, 0.31, 0.37], R: [-0.2, 0.31, 0.37] },   // sitting, a book open in both hands
-  };
-  // its hands at a height (m above its feet) and a distance ahead, leaning by `lean`: the hand's place in the
-  // pose, before the lean turns it
-  const handAt = (x, y, z, lean, lift) => {
-    const c = Math.cos(lean), s = Math.sin(lean), yy = y - lift;
-    return [x, yy * c + z * s, -yy * s + z * c];
-  };
-  const CARRYING = [-0.2, 0.34, 0.36];  // its right hand, holding something in front of it
-  const pose = structuredClone(POSES.stand);
-  const lastAt = new THREE.Vector3();
-  let stride = 0, nextBlink = 0, blinkUntil = 0;
-  // how far through a timed act (eating, throwing) Hornet is, 0 to 1, at the island's moment rt
-  const through = (d, rt) => (d.until && rt !== null ? clamp((rt - d.since) / (d.until - d.since), 0, 1) : 0);
-  // reading, it turns a page now and then: how far the page has turned, 0 to 1, or null between two
-  const PAGE_EVERY = 11, PAGE_TURNS = 1.3;   // seconds
-  function pageTurn(d, rt) {
-    if (d.act !== 'read' || rt === null) return null;
-    const s = (rt - d.since) / 1000 - 3, k = (((s % PAGE_EVERY) + PAGE_EVERY) % PAGE_EVERY) / PAGE_TURNS;
-    return s > 0 && k < 1 ? k * k * (3 - 2 * k) : null;
-  }
-  function poseHornet(dt, t, rt) {
-    const h = hornet(), d = h.rec.doing || {}, act = d.act || 'stand';
-    let want = POSES[act] || POSES.stand;
-    const holding = !!d.holding && act !== 'eat' && act !== 'reach' && act !== 'read';
-    const turn = pageTurn(d, rt);
-    if (act === 'throw' && through(d, rt) >= 0.45) want = { ...want, lean: 0.22, R: [-0.2, 0.5, 0.45] };   // let go, and follow through
-    else if ((act === 'push' || act === 'pull') && d.hands !== undefined) {
-      // both hands on the thing, at the height the island says: bent right down for a plank, leaning in to
-      // push, leaning back to pull
-      const low = d.hands < 0.2, lean = act === 'push' ? (low ? 0.5 : 0.3) : low ? 0.12 : -0.22, lift = low ? -0.1 : -0.05;
-      want = { lift, lean, tilt: 0, L: handAt(0.17, d.hands, 0.5, lean, lift), R: handAt(-0.17, d.hands, 0.5, lean, lift) };
-    } else if (act === 'place' && d.hands !== undefined) {
-      want = { ...want, R: handAt(-0.1, d.hands, 0.58, want.lean, want.lift) };
-    } else if (holding && act !== 'throw') want = { ...want, R: CARRYING };
-    const k = 1 - Math.exp(-dt * (act === 'throw' ? 16 : 7));
-    for (const key of ['lift', 'lean', 'tilt']) pose[key] += (want[key] - pose[key]) * k;
-    for (const side of ['L', 'R']) for (let i = 0; i < 3; i++) pose[side][i] += (want[side][i] - pose[side][i]) * k;
-    const moved = Math.hypot(h.group.position.x - lastAt.x, h.group.position.z - lastAt.z);
-    lastAt.copy(h.group.position);
-    if (moved < 0.2) stride += (moved / 0.3) * Math.PI;   // a step every 30 cm. A jump (a new hello) isn't a step
-    const working = act === 'push' || act === 'pull';
-    const walking = act === 'walk' ? 1 : working && moved > 1e-4 ? 0.6 : 0;
-    const strain = working && moved <= 1e-4 ? 0.025 * Math.sin(t * 43) : 0;   // it won't budge: Hornet strains
-    const shaking = act === 'shake' ? Math.sin(t * 26) : 0;
-    const bob = walking * 0.035 * Math.abs(Math.sin(stride));
-    const waddle = walking * 0.07 * Math.sin(stride);
-    const swing = walking * 0.09 * Math.sin(stride);
-    const breathe = act === 'sleep' ? 0.025 * Math.sin(t * 1.3) : 0.008 * Math.sin(t * 2.1);
-    const muse = act === 'think' ? 0.12 * Math.sin(t * 0.9) : 0;
-    const idle = act === 'stand' || act === 'look' || act === 'think';
-    h.body.position.y = pose.lift + bob;
-    h.body.rotation.set(pose.lean + strain, 0, pose.tilt + waddle + muse + shaking * 0.06);
-    h.body.scale.set(1, 1 + breathe, 1);
-    if (t > nextBlink) { blinkUntil = t + 0.13; nextBlink = t + 2 + Math.random() * 5; }
-    if (nextBlink - t > 8) nextBlink = t + 2;   // after a jump in the page's time
-    const shut = act === 'sleep' || t < blinkUntil;
-    for (const part of h.face) { part.position.copy(h.body.position); part.rotation.copy(h.body.rotation); part.scale.copy(h.body.scale); }
-    h.face[0].visible = !shut; h.face[1].visible = shut;
-    const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
-    h.hands.forEach((hand, i) => {
-      const [x, y0, z0] = i ? pose.R : pose.L;
-      const z = z0 + (i ? (holding ? 0 : -swing) : swing) + shaking * 0.025, y = y0 + (idle ? 0.02 * Math.sin(t * 2.1 + i * 0.9) : 0);
-      hand.position.set(x, pose.lift + bob + y * c - z * s, y * s + z * c);
-      if (i && turn !== null) {   // its right hand takes the page across, and comes back
-        const a = Math.sin(Math.PI * turn);
-        hand.position.x += 0.24 * a; hand.position.y += 0.1 * a;
-      }
-    });
-  }
+  const hornet = () => things.get('hornet'), body = new Body(things);
 
   // while Hornet shakes the tree, its leaves and apples shake
   uniforms.uShake.value.set(I.TREE.x, I.TREE.z, 0, (I.heightAt(I.TREE.x, I.TREE.z) ?? 0) + 1);
@@ -224,36 +141,6 @@ async function start() {
       const [x, y, z] = th.rec.p, k = u.z * 0.02;
       th.group.position.set(x + Math.sin(t * 29 + i) * k, y + Math.sin(t * 23 + i * 2) * k * 0.5, z + Math.cos(t * 25 + i) * k);
       i++;
-    }
-  }
-
-  // what Hornet holds goes where its hands are: on its right hand, or between both while it eats, a bite
-  // smaller as it goes
-  const inHand = new THREE.Vector3(), tip = new THREE.Quaternion(), ACROSS = new THREE.Vector3(1, 0, 0);
-  function placeHeld(rt) {
-    const h = hornet(), d = h.rec.doing || {};
-    for (const th of things.values()) {
-      if (th.pages) {   // a book: open in both hands while Hornet reads it, and closed otherwise
-        const open = th.rec.state === 'held' && d.act === 'read', turn = open ? pageTurn(d, rt) : null;
-        th.pages[0].visible = !open; th.pages[1].visible = open; th.pages[2].visible = turn !== null;
-        if (turn !== null) th.pages[2].rotation.z = -Math.PI * turn;
-      }
-      if (th.rec.state !== 'held') continue;
-      if (th.pages) {
-        const reading = d.act === 'read';
-        // read: over its lap, the far edge up. Carried: flat on its right hand
-        if (reading) inHand.set(0, pose.lift + 0.29, 0.44);
-        else inHand.copy(h.hands[1].position).add({ x: 0.05, y: 0.085, z: 0.02 });
-        th.group.position.copy(inHand.applyQuaternion(h.group.quaternion).add(h.group.position));
-        th.group.quaternion.copy(h.group.quaternion).multiply(tip.setFromAxisAngle(ACROSS, reading ? -0.42 : -0.12));
-        continue;
-      }
-      const r = I.KINDS[th.rec.kind].radius || 0.1;
-      if (d.act === 'eat') inHand.copy(h.hands[0].position).add(h.hands[1].position).multiplyScalar(0.5).add({ x: 0, y: 0.03, z: 0.02 });
-      else inHand.copy(h.hands[1].position).add({ x: 0, y: r * 0.8 + 0.02, z: r * 0.6 });   // resting on its hand
-      th.group.position.copy(inHand.applyQuaternion(h.group.quaternion).add(h.group.position));
-      th.group.quaternion.copy(h.group.quaternion);
-      th.group.scale.setScalar(d.act === 'eat' ? 1 - 0.55 * through(d, rt) : 1);
     }
   }
 
@@ -278,7 +165,7 @@ async function start() {
   const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3();
   function updateBlobs() {
     let n = 0;
-    for (const { rec, group } of things.values()) {
+    for (const { rec, group } of god.place.ghost ? [god.place.ghost, ...things.values()] : things.values()) {
       if (!group.visible || rec.state === 'tree' || rec.state === 'held' || n >= MAX_BLOBS) continue;
       const k = I.KINDS[rec.kind];
       const p = group.position, q = group.quaternion;
@@ -297,6 +184,9 @@ async function start() {
         hu = reach(ux, uz) + 0.05; hv = reach(-uz, ux) + 0.07;
         bottom = p.y - (a * Math.abs(AX.y) + b * Math.abs(AY.y) + c * Math.abs(AZ.y));
         yaw = Math.atan2(-uz, ux);
+      } else if (k.size) {   // a gift: a box as wide as it's tall
+        const half = k.size / 2;
+        hu = hv = half * 1.15 + 0.03; bottom = p.y - half * (Math.abs(AX.y) + Math.abs(AY.y) + Math.abs(AZ.y)); yaw = Math.atan2(-AX.z, AX.x);
       } else {
         // round things, squashed along their own up: the lowest point of the squashed ball
         const s = k.squash || 1;
@@ -312,7 +202,6 @@ async function start() {
     }
     uniforms.uBlobCount.value = n;
   }
-  updateBlobs();
 
   // ---- the pond's drops: a speck of light falls from high above, and rings spread where it lands ----
   const dropMat = glowMaterial(uniforms, { family: FAMILY.star, size: 0.26, core: 0.4, density: 1 });
@@ -336,9 +225,27 @@ async function start() {
     }
   }
 
+  // ---- a burst of light, where a gift was opened ----
+  const sparkles = [];   // { mesh, from: page ms }
+  function sparkle(at) {
+    const mesh = new THREE.Mesh(glowShape, glowMaterial(uniforms, { family: FAMILY.flame, size: 1.5, core: 0.1, density: 0.9 }));
+    mesh.position.copy(at);
+    mesh.renderOrder = 2; mesh.frustumCulled = false;
+    scene.add(mesh);
+    sparkles.push({ mesh, from: performance.now() });
+  }
+  function updateSparkles(now) {
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const { mesh, from } = sparkles[i], k = (now - from) / 1100;
+      if (k >= 1) { scene.remove(mesh); mesh.material.dispose(); sparkles.splice(i, 1); continue; }
+      mesh.material.uniforms.uSize.value = 0.5 + Math.sqrt(Math.max(0, k));
+      mesh.material.uniforms.uDensity.value = 0.95 * (1 - k);
+    }
+  }
+
   // ---- the live link to the island on the mini ----
   const status = $('status');
-  const live = new Live({
+  const door = new Door(), live = new Live({
     hello(msg) {
       status.title = `island ${msg.version}`;
       setZone(msg.zone || 0);
@@ -349,7 +256,12 @@ async function start() {
       for (const d of drops) scene.remove(d.mesh);
       drops.length = 0;
     },
-    thing: (v) => (v.state === 'gone' ? things.has(v.id) && forgetThing(v.id) : setThing(v)),
+    thing(v) {
+      const t = things.get(v.id);
+      if (v.state !== 'gone') return setThing(v);
+      if (t?.rec.kind === 'gift' && t.rec.state === 'loose') sparkle(t.group.position);   // Hornet opened it
+      if (t) forgetThing(v.id);
+    },
     event(ev) {
       if (ev.type === 'drop') {
         const mesh = new THREE.Mesh(glowShape, dropMat);
@@ -361,7 +273,7 @@ async function start() {
       if (ev.type === 'splash') ripple(ev.x, ev.z, live.pageTime(ev.at), ev.size);
     },
     status(text, cls) { status.textContent = text; status.className = cls; },
-  }, new Door());
+  }, door);
 
   // ---- the canvas: small, enlarged by a whole number with hard edges ----
   const view = { dpr: 1, W: 1, H: 1, px: 4, cw: 1, ch: 1 };
@@ -386,7 +298,8 @@ async function start() {
 
   // ---- the close-up inside a popup ----
   const closeup = new Closeup({ scene, uniforms, plan: built.plan, still: new Map([...still].filter(([id]) => id !== 'land' && id !== 'under')), things, land: still.get('land'), glows: [lampGlow.material] });
-  const god = new God({ rig, live, things, closeup, plan: built.plan });
+  const follow = () => rig.setFollow(rig.follow ? null : followHornet);
+  const god = new God({ rig, live, things, closeup, plan: built.plan, renderer, scene, uniforms, follow, door });
 
   // the starting view: the whole island and the ledge. A tall phone screen looks along the gap instead
   function home() {
@@ -422,11 +335,11 @@ async function start() {
   });
 
   if (matchMedia('(pointer: coarse)').matches) $('hint').textContent = 'one finger turns · two fingers slide · pinch to zoom';
-  followBtn.addEventListener('click', () => rig.setFollow(rig.follow ? null : followHornet));
+  followBtn.addEventListener('click', follow);
   $('reset').addEventListener('click', () => rig.reset());
   window.addEventListener('keydown', (e) => {
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'f' || e.key === 'F') rig.setFollow(rig.follow ? null : followHornet);
+    if (e.key === 'f' || e.key === 'F') follow();
   });
 
   // ---- every frame ----
@@ -452,7 +365,7 @@ async function start() {
     if (rt !== null) {
       live.flush(rt);
       for (const [id, th] of things) {
-        if (th.rec.state === 'loose' || th.rec.state === 'standing') live.pose(id, rt, th.group.position, th.group.quaternion);
+        if (MOVES.has(th.rec.state)) live.pose(id, rt, th.group.position, th.group.quaternion);
         if (th.glow) th.glow.position.copy(th.group.position);
       }
       const w = windAt(rt), s = 0.35 + w.speed * 0.22;
@@ -460,8 +373,9 @@ async function start() {
       uniforms.uWind.value.lerp(windTarget, 1 - Math.exp(-dt * 2));
       updateDrops(rt);
     }
-    poseHornet(dt, t, rt);
-    placeHeld(rt);
+    body.pose(dt, t, rt);
+    body.placeHeld(rt);
+    updateSparkles(now);
     shakeTree(dt, t);
     updateBlobs();
 

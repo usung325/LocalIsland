@@ -2,11 +2,11 @@
 // wrote in his diary. Honey is what code keeps track of, and purple is what the AI said, the way v1's brain page had it.
 // It asks the island for the part you're looking at, again and again while it's open (server/mindview.js).
 
-import { $, clock, dayName, el, fill, when } from './ui.js';
+import { $, cap, clock, dayName, el, fill, when } from './ui.js';
+import { cameOf } from './ideas.js';
 
 const PARTS = [['now', 'now'], ['hunches', 'hunches'], ['found', 'found out'], ['diary', 'diary']];
 const EVERY = { now: 1000 };   // ms between asking again. Every 4 seconds for the rest
-const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const NEEDS = [['full', 'fed'], ['tired', 'sleepy'], ['energy', 'energy'], ['curious', 'curious'], ['mood', 'happy']];
 const WANTS = [['tidy', 'wants to tidy'], ['play', 'wants to play']];
 const VERDICT = { new: 'a new hunch', stronger: 'getting stronger', weaker: 'getting weaker', changed: 'he changed his mind', 'the same': 'still thinks so' };
@@ -77,6 +77,7 @@ export class Mind {
       el('section', {}, el('h3', {}, `He feels ${m.feels}`),
         el('ul', { class: 'bars' }, NEEDS.map((x) => bar(x, m.needs[x[0]])), WANTS.map((x) => bar(x, m.wants[x[0]])))),
       m.mind.length ? el('section', {}, el('h3', {}, 'On his mind'), el('ul', { class: 'facts' }, m.mind.map((x) => el('li', {}, cap(his(x)))))) : null,
+      m.ideas.length ? el('section', {}, el('h3', {}, 'Ideas people gave him'), el('ul', { class: 'log' }, m.ideas.map((x) => el('li', {}, time(x.at), `${x.from}: “${x.text}”`, el('small', {}, cameOf(x)))))) : null,
       m.thoughts.length ? el('section', {}, el('h3', {}, 'His last thoughts'), el('ul', { class: 'log ai' }, m.thoughts.map((x) => el('li', {}, time(x.at), x.text)))) : null,
       m.lately.length ? el('section', {}, el('h3', {}, 'What happened lately'), el('ul', { class: 'log' }, m.lately.map((x) => el('li', {}, time(x.at), cap(x.text), x.n > 1 ? ` (${x.n} times)` : '')))) : null,
       el('p', { class: 'quiet' }, m.ai ? (m.ai.doing ? `${m.ai.name} is busy with ${m.ai.doing}` : `${m.ai.name} is resting`) : 'The AI is away, so code chooses for him'),
@@ -105,11 +106,12 @@ export class Mind {
     ];
   }
 
-  diary({ diary, memories, notes }, t) {
+  diary({ diary, memories, notes, kept }, t) {
     return [
       diary.length ? diary.map((d) => el('article', { class: 'page' }, el('h3', {}, cap(dayName(d.at - 12 * 3600e3, t))), el('p', {}, d.text)))
         : el('p', { class: 'quiet' }, 'Nothing in his diary yet. He writes in it every night, once he is asleep.'),
       memories.length ? el('section', {}, el('h3', {}, 'What he keeps'), el('ul', { class: 'log' }, memories.map((m) => el('li', {}, el('time', {}, dayName(m.at, t)), cap(m.text), m.feel ? el('span', { class: 'feel' }, `“${m.feel}”`) : null)))) : null,
+      kept.length ? el('section', {}, el('h3', {}, 'Notes people left him'), el('ul', { class: 'log' }, kept.map((x) => el('li', {}, el('time', {}, dayName(x.at, t)), `“${x.text}”`, el('small', {}, x.with ? `from ${x.from}, with ${x.with}` : `from ${x.from}`))))) : null,
       notes.length ? el('section', {}, el('h3', {}, 'From his books'), el('ul', { class: 'log ai' }, notes.map((x) => el('li', {}, el('time', {}, `${x.title}, page ${x.n}`), x.text)))) : null,
     ];
   }

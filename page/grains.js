@@ -21,6 +21,7 @@ export const KIND = {
   float: 7,   // floating rubble that bobs; weight = its own timing
 };
 
+export const G = 1.55;    // a grain's size, as a multiple of how far apart grains are
 const SIZE_UNIT = 0.25;   // the largest grain, in world units
 export const FINE = 4;    // close-ups keep their grains' sizes this many times finer
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

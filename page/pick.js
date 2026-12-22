@@ -22,10 +22,12 @@ export function ray(rig, rect, scale, x, y) {
   return { o, d: D.negate() };
 }
 
-// where a ray first meets the ground (or the pond's water): { x, y, z, far }, or null when it goes past the island
-export function groundAt({ o, d }) {
-  const under = (far) => { const h = I.heightAt(o.x + d.x * far, o.z + d.z * far); return h !== null && o.y + d.y * far < Math.max(h, I.inPond(o.x + d.x * far, o.z + d.z * far) ? I.POND.level : -Infinity); };
-  let a = Math.max(0, (o.y - 1.2) / -d.y);   // nothing of the ground is higher than this
+// where a ray first meets the ground (or the pond's water): { x, y, z, far }, or null when it goes past the island. top(x, z):
+// how high the island is there, when that isn't only the ground
+const ground = (x, z) => { const h = I.heightAt(x, z); return h !== null && I.inPond(x, z) ? Math.max(h, I.POND.level) : h; };
+export function groundAt({ o, d }, top = ground) {
+  const under = (far) => { const h = top(o.x + d.x * far, o.z + d.z * far); return h !== null && o.y + d.y * far < h; };
+  let a = Math.max(0, (o.y - 1.6) / -d.y);   // nothing to stand on is higher than this
   for (let far = a; far < a + 12 / Math.max(0.15, -d.y); far += 0.05) {
     if (!under(far)) { a = far; continue; }
     let b = far;

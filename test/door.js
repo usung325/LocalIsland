@@ -72,6 +72,10 @@ check(tries.every((a) => NOT.test(a?.no)), "a key made with --no-edit can't move
 const left = await watcher.ask('leave', { what: 'shell', at: [-1, 1.2], yaw: 0 });
 await until(() => watcher.got.some((m) => m.things?.some((t) => t.id === left?.id && t.state === 'loose')), 8);
 check(left?.id && (await watcher.ask('move', { id: left.id, at: [-0.6, 1.4], yaw: 0 }))?.id === left.id, 'but it can leave things, and move what it left');
+const taken = await watcher.ask('take', { id: left.id }), list = await watcher.ask('taken');
+await until(() => watcher.got.some((m) => m.things?.some((t) => t.id === left.id && t.state === 'gone')), 8);
+const again1 = await watcher.ask('back', { which: taken?.which });
+check(taken?.which && list?.taken[0]?.which === taken.which && list.taken[0].name === 'a shell' && again1?.id === left.id, 'and take it away, and put it back');
 const secret = 'for nobody but Hornet';
 const gift = await me.ask('leave', { what: 'gift', inside: 'ball', text: secret, at: [-1.6, 0.6], yaw: 0 });
 await sleep(400);
