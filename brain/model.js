@@ -159,7 +159,7 @@ export class StandIn {
       const words = (x) => new Set((x.toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length > 3 && !['take', 'with', 'over', 'that', 'will', 'closer'].includes(w)));
       const asked = words(said(/creature: "([\s\S]*?)"\n/)), lines = [...text.matchAll(/^\d+\. (.+)$/gm)].map((m) => [...words(m[1])].filter((w) => asked.has(w)).length);
       const best = Math.max(0, ...lines);
-      return { answer: { choice: best ? lines.indexOf(best) + 1 : 0 }, secs: 0.4 + r() * 0.5 };
+      return { answer: { choice: best > 1 ? lines.indexOf(best) + 1 : 0 }, secs: 0.4 + r() * 0.5 };
     }
     if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };
     if (system === CHECKER) {   // its own made-up lines are the ones it says YES to

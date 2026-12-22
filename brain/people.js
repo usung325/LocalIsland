@@ -8,6 +8,7 @@ import * as W from './words.js';
 import * as T from './threads.js';
 import { topicOf } from './finds.js';
 import { topicsIn } from './recall.js';
+import { SMALL } from '../shared/island.js';
 import { nameOf, placeName } from '../server/places.js';
 
 const MIN = 60e3;
@@ -18,13 +19,20 @@ const NEW_NOTE = 3 * 60 * MIN;   // how long all of a note stays in his facts. T
 const MATCHER = 'You match what someone suggests with a list of things a small creature can do. You are strict and brief.';
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, '')}...` : text);
 
-// what someone means, when there's no model to ask: the first of these their words fit
+// what someone means, by their own words: the first of these that fits. says('sit') also knows "sitting", and named: only
+// when they name the thing too ("take the pebble", but not "take a rest")
+const says = (verbs, more = '') => new RegExp(`\\b(${[...verbs.split(' ').flatMap((v) => [v, `${v}ing`, `${v.slice(0, -1)}ing`, `${v}${v.at(-1)}ing`]), ...(more ? [more] : [])].join('|')})\\b`, 'i');
 const MEANS = [
-  ['note', /\bnote\b/], ['gift', /\b(open|unwrap|gift|present)\b/], ['read', /\b(read|book|page)\b/], ['gap', /\b(across|gap|glow\w*|ledge)\b/],
-  ['stack', /\b(stack|on top|balance|pile)\b/], ['tree', /\bshake\b/], ['eat', /\b(eat|hungry|food|snack|breakfast|lunch|dinner)\b/], ['nap', /\b(nap|sleep|lie down)\b/],
-  ['budge', /\b(push|pull|move|budge|shove|slide)\b/], ['play', /\b(play|throw|toss|roll|bounce)\b/], ['tidy', /\b(tidy|carry|bring|take)\b/],
-  ['pond', /\b(drink|pond|water)\b/], ['rest', /\b(sit|rest|relax)\b/], ['explore', /\b(walk|wander|explore|look around|stroll)\b/], ['look', /\b(look|see|check|count|inspect|study|watch|visit|go to)\b/],
+  { kind: 'note', words: /\bnote\b/i }, { kind: 'gift', words: says('open unwrap', 'gift|present') }, { kind: 'read', words: says('read', 'book|page') },
+  { kind: 'gap', words: /\b(across|gap|glow\w*|ledge)\b/i }, { kind: 'stack', words: says('stack balance pile', 'on top|(put|putting|place|placing) .{1,40} on') },
+  { kind: 'tree', words: says('shake') }, { kind: 'eat', words: says('eat', 'hungry|food|snack|breakfast|lunch|dinner') }, { kind: 'nap', words: says('nap sleep', 'lie down') },
+  { kind: 'budge', words: says('push pull move budge shove slide') }, { kind: 'play', words: says('play throw toss roll bounce kick') },
+  { kind: 'tidy', words: says('tidy clean') }, { kind: 'tidy', words: says('carry bring take fetch'), named: true },
+  { kind: 'pond', words: says('drink', 'water') }, { kind: 'pond', words: says('sit rest relax watch'), named: true }, { kind: 'rest', words: says('sit rest relax') },
+  { kind: 'look', words: says('look see check count inspect study watch visit', '(go|walk) (over )?to'), named: true }, { kind: 'explore', words: says('walk wander explore stroll', 'look around') },
 ];
+// and when their words are plainly an idea: not about themselves, or about before, or about what he shouldn't do
+const TELLS = /\b(i|i'm|i'd|i'll|i've|me|my|we|she|he|they|was|were|did|had|yesterday|last night)\b/i, NOT = /\b(don't|dont|not|never|stop|no|isn't|can't|won't)\b/i;
 
 export class People {
   constructor(brain, saved = null) {
@@ -117,9 +125,9 @@ export class People {
     return { idea: idea.n, asleep: this.brain.hornet.doing.act === 'sleep' };
   }
 
-  // the thing he'd set out to do for an idea, worked out now, or null when he can't
-  intent({ kind, thing }, now) {
-    return kind ? T.intentions(this.brain, now, { all: true }).find((c) => c.kind === kind && (c.thing || null) === (thing || null)) || null : null;
+  // the thing he'd set out to do for an idea, worked out now, or null when he can't. small: what to put on top of something
+  intent({ kind, thing, small }, now) {
+    return kind ? T.intentions(this.brain, now, { all: true, small }).find((c) => c.kind === kind && (c.thing || null) === (thing || null)) || null : null;
   }
 
   // a whisper can tell him where something is that he hasn't noticed yet, or has lost track of. only: just whether it could
@@ -159,22 +167,46 @@ export class People {
       'I heard something on the wind.', now, '', (text) => { idea.said = text; this.changed(); });
   }
 
-  // what someone means in their own words: which of the things he could do now, if it's one of them. The model says,
-  // or without it, their words
+  // what someone means in their own words: which of the things he could do now, if it's one of them. Their words decide
+  // when it's plainly an idea and they fit. Otherwise the model says, and without it, only their words
   match(idea, now) {
-    const b = this.brain, topics = topicsIn(idea.text), text = idea.text.toLowerCase();
-    let all = T.intentions(b, now, { all: true });
+    const b = this.brain, topics = topicsIn(idea.text), small = [...topics].find((t) => SMALL.has(t));
+    let all = T.intentions(b, now, { all: true, small }).sort((x, y) => y.score - x.score);
+    const take = (c) => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.small ? { small } : {}) }); };
+    const plain = !TELLS.test(idea.text), said = NOT.test(idea.text) ? null : this.inWords(idea.text, topics, all) || (plain ? this.unseen(topics, all, now) : null);
+    if (!b.jobs.model || !all.length || (said && plain)) return take(said);
     const about = all.filter((c) => topics.has(topicOf(b.world, c.thing)) || [...topicsIn(`${c.line}. ${c.about}`)].some((t) => topics.has(t)));
     if (about.length) all = about;
-    all = [...new Map(all.map((c) => [c.line, c])).values()].sort((x, y) => y.score - x.score).slice(0, 24);
-    const take = (c) => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing }); };
-    const words = () => { for (const [kind, re] of MEANS) if (re.test(text)) { const c = all.find((x) => x.kind === kind); if (c) return c; } return null; };
-    if (!b.jobs.model || !all.length) return take(words());
+    all = [...new Map(all.map((c) => [c.line, c])).values()].slice(0, 24);
     idea.matching = true;
     const question = `Someone suggested this to the creature: "${idea.text}"\n\nWhat it could do now:\n${all.map((c, i) => `${i + 1}. ${c.line}`).join('\n')}\n\n`
       + 'Which one is what they suggested? Give its number, or 0 when none of them is.';
     const shape = { type: 'object', properties: { choice: { type: 'integer', enum: [0, ...all.map((_, i) => i + 1)] } }, required: ['choice'] };
-    b.jobs.start('what someone meant', (ai) => ai.ask({ system: MATCHER, text: question, shape, limit: 12, heat: 0 }), (got) => take(got ? all[got.choice - 1] : words()), true);
+    b.jobs.start('what someone meant', (ai) => ai.ask({ system: MATCHER, text: question, shape, limit: 12, heat: 0 }), (got) => take(got ? all[got.choice - 1] : said), true);
+  }
+
+  // something they named that he doesn't know the place of: he could go and look at it, now that he hears of it
+  unseen(topics, all, now) {
+    for (const rec of this.brain.world.things.values()) {
+      const c = rec.state === 'loose' && topics.has(topicOf(this.brain.world, rec.id)) && !all.some((x) => x.thing === rec.id) && this.show(rec.id, now);
+      if (c) return c;
+    }
+    return null;
+  }
+
+  // the first thing he could do that someone's words fit, or null. First one about a thing they named. Without a name
+  // for it, the one he'd like best
+  inWords(text, topics, all) {
+    const places = [...topics].filter(T.isPlace), here = this.brain.world;
+    for (const byName of [true, false]) {
+      for (const m of MEANS) {
+        if (!m.words.test(text)) continue;
+        const c = all.find((x) => x.kind === m.kind && (T.isFor(x.kind) || (byName ? x.thing && topics.has(topicOf(here, x.thing)) : !x.thing || (!topics.size && !m.named)))
+          && !(x.fav && places.length && !places.includes(x.fav)));   // he only tidies to his favourite place
+        if (c) return c;
+      }
+    }
+    return null;
   }
 
   // the idea that gets a place on his next menu, as something he could do: { ...the intention, say, idea }, or null

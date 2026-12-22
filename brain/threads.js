@@ -24,8 +24,8 @@ export const isFor = (kind) => kind === 'gift' || kind === 'note';   // somethin
 
 // every intention it could have right now: { kind, line, doing, past, thing, about, score, small? }.
 // line: what it sets out to do; doing: the same, going on; past: done. about: what it's about, in words. all: everything it
-// could do, whether it feels like it or not (for what someone suggests)
-export function intentions(brain, now, { all = false } = {}) {
+// could do, whether it feels like it or not (for what someone suggests). small: the kind of thing to put on top of another
+export function intentions(brain, now, { all = false, small: which = null } = {}) {
   const h = brain.hornet, world = brain.world, n = h.needs, w = h.wants;
   const p = h.body().translation(), held = h.held(), fav = h.favourite();
   const away = (x, z) => Math.hypot(x - p.x, z - p.z) * BODY_RULES.far;
@@ -56,7 +56,7 @@ export function intentions(brain, now, { all = false } = {}) {
   // a small thing to try on top of something: the one in its hands, or the nearest it knows of
   const smalls = spots.filter((s) => s.loose && SMALL.has(s.kind) && (h.unreachable.get(s.id) || 0) <= now)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-  const small = held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0];
+  const small = (which && held?.kind !== which && smalls.find((s) => s.kind === which)) || (held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0]);
 
   for (const s of spots) {
     if ((h.unreachable.get(s.id) || 0) > now) continue;
@@ -97,7 +97,7 @@ export function intentions(brain, now, { all = false } = {}) {
       add('stack', s.id, [`see if ${a} will stay on top of ${it}`, `seeing if ${a} will stay on top of ${it}`, `tried putting ${a} on top of ${it}`],
         `${a} and ${it}`, w.play * 0.45 + w.tidy * 0.2 + n.curious * 0.3 - 0.3 + untried(s.id, `${a} on top`) - far, { small: small.id });
     }
-    if (s.loose && s.still && BIG.has(s.kind) && !held && !wet) {
+    if (s.loose && s.still && BIG.has(s.kind) && (all || !held) && !wet) {
       add('budge', s.id, [`see if ${it} will budge`, `seeing if ${it} will budge`, `tried to budge ${it}`], it,
         w.play * 0.6 + n.curious * 0.3 - 0.45 + k.fond * 0.1 - (k.budges === false ? 0.5 : 0) + untried(s.id, 'pushed') - far);
     }
@@ -213,7 +213,7 @@ export function plan(brain, th) {
     case 'stack':
       return [...(holding === th.small ? [] : [step('pickup', 'small')]), step('stack', 'it'), step('look', 'it', r([15, 25]))];
     case 'budge':
-      return [step('push', 'it'), step('look', 'it', r([8, 15])), step('pull', 'it')];
+      return [...(holding ? [step('putdown')] : []), step('push', 'it'), step('look', 'it', r([8, 15])), step('pull', 'it')];
     case 'tree':
       return [step('shake', 'tree'), step('look', 'tree', r([10, 20]))];
     case 'explore':

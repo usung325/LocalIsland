@@ -19,6 +19,7 @@ export const MAIN = {
 };
 
 export const POND = { x: 2.4, z: 1.7, r: 1.45, level: -0.16, depth: 0.5 };
+export const BANK = 1.4 * POND.r;   // m from its middle: how far out its sloping bank goes. What's put down on it slides in
 export const TREE = { x: -2.7, z: -1.5 };
 
 // the ledge: a small rock across a gap, the first objective's place. A plank longer than the gap, laid
@@ -70,9 +71,9 @@ function mainTop(x, z) {
   h += 0.62 * Math.exp(-((x - TREE.x) ** 2 + (z - TREE.z) ** 2) / 5.5);   // the tree's hill
   h += 0.16 * Math.exp(-((x + 1.6) ** 2 + (z - 3.3) ** 2) / 3);           // a rise by the big rock
   h -= 0.28 * smoothstep(0.8, 1.0, e);                                     // the rounded rim
-  const pd = Math.hypot(x - POND.x, z - POND.z) / POND.r;                  // the pond's bowl
+  const pd = Math.hypot(x - POND.x, z - POND.z) / POND.r;                  // the pond's bowl, and its bank
   if (pd < 1) h = Math.min(h, POND.level - 0.03 - POND.depth * (1 - pd * pd));
-  else if (pd < 1.4) h = mix(POND.level - 0.03, h, smoothstep(1.0, 1.4, pd));
+  else if (pd < BANK / POND.r) h = mix(POND.level - 0.03, h, smoothstep(1.0, BANK / POND.r, pd));
   return h;
 }
 

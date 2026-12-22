@@ -14,6 +14,7 @@ import { nameOf, placeName } from './places.js';
 const SEC = 1000;
 const HIGH = 2.4;            // m: how far above the ground a new thing starts, and a taken one ends
 const EDGE = 0.93;           // how far out on the island something can go (its edge is 1)
+const WAITS = 8 * SEC, OVER = 1;   // how long a thing waits for its place to be free, and how far up, in m
 const TAKEN = 24;            // how many taken things can be put back. Older ones people had added go to the archive
 const DARKEST = 0.55;        // new pebbles stay well inside the shades of the ones Hornet knows (shapes.js)
 const ease = (k) => k * k * (3 - 2 * k);
@@ -206,29 +207,31 @@ export class Edits {
     this.world.changed.add(rec.id);
   }
 
-  // every physics step: what floats goes on its way, and comes down
+  // every physics step: what floats goes on its way, and comes down. When Hornet, or something else, has got in the way
+  // meanwhile, it stays up over it, and after a while it comes down on top
   step(now) {
     for (const [id, g] of this.going) {
-      const k = clamp((now - g.at) / (g.until - g.at), 0, 1), e = ease(k), { p: a, q: qa } = g.from, { p: b, q: qb } = g.to;
-      g.p = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + Math.sin(Math.PI * k) * g.high, a[2] + (b[2] - a[2]) * e];
+      const rec = this.world.things.get(id), { p: a, q: qa } = g.from, { p: b, q: qb } = g.to, dt = now - (g.last ?? now);
+      const waits = g.then !== 'gone' && g.until - now < 0.8 * SEC && (g.waited || 0) < WAITS && !this.clear(rec, b, qb);
+      if (waits) { g.waited = (g.waited || 0) + dt; g.at += dt; g.until += dt; }
+      g.up = (g.up || 0) + ((waits ? OVER : 0) - (g.up || 0)) * (1 - Math.exp(-dt / 350));
+      g.last = now;
+      const k = clamp((now - g.at) / (g.until - g.at), 0, 1), e = ease(k);
+      g.p = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + Math.sin(Math.PI * k) * g.high + g.up, a[2] + (b[2] - a[2]) * e];
       const same = qa.reduce((n, v, i) => n + v * qb[i], 0) < 0 ? -1 : 1, q = qa.map((v, i) => v + (qb[i] * same - v) * e), l = Math.hypot(...q);
       g.q = q.map((v) => v / l);
       this.world.moving.add(id);
       if (k < 1) continue;
-      const rec = this.world.things.get(id);
       if (g.then === 'gone') {
         this.going.delete(id);
         this.world.things.delete(id);
         this.world.changed.add(id);
         continue;
       }
-      // Hornet, or something else, is there now: it waits over it a while, then comes down on top
-      if (!this.clear(rec, b, qb)) {
-        if (now - g.until < 8 * SEC) continue;
-        for (let i = 0; i < 80 && !this.clear(rec, b, qb); i++) b[1] += 0.02;
-      }
+      const p = [b[0], b[1] + g.up, b[2]];   // where it is now, just over its place
+      for (let i = 0; i < 80 && !this.clear(rec, p, qb); i++) p[1] += 0.02;
       this.going.delete(id);
-      Object.assign(rec, { state: 'loose', p: b, q: qb });
+      Object.assign(rec, { state: 'loose', p, q: qb });
       this.world.makeBody(rec);
       this.world.changed.add(id);
     }

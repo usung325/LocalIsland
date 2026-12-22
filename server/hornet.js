@@ -676,6 +676,10 @@ export class Hornet {
       }
       face = this.faceOf(spot, m.wade || m.lean || dest);
       if (move === 'sit' && spot.sit === 'away') face = [dest[0] * 2 - spot.x, dest[1] * 2 - spot.z];
+    } else if (move === 'putdown' && DRY.has(this.held().kind)) {   // up from the pond first: on its bank it would slide in again
+      const x = p.x - I.POND.x, z = p.z - I.POND.z, d = Math.hypot(x, z), out = I.BANK + 0.6;
+      const at = d < out && this.walk.nearestFree(I.POND.x + (x / d) * out, I.POND.z + (z / d) * out, 2);
+      if (at && this.route(from, at)) dest = at;
     } else if (move === 'ashore') {
       dest = this.walk.nearestFree(p.x, p.z, 3, true);
       if (!dest) return false;
@@ -894,12 +898,15 @@ export class Hornet {
   setDown(id) {
     const rec = this.world.things.get(id), r = I.KINDS[rec.kind].radius || 0.1;
     let at = null;
-    for (const [side, ahead] of DOWN_AT) {
-      const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
-      if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || (DRY.has(rec.kind) && I.inPond(x, z))) continue;
-      const p = [x, g + (I.KINDS[rec.kind].thick / 2 || r) + 0.03, z];
-      at ||= p;
-      if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
+    for (const dry of DRY.has(rec.kind) ? [I.BANK, I.POND.r] : [0]) {   // m from the middle of the pond: off its bank, or at least out of the water
+      for (const [side, ahead] of DOWN_AT) {
+        const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
+        if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || Math.hypot(x - I.POND.x, z - I.POND.z) < dry) continue;
+        const p = [x, g + (I.KINDS[rec.kind].thick / 2 || r) + 0.03, z];
+        at ||= p;
+        if (this.world.clearAt(p, r + 0.01)) { at = p; break; }
+      }
+      if (at) break;
     }
     if (!at) { const p = this.body().translation(); at = [p.x, p.y + 0.85 + r, p.z]; }   // nowhere: off its head
     this.world.letGo(id, at, this.yaw);
