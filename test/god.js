@@ -128,29 +128,32 @@ check(read && x.brain.people.notes.at(-1).from === 'Watcher' && Object.keys(JSON
 check(facts.length < 5200, `his facts still fit with all of it: ${facts.length} letters`);
 
 // ---- 4. ideas: what people mean, in their own words ----
+// one of the usual things he does (threads.js), or after an = a plan, in his words (plans.js), or nothing
 const alone = await island({ model: false, n: 5 });
 alone.world.edits.add({ kind: 'ball', props: {} }, beside(alone), 0, ME);
 await run(alone, 20 * MIN, () => alone.brain.seen['ball-1'] && !alone.h.holding && alone.world.bodies.has('ball-1'));
 const MEANT = {
-  'why not count the rings on the stump?': 'look stump', "why don't you throw a pebble?": 'play', 'why don\u2019t we sit by the pond': 'pond', 'won\u2019t you have a nap?': 'nap', 'don\u2019t eat the apple': '', 'why not leave the apple? don\u2019t eat it': '',
-  'throw a pebble': 'play', 'maybe you could throw a pebble?': 'play', 'go and sit by the pond for a while': 'pond', 'try pushing the long plank': 'budge plank-long', 'have a nap': 'nap', 'take a nap under the tree': 'nap',
-  'put something on the stump': 'stack stump', 'look at the glowing thing': 'gap', 'what is across the gap?': 'gap', 'walk over to the lantern': 'look lantern', 'take a rest': 'rest', 'eat an apple': 'eat', 'are you hungry?': 'eat',
-  'shake the tree!': 'tree', 'count the rings on the stump': 'look stump', 'roll the ball': 'play', 'tidy up a bit': 'tidy', 'look around': 'explore', 'pull the short plank': 'budge plank-short', 'sit on the stump': 'rest stump',
-  "don't eat the apple": '', 'stop pushing the rock': '', 'I dreamed about you last night': '', 'hello Hornet': '', 'build a bridge with the planks': '', 'what do you think the stars are?': '', 'look at the stars': '', 'move the big rock': '', '연못은 어때?': '',
+  'why not count the rings on the stump?': 'look stump', "why don't you throw a pebble?": '= throw a pebble', 'why don\u2019t we sit by the pond': 'pond', 'won\u2019t you have a nap?': 'nap', 'don\u2019t eat the apple': '', 'why not leave the apple? don\u2019t eat it': '',
+  'throw a pebble': '= throw a pebble', 'maybe you could throw a pebble?': '= throw a pebble', 'go and sit by the pond for a while': 'pond', 'try pushing the long plank': '= push the long plank', 'have a nap': 'nap', 'take a nap under the tree': 'nap',
+  'put something on the stump': '= put a pebble on top of the stump', 'look at the glowing thing': 'gap', 'what is across the gap?': 'gap', 'walk over to the lantern': '= go over to the lantern', 'take a rest': 'rest', 'eat an apple': 'eat', 'are you hungry?': 'eat',
+  'shake the tree!': 'tree', 'count the rings on the stump': 'look stump', 'roll the ball': '= roll the ball', 'tidy up a bit': 'tidy', 'look around': 'explore', 'pull the short plank': '= pull the short plank', 'sit on the stump': 'rest stump',
+  "don't eat the apple": '', 'stop pushing the rock': '', 'I dreamed about you last night': '', 'hello Hornet': '', 'build a bridge with the planks': '', 'what do you think the stars are?': '', 'look at the stars': '', 'move the big rock': '= push the big rock', '연못은 어때?': '',
 };
 const wrong = Object.entries(MEANT).filter(([text, means]) => {
   const idea = { text };
   alone.brain.people.match(idea, clock);
   const [kind = '', thing] = means.split(' ');
+  if (kind === '=') return alone.brain.people.intent(idea, clock)?.line !== means.slice(2);
   return (idea.kind || '') !== kind || (thing && idea.thing !== thing);
 }).map(([text]) => text);
 check(!wrong.length, `${Object.keys(MEANT).length} ideas in plain words are what he takes them for${wrong.length ? `: not "${wrong.join('", "')}"` : ', without asking the model'}`);
-const cleared = alone.world.things.get('ball-1') && (() => { const idea = { text: 'put the ball on top of the stump' }; alone.brain.people.match(idea, clock); const c = alone.brain.people.intent(idea, clock); return c && alone.world.things.get(c.small)?.kind === 'ball'; })();
-check(cleared, 'and he uses the thing they said for it');
+const what = (text) => { const idea = { text }; alone.brain.people.match(idea, clock); return idea; };
+check(what('put the ball on top of the stump').plan?.[0].it === '*ball', 'and he uses the thing they said for it');
 delete alone.brain.seen['ball-1'];
-const unseen = { text: 'roll the ball' };
-alone.brain.people.match(unseen, clock);
-check(unseen.kind === 'look' && unseen.thing === 'ball-1' && alone.brain.seen['ball-1'], "an idea about something he hasn't noticed tells him where it is, and he could go and look");
+check(what('roll the ball').plan?.[0].it === '*ball' && alone.brain.seen['ball-1'], "an idea with something he hasn't noticed tells him where it is");
+delete alone.brain.seen['ball-1'];
+const spoken = what('what about the ball?');
+check(spoken.kind === 'look' && spoken.thing === 'ball-1' && alone.brain.seen['ball-1'], 'and when they only speak of it, he could go and look');
 
 // ---- 5. ideas: he hears them, one at a time, and decides ----
 const states = new Set();

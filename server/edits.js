@@ -202,6 +202,7 @@ export class Edits {
   float(rec, from, to, then = null) {
     const now = this.world.now(), far = Math.hypot(to.p[0] - from.p[0], to.p[2] - from.p[2]);
     rec.state = 'drifting';
+    delete rec.thrown; delete rec.swept;   // now it's where someone wants it, and the wind leaves it there
     this.going.set(rec.id, { from, to, at: now, until: now + clamp(1.5 + far * 0.3, 1.8, 3.8) * SEC, high: far > 0.05 ? 0.7 + far * 0.12 : then || to.p[1] < from.p[1] - 1 ? 0 : 0.35, then, p: from.p, q: from.q });
     this.world.changed.add(rec.id);
   }

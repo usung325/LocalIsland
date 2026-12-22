@@ -4,6 +4,7 @@
 
 import * as P from './perceive.js';
 import * as Plans from './plans.js';
+import * as Hands from '../server/hands.js';
 import * as I from '../shared/island.js';
 import { SMALL } from '../shared/island.js';
 import { nameOf } from '../server/places.js';
@@ -27,7 +28,7 @@ export function words(b) {
     (SMALL.has(rec.kind) ? small : big).push(`${n} (${P.sits(b.world, id) || b.seen[id].where})`);
   }
   for (const [n, id] of Object.entries(PLACES)) what.set(n, id);
-  const where = new Map([...what, ...Object.entries(SOMEWHERE)]);
+  const some = all.some(({ id }) => Hands.wet(b.hornet, id)) ? { ...SOMEWHERE, 'out of the pond': 'ashore' } : SOMEWHERE, where = new Map([...what, ...Object.entries(some)]);
   const text = `What it can do ("do"), with what ("what"), and where ("where"):
 - take: carry a small thing, or drag a plank, to something or somewhere
 - push, pull: a plank or a rock, to something or somewhere, or nowhere, only to see if it moves
@@ -38,7 +39,7 @@ export function words(b) {
 Small things, to hold: ${small.join(', ') || 'none'}
 Big things, only to drag or push: ${big.join(', ') || 'none'}
 Places: ${Object.keys(PLACES).join(', ')}
-Somewhere: ${Object.keys(SOMEWHERE).join(', ')}
+Somewhere: ${Object.keys(some).join(', ')}
 Use "${NOTHING}" and "${NOWHERE}" when a step needs no thing or no place.`;
   return { text, what, where };
 }
@@ -60,20 +61,34 @@ export function readSome(b, w, list) {
 }
 
 // its answer as steps for a plan: { steps }, or { no: why it can't be done }. Any pebble will do, unless it's on top of
-// something. A pebble it has stacked, later in the same plan, is the pile
+// something, or named again: that's the very same one. A pebble it has stacked is the pile, to throw at or knock over
 export function read(b, w, list) {
   if (!Array.isArray(list)) return { no: 'there was no answer' };
   const any = (ref) => { const rec = ref && b.world.things.get(ref); return rec && /^an? /.test(nameOf(rec)) && SMALL.has(rec.kind) && !/on top of/.test(P.sits(b.world, ref) || '') ? `*${rec.kind}` : ref; };
   const steps = [], piled = new Set();
+  let them = null;   // the small things in the last step that had new ones, by name
   for (const s of list) {
     if (!s || !DO[s.do] || (s.what !== NOTHING && !w.what.has(s.what)) || (s.where !== NOWHERE && !w.where.has(s.where))) return { no: 'it named something that is not here' };
-    const does = DO[s.do], it = s.what === NOTHING ? null : w.what.get(s.what), to = s.where === NOWHERE ? null : w.where.get(s.where), small = SMALL.has(b.world.things.get(to)?.kind);
+    const had = steps.length, does = DO[s.do], it = s.what === NOTHING ? null : w.what.get(s.what), to = s.where === NOWHERE ? null : w.where.get(s.where), small = SMALL.has(b.world.things.get(to)?.kind);
     if (does === 'stack') {
       steps.push({ do: does, it: any(it), to: small ? any(to) : to, ...(small && !piled.has(to) ? { apart: true } : {}) });
       piled.add(it);
       if (small) piled.add(to);
-    } else if (does === 'topple') steps.push({ do: does, it: piled.has(it) ? null : it || to, to: null });
+    } else if (does === 'topple') steps.push({ do: does, it: piled.has(it) ? null : it || to, to: null, ...(piled.has(it) && them?.names.size === 1 ? { as: { it: 'it' } } : {}) });
     else steps.push({ do: does, it: does === 'look' || does === 'touch' ? it : any(it), to: piled.has(to) && (does === 'throw' || does === 'roll') ? '*pile' : to && small ? any(to) : to });
+    if (does === 'topple' || !SMALL.has(b.world.things.get(it)?.kind)) continue;
+    const step = steps[had], last = steps[had - 1], as = (n) => (n === them.names.size ? (n > 1 ? 'them' : 'it') : `${Plans.many(n)} of them`);
+    if (small && them?.names.has(to) && step.to === `*${b.world.things.get(to).kind}` && does !== 'stack') step.as = { to: as(them.names.size) };
+    if (!them?.names.has(it)) {   // a new one, or one more of the same
+      if (them?.do === does && (them.to === to || them.names.has(to))) them.names.add(it);
+      else them = { do: does, to, names: new Set(small && does === 'stack' ? [it, to] : [it]) };
+    } else if (step.it?.[0] === '*') {
+      if (last.as?.it && last.do === does && last.to === step.to && !last.names.has(it)) {
+        steps.pop();
+        last.names.add(it);
+        last.as.it = as(last.n = last.names.size);
+      } else Object.assign(step, { as: { ...step.as, it: as(1) }, names: new Set([it]) });
+    }
   }
   return Plans.check(b, steps);
 }

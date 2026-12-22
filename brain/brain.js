@@ -44,6 +44,7 @@ const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began 
 const KEEP = { record: 80, thoughts: 12, threads: 30 };
 const HUNCHES_ARE = 'your hunches (your own guesses, not facts)';   // in its facts sheet. The checker doesn't get these (real())
 const NOTICED = 12;            // lines about what it has found out, in one facts sheet: there's only so much room
+const LATELY = { lines: 12, letters: 1000 };   // and of what happened lately
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const r2 = (v) => Math.round(v * 100) / 100;
 const N = W.NAME;
@@ -59,6 +60,13 @@ function together(found) {
   const [a, b] = found.map((x) => x.match(/^(it (.+)) when (pushed|pulled)$/));
   if (found.length !== 2 || !a || !b) return found.join('; and ');
   return a[1] === b[1] ? `${a[1]} when ${a[3]} and when ${b[3]}` : `${a[0]}, and ${b[2]} when ${b[3]}`;
+}
+
+// how a thread went, in words, without what it led on to: "looked at the stump, and found it has 40 rings"
+function came(b, th) {
+  if (th.kind === 'plan') return Plans.result(b, th).set;
+  const found = [...new Set(th.found)], went = [...new Set(th.went)].filter((x) => !found.includes(x));   // what's news, and how it went this time
+  return found.length ? `${th.past}, and found ${together([...found, ...went])}` : went.length ? `${th.past}, and ${together(went)}` : th.past;
 }
 
 const THOUGHT = 'Think one short private thought about it: one sentence under 15 words. It\'s the next thing you think, '
@@ -679,7 +687,8 @@ export class Brain {
   // a step of its plan is over (plans.js). When it went wrong, or only halfway, that's a line too. What it found out may
   // change what it guesses
   stepOver(th, s, now) {
-    if (!s.out.ok || s.out.why) this.stepLine(th, Plans.went(this, s), [], now);
+    const once = (s.do === 'throw' || s.do === 'roll') && s.t?.goes === 1 && !s.out.ok;   // the one throw it was has said so itself
+    if ((!s.out.ok || s.out.why) && !once) this.stepLine(th, Plans.went(this, s), [], now);
     if (this.striking(s.news)) th.news ||= s.news;
     this.world.changed.add('hornet');
   }
@@ -789,7 +798,7 @@ export class Brain {
       case 'carry': return `carried ${m.target ? `${held} to ${this.hornet.other(m.target, e.thing)}` : `${held} to ${where}`}`;
       case 'go': return `went to ${it || where}`;
       case 'touch': return m.target ? `touched ${it}` : 'touched the grass';
-      case 'drag': return e.moved < 0.05 ? `took hold of ${it}, but it wouldn't come along` : `dragged ${it} ${e.moved < 0.5 ? 'a little way' : e.moved < 2 ? 'quite a way' : 'a long way'}`;
+      case 'drag': return e.moved < 0.05 ? `took hold of ${it}, but it wouldn't come along` : e.ashore ? `waded into the pond and dragged ${it} out of it` : `dragged ${it} ${e.moved < 0.5 ? 'a little way' : e.moved < 2 ? 'quite a way' : 'a long way'}`;
       case 'bowl': return `rolled ${held}`;
       case 'eat': return 'ate an apple';
       case 'throw': return `threw ${held}`;
@@ -836,25 +845,28 @@ export class Brain {
       this.people.ended(th, null, why);
       return;
     }
-    const found = [...new Set(th.found)], went = [...new Set(th.went)].filter((x) => !found.includes(x));   // what's news, and how it went this time
+    const found = [...new Set(th.found)], went = th.went.some((x) => !found.includes(x));
     how = how || (th.kind === 'plan' ? (plan.worked === 'none' ? "didn't work" : 'done') : found.length ? 'found' : th.kind === 'look' && !th.firstLook ? 'nothing new' : 'done');
-    const more = plan && th.kind !== 'plan' ? `, then ${plan.text}` : '';   // what it led on to
-    const [text, weight, line] = {
-      ...(th.kind === 'plan' && plan ? { done: [plan.text, 1.1, !Plans.isTrial(th.plan.steps) ? 'That was nice.' : plan.worked === 'all' ? 'It worked!' : 'Some of it worked.'], "didn't work": [plan.text, 0.8, "It didn't work. That's all right."] } : {}),
-      found: [`${th.past}, and found ${together([...found, ...went])}${more}`, th.saw ? 1.6 : 1.1,   // something it saw is worth more than how a trial went
-        `${W.cap(found[found.length - 1] || '')}.`],
-      'nothing new': [more ? th.past + more : `${th.past}, but there was nothing new today`, 0.5, "Nothing new today. That's all right."],
-      stopped: [follow ? `stopped ${nowDoing(th)}, to ${follow.line}` : `stopped ${nowDoing(th)} for now`, 0.3, ''],
-      'set aside': [`set ${nowDoing(th)} aside for another time`, 0.3, ''],
-    }[how] || [(went.length ? `${th.past}, and ${together(went)}` : th.past) + more, went.length ? 0.7 : 0.5, { rest: 'That was nice.', pond: 'That was lovely.', tidy: 'Much tidier.', explore: "So this is what's here.",
-      play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || ''];
+    const tell = (steps) => {   // what it has done, how much it matters, and a built-in thought. steps: its plan in words, or what it led on to
+      const more = steps && th.kind !== 'plan' ? `, then ${steps}` : '';
+      return {
+        ...(th.kind === 'plan' && plan ? { done: [steps, 1.1, !Plans.isTrial(th.plan.steps) ? 'That was nice.' : plan.worked === 'all' ? 'It worked!' : 'Some of it worked.'], "didn't work": [steps, 0.8, "It didn't work. That's all right."] } : {}),
+        found: [came(this, th) + more, th.saw ? 1.6 : 1.1,   // something it saw is worth more than how a trial went
+          `${W.cap(found[found.length - 1] || '')}.`],
+        'nothing new': [more ? th.past + more : `${th.past}, but there was nothing new today`, 0.5, "Nothing new today. That's all right."],
+        stopped: [follow ? `stopped ${nowDoing(th)}, to ${follow.line}` : `stopped ${nowDoing(th)} for now`, 0.3, ''],
+        'set aside': [`set ${nowDoing(th)} aside for another time`, 0.3, ''],
+      }[how] || [came(this, th) + more, went ? 0.7 : 0.5, { rest: 'That was nice.', pond: 'That was lovely.', tidy: 'Much tidier.', explore: "So this is what's here.",
+        play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || ''];
+    };
+    const [text, weight, line] = tell(plan?.text), short = plan ? tell(plan.short)[0] : text;   // the log and the page tell all of it. Its memory keeps how it began
     const spent = Math.max(0, (th.paused || now) - th.started - (th.away || 0)) / MIN, mins = Math.max(1, Math.round(spent));   // without a nap in the middle
-    if (!(T.isFor(th.kind) && how === 'done')) this.remember(text, weight, now);   // (a gift or a note is in its record already, with what was in it)
-    if (plan) this.own.ended(th, text, now);
-    this.people.ended(th, how === 'stopped' ? `was ${nowDoing(th)} ${follow ? `until he wanted to ${follow.line}` : 'for a while'}` : text);   // for the page: "That was your idea: he was watching the pond ..."
+    if (!(T.isFor(th.kind) && how === 'done')) this.remember(short, weight, now);   // (a gift or a note is in its record already, with what was in it)
+    if (plan) this.own.ended(th, short, now);
+    this.people.ended(th, how === 'stopped' ? `${plan ? `${plan.set}, then ` : ''}was ${nowDoing(th)} ${follow ? `until he wanted to ${follow.line}` : 'for a while'}` : text);   // for the page: "That was your idea: he was watching the pond ..."
     const about = th.thing ? topicOf(this.world, th.inside || th.thing) || 'island' : th.kind === 'plan' ? Plans.kindOf(this, th.plan.steps[0].it) : null;
     this.night.spend(about ? topicName(about) : { nap: 'napping', eat: 'eating' }[th.kind] || 'the island', spent);
-    this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, mins, steps: th.steps.length });
+    this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, ...(short !== text ? { short } : {}), mins, steps: th.steps.length });
     if (this.threads.length > KEEP.threads) this.threads.shift();
     this.log('island', `${N} finished a thread (${how}, ${mins} min, chosen by ${th.by === 'ai' ? 'the AI' : 'code'}): ${text}.`);
     this.event({ mind: 'finished', thread: th.n, kind: th.kind, how, mins, text, steps: th.steps.length });
@@ -865,6 +877,13 @@ export class Brain {
     if (how === 'found' || (how !== 'stopped' && how !== 'set aside' && now - last > 180 * SEC)) {
       this.think(`You just finished something: you ${text}. ${THOUGHT}`, line, now, ', in a thread');
     }
+  }
+
+  // it has done what it set out to do, and goes on to something more: if it was someone's idea, that's what came of it
+  ideaDone(th) {
+    if (!th.idea) return;
+    this.people.ended(th, came(this, th));
+    delete th.idea;
   }
 
   // ---- thinking ----
@@ -934,6 +953,8 @@ export class Brain {
     const { hunches, memories } = toMind(this.hunches.all, this.night.memories, matter, now);
     this.recalled = hunches;
     const ripe = this.world.ripeApples(now);
+    // what it did last is told once: under what it did lately, and not among what happened too, nor that it set out to
+    const lately = this.threads.slice(-3), told = new Set([...lately, ...(th ? [th] : [])].flatMap((x) => [x.short || x.text, `set out to ${x.line}`]));
     const things = ['the tree' + (ripe ? ` (${ripe === 1 ? 'an apple on it looks' : `${COUNT[ripe] || ripe} apples on it look`} ripe)` : ''),
       'the stump', 'the lantern', 'the big rock', 'the pond'];
     const groups = new Map();   // what it knows of, alike ones together, with where it last saw them
@@ -947,6 +968,14 @@ export class Brain {
       const [what, where] = key.split('|');
       things.push(`${names.length === 1 ? names[0] : `${COUNT[names.length] || names.length} ${what}s`} (${where})`);
     }
+    const happened = [];   // the newest that fit
+    let letters = LATELY.letters;
+    for (const e of this.record.filter((x) => !told.has(x.text)).slice(-LATELY.lines).reverse()) {
+      const line = `${W.ago(e.at, now)}: ${e.text}${e.n > 1 ? ` (${e.n} times)` : ''}`;
+      letters -= line.length;
+      if (letters < 0 && happened.length > 2) break;
+      happened.unshift(line);
+    }
     const f = {
       'your name': N,
       'right now': `you are ${this.doingNow(now)}`,
@@ -956,9 +985,8 @@ export class Brain {
       'things on your island (that you know of)': things,
       'across the gap': "a small ledge you can't reach, with something glowing on it",
       'your favourite place': fav.name,
-      'what happened lately, oldest first': this.record.slice(-12).map((e) => `${W.ago(e.at, now)}: ${e.text}${e.n > 1 ? ` (${e.n} times)` : ''}`),
+      'what happened lately, oldest first': happened.length ? happened : ['nothing yet'],
     };
-    if (!f['what happened lately, oldest first'].length) f['what happened lately, oldest first'] = ['nothing yet'];
     const noticed = {};   // what it has found out about what matters now, what matters most first
     let room = NOTICED;
     for (const topic of topics) {
@@ -983,7 +1011,7 @@ export class Brain {
         ...(nowDoing(th) !== th.doing ? { 'and now you are': nowDoing(th) } : {}), 'so far': th.steps.slice(-SO_FAR).map((x) => x.did + (x.also || []).map((y) => `; ${y}`).join('')) };
       if (!th.steps.length) f["what you're doing now"]['so far'] = ['just started'];
     }
-    if (this.threads.length) f['what you did lately, oldest first'] = this.threads.slice(-3).map((x) => `${W.ago(x.at, now)}: you ${x.text}`);
+    if (lately.length) f['what you did lately, oldest first'] = lately.map((x) => `${W.ago(x.at, now)}: you ${x.short || x.text}`);
     if (this.thoughts.length) f['what you were just thinking (your own thoughts, oldest first)'] = this.thoughts.slice(-3).map((x) => `${W.ago(x.at, now)}: ${x.text}`);
     return f;
   }

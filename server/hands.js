@@ -6,6 +6,7 @@
 //   edge    the nearest part of the island's edge        over    past it, off the island
 //   gap     the part of the edge that faces the ledge    across  past that, over the gap
 //   ledge   the ledge itself: only for throwing          middle  the middle of the island
+//   bank    beside the pond, where nothing slides in     ashore  out of the pond, all of it
 
 import * as I from '../shared/island.js';
 import { SMALL } from '../shared/island.js';
@@ -70,12 +71,24 @@ export function placeOf(h, to, [x, z]) {
     return best;
   }
   if (to === 'middle') return { x: I.MAIN.x, z: I.MAIN.z, r: 0.2 };
+  if (to === 'bank' || to === 'ashore') return { x: I.POND.x, z: I.POND.z, r: I.POND.r + 0.2 };
   if (to === 'ledge') return { x: I.LEDGE.x, z: I.LEDGE.z, r: I.LEDGE.radius };
   const place = h.places.find((p) => p.id === to);
   if (place) return { x: place.x, z: place.z, r: place.fixedR || 0 };
   const rec = h.world.things.get(to), body = h.world.bodies.get(to), at = body?.translation();
   return rec && at ? { x: at.x, z: at.z, r: I.KINDS[rec.kind].radius || 0.13, box: h.boxOf(rec, body) } : null;
 }
+// where it stands to put something small down beside the pond: the nearest place with room, off its sloping side, or it
+// would slide in
+export function besidePond(h, [x, z]) {
+  const at = Math.atan2(z - I.POND.z, x - I.POND.x), r = I.BANK + 0.6;
+  for (let k = 0; k < 24; k++) {
+    const a = at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.26, px = I.POND.x + Math.cos(a) * r, pz = I.POND.z + Math.sin(a) * r;
+    if (h.walk.free(px, pz)) return { x: px, z: pz, face: [I.POND.x, I.POND.z] };
+  }
+  return null;
+}
+
 // the points along a place: a few on a plank, one for everything else
 const along = ({ x, z, box }) => (box ? [-1, -0.5, 0, 0.5, 1].map((k) => [x + box[2] * box[0] * k, z + box[3] * box[0] * k]) : [[x, z]]);
 
@@ -95,11 +108,20 @@ function reachesOut(h, id, [dx, dz]) {
   return { x, z, out: I.landEdge(I.MAIN, x, z) };
 }
 
-// in the pond: the middle of it, or a good part of a plank
+// in the pond: the middle of it
 function inWater(h, id) {
-  const body = h.world.bodies.get(id), t = body.translation(), box = h.boxOf(h.world.things.get(id), body);
-  if (!box || I.inPond(t.x, t.z)) return I.inPond(t.x, t.z);
-  return [0.55, -0.55].some((k) => I.inPond(t.x + box[2] * box[0] * k, t.z + box[3] * box[0] * k));
+  const t = h.world.bodies.get(id).translation();
+  return I.inPond(t.x, t.z);
+}
+
+// any part of it in the pond
+export function wet(h, id) {
+  const body = h.world.bodies.get(id);
+  if (!body) return false;   // (in its hands, or gone)
+  const t = body.translation(), box = h.boxOf(h.world.things.get(id), body);
+  if (!box) return I.inPond(t.x, t.z);
+  const [hl, , ux, uz] = box, a = clamp((I.POND.x - t.x) * ux + (I.POND.z - t.z) * uz, -hl, hl);
+  return I.inPond(t.x + ux * a, t.z + uz * a);
 }
 
 // whether a thing is where it was meant to go
@@ -107,6 +129,7 @@ export function isThere(h, id, to) {
   const body = h.world.bodies.get(id), t = body?.translation();
   if (!t) return PAST.has(to);   // gone over the edge
   if (to === 'pond') return inWater(h, id);
+  if (to === 'ashore') return !wet(h, id);
   if (to === 'over') return I.landEdge(I.MAIN, t.x, t.z) > 1;
   if (to === 'across') return I.landAt(t.x, t.z) !== I.MAIN || h.world.touching(id).includes('ledge');
   if (EDGES.has(to)) {
@@ -114,7 +137,7 @@ export function isThere(h, id, to) {
     return out > 0.94 && (to === 'edge' || (!!at && Math.hypot(at.x - t.x, at.z - t.z) < 2.4));
   }
   const at = placeOf(h, to, [t.x, t.z]);
-  return !!at && gapTo(h, id, at) < CLOSE;
+  return !!at && gapTo(h, id, at) < CLOSE && !(to === 'bank' && inWater(h, id));
 }
 
 // ---- where to stand ----
@@ -208,8 +231,8 @@ export function overTop(h, spot, held, from) {
 
 // ---- dragging: it takes one end of a plank, lifts it a little, and walks off backwards with it ----
 // can it stand here? Only big things are in its way: it nudges pebbles aside with its feet
-export function roomAt(h, x, z, except = null) {
-  if (!h.walk.openAt(x, z) || I.landEdge(I.MAIN, x, z) > EDGE_STOP) return false;
+export function roomAt(h, x, z, except = null, wade = false) {   // wade: in the pond too
+  if (!((wade && atPond(x, z)) || h.walk.openAt(x, z)) || I.landEdge(I.MAIN, x, z) > EDGE_STOP) return false;
   for (const o of bigThings(h, except)) if (o.gap(x, z) < BODY + 0.03) return false;
   return true;
 }
@@ -233,6 +256,8 @@ function lineGap([ax, az], [bx, bz], x, z) {
   const dx = bx - ax, dz = bz - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
   return Math.hypot(ax + dx * k - x, az + dz * k - z);
 }
+// in the pond, or so near it that no path goes there: only wading does. Nothing that never moves is as near as that
+const WADES = I.POND.r + 0.35, atPond = (x, z) => Math.hypot(x - I.POND.x, z - I.POND.z) < WADES;
 const crosses = (a, b, c, d) => {   // whether two straight things lie across each other
   const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
   return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
@@ -248,11 +273,28 @@ function endsOf(h, spot) {
   });
 }
 
+// an end that's out in the pond: where on the bank it wades in to it, and comes out again with the plank behind it. The
+// best few, the nearest first
+function banksFor(h, e, id, long) {
+  const out = [], far = [e.end[0] - e.o[0] * long, e.end[1] - e.o[1] * long];
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * TAU, bank = [I.POND.x + Math.cos(a) * (WADES + 0.15), I.POND.z + Math.sin(a) * (WADES + 0.15)];
+    if (!h.walk.free(...bank)) continue;
+    const dx = bank[0] - e.stand[0], dz = bank[1] - e.stand[1], d = Math.hypot(dx, dz), n = Math.ceil(d / 0.15);
+    let open = true;
+    for (let i = 0; i < n && open; i++) { const x = e.stand[0] + (dx * i) / n, z = e.stand[1] + (dz * i) / n; open = roomAt(h, x, z, id, true) && lineGap(e.end, far, x, z) > HANDS_AT - 0.06; }
+    if (open) out.push({ ...e, bank, wades: 1.5 + d + 0.5 * Math.abs(Math.atan2(e.o[0] * dz - e.o[1] * dx, e.o[0] * dx + e.o[1] * dz)) });
+  }
+  return out.sort((a, b) => a.wades - b.wades).slice(0, 3);
+}
+
 // it pictures the whole way before it sets off: where its feet go, and how the plank swings round behind it, like a
 // trailer. side: which way round to swing it first. { track, there, long, bumps }
 function picture(h, id, box, e, goal, at, to, side, inWay) {
-  const hl = box[0], L = 2 * hl - 0.07, word = EDGES.has(to);
-  let p = e.stand, c = e.end, tail = [c[0] - e.o[0] * L, c[1] - e.o[1] * L], [ox, oz] = e.o, way = h.walk.plan(p, goal), k = 0, turning = 0, bumps = 0, plans = 1;
+  const hl = box[0], L = 2 * hl - 0.07, word = EDGES.has(to) || to === 'ashore';
+  let p = e.stand, c = e.end, tail = [c[0] - e.o[0] * L, c[1] - e.o[1] * L], [ox, oz] = e.o, k = 0, turning = 0, bumps = 0, plans = 1;
+  const plan = () => { const from = e.bank && atPond(...p) ? e.bank : p, on = h.walk.plan(from, goal); return on && (from === p ? on : [from, ...on]); };   // out of the pond first
+  let way = plan();
   if (!way) return null;
   const reach = () => Math.min(...along(at).map(([x, z]) => lineGap(c, tail, x, z))) - at.r - 0.13;   // how far the plank is from where it's going
   const track = [], hits = (o) => lineGap(c, tail, o.x, o.z) < o.r + 0.13 || (o.box && crosses(c, tail, [o.x + o.box[2] * o.box[0], o.z + o.box[3] * o.box[0]], [o.x - o.box[2] * o.box[0], o.z - o.box[3] * o.box[0]]));
@@ -262,7 +304,7 @@ function picture(h, id, box, e, goal, at, to, side, inWay) {
     let [tx, tz] = way[k], d = Math.hypot(tx - p[0], tz - p[1]);
     while (d < 0.1 && k < way.length - 1) { [tx, tz] = way[++k]; d = Math.hypot(tx - p[0], tz - p[1]); }
     if (d < 0.1) {   // that's as far as its feet go. Then it has to get behind the plank, to push it on
-      const behind = !word && to !== 'pond' ? true : roomAt(h, tail[0] - ox * HANDS_AT, tail[1] - oz * HANDS_AT, id);
+      const behind = to === 'ashore' || (!word && to !== 'pond') ? true : roomAt(h, tail[0] - ox * HANDS_AT, tail[1] - oz * HANDS_AT, id);
       return { track, there: word || to === 'pond' || reach() < CLOSE, long: n * 0.1, bumps: bumps + (behind ? 0 : 5) };
     }
     let hx = (tx - p[0]) / d, hz = (tz - p[1]) / d;
@@ -274,12 +316,12 @@ function picture(h, id, box, e, goal, at, to, side, inWay) {
       [hx, hz] = [sx * Math.cos(a) - sz * Math.sin(a), sx * Math.sin(a) + sz * Math.cos(a)];
     } else if (turning) {   // and then finds its way from there
       turning = 0; side = 0;
-      if (++plans > 6 || !(way = h.walk.plan(p, goal))) return null;
+      if (++plans > 6 || !(way = plan())) return null;
       k = 0;
       continue;
     }
     p = [p[0] + hx * 0.1, p[1] + hz * 0.1];
-    if (!roomAt(h, p[0], p[1], id)) return null;
+    if (!roomAt(h, p[0], p[1], id, !!e.bank)) return null;
     let q = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1;
     if (q > HANDS_AT) c = [p[0] - ((p[0] - c[0]) / q) * HANDS_AT, p[1] - ((p[1] - c[1]) / q) * HANDS_AT];
     q = Math.hypot(c[0] - tail[0], c[1] - tail[1]) || 1;
@@ -299,15 +341,15 @@ function picture(h, id, box, e, goal, at, to, side, inWay) {
 export function takeHold(h, spot, to) {
   const { id, box } = spot;
   if (!box || box[0] < 0.25) return { no: 'there was no end to take hold of' };
-  const ends = endsOf(h, spot).filter((e) => roomAt(h, ...e.stand, id));
-  if (!ends.length) return { no: 'there was no room to take hold of it' };
   h.blockLoose(id);
+  const ends = endsOf(h, spot).flatMap((e) => (roomAt(h, ...e.stand, id) ? [e] : atPond(...e.stand) ? banksFor(h, e, id, 2 * box[0] - 0.07) : []));
+  if (!ends.length) return { no: 'there was no room to take hold of it' };
   const inWay = [...FIXED.filter(([o]) => o !== 'pond').map(([o, x, z, r]) => ({ id: o, x, z, r })), ...bigThings(h, id)];
   let best = null, score = Infinity;
   for (const e of ends) {
     const snag = h.snag && h.snag.id === id && h.snag.s === e.s && Math.hypot(h.snag.x - e.end[0], h.snag.z - e.end[1]) < 0.6 ? 5 : 0;   // it got nowhere from here a moment ago
-    const p = h.body().translation(), first = 0.3 * Math.hypot(e.stand[0] - p.x, e.stand[1] - p.z) + snag;
-    for (const { goal, at, extra } of goalsFor(h, e.stand, to)) {
+    const p = h.body().translation(), first = 0.3 * Math.hypot(e.stand[0] - p.x, e.stand[1] - p.z) + snag + (e.wades || 0);
+    for (const { goal, at, extra } of goalsFor(h, e.stand, to, 2 * box[0])) {
       const far = Math.hypot(goal[0] - e.stand[0], goal[1] - e.stand[1]);
       if (first + far * 0.9 + extra - 2.5 > score) continue;   // it couldn't be better
       const turn = Math.atan2(e.o[0] * (goal[1] - e.stand[1]) - e.o[1] * (goal[0] - e.stand[0]), e.o[0] * (goal[0] - e.stand[0]) + e.o[1] * (goal[1] - e.stand[1]));
@@ -321,11 +363,16 @@ export function takeHold(h, spot, to) {
   }
   if (!best) return { no: 'there was no way there' };
   const { e, way } = best;
-  return { stand: e.stand, dir: [-e.o[0], 0, -e.o[1]], local: e.local, h: e.h, end: e.s, way: way.track.length ? way.track : [e.stand], k: 0 };
+  return { stand: e.stand, dir: [-e.o[0], 0, -e.o[1]], local: e.local, h: e.h, end: e.s, way: way.track.length ? way.track : [e.stand], k: 0, ...(e.bank ? { bank: e.bank, wet: true } : {}) };
 }
 
 // where its feet could end up, dragging something somewhere, the nearest first: { goal, at, extra: how much worse than the first }
-function goalsFor(h, from, to) {
+function goalsFor(h, from, to, long) {
+  if (to === 'ashore') {   // so far from the pond that the other end is out of it too
+    const out = Math.atan2(from[1] - I.POND.z, from[0] - I.POND.x), r = I.POND.r + long + HANDS_AT + 0.1;
+    return [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI].map((a) => { const x = I.POND.x + Math.cos(out + a) * r, z = I.POND.z + Math.sin(out + a) * r; return { goal: [x, z], at: { x, z, r: 0 }, extra: Math.abs(a) * 0.3 }; })
+      .filter(({ goal: [x, z] }) => h.walk.free(x, z) && I.landEdge(I.MAIN, x, z) < 0.85);
+  }
   if (EDGES.has(to)) {
     const out = [];
     for (let i = 0; i < (to === 'edge' || to === 'over' ? 24 : 3); i++) {   // a few places along the edge, each some way from the others
@@ -338,8 +385,8 @@ function goalsFor(h, from, to) {
   const at = placeOf(h, to, from);
   if (!at) return [];
   if (to === 'middle') return [{ goal: [at.x, at.z], at, extra: 0 }];
-  const away = Math.atan2(at.z - from[1], at.x - from[0]), r = at.r + STAND + 0.1;
-  return (to === 'pond' ? [Math.PI, 2.6, -2.6] : [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]).map((a) => ({ goal: [at.x + Math.cos(away + a) * r, at.z + Math.sin(away + a) * r], at, extra: Math.abs(a === Math.PI && to === 'pond' ? 0 : a) * 0.3 })).filter(({ goal }) => h.walk.free(...goal));
+  const water = to === 'pond' || to === 'bank', away = Math.atan2(at.z - from[1], at.x - from[0]), r = to === 'bank' ? I.POND.r + 0.35 : at.r + STAND + 0.1;
+  return (water ? [Math.PI, 2.6, -2.6] : [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]).map((a) => ({ goal: [at.x + Math.cos(away + a) * r, at.z + Math.sin(away + a) * r], at, extra: Math.abs(a === Math.PI && water ? 0 : a) * 0.3 })).filter(({ goal }) => h.walk.free(...goal));
 }
 
 // its hands hold on to one spot on a plank and bring it to where they are, as hard as it's strong. half of what it weighs
@@ -383,8 +430,9 @@ export function drag(h, m, dt, now, strength) {
   const far = Math.hypot(tx - p.x, tz - p.z);
   if (far < 0.05) { m.until = now; m.there = true; return; }
   if (lag > DRAG.slack || m.up < 0.12) return;
-  const go = Math.min(far, DRAG.speed * dt * clamp(1.4 - lag / DRAG.slack, 0.3, 1)), x = p.x + ((tx - p.x) / far) * go, z = p.z + ((tz - p.z) / far) * go;
-  if (roomAt(h, x, z, m.target) && !I.inPond(x, z)) me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
+  if (m.wet && !atPond(p.x, p.z)) m.wet = false;   // out of the pond, and it stays out
+  const go = Math.min(far, DRAG.speed * (m.wet ? 0.7 : 1) * dt * clamp(1.4 - lag / DRAG.slack, 0.3, 1)), x = p.x + ((tx - p.x) / far) * go, z = p.z + ((tz - p.z) / far) * go;
+  if (roomAt(h, x, z, m.target, !!m.bank) && (m.wet || !I.inPond(x, z))) me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
   else { m.until = now; m.blocked = true; }   // no room to go on
 }
 export const DRAG_FOR = DRAG.most, REACH = DRAG.reach;
@@ -536,15 +584,17 @@ export function pileUnder(world, id) {
   }
 }
 
-// the small things in a pile a thing is part of, from the bottom up
-// what something stands or leans on: everything it touches that isn't higher than it is
-const under1 = (world, id) => { const y = world.bodies.get(id)?.translation().y; return y === undefined ? [] : world.touching(id).filter((o) => o !== 'hornet' && (!world.bodies.has(o) || world.bodies.get(o).translation().y < y - 0.03)); };
+// what something stands or leans on. Which one is higher doesn't say it: on a slope, a plank's middle can be higher than a
+// pebble on its lower end
+const under1 = (world, id) => world.touching(id, true).filter((o) => o !== 'hornet');
 // whether a small thing is up on another one, or on a place, with or without more of them in between. Leaning on it from the
 // ground isn't
 export function isUpOn(world, id, base, seen = []) {
   const under = under1(world, id);
   return !under.includes('ground') && (under.includes(base) || under.some((o) => !seen.includes(o) && SMALL.has(world.things.get(o)?.kind) && isUpOn(world, o, base, [...seen, id])));
 }
+
+// the small things in a pile a thing is part of, from the bottom up
 export function pileOf(world, id) {
   const { pile } = pileUnder(world, id), all = pile.reverse();
   for (let grew = true; grew && all.length < 10;) {

@@ -12,6 +12,7 @@ import * as W from './words.js';
 import * as Plans from './plans.js';
 import * as Ask from './ask-plan.js';
 import { invented, UNCHECKED } from './checker.js';
+import * as Hands from '../server/hands.js';
 import { SMALL } from '../shared/island.js';
 import * as I from '../shared/island.js';
 
@@ -46,7 +47,7 @@ export class Own {
     this.at = now;
     if (!b.jobs.model) return this.have(this.invent(), '', 'code', 0, now);
     const w = Ask.words(b), eye = this.catches(), sheet = b.sheet(now, eye.join(' ')), facts = JSON.stringify(sheet, null, 1), real = b.real(sheet), names = b.names(real);
-    const before = this.done.slice(-6).map((x) => `- ${x.text}`).join('\n');
+    const before = this.done.slice(-6).map((x) => `- ${x.text.split(', then ').slice(0, 2).join(', then ')}`).join('\n');   // (how each began is enough to know it by)
     const text = `Everything that is true for you right now:\n${facts}\n\nThink of something to try with the things on your island, that you never tried before. One thing leads to another: `
       + `get something in place, then do something with it, and see what comes of it. What caught your eye just now: ${eye.join(', and ')}. You're in the mood for ${this.draw(MOODS)}.${before ? `\n\nYou did these already, so not again:\n${before}` : ''}\n\n`
       + `First the idea in your own words ("idea"): one sentence under 15 words, starting with "What if" or "I want to". Then its steps, 2 to 5 of them.\n\n${w.text}`;
@@ -75,7 +76,7 @@ export class Own {
     const b = this.brain, used = (ref) => this.done.filter((x) => x.sig.includes(ref)).length;
     const all = [...new Set([...b.hornet.spots().filter((s) => s.loose ? Plans.knows(b, s.id) && (SMALL.has(s.kind) || s.kind === 'plank' || s.kind === 'rock') : s.id !== 'seed').map((s) => (SMALL.has(s.kind) ? `*${s.kind}` : s.id)), 'seed'])];
     const out = [];
-    for (let pool = all; out.length < 2 && pool.length; pool = pool.filter((x) => !out.includes(x))) out.push(this.draw(pool, (x) => 1 / (1 + used(x.replace('*', '')))));
+    for (let pool = all; out.length < 2 && pool.length; pool = pool.filter((x) => !out.some((o) => Plans.name(b, o) === Plans.name(b, x)))) out.push(this.draw(pool, (x) => 1 / (1 + used(x.replace('*', '')))));
     return out.map((ref) => Plans.name(b, ref));
   }
 
@@ -87,7 +88,7 @@ export class Own {
     this.idea = { text, line, plan: steps, at: now, menus: 0 };
     b.log(`${W.NAME} (has an idea)${by === 'ai' ? ` [${secs.toFixed(1)}s]` : ' [code put it together]'}`, `${line}${text ? ` - "${text}"` : ''}`);
     b.event({ mind: 'idea of its own', line, by, ...(text ? { text } : {}) });
-    b.remember(`had an idea: ${line}`, 0.5, now, { quiet: true });
+    b.remember(`had an idea: ${Plans.sayAll(b, steps, 3)[0]}`, 0.5, now, { quiet: true });
     if (text) b.thought(text, now);
   }
 
@@ -96,8 +97,8 @@ export class Own {
   // its place on a menu, or null when it has none, or it can't be done any more
   onMenu(now) {
     const got = this.idea && Plans.check(this.brain, this.idea.plan);
-    if (this.idea && (!got.steps || Plans.unseen(this.brain, got.steps).length)) this.forget(`it can't be done any more`, now);
-    if (!this.idea) return null;
+    if (!got) return null;
+    if (!got.steps || Plans.unseen(this.brain, got.steps).length) { this.forget("it can't be done any more", now); return null; }
     const c = Plans.intention(this.brain, got.steps, 0.75);
     return { ...c, say: `${c.line} (your own idea)`, own: true };
   }
@@ -148,8 +149,9 @@ export class Own {
   }
 
   ask(th, mins, now) {
-    const b = this.brain, w = Ask.words(b), sheet = b.sheet(now, th.line), facts = JSON.stringify(sheet, null, 1), real = b.real(sheet), names = b.names(real);
-    const how = th.steps.slice(-8).map((x) => `- ${[x.did, ...(x.also || [])].join('; ')}`).join('\n');
+    const b = this.brain, w = Ask.words(b), sheet = b.sheet(now, th.line), real = b.real(sheet), names = b.names(real);
+    delete sheet["what you're doing now"]?.['so far'];   // it's told below, as how it went
+    const facts = JSON.stringify(sheet, null, 1), how = th.steps.slice(-8).map((x) => `- ${[x.did, ...(x.also || [])].join('; ')}`).join('\n');
     const text = `Everything that is true for you right now:\n${facts}\n\nYou set out to ${th.line}, and you did. How it went:\n${how}\n\nWhat do you make of it? First a short thought about how it went ("thought"), in one sentence `
       + `under 15 words. ${NEXT}${b.notAgain()} Then what more you'd like to do with it, now that it's like this: 1 to 3 steps. Try it another way if it didn't work, go one further, or see what else happens. `
       + `${th.more ? `You've been at it for ${Math.max(1, Math.round(mins))} minutes. ` : ''}When you've had enough of it, give no steps.\n\n${w.text}`;
@@ -191,6 +193,7 @@ export class Own {
   // it goes on to something more, in the same thread
   goes(th, steps, thought, by, secs, now) {
     const b = this.brain, c = Plans.intention(b, steps);
+    b.ideaDone(th);
     th.plan ||= { steps: [], i: 0, moves: 0 };
     th.plan.steps = [...th.plan.steps, ...c.plan.map((s) => ({ ...s, led: true }))];
     th.more = (th.more || 0) + 1;
@@ -222,8 +225,10 @@ export class Own {
   kinds() { const b = this.brain; return [...new Set(b.hornet.spots().filter((s) => s.loose && SMALL.has(s.kind) && Plans.knows(b, s.id) && !I.inPond(s.x, s.z)).map((s) => s.kind))]; }
   bigs(kind = 'plank') { const b = this.brain; return b.hornet.spots().filter((s) => s.kind === kind && Plans.knows(b, s.id)).map((s) => s.id); }
   start() {
-    const small = this.draw(this.kinds()), plank = this.draw(this.bigs()), it = small && `*${small}`, n = 1 + Math.floor(this.brain.random() * 3);
+    const b = this.brain, small = this.draw(this.kinds()), plank = this.draw(this.bigs()), it = small && `*${small}`, n = 1 + Math.floor(b.random() * 3);
+    const wet = this.draw(b.hornet.spots().filter((s) => s.loose && (s.kind === 'plank' || SMALL.has(s.kind)) && Plans.knows(b, s.id) && Hands.wet(b.hornet, s.id)));
     const all = [
+      wet && [2, { do: 'take', it: SMALL.has(wet.kind) ? `*${wet.kind}` : wet.id, to: 'ashore' }],
       plank && [3, { do: 'take', it: plank, to: this.draw(['stump', 'lantern', 'tree', 'bigrock', 'edge', 'middle', 'pond', ...this.bigs().filter((x) => x !== plank), ...this.bigs('rock')]) }],
       small && [3, { do: 'stack', it, to: this.draw(['stump', 'bigrock', it, ...this.bigs(), ...this.bigs('rock')]), n }],
       small && [1, { do: 'take', it, to: this.draw(['lantern', 'tree', 'edge', 'middle', 'bigrock']), n }],
@@ -235,11 +240,12 @@ export class Own {
   // something to do with what a step left behind
   after(s) {
     const b = this.brain, small = this.draw(this.kinds()), it = small && `*${small}`, big = Plans.isBig(b, s.it), n = 1 + Math.floor(b.random() * 3), all = [];
+    const same = { n: Plans.left(s), as: { it: Plans.left(s) > 1 ? 'them' : 'it' } };   // with the very same ones
     if (big && !['over', 'across', 'pond'].includes(s.to)) all.push(small && [3, { do: 'stack', it, to: s.it, n }], small && [1, { do: 'roll', it, to: s.it }], [1, { do: 'sit', it: s.it }], s.to === 'edge' && [2, { do: 'push', it: s.it, to: 'over' }]);
-    if (s.do === 'stack') all.push([3, { do: 'topple', it: s.to[0] === '*' ? null : s.to }], [2, { do: 'stack', it: s.it, to: s.it }], small && [1, { do: 'throw', it, to: '*pile' }], [1, { do: 'look', it: s.to }]);
+    if (s.do === 'stack') all.push([3, { do: 'topple', it: s.to[0] === '*' ? null : s.to }], [2, { do: 'stack', it: s.it, to: s.it }], small && [1, { do: 'throw', it, to: '*pile' }], [1, { do: 'look', it: s.to }], [1, { do: this.draw(['throw', 'roll']), it: s.it, to: this.draw(['pond', 'over', 'lantern', 'tree']), ...same }]);
     if (s.do === 'topple') all.push(small && [2, { do: 'stack', it, to: this.draw(['stump', 'bigrock', it, ...this.bigs()]), n: n + 1 }], [1, { do: 'wait' }]);
     if (s.do === 'throw' || s.do === 'roll') all.push([2, { do: s.do === 'throw' ? 'roll' : 'throw', it: s.it, to: s.to }], s.to !== 'pond' && [1, { do: 'touch', it: s.to }], [1, { do: 'look', it: s.to || s.it }]);
-    if (s.do === 'take' && !big) all.push([2, { do: 'stack', it: s.it, to: s.it, n }], [1, { do: 'sit', it: s.to }]);
+    if (s.do === 'take' && !big) all.push(s.n > 1 ? [3, { do: 'stack', it: s.it, to: s.it, ...same, n: same.n - 1 }] : [2, { do: 'stack', it: s.it, to: s.it, n }], [1, { do: 'sit', it: s.to }]);
     const can = all.filter(Boolean);
     return can.length ? this.draw(can, ([w]) => w)[1] : null;
   }
@@ -249,7 +255,7 @@ export class Own {
     const b = this.brain, last = th.plan?.steps[th.plan.steps.length - 1] || { stack: { do: 'stack', it: `*${b.world.things.get(th.small)?.kind || 'pebble'}`, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: '*pebble' } }[th.kind];
     for (let k = 0; last && k < 8; k++) {
       const s = this.after(last), got = s && Plans.check(b, [s]);
-      if (got?.steps && !Plans.unseen(b, got.steps).length) return got.steps;
+      if (got?.steps && !(s.as && !th.plan) && !Plans.unseen(b, got.steps).length) return got.steps;   // (only a plan knows which ones it used)
     }
     return null;
   }

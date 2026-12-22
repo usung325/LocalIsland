@@ -8,7 +8,8 @@
 // Its body does it, and physics says how it went.
 //
 // { do, it, to, n }. it and to are a thing's or a place's id, or '*pebble' for any pebble. to can also be somewhere to go
-// (server/hands.js): edge, over, gap, across, ledge, middle, and here, bank (beside the pond).
+// (server/hands.js): edge, over, gap, across, ledge, middle, and here, bank (beside the pond). as: { it, to } are the words
+// "it" or "them", for the very things the steps before used ("put a pebble on the stump, then throw it into the pond").
 
 import * as Hands from '../server/hands.js';
 import { called } from './perceive.js';
@@ -18,15 +19,15 @@ import { SMALL, BIG } from '../shared/island.js';
 import { nameOf, the } from '../server/places.js';
 
 export const LIMITS = { steps: 8, moves: 40, mins: 20, high: 6 };   // in one plan: steps, moves of its body, minutes, and things on top of each other
-const KEEP_BACK = 3;        // it only throws things over the gap while there are this many of them on its side: it can't get them back
+const KEEP_BACK = 3;        // it only throws things over the gap while there are this many of them on its side: it can't get them back itself, and the wind takes hours
 const FIXED = new Set(['tree', 'stump', 'lantern', 'bigrock']);
 const PLACES = new Set([...FIXED, 'pond', 'seed']);
 const TOPS = new Set(['stump', 'bigrock']);                      // places something can stand on
-export const SOMEWHERE = new Set(['edge', 'over', 'gap', 'across', 'ledge', 'middle', 'here', 'bank']);
+export const SOMEWHERE = new Set(['edge', 'over', 'gap', 'across', 'ledge', 'middle', 'here', 'bank', 'ashore']);
 const FAR_OFF = new Set(['ledge', 'across', 'seed']);
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six times'];
-const many = (n) => COUNT[n] || String(n);
+export const many = (n) => COUNT[n] || String(n);
 
 // ---- names ----
 export const kindOf = (b, ref) => (!ref ? null : ref[0] === '*' ? ref.slice(1) : b.world.things.get(ref)?.kind || null);
@@ -38,6 +39,8 @@ export const isBig = (b, ref) => BIG.has(kindOf(b, ref));
 const pileWith = (b, ref) => { const rec = b.world.things.get(ref); return rec?.state === 'loose' && SMALL.has(rec.kind) && b.world.bodies.has(ref) ? Hands.pileOf(b.world, ref) : null; };
 const placeOn = (b, [low]) => { const { on } = Hands.pileUnder(b.world, low); return on && on !== 'ground' && on !== 'ledge' ? `on ${the(nameOf(b.world.things.get(on) || { id: on, kind: on }))}` : ''; };
 
+const onlyOne = (b, kind) => { let n = 0; for (const t of b.world.things.values()) if (t.kind === kind) n++; return n === 1; };
+
 // what a thing or a place is called: "a pebble", "the pebble by the pond", "the long plank". after: something just named, so
 // a second pebble is "another pebble"
 export function name(b, ref, after = null) {
@@ -46,7 +49,7 @@ export function name(b, ref, after = null) {
   if (ref === 'grass') return 'the grass';
   if (ref === '*pile') return 'the pile';
   const kind = kindOf(b, ref), again = after && kind && kindOf(b, after) === kind && !/^plank-/.test(ref);
-  if (ref[0] === '*') return nameOf({ id: '', kind }).replace(/^an? /, (a) => (again ? 'another ' : a));
+  if (ref[0] === '*') return nameOf({ id: '', kind }).replace(/^an? /, (a) => (again ? 'another ' : onlyOne(b, kind) ? 'the ' : a));
   const rec = b.world.things.get(ref), pile = pileWith(b, ref), on = pile && placeOn(b, pile);
   if (pile?.length > 1) return `the ${pile[pile.length - 1] === ref ? 'top' : pile[0] === ref ? 'bottom' : 'middle'} ${kind} ${on || 'of the pile'}`;
   if (on) return `the ${kind} ${on}`;
@@ -54,7 +57,7 @@ export function name(b, ref, after = null) {
 }
 
 const TO = { edge: 'to the edge of the island', gap: 'to the edge that faces the ledge', over: 'off the island', across: 'across the gap', ledge: 'over to the ledge',
-  middle: 'to the middle of the island', pond: 'into the pond', bank: 'to the side of the pond' };
+  middle: 'to the middle of the island', pond: 'into the pond', bank: 'to the side of the pond', ashore: 'out of the pond' };
 const AT = { ...TO, middle: 'towards the middle of the island', edge: 'off the island', gap: 'off the island' };   // for what's thrown or rolled
 const VERB = {   // to do it, doing it, did it
   take: ['take', 'taking', 'took'], drag: ['drag', 'dragging', 'dragged'], push: ['push', 'pushing', 'pushed'], pull: ['pull', 'pulling', 'pulled'], throw: ['throw', 'throwing', 'threw'],
@@ -68,37 +71,42 @@ export const DOES = Object.keys(VERB).filter((v) => v !== 'put' && v !== 'drag')
 
 // a step in words: [to do it, doing it, did it]
 export function say(b, s) {
-  const it = name(b, s.it), n = s.n || 1, kind = kindOf(b, s.it), some = n > 1 && s.it?.[0] === '*' ? `${many(n)} ${kind}s` : it;
+  const it = s.as?.it || name(b, s.it), n = s.n || 1, kind = kindOf(b, s.it), some = n > 1 && s.it?.[0] === '*' && !s.as?.it ? `${many(n)} ${kind}s` : it, goal = s.as?.to || name(b, s.to, s.it);
   const words = (verb, rest = '') => VERB[verb].map((v) => `${v} ${rest}`.trim());
-  const to = s.to && (TO[s.to] || `over to ${name(b, s.to, s.it)}`), at = s.to && (AT[s.to] || `at ${name(b, s.to, s.it)}`);
+  const to = s.to && (TO[s.to] || `over to ${goal}`), at = s.to && (AT[s.to] || `at ${goal}`);
   switch (s.do) {
     case 'take': return isBig(b, s.it) ? words(Hands.PAST.has(s.to) || kind === 'rock' ? 'push' : 'drag', `${it} ${to}`) : s.to === 'pond' ? words('put', `${some} in the pond`) : words('take', `${some} ${to}`);
     case 'push': case 'pull': return words(s.do === 'pull' && s.to ? (kind === 'rock' ? 'push' : 'drag') : s.do, [it, to].filter(Boolean).join(' '));
     case 'throw': case 'roll': return words(s.do, [some, at].filter(Boolean).join(' '));
     case 'stack': {
-      const same = s.to?.[0] === '*' && kindOf(b, s.to) === kind;
-      const pile = pileWith(b, s.to), top = pile?.length > 1 && pile[pile.length - 1] === s.to ? `the pile ${placeOn(b, pile)}`.trim() : name(b, s.to, s.it);
+      const same = s.to?.[0] === '*' && kindOf(b, s.to) === kind && !s.as?.to;
+      const pile = !s.as?.to && pileWith(b, s.to), top = pile?.length > 1 && pile[pile.length - 1] === s.to ? `the pile ${placeOn(b, pile)}`.trim() : goal, them = /them$/.test(s.as?.it);
+      if (s.as?.it) return words(them ? 'stack' : 'put', `${it} on top of ${!same ? top : them ? 'each other' : `another ${kind}`}`);
       if (n > 1) return words('stack', same ? `${many(n + 1)} ${kind}s on top of each other` : `${many(n)} ${kind}s on top of ${top}`);
       return words('put', `${it} on top of ${top}`);
     }
-    case 'topple': return words('topple', PLACES.has(s.it) || isBig(b, s.it) ? `what's on top of ${it}` : 'the pile');
+    case 'topple': return s.as?.it ? ['knock it over', 'knocking it over', 'knocked it over'] : words('topple', PLACES.has(s.it) || isBig(b, s.it) ? `what's on top of ${it}` : 'the pile');
     case 'go': return words('go', to || 'for a walk');
     case 'sit': return words('sit', s.it === 'tree' ? 'under the tree' : s.it === 'seed' ? 'facing the glowing thing' : it ? `by ${it}` : 'down for a while');
-    case 'pickup': case 'look': case 'touch': return words(s.do, it);
+    case 'pickup': return s.as?.it ? ['pick', 'picking', 'picked'].map((v) => `${v} ${it} up`) : words(s.do, it);
+    case 'look': case 'touch': return words(s.do, it);
     case 'putdown': return ['put it down again', 'putting it down again', 'put it down again'];
     default: return words(s.do);
   }
 }
 
 // a whole plan in words, the same three ways. What only leads up to the next step (picking up what it throws) isn't said
-export function sayAll(b, steps) {
-  const all = steps.filter((s, i) => !(s.do === 'pickup' && steps[i + 1]?.it === s.it && steps[i + 1].do !== 'pickup')).map((s) => say(b, s));
-  const join = (list) => (list.length > 4 ? [...list.slice(0, 3), `${many(list.length - 3)} more things`] : list).join(', then ');
+export function sayAll(b, steps, most = 4) {
+  const all = steps.filter((s, i) => !(s.do === 'pickup' && steps[i + 1]?.it === s.it && steps[i + 1].do !== 'pickup' && !steps[i + 1].as?.it)).map((s) => say(b, s));
+  const join = (list) => (list.length > most ? [...list.slice(0, most - 1), `${many(list.length - most + 1)} more things`] : list).join(', then ');
   return [0, 1, 2].map((k) => join(all.map((w) => w[k])));
 }
 
 // what a plan is, for telling whether it's one it has done before: which pebble doesn't matter
 export const signature = (b, steps) => steps.map((s) => [s.do, ...[s.it, s.to].map((r) => (/^(pebble|apple|rock|shell|ball)$/.test(kindOf(b, r)) ? kindOf(b, r) : r || '')), s.n > 1 ? 'more' : ''].join(' ').trim()).join(' + ');
+
+// how many small things a step leaves behind: what "them" are after it. A tower has one more, at the bottom
+export const left = (s) => (s.n || 1) + (s.do === 'stack' && s.to?.[0] === '*' && s.to !== '*pile' && !s.as?.to ? 1 : 0);
 
 // ---- can it be done? ----
 // puts a plan in order: { steps }, with what was missing or said another way, or { no: why it can't be done }. Nothing is
@@ -107,7 +115,7 @@ export function check(b, list) {
   const steps = [], gone = new Set(), { world, hornet: h } = b;
   const here = (ref) => !ref || ref === '*pile' || PLACES.has(ref) || ref === 'grass' || SOMEWHERE.has(ref) || (ref[0] === '*' ? isHere(b, ref.slice(1)) : world.things.has(ref));
   for (const raw of list.slice(0, LIMITS.steps)) {
-    const s = { do: raw.do, it: raw.it || null, to: raw.to || null, ...(raw.n > 1 ? { n: Math.min(Math.round(raw.n), LIMITS.high) } : {}), ...(raw.apart ? { apart: true } : {}) };
+    const s = { do: raw.do, it: raw.it || null, to: raw.to || null, ...(raw.n > 1 ? { n: Math.min(Math.round(raw.n), LIMITS.high) } : {}), ...(raw.apart ? { apart: true } : {}), ...(raw.as ? { as: { ...raw.as } } : {}) };
     const small = isSmall(b, s.it), big = isBig(b, s.it), it = s.it && name(b, s.it), one = (ref) => (ref[0] === '*' ? `there is no ${ref.slice(1)} here` : 'one of the things in it is not here');
     if (!DOES.includes(s.do)) return { no: `"${s.do}" isn't something it can do` };
     for (const ref of [s.it, s.to]) if (!here(ref)) return { no: one(ref) };
@@ -115,6 +123,14 @@ export function check(b, list) {
     for (const ref of [s.it, s.to]) if (gone.has(ref)) return { no: `${name(b, ref)} is gone by then` };
     if (s.it === 'seed' && !['look', 'sit', 'go'].includes(s.do)) return { no: 'the glowing thing is out of reach' };
     if (s.it === '*pile') s.it = null;
+    if (s.do === 'pull' && big && !s.to && kindOf(b, s.it) === 'plank' && Hands.wet(h, s.it)) s.to = 'ashore';   // pulling one that's in the pond is getting it out
+    if (s.to === 'ashore' && !small && !big) s.to = 'bank';
+    if (s.to === 'ashore') {   // what's in the pond by then
+      const kind = kindOf(b, s.it), all = s.it[0] === '*' ? h.spots().filter((x) => x.loose && x.kind === kind && Hands.wet(h, x.id)).length : +Hands.wet(h, s.it), put = steps.some((x) => x.to === 'pond' && kindOf(b, x.it) === kind);
+      if (!all && !put) return { no: s.it[0] === '*' ? `there is no ${kind} in the pond` : `${it} isn't in the pond` };
+      if (!put && s.n > all) s.n = all;   // as many as there are
+      s.do = 'take';
+    }
     if (s.do === 'push' || s.do === 'pull') {
       if (FIXED.has(s.it)) Object.assign(s, { do: 'push', to: null });   // it can always push as hard as it can
       else if (small) Object.assign(s, s.to && s.do === 'pull' ? { do: 'take' } : { do: 'roll' });
@@ -144,11 +160,15 @@ export function check(b, list) {
     }
     if (s.do === 'stack') {
       if (!small) return { no: FIXED.has(s.it) ? `${it} is part of the island, and can't be moved` : `${it || 'that'} is too heavy to lift` };
-      if (s.to === '*pile' && !piles(b).length) s.to = `*${kindOf(b, s.it)}`;
+      if (s.to === '*pile' && !piles(b).length && !steps.some((x) => x.do === 'stack')) s.to = `*${kindOf(b, s.it)}`;
       const k = kindOf(b, s.to);
       if (s.to === 'pond') s.do = 'take';
       else if (!TOPS.has(s.to) && k !== 'rock' && k !== 'plank' && k !== 'pile' && !SMALL.has(k)) return { no: `nothing would stay on top of ${s.to ? name(b, s.to) : 'that'}` };
       if (s.it[0] !== '*' && s.n > 1) s.it = `*${kindOf(b, s.it)}`;
+    }
+    if ((s.do === 'stack' || s.do === 'take') && small && s.it[0] !== '*' && h.holding !== s.it && !steps.some((x) => x.it === s.it || (x.it && x.it === s.to))) {
+      const { on, pile } = Hands.pileUnder(world, s.it);
+      if (on && on === s.to && (s.do === 'take' || pile.length === 1)) return { no: `${it} is there already` };
     }
     if (s.do === 'pickup' && !small) return { no: `${it || 'that'} is too heavy to pick up` };
     if (s.do === 'putdown') { s.it = null; if (!steps.some((x) => x.do === 'pickup') && !h.holding) continue; }
@@ -158,21 +178,31 @@ export function check(b, list) {
     if (s.do === 'go' && (s.to === 'over' || FAR_OFF.has(s.to))) s.to = s.to === 'over' ? 'edge' : 'gap';   // as far as it can go
     if ((s.do === 'look' || s.do === 'touch') && !s.it) return { no: `there is nothing to ${s.do === 'look' ? 'look at' : 'touch'}` };
     if (s.do === 'topple' && s.it && (s.it[0] === '*' || s.it === 'grass' || !(TOPS.has(s.it) || big || small))) s.it = null;
-    if (['take', 'throw', 'roll', 'stack', 'pickup'].includes(s.do) && kindOf(b, s.it) === 'apple' && s.it[0] === '*' && !lying(b, 'apple').length && !steps.some((x) => x.do === 'shake')) steps.push({ do: 'shake', it: null, to: null });   // off the tree first
+    if (['take', 'throw', 'roll', 'stack', 'pickup'].includes(s.do) && kindOf(b, s.it) === 'apple' && s.it[0] === '*' && !s.as?.it && !lying(b, 'apple').length && !steps.some((x) => x.do === 'shake')) steps.push({ do: 'shake', it: null, to: null });   // off the tree first
     if (s.it && s.it[0] !== '*' && (s.to === 'over' || FAR_OFF.has(s.to))) gone.add(s.it);
     const last = steps[steps.length - 1];
     if (last && s.do !== 'stack' && s.it?.[0] !== '*' && last.do === s.do && last.it === s.it && last.to === s.to) continue;   // the very same twice
     // two steps that are one: a pile is one step, more of the same is too, and so is picking up what comes next
-    const was = steps[steps.length - 1], alike = was && was.do === s.do && s.it?.[0] === '*' && kindOf(b, was.it) === kindOf(b, s.it);
+    const was = steps[steps.length - 1], alike = was && was.do === s.do && s.it?.[0] === '*' && !s.as?.it && !was.as?.it && kindOf(b, was.it) === kindOf(b, s.it);
     if (alike && s.do === 'stack' ? !s.apart && (s.to === was.it || SMALL.has(kindOf(b, s.to)) || s.to === was.to) : alike && was.it === s.it && was.to === s.to && ['throw', 'roll', 'take'].includes(s.do)) {
       Object.assign(was, { it: `*${kindOf(b, s.it)}`, n: Math.min((was.n || 1) + (s.n || 1), LIMITS.high) });
       continue;
     }
-    if (was?.do === 'pickup' && s.do !== 'pickup' && kindOf(b, was.it) === kindOf(b, s.it) && ['take', 'throw', 'roll', 'stack'].includes(s.do)) { if (was.it[0] !== '*' && !(s.n > 1)) s.it = was.it; steps.pop(); }
+    if (was?.do === 'pickup' && s.do !== 'pickup' && kindOf(b, was.it) === kindOf(b, s.it) && ['take', 'throw', 'roll', 'stack'].includes(s.do)) { if (was.it[0] !== '*' && !(s.n > 1)) s.it = was.it; if (s.as) s.as.it = was.as?.it; steps.pop(); }
+    const them = s.as?.it === 'them' && steps.findLast((x) => !x.as?.it && isSmall(b, x.it));
+    if (them) Object.assign(s, { n: Math.max(1, left(them) - (s.do === 'stack' ? left({ ...s, n: 1 }) - 1 : 0)), as: { ...s.as, it: left(them) > 1 ? 'them' : 'it' } });   // all of them
+    for (const k of ['it', 'to']) {   // one it has moved by then isn't "the pebble on the short plank" any more
+      const again = s[k] && s[k][0] !== '*' && SMALL.has(kindOf(b, s[k])) && !s.as?.[k] && steps.some((x) => x.it === s[k] && !['look', 'touch', 'sit', 'go'].includes(x.do));
+      if (again) s.as = { ...s.as, [k]: steps.findLast((x) => isSmall(b, x.it)).it === s[k] ? 'it' : `that ${kindOf(b, s[k])}` };
+      const called = s[k] && s[k][0] !== '*' && !s.as?.[k] && b.world.things.has(s[k]) && name(b, s[k]), same = called && new Set(steps.flatMap((x) => [x.it, x.to]).filter((r) => r && r !== s[k] && r[0] !== '*' && b.world.things.has(r) && name(b, r) === called)).size;
+      if (same) s.as = { ...s.as, [k]: called.replace(/^(the|an?) /, same > 1 ? 'another ' : 'the other ') };   // two rocks in the grass
+    }
+    const wet = s.do === 'stack' && /them$/.test(s.as?.it) && s.to[0] === '*' && !s.as.to && steps.findLast((x) => isSmall(b, x.it));
+    if (wet?.to === 'pond') steps.push({ do: 'take', it: s.it, to: 'ashore', n: left(wet), as: { it: 'them' } });   // out of the water first
     if (s.to === '*pile' && s.do !== 'stack' && !steps.some((x) => x.do === 'stack') && !piles(b).length) steps.push({ do: 'stack', it: '*pebble', to: '*pebble', n: 2 });
     if (s.do === 'topple' && !steps.some((x) => x.do === 'stack') && !piles(b).some((x) => !s.it || x.base === s.it || x.up.includes(s.it))) {   // there's no pile yet: it makes one first
-      if (small) return { no: "it isn't on top of anything" };
-      steps.push(s.it ? { do: 'stack', it: '*pebble', to: s.it } : { do: 'stack', it: '*pebble', to: '*pebble', n: 2 });
+      if (s.it) return { no: small ? "it isn't on top of anything" : `there is nothing on top of ${it}` };
+      steps.push({ do: 'stack', it: '*pebble', to: '*pebble', n: 2 });
     }
     steps.push(s);
   }
@@ -184,7 +214,7 @@ export function check(b, list) {
 export function intention(b, steps, score = 0.6) {
   const [line, doing, past] = sayAll(b, steps), main = steps.find((s) => s.it && !['look', 'go'].includes(s.do)) || steps[0];
   const ids = [main.it, main.to].filter((r) => r && r[0] !== '*' && (PLACES.has(r) || b.world.things.has(r)));
-  return { kind: 'plan', line, doing, past, thing: ids[0] || null, about: line, score, plan: steps.map((s) => ({ do: s.do, it: s.it, to: s.to, ...(s.n > 1 ? { n: s.n } : {}), ...(s.apart ? { apart: true } : {}), says: say(b, s) })) };
+  return { kind: 'plan', line, doing, past, thing: ids[0] || null, about: line, score, plan: steps.map((s) => ({ do: s.do, it: s.it, to: s.to, ...(s.n > 1 ? { n: s.n } : {}), ...(s.apart ? { apart: true } : {}), ...(s.as?.it || s.as?.to ? { as: s.as } : {}), says: say(b, s) })) };
 }
 
 // a few plans people could suggest about a thing, or about nothing in particular (one it would make up itself): [{ line, thing }]
@@ -232,18 +262,33 @@ export function unseen(b, steps) {
     return all.length && !all.some((id) => knows(b, id)) ? [all.sort((x, y) => far(x) - far(y))[0]] : [];
   });
 }
+export const howMany = (b, kind) => Math.max(1, lying(b, kind).filter((id) => knows(b, id)).length + (b.hornet.held()?.kind === kind ? 1 : 0));   // as many as it knows of
 const mainland = (b, kind) => lying(b, kind).length + (b.hornet.held()?.kind === kind ? 1 : 0);
+
+// the small things a step did something with
+const used = (b, s) => [...new Set([...(s.t?.placed || []), ...(s.t?.set || []), ...(s.t?.in || []), s.t?.thrown, s.t?.id, s.t?.base, s.it])].filter((id) => SMALL.has(b.world.things.get(id)?.kind));
+// what "it" or "them" is: what the last step before this one used, the highest first
+function before(b) {
+  const p = b.thread?.plan, high = (id) => b.world.bodies.get(id)?.translation().y ?? -Infinity;
+  return (p?.steps.slice(0, p.i).reverse().filter((s) => !s.as?.it).map((s) => used(b, s)).find((x) => x.length) || []).sort((x, y) => high(y) - high(x));
+}
+// the piles there are, the ones this plan made first
+function pilesNow(b) {
+  const p = b.thread?.plan, mine = p ? p.steps.slice(0, p.i).flatMap((s) => used(b, s)) : [], its = (x) => x.up.some((id) => mine.includes(id));
+  return piles(b).sort((x, y) => its(y) - its(x));
+}
 
 // which one it takes, when any will do: the one in its hands, or the nearest to where it's needed that isn't part of a pile.
 // It stays with the one it chose
 function pick(b, s, t, now, not = [], near = null) {
   const h = b.hornet;
   if (s.it[0] !== '*') return there(b, s.it) && !not.includes(s.it) ? s.it : null;
+  if (s.as?.it) return (t.id = before(b).sort((x, y) => (y === h.holding) - (x === h.holding)).find((id) => there(b, id) && !not.includes(id) && (h.unreachable.get(id) || 0) <= now) || null);
   const kind = s.it.slice(1);
-  if (h.held()?.kind === kind && !not.includes(h.holding)) return (t.id = h.holding);
+  if (h.held()?.kind === kind && !not.includes(h.holding) && (s.to !== 'ashore' || t.id === h.holding)) return (t.id = h.holding);
   if (t.id && there(b, t.id) && !not.includes(t.id) && (h.unreachable.get(t.id) || 0) <= now) return t.id;
   const p = near && b.world.bodies.get(near)?.translation() || h.places.find((x) => x.id === near) || h.body().translation(), busy = piles(b).flatMap((x) => [x.base, ...x.up]);
-  const all = h.spots().filter((x) => x.loose && x.kind === kind && knows(b, x.id) && !not.includes(x.id) && x.id !== s.to && (h.unreachable.get(x.id) || 0) <= now)
+  const all = h.spots().filter((x) => x.loose && x.kind === kind && knows(b, x.id) && !not.includes(x.id) && x.id !== s.to && (h.unreachable.get(x.id) || 0) <= now && (s.to !== 'ashore' || I.inPond(x.x, x.z)))
     .map((x) => [x.id, Math.hypot(x.x - p.x, x.z - p.z) + (busy.includes(x.id) ? 20 : 0) + (I.inPond(x.x, x.z) ? 6 : 0)]);
   return (t.id = all.sort((x, y) => x[1] - y[1])[0]?.[0] || null);
 }
@@ -251,11 +296,13 @@ function pick(b, s, t, now, not = [], near = null) {
 // what a pile stands on, when any pebble will do: the best pile there is, or a pebble with room around it on level ground
 function baseFor(b, s, now) {
   if (s.to[0] !== '*') return s.to;
-  if (s.to === '*pile') { const top = piles(b)[0]; return top ? top.up[s.do === 'stack' ? top.up.length - 1 : 0] : null; }   // onto the top of it, and thrown at the lowest one that's up there
-  const kind = s.to.slice(1), pile = piles(b).find((x) => x.up.length < LIMITS.high - 1 && kindOf(b, x.up[x.up.length - 1]) === kind && (x.up.length > 1 || SMALL.has(kindOf(b, x.base))));
+  if (s.to === '*pile') { const top = pilesNow(b)[0]; return top ? top.up[s.do === 'stack' ? top.up.length - 1 : 0] : null; }   // onto the top of it, and thrown at the lowest one that's up there
+  const mine = s.as ? before(b).filter((id) => there(b, id)) : [];
+  if (mine.length && (s.as.to || /them$/.test(s.as.it))) return mine[mine.length - 1];   // the lowest of them. ("It", on top of another one, needs another one)
+  const kind = s.to.slice(1), pile = piles(b).find((x) => !mine.some((id) => x.base === id || x.up.includes(id)) && x.up.length < LIMITS.high - 1 && kindOf(b, x.up[x.up.length - 1]) === kind && (x.up.length > 1 || SMALL.has(kindOf(b, x.base))));
   if (pile) return pile.up[pile.up.length - 1];
   const p = b.hornet.body().translation();
-  const good = b.hornet.spots().filter((x) => x.kind === kind && x.bare && x.id !== s.it && knows(b, x.id) && (b.hornet.unreachable.get(x.id) || 0) <= now).map((x) => {
+  const good = b.hornet.spots().filter((x) => x.kind === kind && x.bare && x.id !== s.it && !mine.includes(x.id) && knows(b, x.id) && (b.hornet.unreachable.get(x.id) || 0) <= now).map((x) => {
     const g = (dx, dz) => I.heightAt(x.x + dx, x.z + dz) ?? -1, slope = Math.hypot(g(0.2, 0) - g(-0.2, 0), g(0, 0.2) - g(0, -0.2)), out = I.landEdge(I.MAIN, x.x, x.z);
     return [x.id, Math.hypot(x.x - p.x, x.z - p.z) * 0.5 + slope * 20 + (out > 0.82 ? 3 : 0) + (Math.hypot(x.x - I.POND.x, x.z - I.POND.z) < I.BANK ? 5 : 0)];
   });
@@ -279,6 +326,8 @@ const got = (b, id, t, then) => {   // it needs this in its hands first
   return { move: 'pickup', target: id };
 };
 
+const lost = (s, t) => s.as?.it && (t.why || (/them$/.test(s.as.it) ? "they weren't there any more" : "it wasn't there any more"));
+
 function haul(b, s, t) {   // something big, to somewhere: dragged by one end, and pushed the last bit
   const h = b.hornet, id = s.it, word = Hands.EDGES.has(s.to) || s.to === 'pond';
   if (!there(b, id)) return !t.goes ? { fail: "it wasn't there any more" } : s.to === 'across' ? { fail: 'it fell into the gap' } : Hands.PAST.has(s.to) ? { ok: '' } : { fail: 'it fell off the island' };
@@ -286,7 +335,8 @@ function haul(b, s, t) {   // something big, to somewhere: dragged by one end, a
   const at = b.world.bodies.get(id).translation(), rock = kindOf(b, id) === 'rock';
   t.from ||= [at.x, at.z];
   if (t.goes >= 14 || t.poor >= 3) return { fail: rock && !(t.on > 0.5) ? 'it was so heavy that it only rocked a little' : t.far1 ? "it wouldn't go any further" : "it wouldn't move" };
-  const order = rock ? ['push'] : t.far && word ? ['push', 'drag'] : ['drag', 'push'], move = order.find((m) => !t.no?.[m]);
+  const near = word && Hands.isThere(h, id, s.to === 'pond' ? 'bank' : Hands.PAST.has(s.to) ? 'edge' : s.to);   // it's right beside where it's to go: one push will do
+  const order = rock ? ['push'] : near || (t.far && word) ? ['push', 'drag'] : ['drag', 'push'], move = order.find((m) => !t.no?.[m]);
   if (!move) return { fail: t.far1 ? "it wouldn't go any further" : t.why || 'there was no way there' };
   return { move, target: id, to: s.to };
 }
@@ -295,10 +345,10 @@ function carry(b, s, t, now) {
   const set = t.set || [];
   if (set.length >= (s.n || 1)) return { ok: '' };
   const id = pick(b, s, t, now, set, null);
-  if (!id) return set.length ? { ok: set.length === 1 ? 'there was only one' : `there were only ${many(set.length)}`, some: true } : { fail: `there was no ${kindOf(b, s.it)} to take` };
+  if (!id) return set.length ? { ok: set.length === 1 ? 'there was only one' : `there were only ${many(set.length)}`, some: true } : { fail: lost(s, t) || `there was no ${kindOf(b, s.it)} to take` };
   if (t.no?.carry) return { fail: t.why || 'there was no way there' };
-  const spot = SOMEWHERE.has(s.to) ? (s.to === 'bank' ? 'pond' : null) : s.to[0] === '*' ? (t.to ||= baseFor(b, { ...s, to: s.to }, now)) : s.to;
-  return got(b, id, t, () => ({ move: 'carry', target: spot, to: spot && s.to !== 'bank' ? spot : s.to }));
+  const spot = SOMEWHERE.has(s.to) ? null : s.to[0] === '*' ? (t.to ||= baseFor(b, { ...s, to: s.to }, now)) : s.to;
+  return got(b, id, t, () => ({ move: 'carry', target: spot, to: spot || s.to }));
 }
 
 function toss(b, s, t, now) {   // thrown or rolled, at something or just for the fun of it. A miss is tried again
@@ -307,8 +357,8 @@ function toss(b, s, t, now) {   // thrown or rolled, at something or just for th
   if (s.to ? (t.hits || 0) >= n : (t.goes || 0) >= n) return { ok: '' };
   if ((t.goes || 0) >= n + (s.to ? 2 : 0)) return t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' };
   if (s.to && !at) return { fail: `there was no ${kindOf(b, s.to)} to aim at` };
-  const id = pick(b, s, t, now, [at]);
-  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: 'it missed' }) : { fail: `there was no ${kind} to ${s.do}` };
+  const id = pick(b, s, t, now, [at, ...(t.in || [])]);
+  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: 'it missed' }) : { fail: lost(s, t) || `there was no ${kind} to ${s.do}` };
   if (FAR_OFF.has(at) && mainland(b, kind) < KEEP_BACK) return t.hits ? { ok: '', some: true } : { fail: `there were only a few ${kind}s left` };
   if (s.do === 'roll' && !s.to) return t.no?.roll ? { fail: t.why || 'there was no room' } : { move: 'roll', target: id };
   const move = s.do === 'roll' ? 'bowl' : 'throw';
@@ -330,7 +380,8 @@ function pileUp(b, s, t, now) {   // one on top of another. What rolls off is tr
   // on each other they have to be a tower: a heap beside it doesn't count. On the stump, all of them do
   const up = stillUp(b, t), top = up[up.length - 1] || t.base;
   t.high = !up.length ? 0 : tower ? tall(top) - tall(t.base) : up.length;
-  t.goal ||= t.all ? Math.max(n, t.high + 1) : n;   // a tower that's there already gets one higher, at least
+  t.goal ||= t.all && !s.as?.it ? Math.max(n, t.high + 1) : n;   // a tower that's there already gets one higher, at least
+  if (s.as?.it && !t.placed && t.high >= n) return { ok: 'they were already' };
   if (t.high >= t.goal) return { ok: t.goal > n ? `it was ${many(t.high + 1)} high then` : '' };
   if (tower && t.fell > 1 && t.high > 1 && t.high + 1 >= n + 3 - t.fell) return { ok: t.tall > t.high + 1 ? `got ${many(t.tall)} high once, and left it at ${many(t.high + 1)}` : `got ${many(t.high + 1)} high, and left it at that`, some: true };   // the more often it fell, the sooner it's happy with it. Then it's still there to look at
   if ((t.fell || 0) > 2 + Math.floor(n / 2) || (t.no?.stack || 0) > 2 || (t.placed?.length || 0) > 2 * n + 2) return t.high ? { ok: /too high/.test(t.why) ? `after ${many(tower ? t.high + 1 : t.high)} it was too high to reach` : tower ? best(t) : `${many(t.high)} of them stayed`, some: true } : t.tall > 2 ? { ok: best(t), some: true } : { fail: t.fell ? 'it kept rolling off' : t.why || 'it was out of reach' };
@@ -342,7 +393,7 @@ function pileUp(b, s, t, now) {   // one on top of another. What rolls off is tr
 function knock(b, s, t) {
   if (b.hornet.watch) return wait();
   if (t.fell) return { ok: '' };
-  const pile = piles(b).find((x) => !s.it || s.it[0] === '*' || x.base === s.it || x.up.includes(s.it));
+  const pile = pilesNow(b).find((x) => !s.it || s.it[0] === '*' || x.base === s.it || x.up.includes(s.it));
   if (!pile) return { fail: 'there was nothing to knock over' };
   if ((t.goes || 0) >= 2 || t.no?.topple) return { fail: t.why || "it wouldn't come down" };
   t.pile = [pile.base, ...pile.up];
@@ -354,7 +405,7 @@ const moving = (b, id) => { const v = b.world.bodies.get(id)?.linvel(); return !
 
 const once = (move, more = {}) => (b, s, t) => (t.goes ? { ok: '' } : t.no?.[move] ? { fail: t.why || 'there was no way there' } : { move, target: s.it, ...more });
 const shove = (move) => (b, s, t) => (t.goes >= 2 || (t.goes && t.no?.[move]) ? (t.best < 0.05 ? { fail: "it wouldn't move" } : { ok: '' }) : t.no?.[move] ? { fail: t.why || 'there was no way there' } : { move, target: s.it });   // as hard as it can, twice
-const secs = (b, a, z) => Math.round(a + b.random() * (z - a));
+const secs = (b, a, z) => Math.round(a + b.random() * (z - a)), down = { move: 'putdown', target: null, quiet: true };   // (what's in its hands it puts down first, to look at it)
 const RUN = {
   take: (b, s, t, now) => (isBig(b, s.it) ? haul(b, s, t) : carry(b, s, t, now)),
   push: (b, s, t) => (s.to ? haul(b, s, t) : shove('push')(b, s, t)),
@@ -362,10 +413,10 @@ const RUN = {
   throw: toss, roll: toss, stack: pileUp, topple: knock,
   pickup: (b, s, t, now) => { const id = pick(b, s, t, now); return !id ? { fail: `there was no ${kindOf(b, s.it)}` } : b.hornet.holding === id ? { ok: '' } : got(b, id, t, () => ({ ok: '' })); },
   putdown: (b, s, t) => (b.hornet.holding && !t.no?.putdown ? { move: 'putdown', target: null } : { ok: '' }),
-  look: (b, s, t, now) => { const id = s.it[0] === '*' ? pick(b, s, t, now) : s.it; return id ? once('look', { target: id, secs: secs(b, 12, 24) })(b, s, t) : { fail: 'there was none to be found' }; },
-  touch: (b, s, t, now) => { const id = s.it === 'grass' ? null : s.it[0] === '*' ? pick(b, s, t, now) : s.it; return once('touch', { target: id })(b, s, t); },
-  go: (b, s, t, now) => { const id = SOMEWHERE.has(s.to) ? null : s.to[0] === '*' ? pick(b, { it: s.to }, t, now) : s.to; return once('go', { target: s.to === 'bank' ? 'pond' : id, to: id ? null : s.to, secs: secs(b, 5, 10) })(b, s, t); },
-  sit: (b, s, t, now) => { const id = !s.it ? b.hornet.favourite().id : s.it[0] === '*' ? pick(b, s, t, now) : s.it; return id ? once('sit', { target: id, secs: secs(b, 40, 80) })(b, s, t) : { fail: 'there was none to be found' }; },
+  look: (b, s, t, now) => { const id = s.it[0] === '*' ? pick(b, s, t, now) : s.it; return id && b.hornet.holding === id ? down : id ? once('look', { target: id, secs: secs(b, 12, 24) })(b, s, t) : { fail: 'there was none to be found' }; },
+  touch: (b, s, t, now) => { const id = s.it === 'grass' ? null : s.it[0] === '*' ? pick(b, s, t, now) : s.it; return id && b.hornet.holding === id ? down : once('touch', { target: id })(b, s, t); },
+  go: (b, s, t, now) => { const id = SOMEWHERE.has(s.to) ? null : s.to[0] === '*' ? pick(b, { it: s.to, as: s.as && { it: s.as.to } }, t, now) : s.to; return once('go', { target: s.to === 'bank' ? 'pond' : id, to: id ? null : s.to, secs: secs(b, 5, 10) })(b, s, t); },
+  sit: (b, s, t, now) => { const id = !s.it ? b.hornet.favourite().id : s.it[0] === '*' ? pick(b, s, t, now) : s.it; return id && b.hornet.holding === id ? down : id ? once('sit', { target: id, secs: secs(b, 40, 80) })(b, s, t) : { fail: 'there was none to be found' }; },
   wait: (b, s, t) => once('wait', { target: null, secs: secs(b, 8, 15) })(b, s, t),
   drink: (b, s, t) => once('drink', { target: 'pond' })(b, s, t),
   sleep: (b, s, t) => once('sleep', { target: null })(b, s, t),
@@ -415,6 +466,7 @@ export function moved(b, th, m, e) {
   if (m.move === 'carry') { (t.set ||= []).push(e.thing); t.grabs = 0; t.id = null; return; }
   if (m.move === 'stack') { (t.placed ||= []).push(e.thing); return; }
   if (m.move === 'eat') { t.ate = true; return; }
+  if (m.move === 'putdown' && s.do !== 'putdown') return;
   if (s.do === 'eat') return;
   if (m.move === 'throw' || m.move === 'bowl') Object.assign(t, { thrown: e.thing, grabs: 0, id: null });
   t.goes = (t.goes || 0) + 1;
@@ -424,8 +476,8 @@ export function moved(b, th, m, e) {
 // it saw how something went: whether it stayed up, hit, or came down. Returns whether that was a part of its plan
 export function saw(b, th, e) {
   const p = th.plan, s = p.steps[p.i];
-  if (!s?.t || !(s.t.placed?.includes(e.thing) || s.t.pile?.includes(e.thing) || s.t.thrown === e.thing)) return false;
-  if (e.saw === 'it hit') s.t.hits = (s.t.hits || 0) + 1;
+  if (!s?.t || !handles(th, e.thing)) return false;   // (from close by, it's there before its hand is down again)
+  if (e.saw === 'it hit') { s.t.hits = (s.t.hits || 0) + 1; (s.t.in ||= []).push(e.thing); }
   if (e.saw === 'it fell off') { s.t.fell = (s.t.fell || 0) + 1; s.t.id = null; }
   if (e.saw === 'it stayed' && e.high) s.t.tall = Math.max(s.t.tall || 0, e.high);   // how many on top of each other
   if (e.saw === 'it came down') s.t.fell = s.do === 'stack' ? (s.t.fell || 0) + 1 : e.fell;
@@ -463,14 +515,15 @@ export function went(b, s) {
 // whether any of it could have gone wrong: sitting by the pond can't
 export const isTrial = (steps) => steps.some((s) => ['stack', 'topple', 'take', 'push', 'pull'].includes(s.do) || ((s.do === 'throw' || s.do === 'roll') && s.to));
 // whether a thing is one it's doing something with, in the step it's on: what it threw, what it put somewhere, what it's moving
-export const handles = (th, id) => { const s = th?.plan?.steps[th.plan.i]; return !!s && (s.it === id || s.t?.thrown === id || !!s.t?.placed?.includes(id) || !!s.t?.pile?.includes(id)); };
+export const handles = (th, id) => { const s = th?.plan?.steps[th.plan.i]; return !!s && (s.it === id || s.t?.id === id || s.t?.thrown === id || !!s.t?.placed?.includes(id) || !!s.t?.pile?.includes(id)); };
 
 // a plan that's over: how it went, in words, and how much of it worked (all, some or none). Only the steps it got to. What
-// it set out to do is said in full, and what that led on to (led) shorter
+// it set out to do (set) is said in full, and what that led on to (led) shorter. short: for its memory, only how it began
 export function result(b, th) {
-  const over = th.plan.steps.filter((s) => s.out), few = (all, n) => (all.length > n ? [...all.slice(0, n - 2), `${many(all.length - n + 1)} more thing${all.length > n ? 's' : ''}`, all[all.length - 1]] : all);
+  const over = th.plan.steps.filter((s) => s.out), all = over.map((s) => went(b, s)), few = (all, n) => (all.length > n ? [...all.slice(0, n - 2), `${many(all.length - n + 1)} more thing${all.length > n ? 's' : ''}`, all[all.length - 1]] : all);
   const told = (led, n) => few(over.filter((s) => !!s.led === led).map((s) => went(b, s)), n), set = told(false, 6);
-  return { text: [...set, ...told(true, set.length > 2 ? 2 : 3)].join(', then '), worked: over.every((s) => s.out.ok && !s.out.some) ? 'all' : over.some((s) => s.out.ok) ? 'some' : 'none' };
+  const short = all.length > 3 ? [...all.slice(0, 2), `${many(all.length - 2)} more things`] : all;
+  return { text: [...set, ...told(true, set.length > 2 ? 2 : 3)].join(', then '), set: set.join(', then '), short: short.join(', then '), worked: over.every((s) => s.out.ok && !s.out.some) ? 'all' : over.some((s) => s.out.ok) ? 'some' : 'none' };
 }
 
 // what it knows now that it tried: "a pebble stayed on top of another pebble". It goes with what it has found out about the

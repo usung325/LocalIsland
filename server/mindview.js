@@ -21,7 +21,7 @@ export const PARTS = {
     return {
       doing: brain.doingNow(now), feels: brain.feelings(now), asleep: h.doing.act === 'sleep', night: h.isNight(now),
       needs: Object.fromEntries(Object.entries(h.needs).map(([k, v]) => [k, r2(v)])), wants: { tidy: r2(h.wants.tidy), play: r2(h.wants.play) },
-      thread: th && { line: th.line, now: th.now || '', why: th.why || '', by: th.by, own: !!th.own, since: th.started, paused: !!th.paused, plan: planOf(th), steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
+      thread: th && { line: th.line, now: th.now || '', why: th.why || '', by: th.by, own: !!th.own, from: th.from || '', since: th.started, paused: !!th.paused, plan: planOf(th), steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
       choosing: pick && { fork: pick.kind === 'fork', from: pick.menu.map((c) => c.line) },
       idea: brain.own.idea && { line: brain.own.idea.line, text: brain.own.idea.text, at: brain.own.idea.at },   // one of its own, that it hasn't got round to
       ai: brain.jobs.model ? { name: brain.jobs.model.name, doing: brain.jobs.current?.why || '' } : null,

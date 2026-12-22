@@ -108,7 +108,7 @@ const slides = async (grip) => {
   run(v, 1);
   const a = at(v, 'plank-long'), b = v.bodies.get('plank-long');
   b.setLinvel({ x: -0.6, y: 0, z: 0.3 }, true);
-  run(v, 4);
+  run(v, 2);   // (on ice it doesn't stop there: a few seconds later it's over the edge)
   const c = at(v, 'plank-long');
   return Math.hypot(c[0] - a[0], c[2] - a[2]);
 };

@@ -152,10 +152,10 @@ export class Finds {
 
   // the things lying on top of a thing, held up by it and not by the ground
   onTop(id) {
-    const w = this.brain.world, y = w.bodies.get(id)?.translation().y ?? -Infinity;
-    return [...w.bodies.keys()].filter((o) => {
-      if (o === id || o === 'hornet' || w.bodies.get(o).translation().y < y) return false;
-      const t = w.touching(o);
+    const w = this.brain.world, near = w.bodies.has(id) ? w.touching(id) : [...w.bodies.keys()];   // (the stump has no body of its own)
+    return near.filter((o) => {
+      if (o === id || o === 'hornet' || !w.bodies.has(o)) return false;
+      const t = w.touching(o, true);
       return t.includes(id) && !t.includes('ground') && !t.includes('ledge');
     });
   }

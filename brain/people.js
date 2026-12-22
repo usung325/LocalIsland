@@ -262,7 +262,7 @@ export class People {
   chose(d, c, thought) {
     const on = d.menu.find((x) => x.idea), idea = on && this.find(on.idea);
     if (!idea) return;
-    if (c.idea === idea.n) { if (this.brain.thread) this.brain.thread.idea = idea.n; this.settle(idea, 'doing', thought); }
+    if (c.idea === idea.n) { if (this.brain.thread) Object.assign(this.brain.thread, { idea: idea.n, from: idea.from }); this.settle(idea, 'doing', thought); }   // (from: for the page)
     else if (d.kind === 'fork' && c.act === 'keep' && idea.state === 'heard') this.settle(idea, 'later', thought);   // he finishes this first, then thinks again
     else { idea.what = c.act === 'keep' ? `keep ${this.brain.thread?.doing}` : c.act === 'stop' ? '' : c.line; this.settle(idea, 'no', thought); }   // what he'd rather do, if anything
   }

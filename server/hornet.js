@@ -719,8 +719,9 @@ export class Hornet {
       const how = Hands.takeHold(this, spot, to);
       if (how.no) return this.cannot(how.no);
       Object.assign(m, how);
-      dest = how.stand;
-      face = [dest[0] + how.dir[0], dest[1] + how.dir[2]];
+      dest = how.bank || how.stand;
+      if (how.bank) m.wade = how.stand;
+      face = [how.stand[0] + how.dir[0], how.stand[1] + how.dir[2]];
     } else if (move === 'stack') {
       const how = (spot.bare ? Hands.overSmall : Hands.overTop)(this, spot, this.held(), from);
       if (how.no) return this.cannot(how.no);
@@ -742,10 +743,10 @@ export class Hornet {
       dest = how.stand;
       face = m.aim = [how.aim[0], how.aim[2]];
     } else if (!spot && (move === 'go' || move === 'carry')) {   // to the edge, or the middle
-      const at = Hands.placeOf(this, to, from);
+      const at = to === 'bank' || to === 'ashore' ? Hands.besidePond(this, from) : Hands.placeOf(this, to, from);
       dest = at && (this.walk.free(at.x, at.z) ? [at.x, at.z] : this.walk.nearestFree(at.x, at.z, 2));
       if (!dest) return this.cannot('there was no way there');
-      face = at.a === undefined ? null : [at.x + Math.cos(at.a), at.z + Math.sin(at.a)];   // out over the edge
+      face = at.face || (at.a === undefined ? null : [at.x + Math.cos(at.a), at.z + Math.sin(at.a)]);   // out over the edge
     } else if (move === 'read') {
       const nook = this.nook();
       if (!nook) return false;
@@ -1026,10 +1027,10 @@ export class Hornet {
   // puts a held thing down on the ground in front of it
   // a thing goes down in front of it, or a little to one side if something is already there. Where it's
   // crowded all round, it goes down on top (world.letGo lifts it clear), and physics sees if it stays
-  setDown(id) {
+  setDown(id, off = false) {   // off: not into the pond, whatever it is
     const rec = this.world.things.get(id), r = I.KINDS[rec.kind].radius || 0.1;
     let at = null;
-    for (const dry of DRY.has(rec.kind) ? [I.BANK, I.POND.r] : [0]) {   // m from the middle of the pond: off its bank, or at least out of the water
+    for (const dry of off || DRY.has(rec.kind) ? [I.BANK, I.POND.r] : [0]) {   // m from the middle of the pond: off its bank, or at least out of the water
       for (const [side, ahead] of DOWN_AT) {
         const [x, , z] = this.beside([side, 0, ahead]), g = I.heightAt(x, z);
         if (g === null || I.landEdge(I.MAIN, x, z) > 0.9 || Math.hypot(x - I.POND.x, z - I.POND.z) < dry) continue;
@@ -1095,7 +1096,7 @@ export class Hornet {
     }
     if ((m.move === 'putdown' || m.move === 'carry') && held) {
       e.thing = held.id;
-      this.setDown(held.id);
+      this.setDown(held.id, m.to === 'bank' || m.to === 'ashore');
       if (m.move === 'carry') {
         this.wants.tidy = c01(this.wants.tidy - 0.35);
         e.to = spot?.id || m.to;
@@ -1129,7 +1130,8 @@ export class Hornet {
       Object.assign(e, { moved: r2(moved) }, m.lost ? { lost: true } : {}, Hands.isThere(this, m.target, m.to) ? { there: true } : m.there ? { asFar: true } : {});   // asFar: as far as its feet go
       this.wants.play = c01(this.wants.play - 0.3);
       this.known[spot.id].budges = moved >= 0.05;
-      line = moved < 0.05 ? `Hornet took hold of ${spot.name}, but it wouldn't come along` : `Hornet dragged ${spot.name} ${moved < 0.5 ? 'a little way' : moved < 2 ? 'quite a way' : 'a long way'}`;
+      if (m.wade) Object.assign(e, { waded: true }, t && I.inPond(t.x, t.z) ? {} : { ashore: true });
+      line = moved < 0.05 ? `Hornet took hold of ${spot.name}, but it wouldn't come along` : e.ashore ? `Hornet waded into the pond and dragged ${spot.name} out of it` : `Hornet dragged ${spot.name} ${moved < 0.5 ? 'a little way' : moved < 2 ? 'quite a way' : 'a long way'}`;
     }
     if (m.move === 'topple' && m.pile) {
       this.watch = { id: m.target, pile: m.pile, until: now + 6 * SEC, put: `Hornet knocked at ${m.pile.length > 1 ? 'the pile' : spot.name}` };

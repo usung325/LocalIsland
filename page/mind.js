@@ -71,7 +71,7 @@ export class Mind {
       el('section', {},
         el('h3', {}, cap(m.asleep ? (m.night ? 'asleep for the night' : 'having a nap') : m.doing)),
         th?.why ? el('p', { class: 'said ai' }, `“${th.why}”`) : null,
-        th ? el('p', { class: 'quiet' }, `${th.paused ? `Paused: he set out to ${th.line}, at ` : `He set out to ${th.line}, at `}${clock(th.since)}. ${th.own ? 'It was his own idea. ' : ''}${th.by === 'ai' ? 'The AI chose it' : 'Code chose it'}, from what code offered.`) : null,
+        th ? el('p', { class: 'quiet' }, `${th.paused ? `Paused: he set out to ${th.line}, at ` : `He set out to ${th.line}, at `}${clock(th.since)}. ${th.own ? 'It was his own idea. ' : th.from ? `It was ${th.from}'s idea. ` : ''}${th.by === 'ai' ? 'The AI chose it' : 'Code chose it'}, from what code offered.`) : null,
         th?.plan ? el('ol', { class: 'plan' }, th.plan.map((x) => el('li', { class: x.state }, cap(x.text), x.why ? el('small', {}, x.why) : null))) : null,
         th?.steps.length ? el('ol', { class: 'log' }, th.steps.map((x) => el('li', {}, time(x.at), cap(x.text)))) : null),
       m.choosing ? el('section', {}, el('h3', {}, m.choosing.fork ? 'Something came up. What now?' : 'Choosing what to do next'), el('ol', { class: 'log ai' }, m.choosing.from.map((x) => el('li', {}, cap(x))))) : null,

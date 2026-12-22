@@ -4,7 +4,6 @@
 // without the model, Hornet only thinks about it.
 
 import * as Hands from '../server/hands.js';
-import * as P from './perceive.js';
 import * as Plans from './plans.js';
 import * as I from '../shared/island.js';
 import { SMALL } from '../shared/island.js';
@@ -16,7 +15,8 @@ const DO = [   // the first that fits
   ['topple', verbs('knock over|knock down|knock|topple over|topple|tip over|tip|push over|kick over|break|smash|destroy|crash|wreck|collapse|demolish|take down|bring down|tear down')],
   ['tower', /^(build|building|make|making|create|creating|start|starting) (?=(a |an |another |some |the )?((really|very|super|tall|taller|tallest|big|little|small|new|high|huge|tiny|stone|rock|pebble|apple) )*(towers?|piles?|stacks?|cairns?)\b)/],
   ['stack', verbs('stack up|stack|pile up|pile|balance|heap up|heap')],
-  ['pickup', verbs('pick up|lift up|lift|grab|hold|get|fetch|catch')],
+  ['fish', verbs('fish out|fish|scoop out|scoop|rescue')], ['fish', /^(save|saving) (?=.*\b(out of|from)\b)/],
+  ['pickup', verbs('pick up|lift up|pick|lift|grab|hold|get|fetch|catch')],
   ['putdown', verbs('put down|set down|lay down|let go of|let go')],
   ['throw', verbs('throw|toss|chuck|fling|hurl|lob|launch|shoot|yeet|pitch')], ['drop', verbs('drop|dump')],
   ['roll', verbs('roll|bowl|kick')],
@@ -29,16 +29,16 @@ const DO = [   // the first that fits
   ['sit', verbs('sit down|sit|rest|relax|chill')], ['look', verbs('look at|look|watch|inspect|check out|check|examine|study|admire|stare at|gaze at|see|visit|count')],
   ['go', verbs('go|walk|run|head|stroll|move|stand|come|get')],
 ];
-const HANDS = new Set(['topple', 'tower', 'stack', 'pickup', 'putdown', 'throw', 'drop', 'roll', 'push', 'pull', 'take', 'put', 'touch']);   // what these ask for, the usual things he does (threads.js) can't stand in for
+const HANDS = new Set(['topple', 'tower', 'stack', 'fish', 'pickup', 'putdown', 'throw', 'drop', 'roll', 'push', 'pull', 'take', 'put', 'touch']);   // what these ask for, the usual things he does (threads.js) can't stand in for
 // what comes before what they want, and after it, and says nothing
 const BEFORE = /^(hey|hi|hello|ok|okay|so|well|hornet|please|pls|plz|maybe|perhaps|also|now|then|next|just|and|or|first|after that|why not|why don't (?:you|we)|how about|what about|what if you|let's|lets|you should|you could|you can|you might|could you|can you|would you|will you|won't you|do you want to|do you wanna|want to|wanna|would you like to|i want you to|i'd like you to|i would like you to|try to|try and|try|trying|go and|go ahead and|attempt to|see if you can|see if|if you can|it would be (?:nice|cool|fun) (?:if you|to)|go(?= (?:touch|get|grab|pick|push|pull|throw|stack|roll|take|carry|knock|build|make|put|look|sit|drag|move|shake)\b))[,\s]+/;
-const AFTER = /[,\s]+(please|pls|plz|for me|now|again|a bit|a little|a little bit|if you can|if you want|if you like|if possible|for fun|lol|haha|today|sometime|instead|too|as well|hornet|with your hands|with both hands|for a while|for a bit|okay|ok|and see what happens|to see what happens|and see if it stays|or something|really hard|very hard|as hard as you can|hard|gently|carefully|slowly|quickly|all the way|as far as you can|together)$/;
+const AFTER = /[,\s]+(please|pls|plz|for me|now|again|a bit|a little|a little bit|if you can|if you want|if you like|if possible|for fun|lol|haha|today|sometime|instead|too|as well|hornet|with your hands|with both hands|for a while|for a bit|okay|ok|and see what happens|to see what happens|and see if it stays|or something|really hard|very hard|as hard as you can|hard|gently|carefully|slowly|quickly|all the way|as far as you can|together|one by one|one at a time|one after another|one after the other)$/;
 const HOW = /\b(carefully|gently|slowly|quickly|really|very|right|straight|all the way|directly|just|also|maybe|together|actually)\b/g;
 const HIGH = /\b(as (?:high|tall) as (?:you can|possible)|really (?:high|tall)|super (?:high|tall)|higher and higher)\b/;
 const NOT = /\b(don't|dont|not|never|stop|isn't|can't|won't|didn't|without)\b/, TALK = /\b(i|i'm|i'd|i'll|i've|me|my|we|she|he|they|was|were|did|had|yesterday|because|when|while|until|before|after|if|who|why|how|what|where|which|is|are|am|do|does|have you|think|dreamed|hope|love|like)\b/;
 
-const NUMBERS = { a: 1, an: 1, one: 1, another: 1, two: 2, both: 2, couple: 2, three: 3, few: 3, some: 3, several: 4, multiple: 4, four: 4, many: 5, lots: 5, bunch: 4, five: 5, all: 5, every: 5, six: 6, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
-const DET = /^(a couple of|a few of|a few|a bunch of|lots of|all of|all the|one of|some of|one more|two more|a|an|the|that|this|those|these|some|any|your|its|another|more|each|every|all|both|one|two|three|four|five|six|several|multiple|many|few|[2-6])\b\s*/;
+const NUMBERS = { a: 1, an: 1, one: 1, another: 1, two: 2, both: 2, couple: 2, three: 3, few: 3, some: 3, several: 4, multiple: 4, four: 4, many: 5, lots: 5, bunch: 4, five: 5, all: 5, every: 5, each: 5, six: 6, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
+const DET = /^(a couple of|a few of|a few|a bunch of|lots of|all of|all the|one of|two of|three of|four of|both of|any of|each of|some of|one more|two more|a|an|the|that|this|those|these|some|any|your|its|another|more|each|every|all|both|one|two|three|four|five|six|several|multiple|many|few|[2-6])\b\s*/;
 const ADJ = /^(really|very|super|tall|taller|tallest|high|new|other|different|same|extra|single|whole|nice|good|old|flat|round|smooth|loose|wooden|nearest|closest|next|little|small|smaller|smallest|tiny|big|bigger|biggest|large|huge|heavy|giant|long|longest|medium|middle|short|shortest|glowing|glowy|shining|shiny|bright|light|apple|fruit|tree|stone|rock|pebble)\b\s*/;
 const NOUN = [
   ['seed', /^(glowing|glowy|shining|shiny|bright) (thing|things|light|object|orb|ball|seed|stuff|one|dot)\b\s*|^glow\b\s*/],
@@ -70,7 +70,7 @@ function thing(text) {
     for (const [noun, re] of NOUN) {
       if (!(m = rest.match(re))) continue;
       if (noun === 'pile') { const of = rest.slice(m[0].length).match(/^(?:of|with) (?:the |some )?(?:pebbles?|stones?|rocks?|apples?|things)\b\s*/); if (of) m = [m[0] + of[0]]; }   // "the stack of pebbles"
-      const word = m[0].trim(), out = { noun, n, adj, det, plural: /s$/.test(word) && !['grass'].includes(word) && noun !== 'it', rest: rest.slice(m[0].length) };
+      const word = m[0].trim(), out = { noun, n, adj, det, plural: /s$/.test(word) && !['grass'].includes(word) && noun !== 'it', many: /^(them|those|these|ones)$/.test(word), every: /^(everything|stuff)$/.test(word), rest: rest.slice(m[0].length) };
       if (out.noun === 'it' && adj.length) out.noun = 'one';   // "the small one"
       return out;
     }
@@ -96,7 +96,8 @@ function parts(text) {
 
 // their words, in small letters, without what says nothing
 export function clean(text) {
-  let x = text.toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/\bdo u\b/g, 'do you').replace(/\bu\b/g, 'you').replace(/\bur\b/g, 'your').replace(/[^a-z0-9',;.!?\u00c0-\u024f]+/g, ' ').replace(/\s+([,;.!?])/g, '$1').replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '').trim(), was;
+  let x = text.toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/\bdo u\b/g, 'do you').replace(/\bu\b/g, 'you').replace(/\bur\b/g, 'your').replace(/\b(them|it|those|these) all\b/g, '$1').replace(/[^a-z0-9',;.!?\u00c0-\u024f]+/g, ' ').replace(/\s+([,;.!?])/g, '$1').replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '')
+    .replace(/\b(?:in|on|onto|at) the (?:middle|center|centre|top|end) of (?=(?:(?:the|a|an|that) )?(?:\w+ )?(?:planks?|logs?|boards?|stump|rock)\b)/g, 'on ').trim(), was;
   do { was = x; x = x.replace(BEFORE, '').replace(AFTER, ''); } while (x !== was);
   return x;
 }
@@ -129,6 +130,7 @@ export const parseMeans = (b, means) => parse(b, String(means || '')) || parse(b
 // too heavy
 const EASY = new Set(['throw', 'roll', 'stack', 'tower', 'pickup', 'drop']);
 function refer(ctx, x, verb, to = null, where = null) {
+  if (x.id) return x.id;
   const { b } = ctx, { noun, adj } = x, size = adj.find((a) => /^(long|longest|medium|middle|short|shortest|big|bigger|biggest|large|huge|heavy|giant|little|small|smaller|smallest|tiny)$/.test(a));
   const bySize = (kind) => ({ long: 'plank-long', longest: 'plank-long', biggest: 'plank-long', medium: 'plank-medium', middle: 'plank-medium', short: 'plank-short', shortest: 'plank-short', smallest: 'plank-short' }[size] && kind === 'plank' ? { long: 'plank-long', longest: 'plank-long', biggest: 'plank-long', medium: 'plank-medium', middle: 'plank-medium', short: 'plank-short', shortest: 'plank-short', smallest: 'plank-short' }[size] : null);
   switch (noun) {
@@ -152,6 +154,7 @@ function which(ctx, kind, where) {
   const all = [...b.world.bodies.keys()].filter((id) => b.world.things.get(id).kind === kind && I.landAt(b.world.bodies.get(id).translation().x, b.world.bodies.get(id).translation().z) === I.MAIN);
   const held = b.hornet.held()?.kind === kind ? [b.hornet.holding] : [];
   if (!where) return `*${kind}`;
+  if (where === 'water') return all.find((id) => Hands.wet(b.hornet, id)) || null;
   const near = all.map((id) => { const t = b.world.bodies.get(id).translation(), on = Hands.pileUnder(b.world, id), at = Hands.placeOf(b.hornet, where, [t.x, t.z]); return { id, on: on.on === where || on.pile.includes(where), d: at ? Hands.gapTo(b.hornet, id, at) : Infinity, y: t.y }; });
   const best = near.filter((x) => x.on).sort((x, y) => y.y - x.y)[0] || near.filter((x) => x.d < 1.2).sort((x, y) => x.d - y.d)[0];
   return best?.id || null;
@@ -162,7 +165,7 @@ const bigs = ({ b }, kind) => { const p = b.hornet.body().translation(), far = (
 // a big thing of a kind: the nearest one that isn't there yet
 function big(ctx, kind, to, where = null) {
   const { b } = ctx, p = b.hornet.body().translation(), at = where && Hands.placeOf(b.hornet, where, [p.x, p.z]);
-  const all = [...b.world.bodies].filter(([id, body]) => b.world.things.get(id).kind === kind && I.landAt(body.translation().x, body.translation().z) === I.MAIN && !ctx.used.includes(id))
+  const all = [...b.world.bodies].filter(([id, body]) => b.world.things.get(id).kind === kind && I.landAt(body.translation().x, body.translation().z) === I.MAIN && !ctx.used.includes(id) && (where !== 'water' || Hands.wet(b.hornet, id)))
     .map(([id, body]) => { const t = body.translation(); return [id, at ? Hands.gapTo(b.hornet, id, at) : Math.hypot(t.x - p.x, t.z - p.z) + (to && Plans.SOMEWHERE.has(to) && to !== 'here' && Hands.isThere(b.hornet, id, to) ? 20 : 0)]; });
   return all.sort((x, y) => x[1] - y[1])[0]?.[0] || null;
 }
@@ -178,14 +181,17 @@ function place(ctx, prep, x, isBig, verb) {
     case 'middle': return { to: 'middle' };
     case 'ground': case 'grass': return /^(on|onto|on to|in|to)$/.test(prep) ? { to: 'here' } : null;
     case 'bank': return { to: 'bank' };
-    case 'pond': return beside || prep === 'to' && verb === 'go' ? { to: 'bank' } : { to: 'pond' };
+    case 'pond': return beside || (/^((over|up|down|out|back) )?(to|towards?)$/.test(prep) && verb !== 'throw' && verb !== 'roll') ? { to: 'bank' } : { to: 'pond' };   // "to the pond" is up to it, "into the pond" is in it
     case 'each': return ctx.kind ? { to: `*${ctx.kind}` } : null;
-    default: { const to = refer(ctx, { ...x, asTarget: true }, verb, null, x.where || null); return to ? { to, on: /^(on top of|on to|onto|on)$/.test(prep), off: /^(off|off of|from)$/.test(prep) } : null; }
+    default: {
+      const pile = x.noun === 'it' && ctx.piled && /^(throw|roll|stack|put|take|drop)$/.test(verb), to = pile ? '*pile' : refer(ctx, { ...x, asTarget: true }, verb, null, x.where || null);
+      return to ? { to, as: x.noun === 'it' && to[0] === '*' && !(pile && ctx.n > 1) ? (x.many ? 'them' : 'it') : null, on: /^(on top of|on to|onto|on)$/.test(prep), off: /^(off|off of|from)$/.test(prep) } : null;
+    }
   }
 }
 
 // one part of what they said, as steps, or null when a word in it is left over
-function clause(ctx, part, high) {
+function clause(ctx, part, high, only = null) {
   const [verb, re] = DO.find(([, r]) => r.test(part)) || [];
   if (!verb || IDIOM.test(part)) return null;
   const { b } = ctx, hit = part.match(/^(?:hit|hitting|bonk|bonking|strike|knock at|knock on) (.+) with (.+)$/);
@@ -205,16 +211,34 @@ function clause(ctx, part, high) {
   const small = obj && verb === 'stack' && obj.plural && thing(rest);   // "stack pebbles, small one on top of another": the second says more about the first
   if (small && small.noun === 'one') { rest = small.rest; obj.one = true; }
   if (/^down\b/.test(rest) && verb === 'put') { ctx.last ??= null; rest = rest.replace(/^down\b\s*/, ''); if (!rest) return [{ do: 'putdown', it: null, to: null }]; }
-  if (/^(up|over|down|away)$/.test(rest)) { if (verb === 'throw' && rest === 'away') rest = 'off the island'; else if (['pickup', 'topple', 'stack', 'push'].includes(verb)) { if (verb === 'push') return topple(ctx, obj); rest = ''; } }
+  if (verb === 'put' && rest === 'down') return [{ do: 'putdown', it: null, to: null }];
+  const last = ctx.place === 'pond' || ctx.place === 'bank' ? 'pond' : '', plank = obj && (obj.noun === 'plank' || (obj.noun === 'it' && Plans.kindOf(b, ctx.last) === 'plank'));
+  if (rest === 'in' && last && obj?.noun === 'it') rest = 'into the pond';   // "take them to the pond and drop them in"
+  if (/^(up|over|down|away|off)$/.test(rest)) { if ((verb === 'throw' && /^(away|off)$/.test(rest)) || (verb === 'push' && plank && /^(over|off)$/.test(rest))) rest = 'off the island'; else if (['pickup', 'topple', 'stack', 'push'].includes(verb)) { if (verb === 'push') return topple(ctx, obj); rest = ''; } }
+  if (rest === 'out' && obj && (verb === 'fish' || anyWet(b, obj, ctx))) rest = 'out of the pond';
   const where = [];
   for (let guard = 0; rest && guard < 4; guard++) {   // each "on the stump", "by the pond"
     const p = rest.match(PREP), x = p && thing(rest.slice(p[0].length));
     if (!x) return null;
-    where.push({ prep: p[1].replace(/^on to$/, 'onto').replace(/^(over|down|up|out|back|in) /, ''), x });   // "down to" is "to"
+    where.push({ prep: p[1].replace(/^on to$/, 'onto').replace(/^(over|down|up|out|back|in) (?!of\b)/, ''), x });   // "down to" is "to"
     rest = x.rest;
   }
   if (rest) return null;
+  // "on each plank", "at the logs": on one after another. Of other things, code can't tell which are meant
+  const each = !only && where.find((w) => w.x.noun !== 'it' && w.x.noun !== 'each' && (w.x.det.some((d) => /^(each|every|all|both)\b/.test(d)) || (w.x.plural && (w.x.n > 1 || w.x.noun === 'plank'))));
+  if (each) {
+    const kind = { plank: 'plank', rocks: 'rock' }[each.x.noun], all = kind && !(obj && obj.noun === each.x.noun) ? bigs(ctx, kind).slice(0, each.x.n || Plans.LIMITS.steps).map((id) => clause(ctx, part, high, id)) : [];
+    if (!all.length || !all.every(Boolean)) return null;
+    ctx.spread = true;   // on different things: "knock them down" isn't one pile then
+    return all.flat();
+  }
+  if (only) for (const w of where) if (w.x.noun === 'plank' || w.x.noun === 'rocks') Object.assign(w.x, { id: only, plural: false, n: null, det: [] });
   if (made) return stack(ctx, { ...made, plural: true }, where, high, true);
+  // "out of the pond" says where it is now. With nowhere else to go, it's to come out
+  const from = obj ? where.findIndex((w) => w.x.noun === 'pond' && /^(out of|from)$/.test(w.prep)) : -1, wet = from >= 0;
+  if (wet) where.splice(from, 1);
+  if (obj && !where.length && (verb === 'fish' || (wet && ['pickup', 'take', 'put', 'push', 'pull', 'drop'].includes(verb)))) return ashore(ctx, obj);
+  if (verb === 'fish') return null;
   // of two places, the one it's to go to, and the one that only says which is meant
   let to = null, which1 = null;
   const strong = where.map((w) => STRONG.has(w.prep));
@@ -226,10 +250,15 @@ function clause(ctx, part, high) {
     if (where[at + 1]) { const q = place(ctx, where[at + 1].prep, where[at + 1].x, false, verb); if (!q?.to || Plans.SOMEWHERE.has(q.to)) return null; to.x.where = q.to; }
     if (where.length > 2 + (at > 0 ? 0 : 0) && where.length !== at + 2) return null;
   }
-  const near = which1 && place(ctx, which1.prep, which1.x, false, verb);
+  const near = wet && !which1 ? { to: 'water' } : which1 && place(ctx, which1.prep, which1.x, false, verb);
   if (which1 && (!near?.to || Plans.SOMEWHERE.has(near.to))) return null;
+  if (near && obj && (obj.plural || obj.n > 1)) return null;   // "the pebbles on the stump": which ones those are, the model has to say
   if (verb === 'stack') return stack(ctx, obj, to ? [to] : [], high, false, near?.to);
-  if (verb === 'topple') return to && obj && to.prep !== 'on' ? topple(ctx, { ...obj, where: place(ctx, to.prep, to.x, false, verb)?.to }) : topple(ctx, obj && { ...obj, where: near?.to || (to && place(ctx, to.prep, to.x, false, verb)?.to) });
+  if (verb === 'topple') {   // off what. "Knock it into the pond" asks for more than knocking it over
+    const off = to ? /^(off|off of|from|out of|on|on top of|onto)$/.test(to.prep) && place(ctx, to.prep, to.x, false, verb)?.to : near?.to || null;
+    if (to && to.x.noun !== 'ground' && (!off || off === 'pond' || Plans.SOMEWHERE.has(off))) return null;
+    return topple(ctx, obj && { ...obj, where: to?.x.noun === 'ground' ? null : off });
+  }
   if (['wait', 'drink', 'sleep', 'eat', 'shake'].includes(verb)) return obj || to ? null : [{ do: verb, it: null, to: null }];
   if (verb === 'go' || verb === 'sit' || verb === 'look') {
     if (obj && to) return null;
@@ -239,14 +268,14 @@ function clause(ctx, part, high) {
     if (!p?.to) return null;
     const by = p.to === 'bank' ? 'pond' : p.to === 'ledge' || p.to === 'across' ? (verb === 'look' ? 'seed' : null) : p.to;
     if (!by) return null;   // over the gap: he can't
-    ctx.last = Plans.SOMEWHERE.has(by) ? ctx.last : by;
-    return [verb === 'go' ? { do: 'go', it: null, to: p.to } : { do: verb, it: by, to: null }];
+    if (by !== ctx.last && !Plans.SOMEWHERE.has(by)) Object.assign(ctx, { last: by, piled: false, n: 1 });
+    return [verb === 'go' ? { do: 'go', it: null, to: p.to, ...(p.as ? { as: { to: p.as } } : {}) } : { do: verb, it: by, to: null, ...(p.as ? { as: { it: p.as } } : {}) }];
   }
   // with his hands: what, and where to
   if (obj) ctx.word = obj.noun;
   const heavy = obj && (obj.noun === 'plank' || (obj.noun === 'rocks' && ['push', 'pull'].includes(verb)) || (obj.noun === 'any' && obj.adj.some((a) => /^(big|bigger|biggest|large|huge|heavy|giant)$/.test(a))) || (obj.noun === 'it' && Plans.isBig(b, ctx.last)));
-  if (heavy && obj.noun !== 'it' && (obj.plural || to?.x.noun === 'each')) {   // "the logs": each of them, one after another
-    const all = bigs(ctx, obj.noun === 'rocks' ? 'rock' : 'plank'), n = Math.min(all.length, obj.n || 2);
+  if (heavy && obj.noun !== 'it' && (obj.plural || obj.n > 1 || to?.x.noun === 'each')) {   // "the logs": each of them, one after another
+    const all = bigs(ctx, obj.noun === 'rocks' ? 'rock' : 'plank'), n = Math.min(all.length, obj.n || (obj.det.includes('the') ? all.length : 2));
     if (to?.x.noun === 'each') return n > 1 ? [{ do: 'take', it: all[0], to: all[1] }] : null;
     const at = to && place(ctx, to.prep, to.x, true, verb);
     if (to && (!at || at.on || at.off)) return null;
@@ -256,35 +285,61 @@ function clause(ctx, part, high) {
   const at = to && place(ctx, to.prep, to.x, heavy, verb);
   if (to && !at) return null;
   if (!obj) return verb === 'putdown' ? [{ do: 'putdown', it: null, to: null }] : null;
-  if (verb === 'touch') return at ? null : obj.noun === 'grass' || obj.noun === 'ground' ? [{ do: 'touch', it: 'grass', to: null }] : done(ctx, [{ do: 'touch', it: refer(ctx, obj, verb, null, near?.to), to: null }]);
+  if (verb === 'touch') return at ? null : obj.noun === 'grass' || obj.noun === 'ground' ? [{ do: 'touch', it: 'grass', to: null }] : done(ctx, [{ do: 'touch', it: refer(ctx, obj, verb, null, near?.to), to: null, ...pronoun(ctx, obj) }]);
   if (obj.noun === 'pile') return ['push', 'pull', 'drop'].includes(verb) && !at ? topple(ctx, obj) : null;
   const it = refer(ctx, obj, verb, at?.to, near?.to);
   if (!it || it === '*pile') return null;
-  const n = obj.n || (obj.plural ? 2 : 1), kind = Plans.kindOf(b, it), smallOne = SMALL.has(kind);
+  const kind = Plans.kindOf(b, it), n = allOf(ctx, obj, kind) || obj.n || (obj.many ? ctx.n || 1 : obj.plural ? 2 : 1), smallOne = SMALL.has(kind), as = pronoun(ctx, obj, at);
   if (kind && it[0] === '*') ctx.kind = kind;
   switch (verb) {
-    case 'pickup': return at ? (verb === 'pickup' && smallOne ? done(ctx, [{ do: 'take', it, to: at.to }]) : null) : done(ctx, [{ do: 'pickup', it, to: null }]);
+    case 'pickup': return at ? (verb === 'pickup' && smallOne ? done(ctx, [{ do: 'take', it, to: at.to, ...as }]) : null) : done(ctx, [{ do: 'pickup', it, to: null, ...as }]);
     case 'putdown': return done(ctx, [{ do: 'putdown', it: null, to: null }]);
-    case 'throw': case 'roll': return at?.off ? null : done(ctx, [{ do: verb, it, to: at?.to || null, n: it[0] === '*' ? n : 1 }]);
+    case 'throw': case 'roll': return at?.off ? null : done(ctx, [{ do: verb, it, to: at?.to || null, n: it[0] === '*' ? n : 1, ...as }]);
     case 'push': case 'pull':
       if (at?.off) return smallOne ? topple(ctx, { ...obj, where: at.to }) : null;
-      return done(ctx, [{ do: verb, it, to: at?.to || null }]);
+      return done(ctx, [{ do: verb, it, to: at?.to || null, ...as }]);
     case 'drop': case 'take': case 'put': {
-      if (!at) return verb === 'take' && !smallOne ? done(ctx, [{ do: 'push', it, to: null }]) : null;
+      if (!at) return verb !== 'take' ? null : done(ctx, [{ do: smallOne ? 'pickup' : 'push', it, to: null, ...as }]);
       if (at.off) return smallOne ? topple(ctx, { ...obj, where: at.to }) : null;
       if (at.on && smallOne) return stack(ctx, obj, [to], high, false, near?.to);
       if (at.on && !smallOne && at.to !== 'pond') return [{ do: 'stack', it, to: at.to }];   // a plank on top of something: he can't lift one, and check() says so
-      return done(ctx, [{ do: 'take', it, to: at.to, n: it[0] === '*' ? n : 1 }]);
+      return done(ctx, [{ do: 'take', it, to: at.to, n: it[0] === '*' ? n : 1, ...as }]);
     }
     default: return null;
   }
 }
+// "all the pebbles", "each pebble", "the pebbles": as many as he knows of. 0: that isn't what they say
+const allOf = ({ b }, obj, kind) => (SMALL.has(kind) && obj.noun !== 'it' && (obj.det.some((d) => /^(each|every|all)\b/.test(d)) || (obj.plural && !obj.n && obj.det.includes('the'))) ? Plans.howMany(b, kind) : 0);
 const done = (ctx, steps) => {
   if (steps.some((s) => s.it === null && s.do !== 'putdown')) return null;
   const s = steps[steps.length - 1];
-  if (s.it) { ctx.last = s.it; if (s.it[0] !== '*') ctx.used.push(s.it); }
+  if (s.it) {
+    if (!s.as?.it) ctx.n = Plans.left(s);   // how many "them" are
+    Object.assign(ctx, { last: s.it, piled: s.do === 'stack', wet: s.to === 'pond', place: s.to });
+    if (s.it[0] !== '*') ctx.used.push(s.it);
+  }
   return steps;
 };
+// "it" and "them", for the very ones they spoke of before: the plan keeps the word
+function pronoun(ctx, obj, at = null) {
+  const it = obj.noun === 'it' && ctx.last?.[0] === '*' ? (!obj.many ? 'it' : obj.n && obj.n < ctx.n ? `${Plans.many(obj.n)} of them` : 'them') : null;
+  return it || at?.as ? { as: { ...(it ? { it } : {}), ...(at?.as ? { to: at.as } : {}) } } : {};
+}
+
+// out of the pond: what's in it, or what an earlier part of this puts in it. What's meant that isn't, check() says so
+const inPond = (b, kind) => [...b.world.bodies.keys()].filter((id) => b.world.things.get(id).kind === kind && Hands.wet(b.hornet, id));
+const anyWet = (b, { noun }, ctx) => (noun === 'it' ? !!ctx.last && (ctx.wet || (ctx.last[0] !== '*' && Hands.wet(b.hornet, ctx.last))) : inPond(b, noun === 'rocks' ? 'pebble' : noun).length > 0);
+function ashore(ctx, obj) {
+  const { b } = ctx, { noun } = obj, out = (it, n = 1) => ({ do: 'take', it, to: 'ashore', n });
+  if (noun === 'it') return done(ctx, [{ ...out(ctx.last, obj.many ? ctx.n || 1 : 1), ...pronoun(ctx, obj) }]);
+  if (noun === 'plank') { const all = obj.plural ? inPond(b, noun) : [refer(ctx, obj, 'take', null, 'water')].filter(Boolean); return done(ctx, (all.length ? all : ['*plank']).map((id) => out(id))); }
+  if (noun === 'any') {   // whatever there is
+    const all = [...inPond(b, 'plank').map((id) => out(id)), ...[...SMALL].filter((k) => inPond(b, k).length).map((k) => out(`*${k}`, inPond(b, k).length))];
+    return all.length ? done(ctx, obj.plural || obj.every ? all : [{ ...all[0], n: 1 }]) : null;
+  }
+  const kind = noun === 'rocks' ? 'pebble' : noun;
+  return SMALL.has(kind) ? done(ctx, [out(`*${kind}`, obj.n || (obj.plural ? Math.max(1, inPond(b, kind).length) : 1))]) : null;
+}
 
 function stack(ctx, obj, where, high, tower, near = null) {
   const { b } = ctx;
@@ -298,15 +353,17 @@ function stack(ctx, obj, where, high, tower, near = null) {
   if (!at?.to || (Plans.SOMEWHERE.has(at.to) && at.to !== 'here')) return null;
   const to = at.to === 'here' ? `*${kind}` : at.to, same = Plans.kindOf(b, to) === kind && to[0] === '*';
   // how many: "stack three pebbles" is three high, "stack pebbles" too, and "a pebble on another" is one on top of one
-  const said = obj.one ? 1 : obj.n || (obj.plural || tower ? 3 : 1), n = high ? 5 : same && said > 1 ? said - 1 : said;
+  const said = obj.one ? 1 : allOf(ctx, obj, kind) || obj.n || (obj.many ? ctx.n || 2 : obj.plural || tower ? 3 : 1), n = high ? 5 : same && said > 1 ? said - 1 : said;
   if (at.to !== 'here' && where.length && !/^on/.test(where[0].prep) && !['pond'].includes(to)) return null;
-  return done(ctx, [{ do: 'stack', it: it[0] !== '*' && n > 1 ? `*${kind}` : it, to, n }]);
+  return done(ctx, [{ do: 'stack', it: it[0] !== '*' && n > 1 ? `*${kind}` : it, to, n, ...pronoun(ctx, obj, at) }]);
 }
 
 function topple(ctx, obj) {
   if (!obj) return null;
   const { b } = ctx, on = obj.where && !Plans.SOMEWHERE.has(obj.where) ? obj.where : null;
-  if (obj.noun === 'pile' || obj.noun === 'it') return [{ do: 'topple', it: on, to: null }];
+  if (obj.noun === 'it' && ((ctx.last && !ctx.piled) || (ctx.spread && obj.many))) return null;   // a plank it dragged, say: there's nothing to knock over
+  if (obj.noun === 'pile' || obj.noun === 'it') return [{ do: 'topple', it: on, to: null, ...(obj.noun === 'it' && ctx.n === 1 ? { as: { it: 'it' } } : {}) }];
+  if (on && ['pebble', 'rocks', 'apple', 'shell', 'ball', 'any'].includes(obj.noun)) return [{ do: 'topple', it: on, to: null }];
   const it = refer(ctx, obj, 'pickup', null, on);
   if (!it || !SMALL.has(Plans.kindOf(b, it))) return null;
   return [{ do: 'topple', it: on || (it[0] === '*' ? null : it), to: null }];

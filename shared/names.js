@@ -21,6 +21,8 @@ export const NAMES = {
   gap: 'the edge that faces the ledge',
   across: 'the other side of the gap',
   middle: 'the middle of the island',
+  bank: 'the side of the pond',
+  ashore: 'the side of the pond',
 };
 const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book', shell: 'a shell', ball: 'a ball', gift: 'a gift', note: 'a note' };
 
