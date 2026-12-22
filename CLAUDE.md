@@ -26,6 +26,11 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 
 Keep this table current: update it at the end of every session.
 
+**Half built, not merged:** joining, breaking, shaping and soft things, on the branch `soft-things` (made from 0.6.0). When it comes in, `brain/hunches.js`, `server/edits.js`, `server/hornet.js` and `server/world.js` need care, because 0.6.1 changed them too:
+- `putToRest()` and `RULES.stillFor` are gone from `server/world.js`, and should stay gone. Nothing is put to sleep by hand: things sank into the ground and popped up because of it. Rapier does it by itself, now that it looks only 0.5 mm ahead for contacts.
+- What sleeps is skipped in `forces()` and `after()`. `touching(id, true)` says what holds a thing up; which middle is higher doesn't.
+- Its twelve moves can become something he plans with, and people suggest: see `brain/plans.js` in the code map.
+
 ## How to run it
 From this folder:
 ```
