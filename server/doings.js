@@ -7,6 +7,7 @@
 //   jump     on a plank, or on clay                         fill     a dry bowl, at the pond
 //   pour     the water out, over something                  splash   in the pond
 //   spread   a blanket, over something or on the grass      uncover  take off the blanket that's over him
+//   sink     clay, back into the pond, where it goes soft again
 //
 // Each has at() for where to stand (null when it can't be done) and where his hands work, and maybe: holds(rec, world), what has to be in his hands
 // for it (without it they have to be free), arrive(), step() every physics step, stop() when it's over or he's interrupted,
@@ -118,6 +119,33 @@ export function restsFor(h, id) {
   return out.filter((o) => { const t = w.topAt(o.x, o.z, 2, 'hornet'); o.top = t?.[0]; return t && t[1] === o.id && t[0] - I.heightAt(o.x, o.z) < H.high; });
 }
 
+// what one end of a plank is up on, when the other end is on the ground: an id, or null
+export function leansOn(world, id) {
+  const body = world.bodies.get(id);
+  if (!body || world.things.get(id)?.kind !== 'plank') return null;
+  const { along } = world.planks.axis(body), up = along[1] > 0 ? 1 : -1, mine = world.joins.whole(id);
+  if (Math.abs(along[1]) < 0.1) return null;
+  const held = world.planks.touches(id).filter((t) => t.below && t.u * up > 0 && t.who !== 'ground' && t.who !== 'hornet' && !mine.includes(t.who) && !world.isSoft(t.who)).sort((a, b) => (b.u - a.u) * up);
+  return held[0]?.who || null;
+}
+
+// whether he could get one end of a plank onto that from here: there's a way there, and room for him and for it
+export function canHaul(h, id, on) {
+  const p = h.body().translation(), spot = h.spots().find((s) => s.id === id);
+  h.blockLoose(id);
+  const way = DOINGS.haul.at(h, { spot, from: [p.x, p.z], how: { on } });
+  h.blockLoose(null);
+  return !!way;
+}
+
+// and whether there's room to take hold of its low end and back away with it (hornet.js, handsOn())
+export function canPull(h, id) {
+  h.blockLoose(id);
+  const how = h.handsOn(h.spots().find((s) => s.id === id), 'pull');
+  h.blockLoose(null);
+  return !!how;
+}
+
 // a plank he can lift one end of
 export function liftable(h, id) {
   const w = h.world, body = w.bodies.get(id);
@@ -167,6 +195,23 @@ function over(world, [x, z], yaw) {
   return top > -Infinity ? top + 0.1 : null;
 }
 
+// clear grass to spread one on, near him: right in front of him if it can be, or the nearest there is. { stand, face, over }
+function openGrass(h, from) {
+  const w = h.world, wide = I.KINDS.blanket.wide * 0.62, tries = [[null, h.beside([0, 0, 0.8])]];
+  const clear = ([x, , z]) => I.landAt(x, z) === I.MAIN && I.landEdge(I.MAIN, x, z) < 0.8 && Math.hypot(x - I.POND.x, z - I.POND.z) > I.BANK + wide && FIXED.every(([id, fx, fz, r]) => id === 'pond' || Math.hypot(x - fx, z - fz) > r + wide)
+    && [...w.bodies].every(([id, body]) => {
+      const rec = w.things.get(id), t = body.translation(), dx = x - t.x, dz = z - t.z, box = h.boxOf(rec, body);
+      if (rec.kind === 'hornet' || w.isSoft(id)) return true;
+      return box ? Math.hypot(Math.max(0, Math.abs(dx * box[2] + dz * box[3]) - box[0]), Math.max(0, Math.abs(dz * box[2] - dx * box[3]) - box[1])) > wide : Math.hypot(dx, dz) > w.radius(rec) + wide;
+    });
+  for (const r of [0.6, 1.2, 1.8, 2.5, 3.3]) for (let k = 0; k < 12; k++) {   // he stands on this side of it
+    const a = h.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 12), dir = [Math.sin(a), Math.cos(a)], stand = [from[0] + dir[0] * r, from[1] + dir[1] * r];
+    tries.push([stand, [stand[0] + dir[0] * 0.8, 0, stand[1] + dir[1] * 0.8]]);
+  }
+  for (const [stand, over] of tries) if (clear(over) && (!stand || h.walk.free(...stand))) return { stand, face: stand && [over[0], over[2]], over: [over[0], over[2]] };
+  return null;
+}
+
 // ---- jumping: where he comes down, on a plank (u along it from its middle) or on a piece of clay ----
 function landingOn(world, id, u) {
   const body = world.bodies.get(id);
@@ -179,14 +224,14 @@ function landingOn(world, id, u) {
 export const weakSpot = (world, id) => (world.things.get(id)?.kind === 'plank' && world.planks.weakest(id)) || { u: 0, arm: 0 };
 
 const bowl = (rec, w) => w.clay.bowl(rec);
-const playful = (h, much) => { h.wants.play = clamp(h.wants.play - much, 0, 1); };
+const spend = (h, much, want = 'make') => { h.wants[want] = clamp(h.wants[want] - much, 0, 1); };   // that's what he wanted
 const atPond = (h, { spot, from }) => { const s = spot && h.approach(spot, from); return s && { stand: s, face: [spot.x, spot.z] }; };
 export const cordsAbout = (world) => [...world.things.values()].filter((r) => r.kind === 'cord').length;
 export const canDig = (world) => world.clay.amount() <= CLAY_RULES.most - 1;
 // clay he can make something of: still soft enough, whole, and lying on the ground
 export function canShape(h, id) {
   const w = h.world, rec = w.things.get(id), body = w.bodies.get(id);
-  if (rec?.kind !== 'clay' || !body || !rec.props.wet || rec.props.open || !body.isSleeping()) return false;
+  if (rec?.kind !== 'clay' || !body || !rec.props.wet || rec.props.open || !body.isSleeping() || w.clay.inside(id).length) return false;
   const p = body.translation();
   return !I.inPond(p.x, p.z) && p.y - w.half(rec) < I.heightAt(p.x, p.z) + 0.1 && !w.joins.of(id).length;
 }
@@ -231,7 +276,7 @@ export const DOINGS = {
       const form = w.clay.done(m.work), line = `Hornet made ${nameOf(rec)} out of ${m.was}`;
       m.work = null;
       Object.assign(e, { form, of: m.was });
-      playful(h, 0.35);
+      spend(h, 0.25);
       if (form !== 'tall') return line;
       h.watch = { id: m.target, stands: true, until: now + 8 * SEC, put: line };   // does it stand? His line waits for that
       return null;
@@ -269,7 +314,7 @@ export const DOINGS = {
       w.soft.tie(cord);
       h.holding = null;
       e.cord = cord.id;
-      playful(h, 0.35);
+      spend(h, 0.25);
       return `Hornet tied ${w.nameOfId(m.target)} to ${w.nameOfId(m.with)} with a cord`;
     },
   },
@@ -287,6 +332,7 @@ export const DOINGS = {
       e.with = m.with;
       if (!j || dist([p.x, p.z], [m.where[0], m.where[2]]) > 1.3) { e.missed = true; return null; }
       w.joins.end(j);
+      if (j.cord) e.cord = j.cord;
       return `Hornet untied ${w.nameOfId(m.target)} from ${w.nameOfId(m.with)}`;
     },
   },
@@ -355,8 +401,8 @@ export const DOINGS = {
       this.stop(h, m);
       const w = h.world, name = w.nameOfId(m.target), on = w.nameOfId(m.on);
       Object.assign(e, { on: m.on }, m.laid ? {} : { lost: true });
-      playful(h, 0.3);
-      if (!m.laid) return `Hornet tried to lay one end of ${name} on ${on}, but he couldn't get it there`;
+      spend(h, 0.2);
+      if (!m.laid) return `Hornet tried to lay one end of ${name} on ${on}, but couldn't get it there`;
       h.watch = { id: m.target, on: m.on, leans: true, until: now + 12 * SEC, put: `Hornet lifted one end of ${name} onto ${on}` };
       return null;   // his line waits until he sees whether it stays
     },
@@ -365,7 +411,7 @@ export const DOINGS = {
   jump: {
     at(h, { spot, from }) {
       const w = h.world, rec = spot && w.things.get(spot.id);
-      if (!rec || (rec.kind !== 'plank' && rec.kind !== 'clay') || !spot.still || I.inPond(spot.x, spot.z)) return null;
+      if (!rec || (rec.kind !== 'plank' && rec.kind !== 'clay') || !spot.still || I.inPond(spot.x, spot.z) || w.clay.inside(spot.id).length) return null;   // (nor on what lies in a bowl)
       const weak = weakSpot(w, spot.id), u = weak.arm > 0.1 ? weak.u : 0, p = landingOn(w, spot.id, u);
       if (!p || p[1] - I.heightAt(p[0], p[2]) > 0.65) return null;
       const s = standAt(h, [p[0], p[2]], from, 0.58, [spot.id]);
@@ -398,7 +444,7 @@ export const DOINGS = {
       this.stop(h, m);
       const got = m.what || {}, name = m.was || 'it';
       Object.assign(e, { of: name }, got.snapped || got.broke ? { broke: got.into } : {}, got.arm ? { arm: got.arm } : {}, got.squashed ? { squashed: got.form } : {});
-      playful(h, 0.35);
+      spend(h, 0.1); spend(h, 0.15, 'play');
       if (got.snapped) return `Hornet jumped on ${name}, and it snapped in two`;
       if (got.broke) return `Hornet jumped on ${name}, and it broke to pieces`;
       if (got.squashed) return `Hornet jumped on ${name}, and squashed it${got.form === 'flat' ? ' flat' : ''}`;
@@ -437,7 +483,8 @@ export const DOINGS = {
       if (!m.poured || !rec) { e.missed = true; return null; }
       h.world.changed.add(rec.id);
       Object.assign(e, { bowl: rec.id });
-      playful(h, 0.2);
+      if (m.target === 'tree') h.world.watered(h.world.now());
+      spend(h, 0.2);
       return m.target === 'tree' ? 'Hornet watered the tree' : m.target ? `Hornet poured water over ${h.world.nameOfId(m.target)}` : 'Hornet poured the water out on the grass';
     },
   },
@@ -451,13 +498,26 @@ export const DOINGS = {
         water.pour([at[0], I.POND.level + 0.05, at[2]], [(to[0] - at[0]) * 0.7, 2 + random() * 0.7, (to[2] - at[2]) * 0.7], 14, now + t, { spread: 0.55, together: true, by: 'hornet' });
       }
     },
-    done(h) { playful(h, 0.15); return 'Hornet splashed about in the pond'; },
+    done(h) { spend(h, 0.15, 'play'); return 'Hornet splashed about in the pond'; },
+  },
+
+  sink: {
+    holds: (rec) => rec.kind === 'clay',
+    at: atPond,
+    done(h, m, e) {
+      const w = h.world, rec = h.held(), name = nameOf(rec), at = h.beside([-0.05, 0.42, 0.5]), to = h.beside([-0.05, 0.42, 1.5]);
+      w.letGo(rec.id, at, h.yaw, [(to[0] - at[0]) * 1.3, 0.9, (to[2] - at[2]) * 1.3]);   // a little toss, to where it's deep enough
+      h.holding = null;
+      e.thing = rec.id;
+      h.wants.tidy = clamp(h.wants.tidy - 0.15, 0, 1);
+      return `Hornet tossed ${name} into the pond`;
+    },
   },
 
   spread: {
     holds: (rec) => rec.kind === 'blanket',
     at(h, { spot, from }) {
-      if (!spot) { const [x, , z] = h.beside([0, 0, 0.8]); return I.landEdge(I.MAIN, x, z) < 0.86 && !I.inPond(x, z) ? { stand: null, face: null, over: [x, z] } : null; }
+      if (!spot) return openGrass(h, from);
       const s = standAt(h, [spot.x, spot.z], from, spot.loose ? 0.6 : (spot.fixedR || 0.3) + 0.4, [spot.id]);
       return s && { ...s, over: [spot.x, spot.z] };
     },

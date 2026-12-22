@@ -27,7 +27,7 @@ export function ideas({ lines, own, give }) {
   return [
     el('p', { class: 'quiet' }, 'He hears it like a whisper on the wind, and then he decides.'),
     own ? el('form', { class: 'row', onsubmit: go }, input, el('button', { type: 'submit' }, 'whisper')) : null,
-    lines.length ? el('div', { class: 'lines' }, lines.map((x) => el('button', { type: 'button', onclick: () => give({ kind: x.kind, thing: x.thing }) }, cap(x.line))))
+    lines.length ? el('div', { class: 'lines' }, lines.map((x) => el('button', { type: 'button', onclick: () => give({ kind: x.kind, thing: x.thing, which: x.which }) }, cap(x.line))))
       : own ? null : el('p', { class: 'quiet' }, 'There is nothing he could do with it just now.'),
   ];
 }

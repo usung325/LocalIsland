@@ -38,8 +38,9 @@ const NONE = new Set(['hornet', 'gift', 'note']);
 export function topicOf(world, id) {
   if (PLACES.has(id)) return id;
   if (id === 'bank') return 'clay';   // where the clay comes from
+  if (I.PLANKS.includes(id)) return id;   // also when it's broken now
   const rec = world.things.get(id), kind = rec?.kind, of = rec?.props?.of;   // of: the plank a piece broke off, which is what he knows it as
-  return !kind || NONE.has(kind) ? null : I.PLANKS.includes(id) ? id : I.PLANKS.includes(of) ? of : kind;
+  return !kind || NONE.has(kind) ? null : I.PLANKS.includes(of) ? of : kind;
 }
 
 // whether a written detail can be one of this very thing's. Some only one of its kind has, some show only while it's like
@@ -209,7 +210,7 @@ export class Finds {
       }
       for (const o of was.on) if (!is.on.includes(o) && !mine(o)) out.push(`${the(a(o))} that was on top of it isn't there any more`);
     }
-    if (is.wet !== undefined && was.wet !== undefined && !is.wet !== !was.wet) out.push(is.wet ? "it was hard last time, and it's soft now" : "it was soft last time, and it has dried hard");
+    if (is.wet !== undefined && was.wet !== undefined && !is.wet !== !was.wet && !mine(id)) out.push(is.wet ? "it was hard last time, and it's soft now" : "it was soft last time, and it has dried hard");
     if (is.p && was.p && !mine(id)) {
       const turned = is.lies !== undefined && was.lies !== undefined ? Math.abs(Math.sin(is.lies - was.lies)) : 0;
       if (Math.hypot(is.p[0] - was.p[0], is.p[1] - was.p[1]) > 0.4) out.push(is.where === was.where ? 'it has moved a little since last time' : `it has moved: last time it was ${was.where}`);
@@ -274,7 +275,7 @@ export class Finds {
   // a night's sleep settles what it wondered about, after three of them. The two mysteries it never lets go of. And
   // things that are long gone (apples it ate) are let go
   settle(now) {
-    const there = (id) => PLACES.has(id) || this.brain.world.things.has(id);
+    const there = (id) => PLACES.has(id) || id === 'bank' || this.brain.world.things.has(id);
     for (const id of Object.keys(this.was)) if (!there(id)) delete this.was[id];
     for (const id of Object.keys(this.mine)) if (!there(id) && now - this.mine[id].at > 24 * HOUR) delete this.mine[id];
     for (const w of this.wonders) w.nights++;

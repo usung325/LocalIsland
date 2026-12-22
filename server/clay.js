@@ -124,7 +124,7 @@ export class Clay {
       const body = w.bodies.get(rec.id), tr = body && w.track.get(rec.id);
       if (tr?.press) {
         const { on, until } = tr.press, t = body.translation();
-        if (w.touching(rec.id).includes(on)) { tr.press = tr.hit = null; w.joins.add(rec.id, on, [t.x, t.y - w.half(rec), t.z], 'stuck'); continue; }
+        if (w.touching(rec.id).includes(on)) { tr.press = tr.hit = null; if (this.holds(rec.id, on)) w.joins.add(rec.id, on, [t.x, t.y - w.half(rec), t.z], 'stuck'); continue; }
         if (now > until) tr.press = null;
       }
       if (!body || body.isSleeping() || !body.isDynamic() || !tr.was) continue;
@@ -166,9 +166,16 @@ export class Clay {
       this.becomes(rec, p, rec.props.segs, !!rec.props.open);
       if (rec.props.form !== was) w.happened({ what: 'changed shape', thing: rec.id, from: was, to: rec.props.form, hit: who, speed: r2(speed) });
     }
-    if (wet === 2 && speed > R.sticks && who && who !== 'ground' && who !== 'ledge' && who !== 'hornet' && !w.isSoft(who)) {
+    if (wet === 2 && speed > R.sticks && who && who !== 'ground' && who !== 'ledge' && who !== 'hornet' && !w.isSoft(who) && this.holds(rec.id, who)) {
       if (w.joins.add(rec.id, who, at, 'stuck')) w.happened({ what: 'stuck', thing: rec.id, to: who, speed: r2(speed) }, `${nameOf(rec)} stuck to ${w.nameOfId(who)}`);
     }
+  }
+
+  // clay can't hold a plank or a rock up against what never moves: they'd only pull at each other
+  holds(id, who) {
+    const w = this.world, fixed = (o) => !w.bodies.has(o), heavy = (o) => ['rock', 'plank'].includes(w.things.get(o)?.kind), all = (x) => (fixed(x) ? [x] : w.joins.whole(x).flatMap((o) => [o, ...w.joins.others(o)]));
+    const both = [...all(id), ...all(who)];
+    return !(both.some(fixed) && both.some(heavy));
   }
 
   // dry clay knocked too hard: it falls to pieces where it is

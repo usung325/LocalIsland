@@ -16,7 +16,7 @@ export const PARTS = {
     const h = brain.hornet, th = brain.thread, pick = brain.picking;
     return {
       doing: brain.doingNow(now), feels: brain.feelings(now), asleep: h.doing.act === 'sleep', night: h.isNight(now),
-      needs: Object.fromEntries(Object.entries(h.needs).map(([k, v]) => [k, r2(v)])), wants: { tidy: r2(h.wants.tidy), play: r2(h.wants.play) },
+      needs: Object.fromEntries(Object.entries(h.needs).map(([k, v]) => [k, r2(v)])), wants: Object.fromEntries(Object.entries(h.wants).map(([k, v]) => [k, r2(v)])),
       thread: th && { line: th.line, why: th.why || '', by: th.by, since: th.started, paused: !!th.paused, steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
       choosing: pick && { fork: pick.kind === 'fork', from: pick.menu.map((c) => c.line) },
       ai: brain.jobs.model ? { name: brain.jobs.model.name, doing: brain.jobs.current?.why || '' } : null,

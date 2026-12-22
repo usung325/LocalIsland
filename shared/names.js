@@ -33,6 +33,6 @@ export const the = (name) => name.replace(/^an? /, 'the ');
 
 // and more than one of them: "pebbles", "lumps of clay"
 export function several(name) {
-  const [, one, of = ''] = name.replace(/^an? /, '').match(/^(.*?)( of .*)?$/);
+  const [, one, of = ''] = name.replace(/^an? /, '').match(/^(.*?)((?: full)? of .*)?$/);
   return `${one}${/(ch|sh)$/.test(one) ? 'es' : 's'}${of}`;
 }

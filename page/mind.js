@@ -8,7 +8,7 @@ import { cameOf } from './ideas.js';
 const PARTS = [['now', 'now'], ['hunches', 'hunches'], ['found', 'found out'], ['diary', 'diary']];
 const EVERY = { now: 1000 };   // ms between asking again. Every 4 seconds for the rest
 const NEEDS = [['full', 'fed'], ['tired', 'sleepy'], ['energy', 'energy'], ['curious', 'curious'], ['mood', 'happy']];
-const WANTS = [['tidy', 'wants to tidy'], ['play', 'wants to play']];
+const WANTS = [['tidy', 'wants to tidy'], ['play', 'wants to play'], ['make', 'wants to make']];
 const VERDICT = { new: 'a new hunch', stronger: 'getting stronger', weaker: 'getting weaker', changed: 'he changed his mind', 'the same': 'still thinks so' };
 
 export class Mind {

@@ -17,8 +17,8 @@ const dir = (name) => { const d = path.join(scratch, name); fs.mkdirSync(d, { re
 // the slowest first, so none of them is left to run alone at the end
 const TESTS = [
   ['mind-day', 'mind.js', () => dir('mind-day'), 'day'], ['brain-day', 'brain.js', '6', 'day'], ['mind-evening', 'mind.js', () => dir('mind-evening'), 'evening'], ['brain-rest', 'brain.js', '6', 'rest'],
-  ['world', 'world.js', '6'], ['mind-book', 'mind.js', () => dir('mind-book'), 'book'], ['god', 'god.js'], ['edits', 'edits.js'], ['point', 'point.js'], ['grains', 'grains.js'],
-  ...['haul', 'ghost', 'moves', 'bends', 'planks', 'clay', 'water', 'save'].map((part) => [`soft-${part}`, 'soft.js', part]),
+  ['world', 'world.js', '6'], ['mind-book', 'mind.js', () => dir('mind-book'), 'book'], ['god', 'god.js'], ['edits', 'edits.js'], ['point', 'point.js'], ['grains', 'grains.js'], ['making', 'making.js'],
+  ...['haul', 'ghost', 'moves', 'bends', 'planks', 'rest', 'clay', 'water', 'save'].map((part) => [`soft-${part}`, 'soft.js', part]),
 ].filter(([name]) => !names.length || names.some((n) => name.startsWith(n)));
 
 const started = Date.now(), wrong = [];

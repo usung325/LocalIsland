@@ -8,6 +8,7 @@
 //   the model is slow or away). Each step is a move of its body, and physics answers it.
 // - Perception: it notices what comes into sight, and sees how things sit and what happens around it. It
 //   only knows what it has noticed.
+// - Making, joining, breaking, pouring: the threads for those, and what comes of them, are in making.js.
 // - Finding out: looking closely and trying things, it finds new things out (finds.js), and has hunches about
 //   them (hunches.js). The ones that fit the moment come to mind (recall.js).
 // - Nights: while it sleeps, its day becomes memories and a diary entry (night.js). Books: reading.js.
@@ -21,6 +22,7 @@ import { write, invented, UNCHECKED } from './checker.js';
 import * as W from './words.js';
 import * as P from './perceive.js';
 import * as T from './threads.js';
+import * as M from './making.js';
 import { Finds, topicOf, topicName, ofTopic } from './finds.js';
 import { Hunches, HUNCH_ON } from './hunches.js';
 import { matters, toMind } from './recall.js';
@@ -28,6 +30,7 @@ import { Night } from './night.js';
 import { Reading } from './reading.js';
 import { People, tag } from './people.js';
 import { nameOf, placeName } from '../server/places.js';
+import { several } from '../shared/names.js';
 import * as I from '../shared/island.js';
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
@@ -35,8 +38,8 @@ export const PICK_WAIT = 15;   // seconds it waits for the model to pick, then c
 const PULL = { friend: 5, new: 3, want: 3, mind: 2, mood: 2, arrive: 1, small: 1, routine: 0.5 };
 const FORKS = new Set(['friend', 'new', 'want']);   // what can stop it in the middle of a thread
 const FADE = 240;              // a moment's pull halves every 4 minutes
-const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play' };                    // how it feels
-const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began to feel like playing' };   // on its mind
+const WANT_FELT = { tidy: 'wanting to tidy up', play: 'in the mood to play', make: 'in the mood to make something' };   // how it feels
+const WANT_CAME = { tidy: 'you began to feel like tidying up', play: 'you began to feel like playing', make: 'you began to feel like making something' };   // on its mind
 const KEEP = { record: 80, thoughts: 12, threads: 30 };
 const HUNCHES_ARE = 'your hunches (your own guesses, not facts)';   // in its facts sheet. The checker doesn't get these (real())
 const NOTICED = 12;            // lines about what it has found out, in one facts sheet: there's only so much room
@@ -75,6 +78,7 @@ export class Brain {
     this.threads = s.threads || [];      // threads it finished
     this.thread = s.thread ? { went: [], ...s.thread } : null;   // what it set out to do, if anything (0.4's had no went)
     this.threadN = s.threadN || 0;
+    this.lastOf = s.lastOf || {};        // when he last did each kind of thread (making.js)
     this.freeUntil = s.freeUntil || 0;   // pottering about until then, between threads
     this.drops = s.drops || 0;           // drops it has seen fall into the pond
     this.buds = s.buds ?? this.record.filter((e) => e.text === BUD).reduce((n, e) => n + (e.n || 1), 0);   // apples it has seen start to grow
@@ -82,6 +86,7 @@ export class Brain {
     this.mind = [];                      // attention: { at, pull, text, kind, want, thing }
     this.fork = null;                    // something big, in the middle of a thread
     this.picking = null;                 // a menu the model is choosing from
+    this.expects = null;                 // a thing it knows is about to be there: { id, until }
     this.wantWas = { ...hornet.wants };
     this.nextLook = 0;
     this.finds = new Finds(this, s.finds);
@@ -108,8 +113,8 @@ export class Brain {
   }
 
   toSave() {
-    const { record, thoughts, threads, thread, threadN, freeUntil, drops, buds, seen } = this;
-    return { at: this.world.now(), record, thoughts, threads, thread, threadN, freeUntil, drops, buds, seen,
+    const { record, thoughts, threads, thread, threadN, lastOf, freeUntil, drops, buds, seen } = this;
+    return { at: this.world.now(), record, thoughts, threads, thread, threadN, lastOf, freeUntil, drops, buds, seen,
       finds: this.finds.toSave(), hunches: this.hunches.toSave(), night: this.night.toSave(), reading: this.reading.toSave(), people: this.people.toSave() };
   }
 
@@ -185,7 +190,7 @@ export class Brain {
     if (n.curious > 0.7) words.push('curious');
     if (n.full < 0.35) words.push('peckish');
     if (this.hornet.freshUntil > now) words.push('refreshed');
-    for (const k of ['tidy', 'play']) if (w[k] >= 0.6) words.push(WANT_FELT[k]);
+    for (const k of Object.keys(WANT_FELT)) if (w[k] >= 0.6) words.push(WANT_FELT[k]);
     return words.join(', ');
   }
 
@@ -211,9 +216,11 @@ export class Brain {
     }
     for (const [id, s] of Object.entries(this.seen)) {
       if (here.has(id) || s.missing || Math.hypot(s.at[0] - p.x, s.at[1] - p.z) > far * 0.6) continue;
-      const there = this.world.things.get(id), rec = there || this.world.edits.taken.find((t) => t.rec.id === id)?.rec;   // someone took it away
+      const there = this.world.things.get(id);
+      if (!there && this.expects?.id === id && now < this.expects.until) continue;
+      const rec = there || this.world.edits.taken.find((t) => t.rec.id === id)?.rec;   // someone took it away
       if (!rec) { delete this.seen[id]; this.finds.forget(id); continue; }   // gone for good
-      if (['held', 'tree', 'drifting'].includes(rec.state)) continue;
+      if (['held', 'tree', 'drifting', 'tied'].includes(rec.state)) continue;
       const at = this.world.poseOf(id)?.p;
       if (at && !I.landAt(at[0], at[2])) continue;   // it's just gone over the edge: it sees it fall (heard())
       s.missing = now;   // it looked where it last saw it, and it isn't there
@@ -284,7 +291,9 @@ export class Brain {
     } else if (e.what === 'bud' && near(I.TREE.x, I.TREE.z)) {
       this.remember(BUD, 0.3, now);
       this.buds++;
-    } else if (rec && ['left', 'moved', 'taken', 'put back'].includes(e.what) && (near(...e.at) || (e.from && near(e.from[0], e.from[2])))) this.floats(e, rec, now);
+    } else if (rec && ['left', 'moved', 'taken', 'put back'].includes(e.what)) {
+      if (near(...e.at) || (e.from && near(e.from[0], e.from[2]))) this.floats(e, rec, now);
+    } else M.heard(this, e, near, now);
   }
 
   // someone put a thing down, moved it or took it away (server/edits.js), and it's near enough to see that. It never sees
@@ -343,7 +352,7 @@ export class Brain {
   // how it went before
   tried(m, e, now) {
     const topic = topicOf(this.world, m.target);
-    if (m.move === 'push' || m.move === 'pull') {
+    if ((m.move === 'push' || m.move === 'pull') && !(m.step && this.thread?.kind === 'down')) {
       const how = m.move === 'push' ? 'pushed' : 'pulled', went = e.moved < 0.05 ? 'stuck' : 'moved';
       if (this.finds.learn(topic, how, went, `{it} ${went === 'stuck' ? "wouldn't move" : 'moved'} when ${how}`, now)) return { topic, text: this.finding(m, e), all: ofTopic(topic, this.finding(m, e)), trial: true };
     }
@@ -351,7 +360,7 @@ export class Brain {
       const text = `${this.finding(m, e)} when you shook it`;
       return { topic: 'tree', text, all: text, trial: true };
     }
-    return null;
+    return M.tried(this, m, e, now);
   }
 
   // ---- what its body did ----
@@ -374,21 +383,38 @@ export class Brain {
       this.finds.handled(e.thing, now);
       if (e.did === 'push' || e.did === 'pull') for (const o of this.finds.was[e.thing]?.on || []) this.finds.handled(o, now);   // and what lay on it
     }
+    if (M.MOVES.has(e.did)) M.done(this, m, e, now);
     let put = null;   // the thing it put on top of something: did it stay? That's something it found out
-    if (e.saw === 'it stayed' || e.saw === 'it fell off') {
+    const end = e.saw && M.outcome(this, e, now);   // and so is whether a plank's end stays up, or something tall stands
+    if (end) ({ put } = end);
+    else if (e.saw === 'it stayed' || e.saw === 'it fell off') {
       const rec = this.world.things.get(e.thing), a = rec ? nameOf(rec) : 'it', topic = topicOf(this.world, e.on), stayed = e.saw === 'it stayed';
-      const went = stayed ? 'stayed on top of' : `${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`;
-      if (this.finds.learn(topic, `${a} on top`, stayed ? 'stayed' : 'fell', `${a} ${went} {it}`, now)) put = { topic, text: `${a} ${went} it`, all: ofTopic(topic, `${a} ${went} it`), trial: true };
+      const bowl = this.world.clay.bowl(this.world.things.get(e.on)), went = bowl && stayed ? 'stayed in' : stayed ? 'stayed on top of' : `${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`;
+      if (this.finds.learn(topic, `${a} ${bowl ? 'in a bowl' : 'on top'}`, stayed ? 'stayed' : 'fell', `${a} ${went} ${bowl ? 'a clay bowl' : '{it}'}`, now)) put = { topic, text: `${a} ${went} it`, all: bowl ? `${a} ${went} a clay bowl` : ofTopic(topic, `${a} ${went} it`), trial: true };
     }
     if (m && m.step && th) {
-      this.stepDone(m, e, now);
+      this.stepDone(m, e, now, line);
       Object.assign(e, { thread: th.n, step: th.steps.length });   // the event log says which thread and step it was
+      return null;
+    }
+    if (end?.about) {
+      if (end.text) (put ? th.found : th.went).push(end.text);
+      th.also.push(end.also);
+      if (this.striking(put)) th.news = put;
+      return null;
+    }
+    if (e.saw && th && th.kind === 'figure' && e.on === th.how?.first) {   // two balls of clay: are they one now?
+      th.stood = e.saw === 'it stayed';
+      th.also.push(th.stood ? 'the top one stuck' : 'the top one rolled off');
+      th.went.push(th.stood ? 'the top one stuck' : 'the top one rolled off');
+      if (th.stood) th.worth = 1.5;
       return null;
     }
     if (e.saw && th && th.kind === 'stack' && e.on === th.thing) {   // the thing it put on top: did it stay?
       const stayed = e.saw === 'it stayed', rec = this.world.things.get(e.thing);
-      (put ? th.found : th.went).push(stayed ? 'it stayed on top' : `it ${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`);
-      th.also.push(stayed ? `${T.plainName(this, e.thing)} stayed on top` : `${T.plainName(this, e.thing)} ${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`);
+      const bowl = this.world.clay.bowl(this.world.things.get(e.on));
+      (put ? th.found : th.went).push(stayed ? `it stayed ${bowl ? 'in there' : 'on top'}` : `it ${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`);
+      th.also.push(stayed ? `${T.plainName(this, e.thing)} stayed ${bowl ? 'in there' : 'on top'}` : `${T.plainName(this, e.thing)} ${rec?.kind === 'plank' ? 'slid' : 'rolled'} off`);
       if (this.striking(put)) th.news = put;
       return null;
     }
@@ -410,9 +436,9 @@ export class Brain {
       if (text) return null;
     }
     if (line) {   // pottering about, between threads
-      const text = line.replace(new RegExp(`^${N} `), '');
-      this.remember(text, e.first || e.saw || e.did === 'shake' || e.did === 'push' || e.did === 'pull' ? 1 : 0.5, now);
-      if (e.first || e.saw === 'it stayed') this.attend('small', `you just ${text}`, now);
+      const text = line.replace(new RegExp(`^${N} `), '').replace(/\bhis\b/g, 'your');
+      this.remember(text, e.broke ? 1.8 : e.first || e.saw || M.MOVES.has(e.did) || e.did === 'shake' || e.did === 'push' || e.did === 'pull' ? 1 : 0.5, now);
+      if (e.first || e.broke || e.form || e.saw === 'it stayed' || e.saw === 'it stands') this.attend('small', `you just ${text}`, now);
     }
     return line;
   }
@@ -512,8 +538,8 @@ export class Brain {
     else if (rec && f.thing !== th.thing && ['loose', 'drifting'].includes(rec.state)) {
       const name = P.called(rec, this.seen[f.thing]?.where);
       follow = { kind: 'look', line: `take a closer look at ${name}`, doing: `taking a closer look at ${name}`, past: `took a closer look at ${name}`, thing: f.thing, about: name, score: 0 };
-    } else if (f.want && th.kind !== f.want) {
-      follow = T.intentions(this, now).filter((c) => c.kind === f.want).sort((a, b) => b.score - a.score)[0] || null;
+    } else if (f.want && !T.isWant(th, f.want)) {
+      follow = T.intentions(this, now).filter((c) => T.isWant(c, f.want)).sort((a, b) => b.score - a.score)[0] || null;
     }
     if (!follow) return false;
     const menu = [{ act: 'keep', line: `keep ${th.doing}`, score: 0.5 }, { act: 'follow', line: said(follow), intent: follow, score: f.kind === 'friend' ? 0.7 : 0.45, idea: follow.idea },
@@ -594,7 +620,7 @@ export class Brain {
   // ---- threads ----
   startThread(c, by, thought, now) {
     this.threadN++;
-    const th = { kind: c.kind, line: c.line, doing: c.doing, past: c.past, thing: c.thing, about: c.about, small: c.small, fav: c.fav,
+    const th = { kind: c.kind, line: c.line, doing: c.doing, past: c.past, thing: c.thing, about: c.about, small: c.small, fav: c.fav, ...(c.how ? { how: { ...c.how } } : {}), ...(c.which ? { which: c.which } : {}),
       n: this.threadN, by, why: thought, started: now, last: now, steps: [], thoughts: 0, paused: null, found: [], went: [], also: [], looked: [] };
     th.todo = T.plan(this, th);
     this.thread = th;
@@ -613,8 +639,9 @@ export class Brain {
         if (food) th.todo.unshift(...food);
         continue;
       }
-      let target = s.target === 'it' ? th.thing : s.target === 'small' ? th.small : s.target === 'inside' ? th.inside : s.target === 'fav' ? th.fav || h.favourite().id : s.target;
+      let target = s.target === 'it' ? th.thing : s.target === 'small' ? th.small : s.target === 'inside' ? th.inside : s.target === 'fav' ? th.fav || h.favourite().id : th.how?.[s.target] || s.target;
       if (s.target === 'inside' && !target) continue;   // it didn't get to open it
+      if (th.how && M.pointless(this, th, s)) continue;
       if (target === 'around') {   // something close by it hasn't looked at in this thread
         target = P.inSight(this.world, h, now).find((t) => this.seen[t.id] && !th.looked.includes(t.id) && t.id !== th.thing && t.d > 0.4)?.id;
         if (!target) continue;
@@ -624,17 +651,18 @@ export class Brain {
         if (!rec || (rec.state !== 'loose' && !(rec.state === 'held' && h.holding === target))) continue;   // gone, away, or on the tree
         if (s.move === 'pickup' && h.holding === target) continue;
         const body = this.world.bodies.get(target), v = body && body.linvel();
-        if (v && Math.hypot(v.x, v.y, v.z) > 0.3) {   // still flying or rolling: it waits a moment
+        const settles = M.STILL.has(s.move) && body && !body.isSleeping() && (s.waits = (s.waits || 0) + 1) < 8;   // it has only just put it down
+        if (settles || (v && Math.hypot(v.x, v.y, v.z) > 0.3)) {   // still flying or rolling: it waits a moment
           th.todo.unshift(s);
           return { move: 'wait', target: null, secs: 1.5, step: false };
         }
       }
-      if (['putdown', 'throw', 'carry', 'stack', 'eat', 'read', 'readnote'].includes(s.move) && !h.holding) continue;
+      if (['putdown', 'throw', 'carry', 'stack', 'eat', 'read', 'readnote', ...M.HELD].includes(s.move) && !h.holding) continue;
       if (s.move === 'read' && !this.reading.unread(h.held())) continue;   // it finished the book
       if (s.move === 'eat' && h.held()?.kind !== 'apple') continue;
       if (s.move === 'drink' && h.freshUntil > now) continue;
       if (s.move === 'look' && target) th.looked.push(target);
-      return { move: s.move, target, secs: s.secs, step: true };
+      return { ...s.how, move: s.move, target, secs: s.secs, step: true };
     }
     return null;
   }
@@ -663,10 +691,11 @@ export class Brain {
   // a step of its thread just ended. What happened goes in the thread, and in chat-log.txt. When it found something
   // out, it thinks about its hunch. When something else turned up, the model thinks the next thought, seeing the
   // thread so far
-  stepDone(m, e, now) {
-    const th = this.thread, also = th.also.splice(0), looking = ['look', 'gap', 'explore'].includes(th.kind);
-    const news = this.discover(m, e, now, looking), page = m.move === 'read' ? this.readPage(now) : null;
-    let text = page ? page.text : this.didText(m, e, now);
+  stepDone(m, e, now, line = null) {
+    const th = this.thread, looking = ['look', 'gap', 'explore'].includes(th.kind), came = m.move === 'push' || m.move === 'pull' ? M.along(this, m, e, now) : null;
+    if (came) th.also.push(came);
+    const also = th.also.splice(0), news = this.discover(m, e, now, looking), page = m.move === 'read' ? this.readPage(now) : null;
+    let text = page ? page.text : this.didText(m, e, now, line);
     if (news) {
       text = this.noticedText(m, news);
       e.found = news.text;
@@ -678,12 +707,12 @@ export class Brain {
     const step = { at: now, did: text, ...(also.length ? { also } : {}) };
     th.steps.push(step);
     th.last = now;
-    th.did = [...new Set([...(th.did || []), m.move])];
+    if (!e.missed) th.did = [...new Set([...(th.did || []), m.move])];
     if (m.move === 'throw' || m.move === 'roll') th.threw = true;
     this.log('island', `${N}, step ${th.steps.length} of ${th.doing}: ${text}${also.map((x) => `; ${x}`).join('')}`);
     if (news) this.found(news, now);
     const found = this.finding(m, e), result = this.tried(m, e, now);
-    if (found) (result ? th.found : th.went).push(found);
+    if ((found || result) && !(th.kind === 'tie' && m.move === 'pull')) (result ? th.found : th.went).push(found || result.text);   // (a tug at the knot isn't what it was about)
     if (result && this.striking(result)) th.news ||= result;
     if (e.first) th.firstLook = true;
     if (e.inside || e.note) {   // someone left it that: what it thinks of it comes before anything else
@@ -695,8 +724,8 @@ export class Brain {
       if (page.page) this.reading.note(page.page);
       return;
     }
-    const line = news || found ? `${W.cap(news ? news.text : found)}.` : '';
-    const thought = () => this.think(`While you were ${th.doing}, you just ${[text, ...also].join('; ')}. ${THOUGHT}`, line, this.world.now(), ', in a thread');
+    const plain = news || found ? `${W.cap(news ? news.text : found)}.` : '';
+    const thought = () => this.think(`While you were ${th.doing}, you just ${[text, ...also].join('; ')}. ${THOUGHT}`, plain, this.world.now(), ', in a thread');
     if (th.news && !th.hunched && this.jobs.model) {   // does what it found out change its hunch? That's its thought
       const say = th.thoughts < 2, { topic, all: what } = th.news;   // after two thoughts, the hunch is kept without a word
       if (say) th.thoughts++;
@@ -722,14 +751,15 @@ export class Brain {
   }
 
   // what a step did, in plain words, without its name ("had a first proper look at the pebble")
-  didText(m, e, now) {
+  didText(m, e, now, line = null) {
+    if (M.MOVES.has(m.move)) return M.didText(this, m, e, line);
     const it = T.plainName(this, m.target), held = e.thing ? T.plainName(this, e.thing) : 'it';
     const secs = (now - (m.arrived || now)) / SEC;
     switch (m.move) {
       case 'look':
         if (m.target === 'seed') return `looked across the gap at the glowing thing${e.first ? ', for the first time' : ''}`;
         return e.first ? `had a first proper look at ${it}` : `looked at ${it}${secs > 25 ? ' for a while' : ''}`;
-      case 'sit': return `sat ${m.target === 'tree' ? 'under the tree' : `by ${it}`}${secs > 60 ? ' for a while' : ''}`;
+      case 'sit': return `sat ${m.target === 'tree' ? 'under the tree' : `${m.spot?.sit === 'on' ? 'on' : 'by'} ${it}`}${secs > 60 ? ' for a while' : ''}`;
       case 'drink': return 'drank from the pond';
       case 'pickup': return e.missed ? `reached for ${it}, but it had rolled away` : e.waded ? `waded into the pond and fished out ${it}` : `picked up ${it}`;
       case 'putdown': return `put ${held} down`;
@@ -741,7 +771,7 @@ export class Brain {
         const verb = m.move === 'push' ? 'pushed' : 'pulled';
         return e.moved < 0.05 ? `${verb} ${it} hard, but it wouldn't move` : `${verb} ${it} ${e.moved < 0.3 ? 'a little way' : 'quite a way'}`;
       }
-      case 'stack': return `put ${held} on top of ${it}`;
+      case 'stack': return `put ${held} ${this.world.clay.bowl(this.world.things.get(m.target)) ? 'in' : 'on top of'} ${it}`;
       case 'shake': return e.fell ? `shook the tree, and ${e.fell === 1 ? 'an apple' : `${COUNT[e.fell]} apples`} fell` : 'shook the tree, but nothing fell';
       case 'open': return e.inside ? `opened the gift from ${e.from}, and inside was ${e.what}` : 'reached for the gift, but it was gone';
       case 'readnote': return `read the note from ${e.from}`;
@@ -756,10 +786,11 @@ export class Brain {
   finding(m, e) {
     if (m.move === 'push' || m.move === 'pull') {
       const how = m.move === 'push' ? 'pushed' : 'pulled';
+      if (m.step && this.thread?.kind === 'down') return e.moved < 0.05 ? "it wouldn't budge" : null;   // whether it came down is what matters (making.js)
       return e.moved < 0.05 ? `it wouldn't move when ${how}` : `it moved ${e.moved < 0.3 ? 'a little way' : 'quite a way'} when ${how}`;
     }
     if (m.move === 'shake') return e.fell ? `${e.fell === 1 ? 'an apple' : `${COUNT[e.fell]} apples`} came down` : 'nothing came down';
-    return e.inside ? `inside was ${e.what}` : null;
+    return e.inside ? `inside was ${e.what}` : M.finding(m, e);
   }
 
   // its thread ends: something found, nothing new, done, or stopped for something else. That goes in its record,
@@ -776,6 +807,7 @@ export class Brain {
       this.people.ended(th, null);
       return;
     }
+    if (M.KEY[th.kind]) th.past = M.past(this, th);
     const found = [...new Set(th.found)], went = [...new Set(th.went)].filter((x) => !found.includes(x));   // what's news, and how it went this time
     how = how || (found.length ? 'found' : th.kind === 'look' && !th.firstLook ? 'nothing new' : 'done');
     const [text, weight, line] = {
@@ -785,13 +817,14 @@ export class Brain {
       stopped: [follow ? `stopped ${th.doing}, to ${follow.line}` : `stopped ${th.doing} for now`, 0.3, ''],
       'set aside': [`set ${th.doing} aside for another time`, 0.3, ''],
     }[how] || [went.length ? `${th.past}, and ${together(went)}` : th.past, went.length ? 0.7 : 0.5, { rest: 'That was nice.', pond: 'That was lovely.', tidy: 'Much tidier.', explore: "So this is what's here.",
-      play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || ''];
+      play: 'That was fun.', read: 'Good pages.', gap: "It's still glowing over there.", eat: 'That was good.', look: 'There. Now I know it better.' }[th.kind] || M.lineFor(th)];
     const spent = Math.max(0, (th.paused || now) - th.started - (th.away || 0)) / MIN, mins = Math.max(1, Math.round(spent));   // without a nap in the middle
-    if (!(T.isFor(th.kind) && how === 'done')) this.remember(text, weight, now);   // (a gift or a note is in its record already, with what was in it)
+    if (!(T.isFor(th.kind) && how === 'done')) this.remember(text, Math.max(weight, (how !== 'stopped' && th.worth) || 0), now);   // (a gift or a note is in its record already, with what was in it)
     this.people.ended(th, how === 'stopped' ? `was ${th.doing} ${follow ? `until he wanted to ${follow.line}` : 'for a while'}` : text);   // for the page: "That was your idea: he was watching the pond ..."
-    this.night.spend(th.thing ? topicName(topicOf(this.world, th.inside || th.thing) || 'island') : { nap: 'napping', eat: 'eating' }[th.kind] || 'the island', spent);
-    this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, mins, steps: th.steps.length });
+    this.night.spend(th.thing ? topicName(topicOf(this.world, th.inside || th.thing) || 'island') : { nap: 'napping', eat: 'eating', ...M.SPENT }[th.kind] || 'the island', spent);
+    this.threads.push({ at: now, n: th.n, kind: th.kind, line: th.line, thing: th.thing, about: th.about, by: th.by, why: th.why || '', how, text, mins, steps: th.steps.length, ...(th.which ? { which: th.which } : {}) });
     if (this.threads.length > KEEP.threads) this.threads.shift();
+    this.lastOf[th.kind] = now;
     this.log('island', `${N} finished a thread (${how}, ${mins} min, chosen by ${th.by === 'ai' ? 'the AI' : 'code'}): ${text}.`);
     this.event({ mind: 'finished', thread: th.n, kind: th.kind, how, mins, text, steps: th.steps.length });
     const last = this.thoughts.length ? this.thoughts[this.thoughts.length - 1].at : 0;
@@ -810,6 +843,8 @@ export class Brain {
   notAgain() {
     return this.thoughts.slice(-6).some((x) => /\bwonder if\b/i.test(x.text)) ? ' Don\'t say "I wonder if" this time.' : '';
   }
+
+  thinkOf(what, fallback, now) { this.think(`${what} ${THOUGHT}`, fallback, now, this.thread ? ', in a thread' : ''); }
 
   think(task, fallback, now, tag = '') {
     if (!this.jobs.model) {
@@ -856,7 +891,8 @@ export class Brain {
     if (this.picking) return this.picking.kind === 'fork' ? 'deciding what to do' : 'deciding what to do next';
     if (this.thread && !this.thread.paused) return this.thread.doing;
     const here = placeName(...this.where());
-    return { sit: `sitting ${here}`, read: this.hornet.held()?.kind === 'note' ? 'reading a note' : 'reading a book', sleep: 'sleeping', walk: 'walking about', eat: 'eating an apple', drink: 'drinking from the pond',
+    if (this.hornet.under) return `${this.hornet.doing.act === 'walk' ? 'walking about' : 'standing about'} with a blanket over your head`;
+    return { ...M.ACTS, sit: `sitting ${here}`, read: this.hornet.held()?.kind === 'note' ? 'reading a note' : 'reading a book', sleep: 'sleeping', walk: 'walking about', eat: 'eating an apple', drink: 'drinking from the pond',
       open: 'opening a gift',
       look: 'looking at something', think: 'standing still, thinking' }[this.hornet.doing.act] || `pottering about ${here}`;
   }
@@ -870,17 +906,17 @@ export class Brain {
     this.recalled = hunches;
     const ripe = this.world.ripeApples(now);
     const things = ['the tree' + (ripe ? ` (${ripe === 1 ? 'an apple on it looks' : `${COUNT[ripe] || ripe} apples on it look`} ripe)` : ''),
-      'the stump', 'the lantern', 'the big rock', 'the pond'];
+      'the stump', 'the lantern', 'the big rock', 'the pond, with reeds and a bank of clay beside it'];
     const groups = new Map();   // what it knows of, alike ones together, with where it last saw them
     for (const [id, s] of Object.entries(this.seen)) {
       const rec = this.world.things.get(id);
       if (!rec || s.missing || rec.state === 'held') continue;
-      const own = nameOf(rec), key = `${/^an? /.test(own) ? rec.kind : own}|${s.where}`;
+      const own = nameOf(rec), key = `${own}|${rec.state === 'tied' ? P.sits(this.world, id) : s.where}`;
       groups.set(key, [...(groups.get(key) || []), own]);
     }
     for (const [key, names] of groups) {
       const [what, where] = key.split('|');
-      things.push(`${names.length === 1 ? names[0] : `${COUNT[names.length] || names.length} ${what}s`} (${where})`);
+      things.push(`${names.length === 1 ? what : `${COUNT[names.length] || names.length} ${several(what)}`} (${where})`);
     }
     const f = {
       'your name': N,
@@ -907,7 +943,7 @@ export class Brain {
     const near = P.around(this.world, h, now, this.seen);
     if (near.length) f['around you right now'] = near;
     if (memories.length) f['your memories'] = memories.map((m) => `${W.ago(m.at, now)}: ${m.text}`);
-    if (held) f["you're holding"] = this.reading.knows(held) ? `the book "${held.props.title}"` : nameOf(held);
+    if (held) f["you're holding"] = this.reading.knows(held) ? `the book "${held.props.title}"` : M.withWater(held);
     Object.assign(f, this.reading.facts(now), this.people.facts(now));
     const diary = this.night.diary[this.night.diary.length - 1];
     if (diary) f['your last diary entry'] = diary.text;

@@ -9,6 +9,8 @@ import * as I from '../shared/island.js';
 import { SMALL, BIG } from '../shared/island.js';
 import { called, the } from './perceive.js';
 import { topicOf } from './finds.js';
+import * as M from './making.js';
+import { leansOn } from '../server/doings.js';
 import { nameOf } from '../server/places.js';
 
 export const WATCH = [90, 180];    // sitting and watching inside a thread, in seconds
@@ -17,14 +19,16 @@ export const PAGE = [60, 110];     // reading a page
 export const BETWEEN = [60, 150];  // pottering about between two threads
 const T_LOOK = 6 * 3600e3;         // with nothing new to see, it wants a closer look at the same kind of thing at most this often
 // the moves a thread is for: if none of them happened, it didn't get to it after all
-export const KEY = { budge: ['push', 'pull'], stack: ['stack'], play: ['throw', 'roll'], tree: ['shake'], tidy: ['carry'], eat: ['eat'], nap: ['sleep'], read: ['read'], gift: ['open'], note: ['readnote'] };
-const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed']);
+export const KEY = { budge: ['push', 'pull'], stack: ['stack'], play: ['throw', 'roll'], tree: ['shake'], tidy: ['carry'], eat: ['eat'], nap: ['sleep'], read: ['read'], gift: ['open'], note: ['readnote'], ...M.KEY };
+const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed', 'bank']);
 export const isPlace = (id) => PLACES.has(id);
+export const isWant = (c, want) => c.kind === want || M.WANT[c.kind] === want;   // whether that's what a want is for
 export const isFor = (kind) => kind === 'gift' || kind === 'note';   // something someone left for it
 
-// every intention it could have right now: { kind, line, doing, past, thing, about, score, small? }.
+// every intention it could have right now: { kind, line, doing, past, thing, about, score, small?, how?, which? }.
 // line: what it sets out to do; doing: the same, going on; past: done. about: what it's about, in words. all: everything it
-// could do, whether it feels like it or not (for what someone suggests). small: the kind of thing to put on top of another
+// could do, whether it feels like it or not (for what someone suggests). small: the kind of thing to put on top of another.
+// how: what else its steps need to know, and which: tells apart two of the same kind about the same thing (making.js)
 export function intentions(brain, now, { all = false, small: which = null } = {}) {
   const h = brain.hornet, world = brain.world, n = h.needs, w = h.wants;
   const p = h.body().translation(), held = h.held(), fav = h.favourite();
@@ -53,8 +57,10 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
     const it = `the ${rec.kind} from ${rec.left?.by || 'someone'}`, [verb, doing, past] = rec.kind === 'gift' ? ['open', 'opening', 'opened'] : ['read', 'reading', 'read'];
     add(rec.kind, rec.id, [`${verb} ${it}`, `${doing} ${it}`, `${past} ${it}`], it, 1.9 - far, { always: true });
   };
+  // clay that's better left where it is: a figure, a bowl with something in it, a broken piece (making.js clears those away)
+  const leave = (s) => s.kind === 'clay' && (!!world.things.get(s.id).props.open || world.joins.of(s.id).length > 0 || world.clay.inside(s.id).length > 0);
   // a small thing to try on top of something: the one in its hands, or the nearest it knows of
-  const smalls = spots.filter((s) => s.loose && SMALL.has(s.kind) && (h.unreachable.get(s.id) || 0) <= now)
+  const smalls = spots.filter((s) => s.loose && SMALL.has(s.kind) && !leave(s) && (h.unreachable.get(s.id) || 0) <= now)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   const small = (which && held?.kind !== which && smalls.find((s) => s.kind === which)) || (held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0]);
 
@@ -79,25 +85,26 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
       add('pond', 'pond', ['go and watch the pond', 'watching the pond', 'watched the pond for a while'], 'the pond',
         0.1 + n.tired * 0.4 + Math.max(0, 0.55 - n.mood) + k.fond * 0.4 + (brain.drops ? 0.15 : 0) - far);
     } else if (s.sit && (all || n.tired > 0.15)) {
-      const by = s.id === 'tree' ? 'under the tree' : `by ${it}`;
+      const by = s.id === 'tree' ? 'under the tree' : `${s.sit === 'on' ? 'on' : 'by'} ${it}`;
       add('rest', s.id, [`sit ${by} for a while`, `sitting ${by}`, `sat ${by} for a while`], it, n.tired * 1.1 + k.fond * 0.25 - 0.2 - far);
     }
-    if (s.loose && SMALL.has(s.kind) && s.id !== h.holding) {
+    if (s.loose && SMALL.has(s.kind) && s.id !== h.holding && !leave(s)) {
       const tidied = Math.hypot(s.x - fav.x, s.z - fav.z) < fav.r + 1;
       if ((all || w.tidy > 0.3) && !tidied && fav.id !== s.id) {
         add('tidy', s.id, [`take ${it} over to ${fav.name}`, `taking ${it} over to ${fav.name}`, `took ${it} over to ${fav.name}`], `${it} and ${fav.name}`,
           w.tidy * 0.9 - 0.1 - far, { fav: fav.id });
       }
-      if (all || w.play > 0.3) {
-        add('play', s.id, [`play with ${it}`, `playing with ${it}`, `played with ${it}`], it, w.play * 0.9 + n.mood * 0.2 - 0.2 - (s.kind === 'apple' ? 0.4 : s.kind === 'ball' ? -0.2 : 0) - far);
+      if ((all || w.play > 0.3) && !world.clay.bowl(world.things.get(s.id))) {   // a bowl is no toy
+        add('play', s.id, [`play with ${it}`, `playing with ${it}`, `played with ${it}`], it, w.play * 0.9 + n.mood * 0.2 - 0.2 - (s.kind === 'apple' || (s.kind === 'clay' && !world.things.get(s.id).props.wet) ? 0.4 : s.kind === 'ball' ? -0.2 : 0) - far);
       }
     }
     if (s.top && (!s.loose || s.still) && !wet && small && small.id !== s.id) {
-      const a = nameOf({ id: '', kind: small.kind });
-      add('stack', s.id, [`see if ${a} will stay on top of ${it}`, `seeing if ${a} will stay on top of ${it}`, `tried putting ${a} on top of ${it}`],
+      const a = nameOf(world.things.get(small.id));
+      const bowl = world.clay.bowl(world.things.get(s.id));   // things go in a bowl, and on top of everything else
+      add('stack', s.id, bowl ? [`put ${a} in ${it}`, `putting ${a} in ${it}`, `put ${a} in ${it}`] : [`see if ${a} will stay on top of ${it}`, `seeing if ${a} will stay on top of ${it}`, `tried putting ${a} on top of ${it}`],
         `${a} and ${it}`, w.play * 0.45 + w.tidy * 0.2 + n.curious * 0.3 - 0.3 + untried(s.id, `${a} on top`) - far, { small: small.id });
     }
-    if (s.loose && s.still && BIG.has(s.kind) && (all || !held) && !wet) {
+    if (s.loose && s.still && BIG.has(s.kind) && (all || !held) && !wet && !leansOn(world, s.id) && ['push', 'pull'].some((m) => (h.cannot.get(`${m} ${s.id}`) || 0) <= now)) {
       add('budge', s.id, [`see if ${it} will budge`, `seeing if ${it} will budge`, `tried to budge ${it}`], it,
         w.play * 0.6 + n.curious * 0.3 - 0.45 + k.fond * 0.1 - (k.budges === false ? 0.5 : 0) + untried(s.id, 'pushed') - far);
     }
@@ -110,13 +117,14 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
   if (held?.kind === 'book') read(held, 0);   // what's in its hands
   if (held && isFor(held.kind)) forIt(held, 0);
   if (held && SMALL.has(held.kind)) {
-    const it = `the ${held.kind} in your hands`;
-    if (all || w.tidy > 0.3) add('tidy', held.id, [`take ${it} over to ${fav.name}`, `taking ${it} over to ${fav.name}`, `took the ${held.kind} over to ${fav.name}`], `${it} and ${fav.name}`, w.tidy * 0.9 - away(fav.x, fav.z), { fav: fav.id });
-    if ((all || w.play > 0.3) && held.kind !== 'apple') add('play', held.id, [`play with ${it}`, `playing with ${it}`, `played with the ${held.kind}`], it, w.play * 0.9 + n.mood * 0.2 - 0.1);
+    const own = the(nameOf(held)), it = `${own} in your hands`;
+    if (all || w.tidy > 0.3) add('tidy', held.id, [`take ${it} over to ${fav.name}`, `taking ${it} over to ${fav.name}`, `took ${own} over to ${fav.name}`], `${it} and ${fav.name}`, w.tidy * 0.9 - away(fav.x, fav.z), { fav: fav.id });
+    if ((all || w.play > 0.3) && held.kind !== 'apple' && !world.clay.bowl(held)) add('play', held.id, [`play with ${it}`, `playing with ${it}`, `played with ${own}`], it, w.play * 0.9 + n.mood * 0.2 - 0.1);
   }
   const food = (held && held.kind === 'apple') || spots.some((s) => s.kind === 'apple') || world.ripeApples(now) > 0;
   if ((all || n.full < 0.6) && food) add('eat', null, ['have something to eat', 'having something to eat', 'had something to eat'], 'an apple', (1 - n.full) * 1.6 - 0.1);
   if (all || n.tired > 0.45) add('nap', null, ['have a nap', 'having a nap', 'had a nap'], 'a nap', n.tired * 1.9 - 0.9);
+  M.intentions({ brain, now, all, spots, add, away, name, untried });   // making, joining, breaking, pouring
   add('explore', null, ['wander around the island', 'wandering around the island', 'wandered around the island'], 'the island', n.energy * 0.5 + n.curious * 0.3 - 0.25);
 
   // doing the same again is dull: what it did in its last threads counts against it (v1), and so does what it has
@@ -137,7 +145,7 @@ const draw = (pool, top, random) => {
 };
 
 // a few intentions to choose from, drawn the way code would choose: each a different kind of thing to do,
-// about something different. A strong want to tidy or play always gets one, and so do something someone left for it
+// about something different. A strong want to tidy, play or make something always gets one, and so do something someone left for it
 // and someone's idea
 export function offer(brain, now, n = 3) {
   const every = intentions(brain, now);
@@ -149,9 +157,10 @@ export function offer(brain, now, n = 3) {
     pool = pool.filter((x) => x.about !== c.about && x.kind !== c.kind);
     out.push(c);
   }
-  for (const k of ['tidy', 'play']) {
-    if (brain.hornet.wants[k] >= 0.6 && out.length && !out.some((c) => c.kind === k)) {
-      const best = every.filter((c) => c.kind === k).sort((a, b) => b.score - a.score)[0];
+  for (const k of ['tidy', 'play', 'make']) {
+    const is = (c) => isWant(c, k);
+    if (brain.hornet.wants[k] >= 0.6 && out.length && !out.some(is)) {
+      const best = every.filter(is).sort((a, b) => b.score - a.score)[0];
       if (best) out[out.length - 1] = best;
     }
   }
@@ -173,13 +182,13 @@ export function codePicks(menu, random) {
   return draw(menu, Math.max(...menu.map((c) => c.score)), random);
 }
 
-// an intention's steps: { move, target, secs }. Targets: a thing's or place's id, or 'it' (the thread's
+// an intention's steps: { move, target, secs, how }. Targets: a thing's or place's id, or 'it' (the thread's
 // thing), 'small' (the thing to put on top), 'fav' (where it's tidying to), 'around' (something close by it
-// hasn't looked at yet in this thread), worked out when their turn comes. 'food' is a step that becomes
-// whatever getting something to eat takes, then
+// hasn't looked at yet in this thread), or a name in the thread's `how` ('bowl'), worked out when their turn comes.
+// 'food' is a step that becomes whatever getting something to eat takes, then. how: what else its body needs to know
 export function plan(brain, th) {
   const r = ([a, b]) => Math.round(a + brain.random() * (b - a));
-  const watch = r(WATCH), step = (move, target = null, secs = null) => ({ move, target, secs });
+  const watch = r(WATCH), step = (move, target = null, secs = null, how = null) => ({ move, target, secs, ...(how ? { how } : {}) });
   const rec = th.thing && brain.world.things.get(th.thing), kind = rec?.kind;
   const holding = brain.hornet.holding;
   switch (th.kind) {
@@ -219,7 +228,7 @@ export function plan(brain, th) {
     case 'explore':
       return [step('wander'), step('look', 'around', r([10, 20])), step('wander'), step('look', 'around', r([10, 20]))];
     default:
-      return [];
+      return M.plan(brain, th, step, r) || [];
   }
 }
 

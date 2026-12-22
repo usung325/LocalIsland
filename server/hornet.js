@@ -24,7 +24,7 @@ import { SMALL, BIG } from '../shared/island.js';
 import { yawTiltQuat } from '../shared/shapes.js';
 import { Walk, FIXED, STAND, BODY } from './walk.js';
 import { nameOf, placeName } from './places.js';
-import { DOINGS, canDig, canShape, cordsAbout, liftable, meeting, restsFor, weakSpot } from './doings.js';
+import { DOINGS, canDig, canShape, cordsAbout, leansOn, liftable, meeting, restsFor, weakSpot } from './doings.js';
 import { turned } from './joins.js';
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
@@ -53,6 +53,7 @@ export const BODY_RULES = {
   hungry: 0.35,              // below this, food comes first (in the daytime)
   tidyIn: 2 * HOUR,          // its want to tidy fills in this long (spent carrying things to its favourite place)
   playIn: HOUR,              // and its want to play (spent throwing things)
+  makeIn: 50 * MIN,          // and its want to make things (spent on shaping, joining, trying out: doings.js)
   freshFor: 30 * MIN,        // a drink from the pond keeps it feeling good this long
   moodSettles: 180,          // s: mood drifts back to calm, so a nice moment shows, then fades
   far: 0.05,                 // how much less tempting a thing is for each metre away
@@ -96,6 +97,7 @@ const MOVES = {
   splash:  { effect: [0.02, -0.08, 0.14], stay: [3, 4], act: 'splash' },
   spread:  { effect: [0, -0.06, 0.05], stay: [2.2, 2.6], act: 'spread' },
   uncover: { effect: [0, -0.02, 0.05], stay: [1.5, 1.8], act: 'spread' },
+  sink:    { effect: [0.01, -0.02, 0.03], stay: [0.9, 1.2], act: 'reach' },
 };
 // moves that need its hands free: it puts down what it holds first
 const HANDS = new Set(['pickup', 'sleep', 'drink', 'roll', 'push', 'pull', 'shake', 'open', 'dig', 'shape', 'twist', 'untie', 'haul', 'jump', 'splash', 'uncover']);
@@ -152,7 +154,7 @@ export class Hornet {
     this.view = this.edgeView();
     const s = saved || {};
     this.needs = { tired: 0.2, curious: 0.7, mood: 0.6, energy: 0.6, full: 0.8, ...(s.needs || {}) };
-    this.wants = { tidy: 0.3, play: 0.3, ...(s.wants || {}) };
+    this.wants = { tidy: 0.3, play: 0.3, make: 0.3, ...(s.wants || {}) };
     this.known = s.known || {};        // id → { looks, fond }: what it has had a proper look at, and how much it likes it
     this.recent = s.recent || [];      // its last few moves, [move, target], newest last
     this.freshUntil = s.freshUntil || 0;
@@ -164,7 +166,7 @@ export class Hornet {
     this.yaw = this.bodyYaw();
     this.nextDecide = now + 1.5 * SEC;
     this.unreachable = new Map();      // target → until when it stops trying to get there
-    this.cannot = new Map();           // 'haul plank-long' → until when it stops trying that (doings.js): it can still go to the thing itself
+    this.cannot = new Map();           // 'haul plank-long' → until when it stops trying that: it can still go to the thing itself
     this.stirUntil = 0;                // woken in the night: it potters about until then, then back to sleep
     this.upUntil = s.upUntil || 0;     // someone woke it early: it isn't night for it until then
     this.shookAt = -Infinity;          // when it last shook the tree
@@ -389,6 +391,7 @@ export class Hornet {
     if (!asleep) {
       this.wants.tidy = c01(this.wants.tidy + dt / (R.tidyIn / SEC));
       this.wants.play = c01(this.wants.play + dt / (R.playIn / SEC));
+      this.wants.make = c01(this.wants.make + dt / (R.makeIn / SEC));
     }
   }
 
@@ -406,14 +409,15 @@ export class Hornet {
     } else if (held) {
       const apple = held.kind === 'apple';   // food: eaten, or saved at its favourite place, and only now and then thrown
       if (apple) yield ['eat', null, (1 - n.full) * 1.6 - 0.1];
-      const { play, tidy } = this.wants;
-      if (play > 0.3 && SMALL.has(held.kind)) yield ['throw', null, play * 0.9 + n.mood * 0.2 - 0.2 - (apple ? 0.4 : 0)];
+      const { play, tidy, make } = this.wants;
+      if (play > 0.3 && SMALL.has(held.kind) && !this.world.clay.bowl(held)) yield ['throw', null, play * 0.9 + n.mood * 0.2 - 0.2 - (apple ? 0.4 : held.kind === 'clay' && !held.props.wet ? 0.6 : 0)];   // (dry clay breaks)
       if (tidy > 0.3 || apple) yield ['carry', fav.id, tidy * 0.9 - 0.1 + (apple ? 0.2 : 0) - away(fav.x, fav.z)];
-      if (!I.inPond(p.x, p.z)) yield ['putdown', null, held.kind === 'clay' && held.props.wet === 2 ? play * 0.7 : play > 0.3 || tidy > 0.3 ? 0.05 : 0.25];   // (clay it wants to make something of)
+      if (!I.inPond(p.x, p.z)) yield ['putdown', null, held.kind === 'clay' && held.props.wet === 2 ? make * 0.7 : play > 0.3 || tidy > 0.3 ? 0.05 : 0.25];   // (clay it wants to make something of)
       if (held.kind === 'blanket') yield ['spread', null, 0.35];
+      if (held.kind === 'clay' && held.props.open) yield ['sink', 'pond', 0.4 + tidy * 0.4 - away(I.POND.x, I.POND.z)];   // broken: the pond makes it soft again
     }
-    const w = this.world, busy = !night && this.wants.play > 0.35, can = (move, id = null) => (this.cannot.get(`${move} ${id}`) || 0) <= now;   // shaping, joining, breaking, pouring (doings.js)
-    if (busy && !held && !cordsAbout(w) && can('twist')) yield ['twist', null, this.wants.play * 0.4 + n.curious * 0.2 - 0.35 - away(I.POND.x, I.POND.z)];
+    const w = this.world, busy = !night && this.wants.make > 0.35, can = (move, id = null) => (this.cannot.get(`${move} ${id}`) || 0) <= now;   // shaping, joining, breaking, pouring (doings.js)
+    if (busy && !held && !cordsAbout(w) && can('twist')) yield ['twist', null, this.wants.make * 0.4 + n.curious * 0.2 - 0.35 - away(I.POND.x, I.POND.z)];
     for (const spot of this.spots()) {
       if ((this.unreachable.get(spot.id) || 0) > now) continue;
       const k = this.known[spot.id] || { looks: 0, fond: 0 };
@@ -430,34 +434,36 @@ export class Hornet {
         yield ['drink', 'pond', 0.25 + n.tired * 0.4 + Math.max(0, 0.55 - n.mood) + k.fond * 0.4 - far];
       }
       const playful = Math.max(this.wants.play, this.wants.tidy) > 0.45;
-      if (!held && spot.loose && (spot.kind === 'apple' || (toy(spot.kind) && playful))) {
+      const stuck = spot.kind === 'clay' && this.world.joins.of(spot.id).length > 0;   // it leaves what sticks together as it is
+      if (!held && spot.loose && !stuck && (spot.kind === 'apple' || (toy(spot.kind) && playful))) {
         const tidied = Math.hypot(spot.x - fav.x, spot.z - fav.z) < fav.r + 1 ? 0.3 : 0;   // already where it likes things
         const want = spot.kind === 'apple' ? Math.max((1 - n.full) * 1.5 - 0.2, this.wants.tidy * 0.9 - 0.35) : Math.max(this.wants.play, this.wants.tidy) * 0.9 - 0.25;
         yield ['pickup', spot.id, want + k.fond * 0.1 - tidied - far];
       }
       if (!held && spot.loose && spot.still && BIG.has(spot.kind) && playful) {   // what happens if it pushes that?
         const want = this.wants.play * 0.6 + n.curious * 0.3 - 0.45 + k.fond * 0.1 - (k.budges === false ? 0.5 : 0) - far;
-        yield ['push', spot.id, want];
-        yield ['pull', spot.id, want - 0.05];
+        if (can('push', spot.id)) yield ['push', spot.id, want];
+        if (can('pull', spot.id)) yield ['pull', spot.id, want - 0.05];
       }
-      if (!held && spot.loose && spot.still && SMALL.has(spot.kind) && this.wants.play > 0.4) {
+      if (!held && spot.loose && spot.still && !stuck && SMALL.has(spot.kind) && this.wants.play > 0.4) {
         yield ['roll', spot.id, this.wants.play * 0.5 + n.curious * 0.1 - 0.5 - (spot.kind === 'apple' ? 0.2 : 0) - far];
       }
       if (held && SMALL.has(held.kind) && spot.top && (!spot.loose || spot.still)) {   // will it stay up there?
         yield ['stack', spot.id, this.wants.play * 0.45 + this.wants.tidy * 0.2 + n.curious * 0.3 - 0.3 - far];
       }
       if (busy && !held) {
-        const { play } = this.wants, rec = w.things.get(spot.id);
-        if (spot.id === 'bank' && canDig(w) && can('dig', 'bank')) yield ['dig', 'bank', play * 0.7 + n.curious * 0.2 - 0.35 - 0.12 * w.clay.amount() - far];
-        if (spot.id === 'pond' && can('splash', 'pond')) yield ['splash', 'pond', play * 0.5 + n.mood * 0.2 - 0.45 - far];
-        if (spot.kind === 'clay' && can('shape', spot.id) && canShape(this, spot.id)) yield ['shape', spot.id, play * 0.7 + n.curious * 0.25 - (rec.props.form === 'lump' ? 0.05 : 0.45) - far];
-        if (spot.kind === 'clay' && spot.still && !rec.left && can('jump', spot.id)) yield ['jump', spot.id, play * 0.5 - 0.5 - far];
-        if (spot.kind === 'plank' && spot.still && can('jump', spot.id) && weakSpot(w, spot.id).arm > 0.15) yield ['jump', spot.id, play * 0.6 - 0.35 - far];
-        if (spot.kind === 'plank' && spot.still && can('haul', spot.id) && liftable(this, spot.id) && restsFor(this, spot.id).length) yield ['haul', spot.id, play * 0.55 + n.curious * 0.25 - 0.5 - far];
+        const { play, make } = this.wants, rec = w.things.get(spot.id);
+        if (spot.id === 'bank' && canDig(w) && can('dig', 'bank')) yield ['dig', 'bank', make * 0.7 + n.curious * 0.2 - 0.35 - 0.12 * w.clay.amount() - far];
+        if (spot.id === 'pond' && can('splash', 'pond')) yield ['splash', 'pond', play * 0.5 + n.mood * 0.2 - 0.52 - far];
+        if (spot.kind === 'clay' && can('shape', spot.id) && canShape(this, spot.id)) yield ['shape', spot.id, make * 0.7 + n.curious * 0.25 - (rec.props.form === 'lump' ? 0.05 : 0.45) - far];
+        // on a whim it only jumps on soft clay that isn't a bowl or flat already, and on a plank while none is broken
+        if (spot.kind === 'clay' && spot.still && !stuck && !rec.left && rec.props.wet && !['bowl', 'flat', 'piece'].includes(rec.props.form) && can('jump', spot.id)) yield ['jump', spot.id, Math.max(play, make) * 0.5 - 0.6 - far];
+        if (spot.kind === 'plank' && spot.still && !Object.keys(w.planks.whole).length && can('jump', spot.id) && weakSpot(w, spot.id).arm > 0.15) yield ['jump', spot.id, Math.max(play, make) * 0.6 - 0.45 - far];
+        if (spot.kind === 'plank' && spot.still && can('haul', spot.id) && liftable(this, spot.id) && restsFor(this, spot.id).length) yield ['haul', spot.id, make * 0.55 + n.curious * 0.25 - 0.5 - far];
       }
       if (held?.kind === 'cord' && spot.kind === 'plank' && can('tie', spot.id) && meeting(w, spot.id)) yield ['tie', spot.id, 0.9 - far];
       if (w.clay.bowl(held)) {
-        if (spot.id === 'pond' && !held.water && held.props.wet < 2 && can('fill', 'pond')) yield ['fill', 'pond', this.wants.play * 0.5 + n.curious * 0.2 - 0.1 - far];
+        if (spot.id === 'pond' && !held.water && held.props.wet < 2 && can('fill', 'pond')) yield ['fill', 'pond', this.wants.make * 0.5 + n.curious * 0.2 - 0.1 - far];
         if (held.water && (spot.id === 'tree' || spot.kind === 'clay' || spot.kind === 'rock') && can('pour', spot.id)) yield ['pour', spot.id, 0.6 - far];
       }
       if (spot.id === 'tree' && !held && now - this.shookAt > (this.shookEmpty ? 3 * HOUR : 10 * MIN)) {
@@ -520,7 +526,7 @@ export class Hornet {
       const next = !must && this.brain ? this.brain.decide(now) : null;
       const [move, target] = must || (next ? [next.move, next.target] : this.choose(now));
       if (this.start(move, target, now, next)) { if (must) this.move.urgent = true; return; }
-      if (DOINGS[move]) this.cannot.set(`${move} ${target}`, now + 10 * MIN);   // that can't be done just now
+      if (DOINGS[move] || move === 'push' || move === 'pull') this.cannot.set(`${move} ${target}`, now + 10 * MIN);   // that can't be done just now, but other things can
       else if (target) this.unreachable.set(target, now + 10 * MIN);   // no way there just now
       if (next && next.step) this.brain.couldnt(next, now);
     }
@@ -611,7 +617,8 @@ export class Hornet {
       const box = this.boxOf(rec, body);
       // something can go on it: a rock or a piece of clay with nothing on it yet (a bowl: in it), or a plank lying flat
       const top = rec.kind === 'rock' || (rec.kind === 'clay' && !rec.props.open) ? this.world.topAt(p.x, p.z)?.[1] === id : rec.kind === 'plank' && box && box[0] > 0.3;
-      out.push({ id, name: nameOf(rec), x: p.x, z: p.z, r: (I.KINDS[rec.kind].radius || 0) + GAP, loose: true, kind: rec.kind, box, top, still: body.isSleeping() });
+      const sit = rec.kind === 'blanket' && !I.inPond(p.x, p.z) && !this.world.soft.lieson(id).length ? 'on' : null;   // it lies on the grass: that's for sitting on
+      out.push({ id, name: nameOf(rec), x: p.x, z: p.z, r: (I.KINDS[rec.kind].radius || 0) + GAP, loose: true, kind: rec.kind, box, top, sit, still: body.isSleeping() });
     }
     return out;
   }
@@ -767,7 +774,8 @@ export class Hornet {
       ({ at: dest, face } = nook);
     } else if (spot) {
       if (move === 'pickup' || move === 'open') spot = { ...spot, r: I.KINDS[spot.kind].radius + REACH };
-      dest = this.approach(spot, from);
+      const on = move === 'sit' && spot.sit === 'on' && this.walk.free(spot.x, spot.z);
+      dest = on ? [spot.x, spot.z] : this.approach(spot, from);
       if (!dest) return false;
       const gap = Math.hypot(dest[0] - spot.x, dest[1] - spot.z);
       if ((move === 'pickup' || move === 'open') && gap > spot.r + 0.3) {
@@ -779,6 +787,7 @@ export class Hornet {
         if (!wet && Math.hypot(m.lean[0] - spot.x, m.lean[1] - spot.z) > spot.r + 0.44) return false;   // out of reach
       }
       face = this.faceOf(spot, m.wade || m.lean || dest);
+      if (on) face = [dest[0] + 0.86, dest[1] + 0.51];   // half turned to where the page's camera starts, as when it reads
       if (move === 'sit' && spot.sit === 'away') face = [dest[0] * 2 - spot.x, dest[1] * 2 - spot.z];
     } else if (move === 'putdown' && DRY.has(this.held().kind)) {   // up from the pond first: on its bank it would slide in again
       const x = p.x - I.POND.x, z = p.z - I.POND.z, d = Math.hypot(x, z), out = I.BANK + 0.6;
@@ -974,7 +983,8 @@ export class Hornet {
   }
 
   // where to put its hands on a thing to push, pull or roll it, and which way. It tries a few ways and keeps
-  // one where the thing would stay well inside the island and out of the pond, with room for Hornet to follow
+  // one where the thing would stay well inside the island and out of the pond, with room for Hornet to follow.
+  // A plank with one end up on something it pulls by the other end, so it comes down
   handsOn(spot, move) {
     const body = this.world.bodies.get(spot.id);
     if (!body) return null;
@@ -985,6 +995,15 @@ export class Hornet {
     for (let i = dirs.length - 1; i > 0; i--) { const j = Math.floor(this.world.random() * (i + 1)); [dirs[i], dirs[j]] = [dirs[j], dirs[i]]; }
     const goes = move === 'pull' ? -1 : 1;   // which way the thing goes, along dir
     const inside = (x, z) => I.landAt(x, z) === I.MAIN && I.landEdge(I.MAIN, x, z) < 0.78 && !I.inPond(x, z);
+    if (move === 'pull' && spot.box && leansOn(this.world, spot.id)) {   // straight away from it, or at a slant, or to one side
+      const { mid, along } = this.world.planks.axis(body), low = along[1] > 0 ? -1 : 1, half = this.world.things.get(spot.id).props.length / 2 - 0.03, end = mid.map((v, k) => v + along[k] * low * half), a0 = Math.atan2(along[0] * low, along[2] * low);
+      for (const a of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+        const ux = Math.sin(a0 + a), uz = Math.cos(a0 + a), stand = [end[0] + ux * HANDS_AT, end[2] + uz * HANDS_AT];
+        if (!this.walk.free(...stand) || !inside(end[0] + ux, end[2] + uz) || ![1, 2, 3, 4].every((k) => this.walk.free(stand[0] + ux * 0.22 * k, stand[1] + uz * 0.22 * k))) continue;
+        return { dir: [-ux, 0, -uz], local: toLocal(body, end), stand, h: end[1] - (I.heightAt(...stand) ?? end[1]) };
+      }
+      return null;
+    }
     for (const [dx, dz] of dirs) {
       const h = Math.min(c.y + (spot.kind === 'rock' ? 0.06 : 0), g + 0.45);   // its hands' height on it
       const hit = this.world.rayTo(spot.id, [c.x - dx * 3, h, c.z - dz * 3], [dx, 0, dz]);
@@ -1132,7 +1151,7 @@ export class Hornet {
       this.world.clay.pressOn(held.id, spot.id, now);   // wet clay it presses on, so it sticks
       this.holding = null;
       // its line waits until Hornet sees whether it stays up
-      this.watch = { id: held.id, on: spot.id, until: now + 15 * SEC, put: `Hornet put ${nameOf(held)} on ${spot.name}` };
+      this.watch = { id: held.id, on: spot.id, until: now + 15 * SEC, put: `Hornet put ${nameOf(held)} ${this.world.clay.bowl(this.world.things.get(spot.id)) ? 'in' : 'on'} ${spot.name}` };
       this.wants.play = c01(this.wants.play - 0.25);
     }
     if (m.move === 'shake') {

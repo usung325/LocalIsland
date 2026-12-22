@@ -16,6 +16,7 @@ const TOPICS = {
   'big rock': ['bigrock'], 'glowing thing': ['seed'], ledge: ['seed'], 'long plank': ['plank-long'], 'medium plank': ['plank-medium'],
   'short plank': ['plank-short'], plank: [...I.PLANKS, 'plank'], tree: ['tree'], apple: ['apple', 'tree'], pebble: ['pebble'], rock: ['rock'], stump: ['stump'],
   lantern: ['lantern'], pond: ['pond'], book: ['book'], mushroom: ['tree', 'stump'], bush: ['island'], flower: ['island'], shell: ['shell'],
+  clay: ['clay'], bowl: ['clay'], cord: ['cord'], blanket: ['blanket'],
 };
 
 // "ball" isn't among the names (words.js), since a thought may well call something else "a little ball of light"
@@ -31,7 +32,7 @@ export function matters(brain, now, text = '', doing = null) {
   const [x, , z] = brain.where();
   for (const p of h.places) {
     const at = p.view ? h.view : [p.x, p.z];   // the glowing thing: from the edge that faces it
-    if (at && Math.hypot(at[0] - x, at[1] - z) < NEAR) add(p.id, 0.4);
+    if (at && Math.hypot(at[0] - x, at[1] - z) < NEAR) add(topicOf(world, p.id), 0.4);
   }
   for (const t of inSight(world, h, now)) if (t.d < NEAR && brain.seen[t.id]) add(topicOf(world, t.id), 0.4);
   for (const topic of topicsIn(text)) add(topic, 0.8);
@@ -41,6 +42,8 @@ export function matters(brain, now, text = '', doing = null) {
     if (th.thing) add(topicOf(world, th.thing), 1);
     if (th.small) add(topicOf(world, th.small), 0.8);
     if (th.kind === 'explore') add('island', 1);
+    if (th.kind === 'tie' || th.kind === 'untie' || th.kind === 'twist') add('cord', 0.9);
+    if (th.kind === 'water' || th.kind === 'bowl') add('clay', 0.8);
   }
   if (doing) add(doing, 1);
   return out;

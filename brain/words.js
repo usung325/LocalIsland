@@ -7,8 +7,8 @@ export const NAME = 'Hornet';
 export const CHARACTER = `You are ${NAME}, a small creature living alone on a tiny floating island in the night sky.
 There's a pond, a fruit tree, an old stump, a lantern, rocks, pebbles and a few planks, and across a gap,
 a small ledge you can't reach. You have two small hands: you can pick up small things, carry them, throw
-them and put them on top of things, and push or pull bigger things. ${NAME} is only your name: you're not an
-insect, and you have no wings.
+them and put them on top of things, and push or pull bigger things. You can shape soft clay, twist reeds
+into a cord, and tie planks together. ${NAME} is only your name: you're not an insect, and you have no wings.
 
 Personality: curious, gentle, easily delighted, a bit dramatic about small things.
 How you talk: one or two short, plain sentences. You notice tiny details. No emoji.
@@ -26,7 +26,8 @@ export const CHECKER = 'You check what a small creature says against a list of f
 // things a thought might name. The ones on the island are in its facts when it knows them; the rest aren't here, or
 // it hasn't found them out yet, so a thought that names one made it up (v1 checked every kind of thing it knew). Only plain
 // things: words it may well use for something else ("a quiet friend", "will it stick") are left to the model's check
-export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom', 'shell'];
+export const HERE = ['big rock', 'glowing thing', 'long plank', 'medium plank', 'short plank', 'tree', 'apple', 'pebble', 'rock', 'plank', 'stump', 'lantern', 'pond', 'ledge', 'mushroom', 'shell',
+  'clay', 'bowl', 'cord', 'blanket'];
 const NEVER = ['flower', 'cushion', 'bookshelf', 'book', 'armchair', 'chair', 'door', 'bridge', 'waterfall',
   'bush', 'berry', 'berries', 'fish', 'frog', 'bird', 'butterfly', 'bee', 'boat', 'rope', 'ladder', 'house', 'hut', 'fence',
   'cave', 'river', 'mountain', 'pear', 'nest', 'egg', 'bench', 'table', 'basket', 'hat', 'coin', 'gem',

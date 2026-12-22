@@ -187,11 +187,11 @@ export class God {
   could(person, { id }) { return { lines: this.brain.people.could(typeof id === 'string' && id !== 'hornet' ? id : null, this.now()) }; }
 
   // one of those lines, or their own words. It reaches him as a whisper on the wind, and he decides
-  suggest(person, { kind, thing, text }) {
-    const now = this.now(), own = words(text, LIMITS.idea), line = typeof kind === 'string';
+  suggest(person, { kind, thing, which, text }) {
+    const now = this.now(), own = words(text, LIMITS.idea), line = typeof kind === 'string', id = (x) => (typeof x === 'string' ? x : null);
     if (!line && !own) return { no: 'say what he could do' };
     if (now - (this.lastIdea.get(person.name) ?? -Infinity) < IDEAS) return { no: 'one idea at a time: wait a few seconds' };
-    const got = this.brain.people.suggest(person.name, line ? { kind, thing: typeof thing === 'string' ? thing : null } : { text: own }, now);
+    const got = this.brain.people.suggest(person.name, line ? { kind, thing: id(thing), which: id(which) } : { text: own }, now);
     if (!got.no) this.lastIdea.set(person.name, now);
     return got;
   }

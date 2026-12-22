@@ -40,12 +40,14 @@ export const RULES = {
   apples: {
     most: 6,                       // apples anywhere on the island, the tree's included; more grow as some go
     budEvery: [1.5 * HOUR, 4 * HOUR],
+    watered: 0.5,                  // how much of the wait for the next one is left after someone waters the tree
     growFor: 6 * HOUR,             // from a new bud to a ripe apple
     ripeFor: 4 * HOUR,             // on average, how long a ripe apple hangs before it falls. Gusts shake some sooner
   },
   drops: { every: [3 * MIN, 18 * MIN], fall: 2.8 * SEC },
   shake: 1 / 500,                  // the chance each second that a strong gust shakes a ripe apple off
   stillFor: 90,                    // steps (1.5 s) a thing must barely move before it's put to rest
+  fidgets: { for: 10 * 60, within: 0.3, linear: 6, angular: 10, slow: 0.25, spin: 3 },   // what has been moving on one spot (m) for this many steps is slowed down like this, and then put to rest too (m/s, turns in rad/s)
   books: { lookEvery: 20 * SEC, away: 6 },   // how often it looks for a new book, and how far (m) from the stump Hornet must be before one turns up: as far as it sees
 };
 
@@ -385,6 +387,9 @@ export class World {
     };
   }
 
+  // Hornet watered the tree: its next apple starts to grow sooner
+  watered(now) { this.tree.nextBudAt = now + Math.max(0, this.tree.nextBudAt - now) * RULES.apples.watered; }
+
   // whether a thing is in the pond's water
   wet(id) {
     if (!this.isSoft(id)) return !!this.track.get(id)?.wet;
@@ -429,23 +434,31 @@ export class World {
     const ready = [];
     for (const [id, body] of this.bodies) {
       const tr = this.track.get(id), rec = this.things.get(id);
-      if (body.isSleeping()) { if (tr) tr.still = null; continue; }   // when it wakes, it starts counting again
+      if (body.isSleeping()) { if (tr) tr.still = tr.spot = null; continue; }   // when it wakes, it starts counting again
       if (rec.kind === 'hornet' || I.SOFT.has(rec.kind) || rec.returning || (tr.wet && density(rec) < 1) || !body.isDynamic()) continue;
-      for (const o of this.touching(id)) if (o !== 'hornet' && !this.isSoft(o) && this.bodies.get(o)?.isSleeping()) this.bodies.get(o).wakeUp();   // (a cord brushed against it: what it lies on wakes with it, see below)
+      for (const o of [...this.touching(id), ...this.joins.others(id)]) if (o !== 'hornet' && !this.isSoft(o) && this.bodies.get(o)?.isSleeping()) this.bodies.get(o).wakeUp();   // (a cord brushed against it: what it lies on wakes with it, see below)
       const p = body.translation(), q = body.rotation();
+      // some things never find their balance: a broken piece rocking on another, planks tied in a triangle. They get calmer, and
+      // then they're put to rest as well
+      if (!tr.spot || Math.hypot(p.x - tr.spot.p[0], p.y - tr.spot.p[1], p.z - tr.spot.p[2]) > RULES.fidgets.within) tr.spot = { p: [p.x, p.y, p.z], since: this.steps };
       const s = tr.still;
       const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
       if (!s || Math.hypot(p.x - s.p[0], p.y - s.p[1], p.z - s.p[2]) > 0.02 || turned > 0.052) {
         tr.still = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], since: this.steps };
-      } else if (this.steps - s.since >= RULES.stillFor) ready.push(id);
+      } else if (this.steps - s.since >= RULES.stillFor) { ready.push(id); continue; }
+      const v = body.linvel(), w = body.angvel(), f = RULES.fidgets;
+      if (this.steps - tr.spot.since > f.for && Math.hypot(v.x, v.y, v.z) < f.slow && Math.hypot(w.x, w.y, w.z) < f.spin && this.touching(id).length) ready.push(id);
     }
-    // never one alone while something awake rests on it or against it: the ground stops holding up a thing
-    // that's asleep, so the one on top would press it down through the ground. Things that touch go to rest
-    // together, and nothing goes to rest against Hornet
-    const set = new Set(ready);
-    for (const id of ready) {
-      const ok = [...this.touching(id), ...this.joins.others(id)].every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping())) && !this.soft.moves(id);
-      if (!ok) continue;
+    // never one alone while something awake rests on it or against it, or is fastened to it: the ground stops holding up a
+    // thing that's asleep, so it would be pressed down through the ground, and thrown out again when it wakes. So what
+    // hangs together goes to rest together, all of it or none, and nothing goes to rest against Hornet
+    const near = new Map(ready.map((id) => [id, [...this.touching(id), ...this.joins.others(id)].filter((o) => o === 'hornet' || this.bodies.has(o))]));
+    for (const id of ready) if (this.soft.moves(id)) near.delete(id);
+    for (let again = true; again;) {
+      again = false;
+      for (const [id, others] of near) if (others.some((o) => o === 'hornet' || (!near.has(o) && !this.bodies.get(o).isSleeping()))) { near.delete(id); again = true; }
+    }
+    for (const id of near.keys()) {
       const body = this.bodies.get(id);
       body.setLinvel({ x: 0, y: 0, z: 0 }, false);
       body.setAngvel({ x: 0, y: 0, z: 0 }, false);
@@ -483,11 +496,11 @@ export class World {
           body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
         }
       }
-      const drag = rec.returning ? 'sky' : wet > 0 ? 'water' : 'air';
+      const drag = rec.returning ? 'sky' : wet > 0 ? 'water' : tr.spot && this.steps - tr.spot.since > RULES.fidgets.for ? 'calm' : 'air';
       if (drag !== tr.drag) {
         tr.drag = drag;
-        body.setLinearDamping(drag === 'sky' ? 2.4 : drag === 'water' ? 2.5 : m.linear);
-        body.setAngularDamping(drag === 'sky' ? 1 : drag === 'water' ? 2.5 : m.angular);
+        body.setLinearDamping(drag === 'sky' ? 2.4 : drag === 'water' ? 2.5 : drag === 'calm' ? RULES.fidgets.linear : m.linear);
+        body.setAngularDamping(drag === 'sky' ? 1 : drag === 'water' ? 2.5 : drag === 'calm' ? RULES.fidgets.angular : m.angular);
       }
       if (rec.returning) continue;
       // air pushes 0.6 × area × speed² newtons; masses here are in tonnes (water = 1), so that's / 1000

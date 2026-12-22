@@ -2,7 +2,7 @@
 // planks snap only where they should, do cords and blankets hang, drape and come to rest, and does water run downhill?
 //
 //   ../tools/node/bin/node test/soft.js                 everything
-//   ../tools/node/bin/node test/soft.js clay            one part: clay, planks, bends, water, save, moves, haul or ghost
+//   ../tools/node/bin/node test/soft.js clay            one part: clay, planks, rest, bends, water, save, moves, haul or ghost
 
 import { World, STEP } from '../server/world.js';
 import * as I from '../shared/island.js';
@@ -11,6 +11,7 @@ import { POINTS, laidOut } from '../shared/cloth.js';
 import { mulberry32 } from '../shared/rng.js';
 import { yawTiltQuat } from '../shared/shapes.js';
 import { CLAY_RULES } from '../server/clay.js';
+import { meeting } from '../server/doings.js';
 
 const parts = process.argv.slice(2), wants = (p) => !parts.length || parts.includes(p);
 let failed = 0;
@@ -140,6 +141,43 @@ if (wants('planks')) {
   check(v.view(v.things.get('cord-1')).tie?.a === 'plank-medium' && ['plank-medium', 'plank-short'].every((id) => v.bodies.get(id).isSleeping()), 'they rest together, and pages hear where the cord is');
   v.joins.end(j); i2.run(3);
   check(v.things.get('cord-1').state === 'loose' && v.soft.of('cord-1')?.laid === null && v.bodies.get('cord-1').isSleeping(), 'untied, the cord falls down there');
+}
+
+// what's tied together goes to rest together, or not at all: the ground doesn't hold up a plank that's asleep, so one that slept
+// while another one still moved sank in, and was thrown out again, for hours
+if (wants('rest')) {
+  console.log('\nat rest');
+  const { w, t, run, over } = await island(), planks = ['plank-short', 'plank-medium', 'plank-long'];
+  const put = (id, p, q) => { const rec = w.things.get(id); w.removeBody(id); Object.assign(rec, { p, q, state: 'loose' }); w.makeBody(rec); };
+  let apart = 0, sunk = 0, shook = [], n = 0;
+  for (let k = 0; k < 10; k++) {
+    for (const j of [...w.joins.list]) w.joins.end(j);
+    if (planks.some((id) => w.things.get(id)?.state !== 'loose')) break;
+    const wet = k % 2, a = w.random() * 6.28, d = wet ? 1.3 + w.random() * 0.4 : 2.4 + w.random() * 2, [x, z] = wet ? [I.POND.x + Math.cos(a) * d, I.POND.z + Math.sin(a) * d] : [0.3 + Math.cos(a) * d, 1.2 + Math.sin(a) * d];
+    planks.forEach((id, i) => put(id, over(x + (w.random() - 0.5) * 0.7, z + (w.random() - 0.5) * 0.7, 0.1 + i * 0.09), yawTiltQuat(w.random() * 6.28, 0)));
+    run(3);
+    for (const id of planks) { const m = meeting(w, id); if (m && w.joins.add(id, m.with, m.at, 'tied')) n++; }
+    w.bodies.get(planks[2])?.applyImpulse({ x: 0.004, y: 0.006, z: 0.003 }, true);   // a knock
+    let fast = 0;
+    for (let s = 0; s < 80; s++) {
+      run(0.25);
+      for (const j of w.joins.list) if (w.bodies.get(j.a)?.isSleeping() !== w.bodies.get(j.b)?.isSleeping()) apart++;
+      for (const id of planks) { const b = w.bodies.get(id); if (!b) continue; const p = b.translation(), v = b.linvel(); if (p.y < I.heightAt(p.x, p.z) - 0.02) sunk++; if (s > 60 && !b.isSleeping()) fast = Math.max(fast, Math.hypot(v.x, v.y, v.z)); }
+    }
+    if (fast > 0.5) shook.push(`${k}: ${r2(fast)} m/s`);
+  }
+  check(n > 12 && !apart, `planks tied together sleep together and wake together (${n} knots, ${apart} times not)`);
+  check(!sunk, `none of them sinks into the ground (${sunk} times)`);
+  check(!shook.length, `and 15 seconds after a knock, nothing shakes any more${shook.map((x) => ` (${x})`)}`);
+  // a flat cake of clay, a broken piece that rocks on it, and pebbles against it
+  let up = 0, many = 0;
+  for (let k = 0; k < 6; k++) {
+    const x = -0.5 + w.random() * 1.6, z = 4 + w.random() * 0.8, add = (form, wet, h) => w.add({ id: w.edits.newId('clay'), kind: 'clay', props: { ...C.readyMade(form, k + 3), wet }, state: 'loose', dryAt: t.now + wet * HOUR, p: over(x + (w.random() - 0.5) * 0.1, z, h), q: [0, 0, 0, 1] });
+    add('flat', 0, 0.1); run(1); add(['ball', 'tall', 'bowl'][k % 3], 0, 1.3); run(17);
+    const all = w.clay.all().map((rec) => rec.id); many += all.length; up += all.filter((id) => w.bodies.get(id) && !w.bodies.get(id).isSleeping()).length;
+    for (const id of all) { w.removeBody(id); w.things.delete(id); }
+  }
+  check(many > 15 && !up, `clay that broke on other clay comes to rest too (${many} pieces, ${up} still moving)`);
 }
 
 if (wants('bends')) {

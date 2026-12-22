@@ -67,7 +67,7 @@ export function around(world, hornet, now, seen) {
     if (t.d > NEAR || !seen[t.id]) continue;
     const how = sits(world, t.id);
     if (!how) continue;
-    const key = `${nameOf(t.rec)}|${how}`;
+    const key = `${nameOf(t.rec)}${t.rec.water ? ' full of water' : ''}|${how}`;
     groups.set(key, [...(groups.get(key) || []), t.rec]);
   }
   const out = [];

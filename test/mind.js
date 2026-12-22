@@ -48,7 +48,7 @@ async function run(world, seconds, until = null) {
 
 // 1. the written details: every line is whole, and only talks about things that are on the island
 const all = Object.entries(DETAILS).flatMap(([kind, keys]) => Object.keys(keys).map((key) => [kind, key, detailText(kind, key, { length: 2 })]));
-const home = 'tree stump lantern big rock glowing thing pond plank rock pebble apple shell ball mushroom flower bushes berries path grass island moss reeds';
+const home = 'tree stump lantern big rock glowing thing pond plank rock pebble apple shell ball mushroom flower bushes berries path grass island moss reeds clay bowl cord blanket';
 check(all.length >= 50 && all.every(([, , text]) => text && !/[{}]/.test(text)), `${all.length} written details, all with their numbers filled in`);
 check(all.every(([, , text]) => !notThere(text, home)), `none of them names something that isn't on the island${all.filter(([, , text]) => notThere(text, home)).map((x) => ` (${x})`)}`);
 check(Object.keys(ONLY).every((k) => { const [kind, key] = k.split('.'); return DETAILS[kind]?.[key]; }) && Object.keys(WONDERS).every((k) => DETAILS[k]), 'the lines only one rock or pebble has are still in the list');

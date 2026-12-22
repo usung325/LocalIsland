@@ -20,13 +20,22 @@ const MATCHER = 'You match what someone suggests with a list of things a small c
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, '')}...` : text);
 
 // what someone means, by their own words: the first of these that fits. says('sit') also knows "sitting", and named: only
-// when they name the thing too ("take the pebble", but not "take a rest")
+// when they name the thing too ("take the pebble", but not "take a rest"), any: whatever they name. which: only that one of
+// its kind (making.js)
 const says = (verbs, more = '') => new RegExp(`\\b(${[...verbs.split(' ').flatMap((v) => [v, `${v}ing`, `${v.slice(0, -1)}ing`, `${v}${v.at(-1)}ing`]), ...(more ? [more] : [])].join('|')})\\b`, 'i');
+const made = (what) => new RegExp(`\\b(mak|build|shap|form|mou?ld|sculpt|turn)\\w*\\b.*\\b(${what})s?\\b`, 'i');
 const MEANS = [
+  { kind: 'figure', words: /\b(snow ?man|figure|statue|sculpture|little (man|person|friend|someone))\b/i, any: true }, { kind: 'clay', which: 'bowl', words: made('bowl|cup|pot|dish|mug'), any: true },
+  { kind: 'clay', which: 'ball', words: made('ball'), any: true }, { kind: 'clay', which: 'flat', words: made('pancake|cake|plate|tile|flat'), any: true }, { kind: 'clay', which: 'tall', words: made('tower|tall|pillar|column'), any: true },
+  { kind: 'twist', words: /\b(twist|weav|braid)\w*\b|\bmak\w+ .{0,20}\b(cord|rope|string)\b/i, any: true }, { kind: 'clay', words: /\b(dig|digging|knead\w*)\b/i, any: true }, { kind: 'clay', words: made('clay'), any: true },
+  { kind: 'sink', words: /^(?!.*\b(planks?|wood|together)\b).*(\b(broken|pieces|bits|shards)\b.*\b(pond|water|away|up)\b|\b(clear|clean|tidy|pick)\w* up\b.*\b(broken|pieces|bits|shards)\b)/i, any: true }, { kind: 'bowl', words: says('fill'), any: true }, { kind: 'water', words: /\b(water|pour)(ing)?\b/i, named: true },
+  { kind: 'untie', words: /\b(untie|untying|undo|undoing|loosen)\b/i }, { kind: 'tie', words: says('tie join fasten bind connect', 'tying') }, { kind: 'jump', words: says('jump hop stomp squash smash crush break snap') },
+  { kind: 'picnic', words: /\bpicnic\b/i, any: true }, { kind: 'blanket', which: 'grass', words: /\bsit\w*\b.*\bblanket\b/i, any: true }, { kind: 'blanket', words: /\b(spread|cover|drap|lay|put|hang|throw|wrap)\w*\b.*\bblanket\b|\bcover\w*\b/i, any: true },
+  { kind: 'splash', words: says('splash paddle', 'play in the (pond|water)'), any: true }, { kind: 'prop', words: /\b(lift|lean|prop|tilt|rais|ramp)\w*\b|\b(put|lay|plac|rest|set)\w*\b.*\bplank\b.*\b(on|onto|over|against)\b/i },
   { kind: 'note', words: /\bnote\b/i }, { kind: 'gift', words: says('open unwrap', 'gift|present') }, { kind: 'read', words: says('read', 'book|page') },
-  { kind: 'gap', words: /\b(across|gap|glow\w*|ledge)\b/i }, { kind: 'stack', words: says('stack balance pile', 'on top|(put|putting|place|placing) .{1,40} on') },
+  { kind: 'gap', words: /\b(across|gap|glow\w*|ledge)\b/i }, { kind: 'stack', words: says('stack balance pile', 'on top|(put|putting|place|placing) .{1,40} on|(put|putting|place|placing|drop|dropping) .{1,40} (in|into|inside)') },
   { kind: 'tree', words: says('shake') }, { kind: 'eat', words: says('eat', 'hungry|food|snack|breakfast|lunch|dinner') }, { kind: 'nap', words: says('nap sleep', 'lie down') },
-  { kind: 'budge', words: says('push pull move budge shove slide') }, { kind: 'play', words: says('play throw toss roll bounce kick') },
+  { kind: 'down', words: /\b(pull|take|get|bring|put|lay)\w*\b.*\bdown\b/i, named: true }, { kind: 'budge', words: says('push pull move budge shove slide') }, { kind: 'down', words: says('push pull move budge shove slide') }, { kind: 'play', words: says('play throw toss roll bounce kick') },
   { kind: 'tidy', words: says('tidy clean') }, { kind: 'tidy', words: says('carry bring take fetch'), named: true },
   { kind: 'pond', words: says('drink', 'water') }, { kind: 'pond', words: says('sit rest relax watch'), named: true }, { kind: 'rest', words: says('sit rest relax') },
   { kind: 'look', words: says('look see check count inspect study watch visit', '(go|walk) (over )?to'), named: true }, { kind: 'explore', words: says('walk wander explore stroll', 'look around') },
@@ -102,22 +111,22 @@ export class People {
   // ---- ideas ----
   // what someone could suggest about a thing, or (without one) anything else: [{ kind, line }]
   could(id, now) {
-    const out = T.intentions(this.brain, now, { all: true }).filter((c) => (id ? c.thing === id : !c.thing || c.kind === 'pond' || c.kind === 'gap'));
+    const out = T.intentions(this.brain, now, { all: true }).filter((c) => (id ? [c.thing, c.how?.on, c.how?.with].includes(id) : !c.thing || ['pond', 'gap', 'splash', 'figure'].includes(c.kind)));
     const rec = id && this.brain.world.things.get(id);
     if (!out.length && rec?.state === 'loose' && this.show(id, now, true)) return [{ kind: 'look', line: `take a closer look at ${W.the(nameOf(rec))}` }];   // he hasn't seen it yet
-    return [...new Map(out.map((c) => [c.kind, { kind: c.kind, line: c.line, thing: c.thing || null }])).values()];
+    return [...new Map(out.map((c) => [`${c.kind} ${c.which || ''}`, { kind: c.kind, line: c.line, thing: c.thing || null, ...(c.which ? { which: c.which } : {}) }])).values()];
   }
 
-  // someone has an idea for him: { kind, thing }, one of the things he could do, or { text }, in their own words
-  suggest(from, { kind = null, thing = null, text = '' }, now) {
+  // someone has an idea for him: { kind, thing, which }, one of the things he could do, or { text }, in their own words
+  suggest(from, { kind = null, thing = null, which = null, text = '' }, now) {
     if (this.ideas.filter((x) => x.state === 'waiting').length >= WAITING) return { no: 'he has a few ideas to think about already. Wait a little' };
     if (kind) {
-      const c = this.intent({ kind, thing }, now) || (kind === 'look' && this.show(thing, now));
+      const c = this.intent({ kind, thing, which }, now) || (kind === 'look' && this.show(thing, now));
       if (!c) return { no: "he can't do that just now" };
       kind = c.kind;
       text = `why not ${c.line}?`;
     }
-    const idea = { n: ++this.n, from, text, kind, thing, at: now, state: 'waiting', said: '' };
+    const idea = { n: ++this.n, from, text, kind, thing, ...(which ? { which } : {}), at: now, state: 'waiting', said: '' };
     this.ideas.push(idea);
     if (this.ideas.length > KEEP.ideas) this.ideas.shift();
     this.count(from, 'ideas');
@@ -127,8 +136,8 @@ export class People {
   }
 
   // the thing he'd set out to do for an idea, worked out now, or null when he can't. small: what to put on top of something
-  intent({ kind, thing, small }, now) {
-    return kind ? T.intentions(this.brain, now, { all: true, small }).find((c) => c.kind === kind && (c.thing || null) === (thing || null)) || null : null;
+  intent({ kind, thing, small, which }, now) {
+    return kind ? T.intentions(this.brain, now, { all: true, small }).find((c) => c.kind === kind && (c.thing || null) === (thing || null) && (c.which || null) === (which || null)) || null : null;
   }
 
   // a whisper can tell him where something is that he hasn't noticed yet, or has lost track of. only: just whether it could
@@ -152,7 +161,7 @@ export class People {
     b.remember(said, 1.2, now);
     this.happened(`${idea.from} whispered to you on the wind: "${cut(idea.text, 100)}"`, now);
     b.log('island', `${W.NAME} heard ${idea.from}'s idea.`);
-    if (c && th && !th.paused && th.kind === c.kind && (th.thing || null) === (c.thing || null)) {   // he was doing just that
+    if (c && th && !th.paused && th.kind === c.kind && (th.thing || null) === (c.thing || null) && (th.which || null) === (c.which || null)) {   // he was doing just that
       th.idea = idea.n;
       b.attend('small', `you just ${said}`, now);
       return this.settle(idea, 'doing');
@@ -174,12 +183,12 @@ export class People {
     const text = idea.text.replace(/[\u2018\u2019]/g, "'").replace(WHYNOT, ' ');   // (phones write don’t)
     const b = this.brain, topics = topicsIn(text), small = [...topics].find((t) => SMALL.has(t));
     let all = T.intentions(b, now, { all: true, small }).sort((x, y) => y.score - x.score);
-    const take = (c) => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.small ? { small } : {}) }); };
+    const take = (c) => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.small ? { small } : {}), ...(c.which ? { which: c.which } : {}) }); };
     const plain = !TELLS.test(text), said = NOT.test(text) ? null : this.inWords(text, topics, all) || (plain ? this.unseen(topics, all, now) : null);
     if (!b.jobs.model || !all.length || (said && plain)) return take(said);
     const about = all.filter((c) => topics.has(topicOf(b.world, c.thing)) || [...topicsIn(`${c.line}. ${c.about}`)].some((t) => topics.has(t)));
     if (about.length) all = about;
-    all = [...new Map(all.map((c) => [c.line, c])).values()].slice(0, 24);
+    all = [...new Map(all.map((c) => [c.line, c])).values()].slice(0, 32);
     idea.matching = true;
     const question = `Someone suggested this to the creature: "${idea.text}"\n\nWhat it could do now:\n${all.map((c, i) => `${i + 1}. ${c.line}`).join('\n')}\n\n`
       + 'Which one is what they suggested? Give its number, or 0 when none of them is.';
@@ -199,12 +208,14 @@ export class People {
   // the first thing he could do that someone's words fit, or null. First one about a thing they named. Without a name
   // for it, the one he'd like best
   inWords(text, topics, all) {
-    const places = [...topics].filter(T.isPlace), here = this.brain.world;
+    const places = [...topics].filter(T.isPlace), here = this.brain.world, about = (x) => [x.thing, x.how?.on, x.how?.with].filter(Boolean), said = new Set(text.toLowerCase().match(/[a-z]{3,}/g));
+    const names = (x) => about(x).filter((id) => topics.has(topicOf(here, id))).length;   // how much of what they named it's about
+    const words = (x) => about(x).flatMap((id) => here.nameOfId(id).toLowerCase().match(/[a-z]{3,}/g) || []).filter((w) => w !== 'the' && said.has(w)).length;   // and how much of its name they said: "the bowl", "the big rock"
     for (const byName of [true, false]) {
       for (const m of MEANS) {
         if (!m.words.test(text)) continue;
-        const c = all.find((x) => x.kind === m.kind && (T.isFor(x.kind) || (byName ? x.thing && topics.has(topicOf(here, x.thing)) : !x.thing || (!topics.size && !m.named)))
-          && !(x.fav && places.length && !places.includes(x.fav)));   // he only tidies to his favourite place
+        const [c] = all.filter((x) => x.kind === m.kind && (!m.which || x.which === m.which) && (T.isFor(x.kind) || m.any || (byName ? names(x) : !x.thing || (!topics.size && !m.named)))
+          && !(x.fav && places.length && !places.includes(x.fav))).sort((x, y) => names(y) - names(x) || words(y) - words(x));   // (he only tidies to his favourite place)
         if (c) return c;
       }
     }
