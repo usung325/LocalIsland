@@ -4,7 +4,7 @@
 // What can be done, and what comes of it, is for the island to say (server/god.js).
 
 import * as THREE from 'three';
-import { $, cap, el, fill, say, typing, why } from './ui.js';
+import { $, cap, el, fill, letter, say, typing, why } from './ui.js';
 import { Popup } from './popup.js';
 import { Mind } from './mind.js';
 import { Bubbles } from './bubbles.js';
@@ -60,9 +60,10 @@ export class God {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') return this.escape();
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'm' || e.key === 'M') $('think').click();
-      else if (e.key === 'l' || e.key === 'L') $('give').click();
-      else if (this.place.on && (e.key === 't' || e.key === 'T')) this.place.turn(e.key === 'T' ? -Math.PI / 12 : Math.PI / 12);
+      const k = letter(e);
+      if (k === 'm') $('think').click();
+      else if (k === 'l') $('give').click();
+      else if (this.place.on && k === 't') this.place.turn(e.shiftKey ? -Math.PI / 12 : Math.PI / 12);
       else if (this.place.on && e.key === 'Enter' && e.target === document.body) this.place.put();
     });
   }

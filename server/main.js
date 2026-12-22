@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { startWeb, tailscaleAddresses } from './web.js';
 import { Keys, nameFor } from './keys.js';
 import { World } from './world.js';
-import { openSaveFolder, claimFolder, loadWorld, saveWorld, logLine, recordEvent, archive } from './save.js';
+import { openSaveFolder, claimFolder, loadWorld, keepOld, saveWorld, logLine, recordEvent, archive } from './save.js';
 import { Shelf } from './books.js';
 import { God } from './god.js';
 import { Brain } from '../brain/brain.js';
@@ -108,9 +108,10 @@ if (!claim.ours) {
   process.exit(1);
 }
 if (claim.asked) log('the island was already running: it has saved and stopped, and this one takes over');
-const loaded = loadWorld(SAVE_DIR, (text) => note('island', text));
+const loaded = loadWorld(SAVE_DIR, (text) => note('island', text)), kept = loaded && keepOld(SAVE_DIR, loaded, VERSION);
 if (loaded && loaded.data.savedAt) note('island', `started (${VERSION}), after being off for ${duration(Date.now() - Date.parse(loaded.data.savedAt))}`);
 else note('island', `started (${VERSION}) with a fresh island`);
+if (kept) note('island', `the save is from an older version: a copy of it is kept in ${kept}`);
 const books = path.join(SAVE_DIR, 'books');
 fs.mkdirSync(books, { recursive: true });
 const world = await World.create({ saved: loaded ? loaded.data : null, say: (text, who = 'world') => note(who, text), record: (e) => recordEvent(SAVE_DIR, e), books: new Shelf(books) });
@@ -137,7 +138,7 @@ const trimModel = setInterval(async () => {   // v1's rule, for when v1 isn't th
 
 function save() {
   try {
-    saveWorld(SAVE_DIR, world.toSave());
+    saveWorld(SAVE_DIR, { ...world.toSave(), version: VERSION });
   } catch (err) {
     log(`couldn't save: ${err.message}`);
   }

@@ -42,8 +42,10 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - A thin thing in the pond (a book, a note) floats quietly. It used to bob up and down without end.
 - When something falls off the island while Hornet is going to look at it, he stops. He used to go on, and "looked" at what wasn't there any more.
 - Apples hang just outside the leaves, so you can see them grow. Most were half inside.
-- The page is made for fingers on a phone and a mouse on a computer. Keys: F follow, R the whole island, M his mind, L leave something, T turn it, Esc close.
-- A save from 0.4 or 0.5 opens. To go back, copy `hornet/world.json` somewhere safe first. An older version keeps the gifts, notes, shells and balls in it but doesn't show them, brings back a plank or a rock that was taken away, and loses the list of what can be put back.
+- The page is made for fingers on a phone and a mouse on a computer. Keys: F follow, R the whole island, M his mind, L leave something, T turn it, Esc close. They also work with the keyboard set to Korean.
+- **The start script makes the first key.** The first time, `start.command` makes one for Yoo Sung and prints the link.
+- **A way back:** the first time a new version opens an older save, the island keeps a copy of it: `hornet/world-before-0.6.0.json`. To go back to 0.4.2, stop the island, then: `cp hornet/world.json hornet/world-from-0.6.json && cp hornet/world-before-0.6.0.json hornet/world.json && git checkout abed453`. `git checkout main` comes forward again.
+- A save from 0.4 or 0.5 opens. An older version that opens a 0.6 save keeps the gifts, notes, shells and balls in it but doesn't show them, brings back a plank or a rock that was taken away, and loses the list of what can be put back.
 - New tests: `test/door.js` (keys), `test/edits.js` (what people can do), `test/god.js` (what Hornet makes of it), `test/point.js` (pointing at things).
 
 ### 0.5 (2026-12-22): milestone 5, Hornet's brain, part 2

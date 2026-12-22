@@ -90,5 +90,7 @@ export function say(text, { act = null, bad = false } = {}) {
   quiet = setTimeout(() => { box.hidden = true; }, 3500 + text.length * 60 + (act ? 3000 : 0));
 }
 
+// the letter on a key, also when the keyboard is set to Korean ("m" for ㅡ)
+export const letter = (e) => (/^[a-z]$/i.test(e.key) ? e.key : /^Key([A-Z])$/.exec(e.code)?.[1] || '').toLowerCase();
 // whether someone is typing: then letters are letters, and not shortcuts
 export const typing = (e) => !!e.target?.closest?.('input, textarea, select, [contenteditable]');

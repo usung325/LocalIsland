@@ -14,7 +14,7 @@ import { Live } from './live.js';
 import { Door } from './door.js';
 import { God } from './god.js';
 import { Body } from './hornet.js';
-import { $, fitPixels, setZone, typing, watchKeys } from './ui.js';
+import { $, fitPixels, letter, setZone, typing, watchKeys } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
@@ -340,7 +340,7 @@ async function start() {
   $('reset').addEventListener('click', () => rig.reset());
   window.addEventListener('keydown', (e) => {
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'f' || e.key === 'F') follow();
+    if (letter(e) === 'f') follow();
   });
 
   // ---- every frame ----

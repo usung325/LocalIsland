@@ -8,7 +8,7 @@
 // R goes back to the starting view.
 
 import * as THREE from 'three';
-import { typing } from './ui.js';
+import { letter, typing } from './ui.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -218,7 +218,7 @@ export class CameraRig {
       else if (k === 'ArrowDown') this.orbit(0, -24);
       else if (k === '+' || k === '=') this.zoom(1 / 1.25);
       else if (k === '-' || k === '_') this.zoom(1.25);
-      else if (k === 'r' || k === 'R') this.reset();
+      else if (letter(e) === 'r') this.reset();
       else return;
       e.preventDefault();
     });

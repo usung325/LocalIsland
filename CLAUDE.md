@@ -19,7 +19,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 2. A living world | done (2026-12-21) |
 | 3. Hornet's body | built (2026-12-21): waiting for Yoo Sung to watch it for five minutes. Reading and making wait for books (5) and the making system (to-do) |
 | 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
-| 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. Waiting for a day on a scratch copy with the real 9B (ask Yoo Sung first) |
+| 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. It went to the real island together with 6, because Yoo Sung wanted to try it, before its day on a scratch copy with the real 9B (`test/real-day.js`, ask Yoo Sung first). So look at how it does in `hornet/chat-log.txt` |
 | 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
 | 7 and 8 | not started |
 
@@ -30,7 +30,7 @@ From this folder:
 ```
 ../tools/node/bin/node server/main.js
 ```
-Or double-click `start.command`. The server prints its addresses: `http://127.0.0.1:7171` on the mini, plus the mini's Tailscale address for other devices. It listens only on this computer and on Tailscale, never on the home network.
+Or double-click `start.command`, which also makes the first key, for Yoo Sung, and prints its link. The server prints its addresses: `http://127.0.0.1:7171` on the mini, plus the mini's Tailscale address for other devices. It listens only on this computer and on Tailscale, never on the home network.
 
 A page opens the island with a key, one for each person (`hornet/keys.json`). To make one, which also prints the link to open on their phone or computer:
 ```
@@ -46,7 +46,7 @@ It needs a key of its own (`--save /path/to/scratch/copy --port 7172 --hosts 127
 
 From a phone over SSH, keep it running in `screen`:
 ```
-cd "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/v2" && screen -S hornet ../tools/node/bin/node server/main.js
+cd "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/v2" && screen -S hornet ./start.command
 ```
 Ctrl-A then D leaves it running. `screen -r hornet` comes back.
 

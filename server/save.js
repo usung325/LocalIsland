@@ -4,7 +4,8 @@
 //
 // world.json is written safely: the new version goes to world.json.new first and is then swapped in, and
 // the one before it is kept as world-previous.json. A save that can't be read is never deleted: it's
-// renamed world-broken-<time>.json, and the previous one is used instead.
+// renamed world-broken-<time>.json, and the previous one is used instead. And before a new version of the island writes
+// to a save for the first time, the save is kept as it was, as world-before-<version>.json: the way back.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -94,6 +95,15 @@ function readable(data) {
     return ` ${JSON.stringify(k)}: [\n${v.map((item) => `  ${JSON.stringify(item)}`).join(',\n')}\n ]${comma}`;
   });
   return `{\n${lines.join('\n')}\n}\n`;
+}
+
+// keeps a save from another version as it was. Returns the copy's name, or null when it's from this version already
+export function keepOld(dir, { data, file }, version) {
+  if (data.version === version) return null;
+  let kept = path.join(dir, `world-before-${version}.json`);
+  if (fs.existsSync(kept)) kept = path.join(dir, `world-before-${version}-${localTime().replace(/[ :]/g, '-')}.json`);
+  fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+  return path.basename(kept);
 }
 
 export function saveWorld(dir, data) {
