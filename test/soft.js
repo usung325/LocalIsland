@@ -360,6 +360,18 @@ if (wants('ghost')) {
   check(!h.tucked && !s.tucked && s.laid, 'when he gets up it falls down there');
   const two = await island({ saved, at: [2026, 11, 22, 23, 31] }); two.run(2);
   check(two.w.soft.of('blanket-1') && sound(two.w), 'and a save from the night opens again');
+  // a blanket that lay over a rock near his bed: the rock doesn't come along, and lies still again soon (it was dragged onto
+  // him once, and shot off the island)
+  const i5 = await island({ at: [2026, 11, 22, 23, 40] }), rock = i5.w.things.get('rock-1');
+  i5.w.removeBody('rock-1'); Object.assign(rock, { p: i5.over(-3.2, -0.2, 0.3), q: [0, 0, 0, 1] }); i5.w.makeBody(rock); i5.run(1.5);
+  i5.w.add({ id: 'blanket-1', kind: 'blanket', props: {}, state: 'loose', p: i5.over(-3.2, -0.2, 0.8) }); i5.run(5);
+  const lay = i5.w.bodies.get('rock-1').translation(), over1 = i5.w.soft.covers('blanket-1').includes('rock-1');
+  i5.w.hornet.nextDecide = 0; i5.w.hornet.bedAt = 0; i5.w.hornet.start('sleep', null, i5.t.now);
+  let fastest = 0, last = 0;   // last: when either of them was still moving
+  for (let k = 0; k < 120 && !i5.w.hornet.tucked; k++) i5.run(0.25);
+  i5.run(20, (secs2) => { const b = i5.w.bodies.get('rock-1'), v = b.linvel(); fastest = Math.max(fastest, Math.hypot(v.x, v.y, v.z)); if (!b.isSleeping() || !i5.w.soft.of('blanket-1').laid) last = secs2; });
+  const lies = i5.w.bodies.get('rock-1').translation();
+  check(over1 && i5.w.hornet.tucked === 'blanket-1' && Math.hypot(lies.x - lay.x, lies.y - lay.y, lies.z - lay.z) < 0.4 && fastest < 1 && last < 12, `a rock that was under it stays where it is (${r2(Math.hypot(lies.x - lay.x, lies.z - lay.z))} m away, at most ${r2(fastest)} m/s), and both lie still after ${r2(last)} s`);
   // a save with a cord in his hand
   const i3 = await island(); i3.w.hornet.start('twist', null, i3.t.now); for (let k = 0; k < 200 && i3.w.hornet.move; k++) { i3.w.hornet.nextDecide = Infinity; i3.run(0.25); }
   const i4 = await island({ saved: JSON.parse(JSON.stringify(i3.w.toSave())), at: [2026, 11, 22, 11, 3] }); i4.run(1.5);

@@ -24,7 +24,7 @@ export const SOFT_RULES = {
 const R = SOFT_RULES;
 // whom it meets: everything but Hornet's feet. He walks over it, and never treads it into the ground
 export const FEET = (0x0004 << 16) | 0xffff;
-const MEETS = (0x0002 << 16) | 0xfffb;
+const MEETS = (0x0002 << 16) | 0xfffb, ALL = 0xffffffff;
 export const HARD = ((0xffff << 16) | 0xfffd) >>> 0;   // for a ray that looks past all of these
 const SKIN = new Uint32Array(triangles());
 // pulled up to his chin: how far from his middle and how high its first rows are, in m. The rest lies on the grass
@@ -33,7 +33,7 @@ const v3 = ([x, y, z]) => ({ x, y, z });
 
 // one of them, for everything that asks a body where it is, how fast it goes and whether it sleeps
 class SoftBody {
-  constructor(soft, rec, pts) { this.soft = soft; this.id = rec.id; this.kind = rec.kind; this.pts = pts; this.body = null; this.laid = null; this.grip = null; this.led = null; this.tucked = null; this.over = []; this.sent = null; this.since = 0; this.still = null; }
+  constructor(soft, rec, pts) { this.soft = soft; this.id = rec.id; this.kind = rec.kind; this.pts = pts; this.body = null; this.laid = null; this.grip = null; this.led = null; this.tucked = null; this.over = []; this.past = []; this.sent = null; this.since = 0; this.still = null; }
   translation() { const [x, y, z] = middleOf(this.pts); return { x, y, z }; }
   worldCom() { return this.translation(); }
   rotation() { return { x: 0, y: 0, z: 0, w: 1 }; }
@@ -86,17 +86,23 @@ export class Soft {
       s.body.setParticlePosition(i, { x: s.pts[i * 3], y: s.pts[i * 3 + 1], z: s.pts[i * 3 + 2] });
       s.body.setParticleVelocity(i, v ? v3(v) : { x: 0, y: 0, z: 0 });
     }
-    s.body.meshCollider(0)?.setCollisionGroups(MEETS);
+    this.meets(s);
     for (const i of s.tucked || []) s.body.setParticlePinned(i, true);
     this.world.byHandle.set(s.body.rootBody().handle, s.id);
     s.still = null;
     s.since = 0;
   }
 
+  // while his hands lead every point of it, it goes past things: it would push them along with a strength nothing can stop
+  meets(s) { s.body?.meshCollider(0)?.setCollisionGroups(s.led ? 0 : MEETS); }
+
   unbuild(s) {
     if (s.body) { this.world.byHandle.delete(s.body.rootBody().handle); this.world.physics.removeSoftBody(s.body); s.body = null; }
     if (s.laid) { this.world.fixedIds.delete(s.laid.handle); this.world.physics.removeCollider(s.laid, true); s.laid = null; }
+    const past = s.past;
     s.over = [];
+    s.past = [];
+    for (const id of past) if (![...this.all.values()].some((o) => o.past.includes(id))) this.meet(id, ALL);
   }
 
   // it has come to rest. A blanket stays as a still skin, a cord is too thin to matter to anything
@@ -107,7 +113,7 @@ export class Soft {
       s.laid = this.world.physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(s.pts), SKIN, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.95).setCollisionGroups(MEETS), this.world.fixed);
       this.world.fixedIds.set(s.laid.handle, s.id);
     }
-    s.over = this.under(s);
+    this.lies(s);
     this.world.moving.add(s.id);
   }
 
@@ -120,12 +126,28 @@ export class Soft {
     this.world.moving.add(id);
   }
 
-  // what moves and is right under it or against it, and how it lay: [id, x, y, z, qx, qy, qz, qw]
-  under(s) {
-    const w = this.world, ids = new Set(), ball = new RAPIER.Ball(R[s.kind].thick + 0.03);
-    for (let i = 0; i < s.pts.length; i += 3) w.physics.intersectionsWithShape({ x: s.pts[i], y: s.pts[i + 1], z: s.pts[i + 2] }, { x: 0, y: 0, z: 0, w: 1 }, ball, (c) => { const who = w.idOf(c); if (who && who !== s.id && w.bodies.has(who)) ids.add(who); return true; });
-    return [...ids].map((id) => { const b = w.bodies.get(id), t = b.translation(), q = b.rotation(); return [id, t.x, t.y, t.z, q.x, q.y, q.z, q.w]; });
+  // it's laid now, and everything else is there: what moves and is right under it or against it, and how that lay: [id, x, y, z,
+  // qx, qy, qz, qw, body]. What it lies over doesn't meet its still skin, and neither does what presses it flat on the ground:
+  // the skin is thinner than the cloth was, so it cuts into them, and would push them, which would make it soft again, and so on
+  lies(s) {
+    const w = this.world, ball = new RAPIER.Ball(R[s.kind].thick + 0.03), up = new Map();   // id → above 0: the cloth is over it. Below: under it
+    for (let i = 0; i < s.pts.length; i += 3) {
+      const p = { x: s.pts[i], y: s.pts[i + 1], z: s.pts[i + 2] }, near = [];
+      w.physics.intersectionsWithShape(p, { x: 0, y: 0, z: 0, w: 1 }, ball, (c) => { near.push(c); return true; });
+      for (const c of near) {
+        const id = w.idOf(c);
+        if (!id || id === s.id || !w.bodies.has(id)) continue;
+        const on = this.all.has(id) ? null : c.projectPoint(p, false);
+        up.set(id, (up.get(id) || 0) + (on ? (p.y - on.point.y) * (on.isInside ? -1 : 1) : 0));
+      }
+    }
+    s.over = [...up.keys()].map((id) => { const b = w.bodies.get(id), t = b.translation(), q = b.rotation(); return [id, t.x, t.y, t.z, q.x, q.y, q.z, q.w, b]; });
+    s.past = s.laid ? [...up].filter(([id, n]) => n > 0 || (!this.all.has(id) && [...w.touching(id)].some((o) => o !== 'hornet' && !this.all.has(o)))).map(([id]) => id) : [];
+    for (const id of s.past) this.meet(id, HARD);
   }
+
+  // whom a thing meets: everything, or everything but what's soft. (Hornet's feet never meet that)
+  meet(id, groups) { const b = this.world.bodies.get(id); if (b && !this.all.has(id)) for (let i = 0; i < (id === 'hornet' ? 1 : b.numColliders()); i++) b.collider(i).setCollisionGroups(groups); }
 
   // what a laid blanket lies over, by id, and not what lies on it
   covers(id) {
@@ -175,6 +197,7 @@ export class Soft {
     for (let i = 0; i < POINTS[s.kind]; i++) s.body.setParticlePinned(i, true);
     s.grip = null;
     s.led = { from: s.pts.slice(), to: laidOut(s.kind, yaw, at), t: 0, secs };
+    this.meets(s);
     return true;
   }
 
@@ -193,6 +216,7 @@ export class Soft {
     s.grip = null;
     s.led = { from: s.pts.slice(), to, t: 0, secs: 1.8 };
     s.tucked = Array.from({ length: ACROSS }, (_, i) => i);
+    this.meets(s);
     return true;
   }
 
@@ -203,6 +227,7 @@ export class Soft {
     s.tucked = null;
     s.led = null;
     if (!s.body) return this.free(id);
+    this.meets(s);
     for (let i = 0; i < POINTS[s.kind]; i++) s.body.setParticlePinned(i, false);
     s.since = 0;
   }
@@ -229,7 +254,7 @@ export class Soft {
       if (s.led) {
         const l = s.led, k = clamp((l.t += STEP) / l.secs, 0, 1), e = k * k * (3 - 2 * k), up = Math.sin(Math.PI * k) * 0.12;
         for (let i = 0; i < l.to.length; i += 3) s.body.setParticleKinematicTarget(i / 3, { x: l.from[i] + (l.to[i] - l.from[i]) * e, y: l.from[i + 1] + (l.to[i + 1] - l.from[i + 1]) * e + up, z: l.from[i + 2] + (l.to[i + 2] - l.from[i + 2]) * e });
-        if (k >= 1) { for (let i = 0; i < POINTS[s.kind]; i++) if (!s.tucked?.includes(i)) { s.body.setParticlePinned(i, false); s.body.setParticleVelocity(i, { x: 0, y: 0, z: 0 }); } s.led = null; s.since = 0; }
+        if (k >= 1) { for (let i = 0; i < POINTS[s.kind]; i++) if (!s.tucked?.includes(i)) { s.body.setParticlePinned(i, false); s.body.setParticleVelocity(i, { x: 0, y: 0, z: 0 }); } s.led = null; s.since = 0; this.meets(s); }
       } else if (s.grip) {
         const g = s.grip, hand = w.hornet.gripAt(s.kind), d = hand.map((h, k) => h - g.at[k]), far = Math.hypot(...d), go = Math.min(1, (R.handSpeed * STEP) / (far || 1));
         for (let k = 0; k < 3; k++) g.at[k] += d[k] * go;
@@ -300,9 +325,9 @@ export class Soft {
   // whether what it lies over has moved since, or something hit it
   disturbed(s) {
     const w = this.world;
-    for (const [id, x, y, z, qx, qy, qz, qw] of s.over) {
+    for (const [id, x, y, z, qx, qy, qz, qw, was] of s.over) {
       const b = w.bodies.get(id);
-      if (!b) return true;
+      if (b !== was) return true;   // gone, or another shape
       const t = b.translation(), q = b.rotation();
       if (Math.hypot(t.x - x, t.y - y, t.z - z) > 0.03 || Math.abs(q.x * qx + q.y * qy + q.z * qz + q.w * qw) < 0.9994) return true;
     }

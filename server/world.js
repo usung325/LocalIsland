@@ -332,7 +332,7 @@ export class World {
       if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3) && !I.SOFT.has(rec.kind)) resting.push([rec.id]);
     }
     this.joins.restore(saved.joins);
-    for (const s of this.soft.all.values()) if (s.laid || !s.body) s.over = this.soft.under(s);   // everything is there now
+    for (const s of this.soft.all.values()) if (!s.body) this.soft.lies(s);   // everything is there now
     // things that were resting when saved go back to sleep where they are: one step lets the physics find
     // what each one touches (it moves them a hair at most), then they sleep. Created asleep instead, they'd
     // wake at their first contact with a jolt

@@ -105,7 +105,7 @@ const SAT = 0.15, MIDDLE = 0.47;                       // MIDDLE: how high the m
 const UNDER = [20 * SEC, 60 * SEC];                    // how long it goes about with a blanket over its head before it takes it off
 const FETCH = 7;                                       // m: at bedtime it fetches a blanket from as far as this
 const FOR_IT = new Set(['gift', 'note']);              // what people leave for it: it opens or reads them, and does nothing else with them
-const DRY = new Set(['book', 'gift', 'note']);         // what it never puts down in the water
+const DRY = new Set(['book', 'gift', 'note', 'clay']);  // what it never puts down in the water
 const toy = (kind) => SMALL.has(kind) && kind !== 'apple';
 // where it tries to set a thing down, in order: [to its left, ahead] in m
 const DOWN_AT = [[-0.05, 0.52], [0.22, 0.5], [-0.3, 0.47], [0.42, 0.38], [-0.48, 0.32], [0.05, 0.72], [0.35, 0.66], [-0.38, 0.64], [0.52, 0.05], [-0.52, 0.05], [0, -0.52]];

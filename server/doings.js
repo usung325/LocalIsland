@@ -66,7 +66,7 @@ function room(h, [x, z], except = []) {
 // as far as `near` from it. except: what he can be right up against there. rough: he may push things on his way
 function standAt(h, [x, z], from, near = 0.5, except = [], rough = false) {
   const could = [];
-  for (const r of [0.6, 0.75, 0.95, 1.15]) for (let k = 0; k < 16; k++) {
+  for (const r of [0.6, 0.75, 0.95, 1.15]) for (let k = 0; k < 16 && r > near - 0.08; k++) {   // never nearer than that
     const a = (k * TAU) / 16, at = (d) => [x + Math.cos(a) * d, z + Math.sin(a) * d], c = at(r);
     if (h.walk.free(...c) && (r - near < 0.12 || (room(h, at(near), except) && room(h, at((near + r) / 2), except)))) could.push([dist(c, from) + r * 4, c]);
   }
@@ -422,7 +422,7 @@ export const DOINGS = {
     holds: (rec, w) => bowl(rec, w) && !!rec.water,
     at(h, { spot, from }) {
       if (!spot) return { stand: null, face: null };
-      return standAt(h, h.faceOf(spot, from), from, spot.loose ? 0.52 : (spot.fixedR || 0.3) + 0.36, [spot.id]);
+      return standAt(h, h.faceOf(spot, from), from, spot.loose ? Math.max(0.52, h.world.radius(h.world.things.get(spot.id)) + BODY + 0.02) : (spot.fixedR || 0.3) + 0.68, [spot.id]);   // the bowl is 0.45 ahead of him
     },
     arrive(h, m, now) {
       const rec = h.held(), w = h.world;
@@ -431,6 +431,7 @@ export const DOINGS = {
       delete rec.water; delete rec.waterUntil;
       w.water.stream(() => { const at = h.beside([-0.05, 0.46, 0.52]), to = h.beside([-0.05, 0.46, 1.52]); return { at, v: [(to[0] - at[0]) * 0.25, -0.3, (to[2] - at[2]) * 0.25] }; }, 18, now + 1100, 'hornet');
     },
+    step(h, m, dt, now) { if (m.poured && !m.empty && now > m.arrived + 1700) { m.empty = true; h.world.changed.add(h.holding); } },   // and then you can see that it's empty
     done(h, m, e) {
       const rec = h.held();
       if (!m.poured || !rec) { e.missed = true; return null; }
@@ -447,7 +448,7 @@ export const DOINGS = {
       const { random, water } = h.world;
       for (const t of [600, 1400, 2200]) {
         const at = h.beside([(random() - 0.5) * 0.3, 0, 0.55]), to = h.beside([(random() - 0.5) * 0.8, 0, 1.3]);
-        water.pour([at[0], I.POND.level + 0.05, at[2]], [(to[0] - at[0]) * 0.7, 2 + random() * 0.7, (to[2] - at[2]) * 0.7], 7, now + t, { spread: 0.3, together: true, by: 'hornet' });
+        water.pour([at[0], I.POND.level + 0.05, at[2]], [(to[0] - at[0]) * 0.7, 2 + random() * 0.7, (to[2] - at[2]) * 0.7], 14, now + t, { spread: 0.55, together: true, by: 'hornet' });
       }
     },
     done(h) { playful(h, 0.15); return 'Hornet splashed about in the pond'; },
