@@ -24,8 +24,8 @@ export const isFor = (kind) => kind === 'gift' || kind === 'note';   // somethin
 
 // every intention it could have right now: { kind, line, doing, past, thing, about, score, small? }.
 // line: what it sets out to do; doing: the same, going on; past: done. about: what it's about, in words. all: everything it
-// could do, whether it feels like it or not (for what someone suggests). small: the kind of thing to put on top of another
-export function intentions(brain, now, { all = false, small: which = null } = {}) {
+// could do, whether it feels like it or not (for what someone suggests)
+export function intentions(brain, now, { all = false } = {}) {
   const h = brain.hornet, world = brain.world, n = h.needs, w = h.wants;
   const p = h.body().translation(), held = h.held(), fav = h.favourite();
   const away = (x, z) => Math.hypot(x - p.x, z - p.z) * BODY_RULES.far;
@@ -56,7 +56,7 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
   // a small thing to try on top of something: the one in its hands, or the nearest it knows of
   const smalls = spots.filter((s) => s.loose && SMALL.has(s.kind) && (h.unreachable.get(s.id) || 0) <= now)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-  const small = (which && held?.kind !== which && smalls.find((s) => s.kind === which)) || (held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0]);
+  const small = held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0];
 
   for (const s of spots) {
     if ((h.unreachable.get(s.id) || 0) > now) continue;
@@ -137,8 +137,8 @@ const draw = (pool, top, random) => {
 };
 
 // a few intentions to choose from, drawn the way code would choose: each a different kind of thing to do,
-// about something different. A strong want to tidy or play always gets one, and so do something someone left for it
-// and someone's idea
+// about something different. A strong want to tidy or play always gets one, and so do something someone left for it,
+// someone's idea, and an idea of its own
 export function offer(brain, now, n = 3) {
   const every = intentions(brain, now);
   if (!every.length) return [];
@@ -155,11 +155,15 @@ export function offer(brain, now, n = 3) {
       if (best) out[out.length - 1] = best;
     }
   }
-  const forIt = every.filter((c) => c.always).sort((a, b) => b.score - a.score)[0], idea = brain.people.onMenu(now);
+  const forIt = every.filter((c) => c.always).sort((a, b) => b.score - a.score)[0], idea = brain.people.onMenu(now), own = brain.own.onMenu(now);
   if (forIt && !out.some((c) => c.always)) out.length < n ? out.push(forIt) : (out[out.length - 1] = forIt);
   if (idea) {
     const same = out.findIndex((c) => c.kind === idea.kind && (c.thing === idea.thing || c.line === idea.line)), at = same >= 0 ? same : out.length < n ? out.length : out.findIndex((c) => !c.always);
     out[at] = { ...idea, score: Math.max(idea.score, 0.6) };
+  }
+  if (own) {   // and one of its own, when it has one
+    const at = out.length < n ? out.length : out.findIndex((c) => !c.always && !c.idea);
+    if (at >= 0) out[at] = { ...own, score: Math.max(own.score, top) };
   }
   for (let i = out.length - 1; i > 0; i--) {   // so the order doesn't sway it
     const j = Math.floor(brain.random() * (i + 1));

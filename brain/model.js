@@ -155,11 +155,10 @@ export class StandIn {
       const day = [...text.matchAll(/"(?:in the|late in the) [\w ]+: ((?:[^"\\]|\\.)+)"/g)].map((m) => m[1].replaceAll('\\"', '"')), one = day[Math.floor(r() * day.length)] || 'pottered about';
       return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a basket by the pond.' : 'I like it here.'}`, secs };
     }
-    if (/^Someone suggested this/.test(text)) {   // what someone meant: the line with the most words in common, if it has any
-      const words = (x) => new Set((x.toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length > 3 && !['take', 'with', 'over', 'that', 'will', 'closer'].includes(w)));
-      const asked = words(said(/creature: "([\s\S]*?)"\n/)), lines = [...text.matchAll(/^\d+\. (.+)$/gm)].map((m) => [...words(m[1])].filter((w) => asked.has(w)).length);
-      const best = Math.max(0, ...lines);
-      return { answer: { choice: best > 1 ? lines.indexOf(best) + 1 : 0 }, secs: 0.4 + r() * 0.5 };
+    if (shape?.properties?.steps) {   // a plan (brain/ask-plan.js). It can't read what someone means: it only says it again
+      if (shape.properties.means) return { answer: { means: said(/creature: "([\s\S]*?)"\n/), steps: [] }, secs };
+      const steps = this.plan(shape.properties.steps), about = `the ${steps[0]?.what.replace(/^the /, '') || 'island'}`;
+      return { answer: { ...(shape.properties.idea ? { idea: `What if I ${steps[0]?.do} ${about}?` } : { thought: this.thought(about) }), steps }, secs };
     }
     if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };
     if (system === CHECKER) {   // its own made-up lines are the ones it says YES to
@@ -172,6 +171,21 @@ export class StandIn {
       return { answer: { thought: this.thought(options[choice - 1] || ''), choice }, secs };
     }
     return { answer: this.thought(text.match(/you just ([^.]+)\./)?.[1] || ''), secs };
+  }
+
+  // the steps of a plan, made of the words it's given: mostly something that can be done, now and then nonsense, or nothing
+  plan({ items: { properties: { do: does, what, where } }, maxItems: most }) {
+    const r = this.random, one = (list) => list[Math.floor(r() * list.length)], small = what.enum.filter((x) => /^(pebble|apple|shell) \d|^the (ball|shell)$/.test(x)), planks = what.enum.filter((x) => /plank$/.test(x));
+    const steps = [], n = r() < 0.2 ? 0 : 1 + Math.floor(r() * most), some = one(small) || 'nothing', tops = ['the stump', 'the big rock', ...planks, ...small.filter((x) => x !== some)];
+    while (steps.length < n) {
+      const roll = r(), last = steps[steps.length - 1];
+      if (roll < 0.08) steps.push({ do: one(does.enum), what: one(what.enum), where: one(where.enum) });   // anything at all
+      else if (roll < 0.3 && planks.length) steps.push({ do: one(['take', 'push']), what: one(planks), where: one(['the stump', 'the lantern', 'the tree', 'the edge of the island', 'off the island', 'the pond', 'the middle of the island']) });
+      else if (roll < 0.55) steps.push({ do: 'stack', what: last?.do === 'stack' ? one(small.filter((x) => x !== last.what)) || some : some, where: last?.do === 'stack' ? last.what : /plank$/.test(last?.what) ? last.what : one(tops) });
+      else if (roll < 0.8) steps.push({ do: one(['throw', 'roll', 'take']), what: some, where: one(['the lantern', 'the stump', 'the pond', 'the glowing thing', ...planks]) });
+      else steps.push(last?.do === 'stack' ? { do: 'knock over', what: last.what, where: 'nowhere' } : { do: one(['look at', 'touch', 'sit by']), what: one(['the tree', 'the lantern', 'the stump']), where: 'nowhere' });
+    }
+    return steps;
   }
 
   // a guess about a thing: now and then one that isn't said as a guess, has something made up in it, or is the old one again

@@ -12,16 +12,20 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const TOPICS = ['stump', 'tree', 'lantern', 'bigrock', 'pond', 'seed', ...I.PLANKS, 'rock', 'pebble', 'apple', 'island'];
 const LEFT = ['shell', 'ball', 'plank'];   // only there when someone leaves one
 
+// the steps of its plan, and how far it is: done, failed (and why), now, or next
+const planOf = (th) => (th.plan ? th.plan.steps.map((s, i) => ({ text: s.says[0], state: s.out ? (s.out.ok ? 'done' : 'failed') : i === th.plan.i ? 'now' : 'next', ...(s.out?.why ? { why: s.out.why } : {}) })) : null);
+
 export const PARTS = {
   now(brain, now) {
     const h = brain.hornet, th = brain.thread, pick = brain.picking;
     return {
       doing: brain.doingNow(now), feels: brain.feelings(now), asleep: h.doing.act === 'sleep', night: h.isNight(now),
       needs: Object.fromEntries(Object.entries(h.needs).map(([k, v]) => [k, r2(v)])), wants: { tidy: r2(h.wants.tidy), play: r2(h.wants.play) },
-      thread: th && { line: th.line, why: th.why || '', by: th.by, since: th.started, paused: !!th.paused, steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
+      thread: th && { line: th.line, now: th.now || '', why: th.why || '', by: th.by, own: !!th.own, since: th.started, paused: !!th.paused, plan: planOf(th), steps: th.steps.map((x) => ({ at: x.at, text: [x.did, ...(x.also || [])].join('; ') })) },
       choosing: pick && { fork: pick.kind === 'fork', from: pick.menu.map((c) => c.line) },
+      idea: brain.own.idea && { line: brain.own.idea.line, text: brain.own.idea.text, at: brain.own.idea.at },   // one of its own, that it hasn't got round to
       ai: brain.jobs.model ? { name: brain.jobs.model.name, doing: brain.jobs.current?.why || '' } : null,
-      mind: brain.focus(now), ideas: last(brain.people.ideas, 3).map(({ n, from, text, state, said, what, at }) => ({ n, from, text, state, said, what, at })),
+      mind: brain.focus(now), ideas: last(brain.people.ideas, 3).map(({ n, from, text, state, said, what, means, at }) => ({ n, from, text, state, said, what, means, at })),
       thoughts: last(brain.thoughts, 8).map((x) => ({ at: x.at, text: x.text, hunch: !!x.hunch })),
       lately: last(brain.record, 12).map((e) => ({ at: e.at, text: e.text, n: e.n || 1 })),
     };

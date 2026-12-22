@@ -82,11 +82,12 @@ export class Finds {
     this.tried = s.tried || {};      // topic → what it tried on it → { went, text, at, n }
     this.story = s.story || {};      // topic → [{ at, text }], what Hornet saw happen to it
     this.wonders = s.wonders || [];  // what it wonders about: { topic, text, at, nights }
+    this.tallest = s.tallest || 1;   // the most things it ever had on top of each other
   }
 
   toSave() {
-    const { found, at, was, mine, tried, story, wonders } = this;
-    return { found, at, was, mine, tried, story, wonders };
+    const { found, at, was, mine, tried, story, wonders, tallest } = this;
+    return { found, at, was, mine, tried, story, wonders, tallest };
   }
 
   has(topic, key) { return (this.found[topic] || []).includes(key); }

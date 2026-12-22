@@ -5,21 +5,21 @@ import { cap, el, say } from './ui.js';
 import { LIMITS } from '../shared/catalog.js';
 
 // what came of an idea, in a line. it: what to call it
-export function cameOf({ state, said, what }, it = 'it') {
-  const thought = said ? ` “${said}”` : '';
+export function cameOf({ state, said, what, means }, it = 'it') {
+  const thought = said ? ` “${said}”` : '', as = means ? ` To him it means: ${means}.` : '';
   switch (state) {
-    case 'heard': return `He heard ${it}, and he is thinking it over.`;
-    case 'doing': return `He likes ${it}, and he is on it.${thought}`;
+    case 'heard': return `He heard ${it}, and he is thinking it over.${as}`;
+    case 'doing': return `He likes ${it}, and he is on it.${as}${thought}`;
     case 'later': return `Not now, but he keeps ${it} in mind.${thought}`;
     case 'done': return `That was ${it}: he ${what}.`;
     case 'no': return `Not this time.${what ? ` He would rather ${what}.` : ''}${thought}`;
-    case 'thought': return said ? `He thought about ${it}.${thought}` : `He heard ${it}, and it made him think.`;
-    case 'lost': return `He never got to ${it}.`;
+    case 'thought': return what ? `He thought about ${it}, but it can't be done: ${what}.${thought}` : said ? `He thought about ${it}.${thought}` : `He heard ${it}, and it made him think.`;
+    case 'lost': return `He never got to ${it}${what ? `: ${what}` : ''}.`;
     default: return "He hasn't heard it yet.";
   }
 }
 
-// the popup's page for it. lines: what he could do, from the island ('could'). own: whether there's room for your own words.
+// the popup's page for it. lines: what he could do, from the island ('could'). One with a text is sent as words, like yours. own: whether there's room for your own words.
 // give(what): sends it
 export function ideas({ lines, own, give }) {
   const input = own && el('input', { type: 'text', maxLength: LIMITS.idea, placeholder: 'why not...', autocomplete: 'off', 'aria-label': 'your idea for Hornet' });
@@ -27,7 +27,7 @@ export function ideas({ lines, own, give }) {
   return [
     el('p', { class: 'quiet' }, 'He hears it like a whisper on the wind, and then he decides.'),
     own ? el('form', { class: 'row', onsubmit: go }, input, el('button', { type: 'submit' }, 'whisper')) : null,
-    lines.length ? el('div', { class: 'lines' }, lines.map((x) => el('button', { type: 'button', onclick: () => give({ kind: x.kind, thing: x.thing }) }, cap(x.line))))
+    lines.length ? el('div', { class: 'lines' }, lines.map((x) => el('button', { type: 'button', onclick: () => give(x.text ? { text: x.text } : { kind: x.kind, thing: x.thing }) }, cap(x.line))))
       : own ? null : el('p', { class: 'quiet' }, 'There is nothing he could do with it just now.'),
   ];
 }

@@ -171,6 +171,7 @@ export class World {
         const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(bigRockRadius(), k.squash)));
         add(hull, [t.x, t.y + k.radius * k.squash * 0.3, t.z], yawTiltQuat(t.yaw));
       }
+      if (t.kind === 'seed') add(RAPIER.ColliderDesc.ball(k.radius), [t.x, t.y, t.z]);   // what's thrown at the glowing thing can hit it
     }
   }
 
@@ -351,11 +352,26 @@ export class World {
     while (this.pending.length && now >= this.pending[0].at) this.dropLands(this.pending.shift());
     this.hornet.step(now);
     this.edits.step(now);
+    this.wakeTogether();
     this.forces();
     this.physics.step();
     this.steps++;
     this.putToRest();
     this.after(now);
+  }
+
+  // The ground stops holding up a thing that's asleep. So when something lands on a pile at rest, or a hand pushes one of
+  // it, all of it has to wake up: whatever touches something awake, and whatever touches that. Otherwise the lowest one
+  // falls through the ground
+  wakeTogether() {
+    const awake = [];
+    for (const [id, body] of this.bodies) if (id !== 'hornet' && !body.isSleeping()) awake.push(id);
+    while (awake.length) {
+      for (const o of this.touching(awake.pop())) {
+        const body = o !== 'hornet' && this.bodies.get(o);
+        if (body && body.isSleeping()) { body.wakeUp(); awake.push(o); }
+      }
+    }
   }
 
   // The physics never quite lets a long plank sleep on gently curved ground: it keeps rocking (up to 2°,
@@ -378,10 +394,9 @@ export class World {
     // never one alone while something awake rests on it or against it: the ground stops holding up a thing
     // that's asleep, so the one on top would press it down through the ground. Things that touch go to rest
     // together, and nothing goes to rest against Hornet
-    const set = new Set(ready);
-    for (const id of ready) {
-      const ok = this.touching(id).every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping()));
-      if (!ok) continue;
+    const set = new Set(ready), can = (id) => this.touching(id).every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping()));
+    for (let all = false; !all;) { all = true; for (const id of set) if (!can(id)) { set.delete(id); all = false; } }   // one that can't keeps all of its pile awake
+    for (const id of set) {
       const body = this.bodies.get(id);
       body.setLinvel({ x: 0, y: 0, z: 0 }, false);
       body.setAngvel({ x: 0, y: 0, z: 0 }, false);
@@ -614,11 +629,11 @@ export class World {
   }
 
   // lets go of a held thing at p: still (put down), or thrown with velocity v. The physics takes it from there
-  letGo(id, p, yaw, v = null) {
+  letGo(id, p, yaw, v = null, room = null) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'held') return false;
     // never into something: a little higher until it's clear, and it drops onto whatever is there
-    const r = (I.KINDS[rec.kind].radius || 0.1) + 0.005;
+    const r = (room ?? (I.KINDS[rec.kind].radius || 0.1)) + 0.005;
     for (let k = 0; k < 25 && !this.clearAt(p, r); k++) p = [p[0], p[1] + 0.02, p[2]];
     Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
     this.makeBody(rec, v);
@@ -666,7 +681,7 @@ export class World {
     Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
     this.changed.add(rec.id);
     this.happened({ what: 'fell off', thing: rec.id }, `${nameOf(rec)} fell off the island`);
-    if (this.hornet && !this.hornet.handsOn(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
+    if (this.hornet && !this.hornet.holdsOn(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
   }
 
   // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from

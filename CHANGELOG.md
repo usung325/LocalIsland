@@ -2,6 +2,26 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Not finished (2026-12-22): plans. Branch `plans`, not merged, not on the real island
+
+**Why:** Yoo Sung asked for longer threads, for ideas to stay what people said ("pull a log to the edge of the world", "stack pebble on pebble"), and for Hornet to do new things of his own.
+
+**Built**
+- Someone's idea becomes a plan, just as they said it (`brain/meant.js` reads it; when code isn't sure, the model writes the steps, `brain/ask-plan.js`). It never turns into something else: what can't be done he only thinks about, and the page says why.
+- A plan is up to 8 steps and 40 moves (`brain/plans.js`). His hands take things somewhere (`server/hands.js`): drag, throw at, roll at, stack on each other, knock over.
+- Ideas of his own, and one thing leading to another (`brain/own.js`). Without the model, code puts them together by chance.
+- This changes a rule in `PLAN.md`: the AI builds plans out of code's words, instead of only picking from menus. Code still checks every step and physics decides. `PLAN.md` isn't updated yet.
+- A fault in the physics, there since the start: when something landed on a pile at rest, the lowest thing stayed asleep and fell through the ground. Whole piles wake up together now (`wakeTogether` in `server/world.js`). Six pebbles on top of each other work nearly every time. It was about four.
+
+**Tests that fail now**
+- `test/mind.js`: a save from before all this opens, and it carries on. **Must be fixed before this goes anywhere near the real save.** Also the longest question is 10,744 letters, about 3,160 of 4,096 tokens: over the test's limit.
+- `test/brain.js 4`: a fork in a thread is decided. Not looked into.
+- `test/god.js`: three about what ideas mean. Its list still expects the old, simpler readings, so it needs updating, but check the last two.
+- `test/world.js 2`: no new apples grew. It ran 2 island hours, not the usual 12, which may be why.
+- `test/edits.js` passes. Not run since: `point`, `grains`, `door`, `one-island`.
+
+**Left to do:** those, a `test/plans.js` (its sentences are in `test/tries/`), looking at it all on a page, `PLAN.md`, `CLAUDE.md`, the version. The questions for the model were only tried with the stand-in, never with the real 9B (ask Yoo Sung first).
+
 ### 0.6 (2026-12-22): milestone 6, god mode
 
 **Keys** (`server/keys.js`, `page/door.js`)

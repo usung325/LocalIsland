@@ -429,6 +429,17 @@ form.row input { flex: 1; }
 #mind .count { color: var(--faint); flex: none; }
 #mind section.none h3 { color: var(--faint); }
 
+/* the steps of a plan: done, the one he's at, what comes next, and what didn't work */
+.plan { display: grid; gap: calc(var(--p) * 3); color: var(--faint); }
+.plan li { position: relative; padding-left: calc(var(--p) * 9); }
+.plan li::before { content: ''; position: absolute; left: 0; top: calc(var(--p) * 4); width: calc(var(--p) * 3); height: calc(var(--p) * 3); border: var(--p) solid var(--faint); }
+.plan .done { color: var(--dim); }
+.plan .done::before { background: var(--honey); border-color: var(--honey); }
+.plan .now { color: var(--ink); }
+.plan .now::before { border-color: var(--honey); }
+.plan .failed::before { border-color: var(--off); }
+.plan small { display: block; color: var(--dim); }
+
 /* lines with a time in front */
 .log { display: grid; gap: calc(var(--p) * 3); color: var(--dim); }
 .log li { padding-left: calc(var(--p) * 7); border-left: calc(var(--p) * 2) solid var(--honey-dark); }

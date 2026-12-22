@@ -1,0 +1,21 @@
+import { island, run, at, I, T } from './lib.mjs';
+import { Brain } from '../v2-next/brain/brain.js';
+import * as M from '../v2-next/brain/meant.js';
+import * as Plans from '../v2-next/brain/plans.js';
+const { world: w, h } = await island(1);
+const b = new Brain(h, { model: null });
+run(w, 2);
+// a pebble on the big rock, and one on the stump, for "that pebble on the big rock"
+const put = (id, x, z, y) => { const body = w.bodies.get(id); body.setTranslation({ x, y, z }, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true); body.setAngvel({ x: 0, y: 0, z: 0 }, true); };
+const top = (x, z) => w.topAt(x, z)[0];
+put('pebble-3', -1.6, 3.35, top(-1.6, 3.35) + 0.1); put('pebble-1', 0.45, -2.95, top(0.45, -2.95) + 0.1);
+h.nextDecide = Infinity; run(w, 4);
+b.seen = b.home();
+const THEIRS = ['Throw something off the ledge', 'Do u want to get over the ledge?', 'Try throwing a big object into the pond', 'Push lantern', 'Throw rock at lantern', 'Go touch some grass', 'Throw rocks at the shining thing', 'Throw a pebble at the shining thing', 'Pick up the pebble', 'Stack pebbles', 'Stack multiple pebbles', 'Stack pebbles small one on top of another small pebble', 'Throw a pebble at the glowing thing', 'Stack a new pebble on that pebble on the big rock', 'pull a log to the edge of the cliff', 'pull a log to the edge of the world'];
+const MORE = ['push the long plank into the pond', 'push the short plank off the island', 'drag the medium plank to the stump', 'move the short plank next to the big rock', 'stack three pebbles on the stump', 'stack four pebbles on top of each other', 'build a tower of pebbles', 'make a pebble tower on the big rock', 'build a really tall tower of pebbles', 'stack pebbles as high as you can',
+  'pick up a pebble and throw it at the lantern', 'stack two pebbles on the stump and knock them over', 'stack three pebbles then knock over the tower', 'roll a pebble at the stump', 'roll a pebble off the edge', 'kick a pebble into the pond', 'put a pebble on the long plank', 'put an apple on the stump', 'put a pebble on a rock', 'put a pebble next to the lantern', 'put a pebble in the pond', 'carry a pebble to the edge of the island',
+  'take the pebble on the stump to the pond', 'throw the pebble on the big rock at the tree', 'knock the pebble off the stump', 'knock over the tower', 'touch the lantern', 'hug the tree', 'walk to the edge', 'go to the middle of the island', 'stand at the edge of the island', 'move the big rock', 'push the rock', 'push a rock into the pond', 'roll the rock to the edge', 'throw a pebble', 'throw two pebbles into the pond', 'throw a stone across the gap', 'throw a pebble over to the ledge', 'throw a pebble at another pebble', 'stack a pebble on another pebble', 'put a pebble on top of a pebble',
+  'drag the long plank to the stump and stack three pebbles on it', 'bring a pebble to the tree, then sit under the tree', 'why not push the long plank over the edge?', "why don't you throw a pebble?", 'try pushing the long plank', 'pull the short plank', 'put something on the stump', 'roll the ball', 'put the ball on top of the stump', 'push the long plank across the gap', 'could you please throw a pebble at the big rock', 'Lets stack some rocks!!', 'balance a pebble on the lantern', 'put the short plank on the stump', 'put it down'];
+const NOT = ["don't eat the apple", 'stop pushing the rock', 'I dreamed about you last night', 'hello Hornet', 'build a bridge with the planks', 'what do you think the stars are?', 'look at the stars', '연못은 어때?', 'why not count the rings on the stump?', 'have a nap', 'take a rest', 'go and sit by the pond for a while', 'take a nap under the tree', 'throw a party', 'throw the lantern', 'eat an apple', 'shake the tree!', 'throw the pebble at the moon', 'put a pebble in your pocket', 'push the clouds away', 'sing a song for the moon', 'leave the apple alone', 'make a wish', 'take a closer look at the lantern'];
+const show = (list) => { for (const t of list) { const p = M.parse(b, t); console.log(`${t.padEnd(66)} ${p?.steps ? Plans.sayAll(b, p.steps)[0] : p?.no ? `NO: ${p.no}` : `-  ${M.isHandy(t) ? '(hands)' : ''}`}`); } };
+console.log('--- theirs'); show(THEIRS); console.log('\n--- more'); show(MORE); console.log('\n--- not a plan code can read'); show(NOT);
