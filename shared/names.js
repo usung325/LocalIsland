@@ -16,9 +16,14 @@ export const NAMES = {
   ground: 'the ground',
   ledge: 'the ledge',
 };
-const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book', shell: 'a shell', ball: 'a ball', gift: 'a gift', note: 'a note' };
+const KIND_NAMES = { cord: 'a cord', blanket: 'a blanket', apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book', shell: 'a shell', ball: 'a ball', gift: 'a gift', note: 'a note' };
+
+// clay goes by what it looks like now (clay.js), and a plank that broke isn't the long plank any more
+const CLAY = { lump: 'a lump of clay', ball: 'a ball of clay', flat: 'a flat cake of clay', tall: 'a tall piece of clay', bowl: 'a clay bowl', piece: 'a piece of broken clay' };
 
 export function nameOf(thing) {
+  if (thing.kind === 'clay') return CLAY[thing.props?.form] || CLAY.lump;
+  if (thing.kind === 'plank' && thing.props?.broken) return NAMES[thing.props.of] ? `a piece of ${NAMES[thing.props.of]}` : 'a broken plank';
   return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
 }
 

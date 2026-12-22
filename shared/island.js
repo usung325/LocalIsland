@@ -21,6 +21,16 @@ export const MAIN = {
 export const POND = { x: 2.4, z: 1.7, r: 1.45, level: -0.16, depth: 0.5 };
 export const BANK = 1.4 * POND.r;   // m from its middle: how far out its sloping bank goes. What's put down on it slides in
 export const TREE = { x: -2.7, z: -1.5 };
+export const REEDS = 2.4;                                 // the way from the pond's middle to its reeds (radians)
+// a patch of clay in the pond's bank, across the water from where the camera starts: how far along the bank and up it goes (m)
+export const CLAY = { angle: 3.75, along: 0.62, up: 0.34 };
+{ const d = POND.r + CLAY.up * 0.55; CLAY.x = POND.x + Math.cos(CLAY.angle) * d; CLAY.z = POND.z + Math.sin(CLAY.angle) * d; }
+// how much of the clay shows at (x, z): 1 in the middle of the patch, 0 outside it
+export function clayAt(x, z) {
+  const d = Math.hypot(x - POND.x, z - POND.z), a = Math.atan2(z - POND.z, x - POND.x) - CLAY.angle;
+  const u = (Math.atan2(Math.sin(a), Math.cos(a)) * POND.r) / CLAY.along, v = (d - POND.r - CLAY.up * 0.4) / CLAY.up;
+  return Math.max(0, 1 - u * u - v * v);
+}
 
 // the ledge: a small rock across a gap, the first objective's place. A plank longer than the gap, laid
 // across with both ends resting, reaches it
@@ -117,12 +127,18 @@ export const KINDS = {
   ball:    { radius: 0.105, density: 0.4 },
   gift:    { radius: 0.15, size: 0.22, density: 0.3 },     // a wrapped box, as wide as it's tall
   note:    { radius: 0.11, squash: 0.12, tall: 0.13, thick: 0.02, wide: 0.19, density: 0.5 },
+  clay:    { radius: 0.13, density: 1.9 },                   // its shape is in its props (clay.js)
+  cord:    { radius: 0.12, long: 1.3, thick: 0.036, density: 0.5, soft: true },     // soft: it bends (cloth.js)
+  blanket: { radius: 0.3, wide: 1.1, thick: 0.024, density: 0.4, soft: true },
   seed:    { radius: 0.085, glow: true, fixed: true },
   hornet:  { height: 1.0 },
 };
 
-export const SMALL = new Set(['pebble', 'apple', 'shell', 'ball']);   // what Hornet can roll, throw and put on top of things
+export const SMALL = new Set(['pebble', 'apple', 'shell', 'ball', 'clay']);   // what Hornet can roll, throw and put on top of things
+export const SOFT = new Set(['cord', 'blanket']);                     // what bends, and has no shape of its own
 export const BIG = new Set(['plank', 'rock']);                        // and what it can only push and pull
+// where Hornet's right hand is when he holds something that bends: [to his left, up, ahead] in m
+export const GRIP = { cord: [-0.3, 0.56, 0.34], blanket: [-0.36, 0.5, 0.2] };
 export const PLANKS = ['plank-short', 'plank-medium', 'plank-long'];  // the ones that were always here. Each has a name of its own
 
 // the tree's crown, as balls around its trunk (dx, dy, dz from the trunk's foot, and radius)

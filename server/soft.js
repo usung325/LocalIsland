@@ -1,0 +1,310 @@
+// What bends: cords and blankets. While one moves, the physics moves its points, so it hangs, trails, and drapes over
+// whatever is under it. Once it has lain nearly still for a moment it's laid: its points stay just where they are, it costs
+// nothing any more, and things can lie on a blanket. When something moves under it or into it, or someone takes hold of it,
+// it's soft again.
+//
+// The rest of the island sees each one as a body like any other: it's in world.bodies too (SoftBody below).
+
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as I from '../shared/island.js';
+import { ACROSS, POINTS, laidOut, middleOf, triangles } from '../shared/cloth.js';
+import { clamp } from '../shared/rng.js';
+
+const STEP = 1 / 60, G = 9.81;
+export const SOFT_RULES = {
+  // mass in tonnes. stiff and bend: how fast it goes back to its length, and to being flat (Hz). damping: how the air slows it
+  cord:    { mass: 0.0006, thick: 0.02, stiff: 60, bend: 4, damping: 0.6 },
+  blanket: { mass: 0.0012, thick: 0.02, stiff: 40, bend: 3, damping: 0.8 },
+  settles: 75,                 // steps it has to lie nearly still before it's laid
+  near: 0.025,                 // m: nearly still. A little more is fine the longer it goes on
+  handSpeed: 2.2,              // m/s: how fast a hand that takes hold of it can pull it along
+  knock: 0.5,                  // m/s: something this fast against a laid blanket makes it soft again
+  skyDamping: 3,               // how slowly it comes down out of the sky
+};
+const R = SOFT_RULES;
+// whom it meets: everything but Hornet's feet. He walks over it, and never treads it into the ground
+export const FEET = (0x0004 << 16) | 0xffff;
+const MEETS = (0x0002 << 16) | 0xfffb;
+const SKIN = new Uint32Array(triangles());
+const v3 = ([x, y, z]) => ({ x, y, z });
+
+// one of them, for everything that asks a body where it is, how fast it goes and whether it sleeps
+class SoftBody {
+  constructor(soft, rec, pts) { this.soft = soft; this.id = rec.id; this.kind = rec.kind; this.pts = pts; this.body = null; this.laid = null; this.grip = null; this.led = null; this.over = []; this.sent = null; this.since = 0; this.still = null; }
+  translation() { const [x, y, z] = middleOf(this.pts); return { x, y, z }; }
+  worldCom() { return this.translation(); }
+  rotation() { return { x: 0, y: 0, z: 0, w: 1 }; }
+  linvel() { return this.body ? this.body.rootBody().linvel() : { x: 0, y: 0, z: 0 }; }
+  angvel() { return { x: 0, y: 0, z: 0 }; }
+  mass() { return R[this.kind].mass; }
+  isSleeping() { return !this.body; }
+  isDynamic() { return true; }
+  wakeUp() { this.soft.free(this.id); }
+  numColliders() { return this.body || this.laid ? 1 : 0; }
+  collider() { return this.body ? this.body.meshCollider(0) : this.laid; }
+  applyImpulse(j) { this.soft.free(this.id); this.body?.applyImpulse(j, true); }
+  applyImpulseAtPoint(j, at) { this.soft.free(this.id); this.body?.applyImpulseAtPoint(j, at, 0.25, true); }
+}
+
+export class Soft {
+  constructor(world) { this.world = world; this.all = new Map(); }   // id → SoftBody
+
+  of(id) { return this.all.get(id) || null; }
+
+  // puts one in the world: with these points (m, in the world), or lying straight around rec.p. laid: it was lying still
+  make(rec, { pts = null, yaw = 0, laid = false, v = null } = {}) {
+    const ok = Array.isArray(pts) && pts.length === POINTS[rec.kind] * 3 && pts.every(Number.isFinite);
+    const s = new SoftBody(this, rec, ok ? pts.slice() : laidOut(rec.kind, yaw, rec.p));
+    this.all.set(rec.id, s);
+    this.world.bodies.set(rec.id, s);
+    delete rec.p; delete rec.q; delete rec.pts; delete rec.laid;
+    if (laid && ok) this.lay(s); else this.build(s, v);
+    this.world.moving.add(rec.id);
+    return s;
+  }
+
+  remove(id) {
+    const s = this.all.get(id);
+    if (!s) return;
+    this.unbuild(s);
+    this.all.delete(id);
+    this.world.bodies.delete(id);
+  }
+
+  // ---- soft, or laid ----
+  build(s, v = null) {
+    const k = R[s.kind], K = I.KINDS[s.kind], returning = this.world.things.get(s.id)?.returning;
+    const material = Object.assign(RAPIER.SoftBodyMaterial.uniform(k.stiff, 1), { bendSoftness: { naturalFrequency: k.bend, dampingRatio: 1 } });
+    const w = (K.wide || 0) / 2, l = (K.long || 0) / 2, gap = K.wide / (ACROSS - 1);
+    const desc = s.kind === 'cord' ? RAPIER.SoftBodyDesc.rope({ x: -l, y: 0, z: 0 }, { x: l, y: 0, z: 0 }, POINTS.cord)
+      : RAPIER.SoftBodyDesc.cloth({ x: -w, y: 0, z: -w }, { x: gap, y: 0, z: 0 }, { x: 0, y: 0, z: gap }, ACROSS, ACROSS);
+    s.body = this.world.physics.createSoftBody(desc.setMass(k.mass).setParticleRadius(k.thick).setMaterial(material).setLinearDamping(returning ? R.skyDamping : k.damping));
+    for (let i = 0; i < POINTS[s.kind]; i++) {
+      s.body.setParticlePosition(i, { x: s.pts[i * 3], y: s.pts[i * 3 + 1], z: s.pts[i * 3 + 2] });
+      s.body.setParticleVelocity(i, v ? v3(v) : { x: 0, y: 0, z: 0 });
+    }
+    s.body.meshCollider(0)?.setCollisionGroups(MEETS);
+    this.world.byHandle.set(s.body.rootBody().handle, s.id);
+    s.still = null;
+    s.since = 0;
+  }
+
+  unbuild(s) {
+    if (s.body) { this.world.byHandle.delete(s.body.rootBody().handle); this.world.physics.removeSoftBody(s.body); s.body = null; }
+    if (s.laid) { this.world.fixedIds.delete(s.laid.handle); this.world.physics.removeCollider(s.laid, true); s.laid = null; }
+    s.over = [];
+  }
+
+  // it has come to rest. A blanket stays as a still skin, a cord is too thin to matter to anything
+  lay(s) {
+    this.unbuild(s);
+    s.grip = s.led = null;
+    if (s.kind === 'blanket') {
+      s.laid = this.world.physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(s.pts), SKIN, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.95).setCollisionGroups(MEETS), this.world.fixed);
+      this.world.fixedIds.set(s.laid.handle, s.id);
+    }
+    s.over = this.under(s);
+    this.world.moving.add(s.id);
+  }
+
+  // soft again
+  free(id) {
+    const s = this.all.get(id);
+    if (!s || s.body) return;
+    this.unbuild(s);
+    this.build(s);
+    this.world.moving.add(id);
+  }
+
+  // what moves and is right under it or against it, and how it lay: [id, x, y, z, qx, qy, qz, qw]
+  under(s) {
+    const w = this.world, ids = new Set(), ball = new RAPIER.Ball(R[s.kind].thick + 0.03);
+    for (let i = 0; i < s.pts.length; i += 3) w.physics.intersectionsWithShape({ x: s.pts[i], y: s.pts[i + 1], z: s.pts[i + 2] }, { x: 0, y: 0, z: 0, w: 1 }, ball, (c) => { const who = w.idOf(c); if (who && who !== s.id && w.bodies.has(who)) ids.add(who); return true; });
+    return [...ids].map((id) => { const b = w.bodies.get(id), t = b.translation(), q = b.rotation(); return [id, t.x, t.y, t.z, q.x, q.y, q.z, q.w]; });
+  }
+
+  // what a blanket lies over, by name: for what Hornet sees
+  covers(id) { return (this.all.get(id)?.over || []).map((o) => o[0]); }
+  // the blanket that lies over a thing, or over Hornet
+  coverOf(id) { for (const s of this.all.values()) if (s.kind === 'blanket' && !s.grip && (s.laid ? s.over.some((o) => o[0] === id) : id === 'hornet' && this.onHornet(s))) return s.id; return null; }
+  onHornet(s) {
+    const p = this.world.bodies.get('hornet').translation();
+    let n = 0;
+    for (let i = 0; i < s.pts.length; i += 3) if (s.pts[i + 1] > p.y + 0.6 && Math.hypot(s.pts[i] - p.x, s.pts[i + 2] - p.z) < 0.34) n++;
+    return n >= 6;
+  }
+
+  // ---- Hornet's hands ----
+  // he takes hold of it where it's nearest to him: a cord by its middle, a blanket by a corner
+  hold(id, hand) {
+    const s = this.all.get(id);
+    if (!s) return false;
+    this.free(id);
+    let pins = [7, 8];
+    if (s.kind === 'blanket') {
+      const e = ACROSS - 1, far = ([i]) => Math.hypot(s.pts[i * 3] - hand[0], s.pts[i * 3 + 2] - hand[2]);
+      pins = [[0, ACROSS + 1], [e, ACROSS + e - 1], [e * ACROSS, (e - 1) * ACROSS + 1], [e * ACROSS + e, (e - 1) * ACROSS + e - 1]].sort((a, b) => far(a) - far(b))[0];
+    }
+    const at = [0, 1, 2].map((k) => s.pts[pins[0] * 3 + k]);
+    s.grip = { pins, at, from: pins.map((i) => [0, 1, 2].map((k) => s.pts[i * 3 + k] - at[k])) };
+    for (const i of pins) s.body.setParticlePinned(i, true);
+    return true;
+  }
+
+  // the hand opens
+  release(id, v = null) {
+    const s = this.all.get(id);
+    if (!s?.body) return;
+    for (const i of s.grip?.pins || []) { s.body.setParticlePinned(i, false); if (v) s.body.setParticleVelocity(i, v3(v)); }
+    s.grip = null;
+    s.since = 0;
+  }
+
+  // he spreads it out: every point goes to its place in a flat sheet around `at`, and there he lets go
+  spread(id, at, yaw, secs = 1.1) {
+    const s = this.all.get(id);
+    if (!s) return false;
+    this.free(id);
+    for (let i = 0; i < POINTS[s.kind]; i++) s.body.setParticlePinned(i, true);
+    s.grip = null;
+    s.led = { from: s.pts.slice(), to: laidOut(s.kind, yaw, at), t: 0, secs };
+    return true;
+  }
+
+  // ---- tied round something: it's only drawn then (joins.js) ----
+  tie(rec) { this.remove(rec.id); rec.state = 'tied'; this.world.changed.add(rec.id); }
+  // it's loose again, and falls where it was, in loops
+  untied(id, at) {
+    const w = this.world, rec = w.things.get(id);
+    if (!rec || rec.state !== 'tied') return;
+    if (!at) { Object.assign(rec, { state: 'away', awaySince: w.now(), returnsAt: w.now() }); w.changed.add(id); return; }
+    rec.state = 'loose';
+    const pts = [];
+    for (let i = 0; i < POINTS.cord; i++) { const a = i * 0.62, r = 0.14 + i * 0.006; pts.push(at[0] + Math.cos(a) * r, at[1] + 0.1 + i * 0.008, at[2] + Math.sin(a) * r); }
+    this.make(rec, { pts });
+    w.changed.add(id);
+  }
+
+  // ---- every physics step ----
+  before() {
+    const w = this.world;
+    for (const s of this.all.values()) {
+      if (!s.body) continue;
+      if (s.led) {
+        const l = s.led, k = clamp((l.t += STEP) / l.secs, 0, 1), e = k * k * (3 - 2 * k), up = Math.sin(Math.PI * k) * 0.12;
+        for (let i = 0; i < l.to.length; i += 3) s.body.setParticleKinematicTarget(i / 3, { x: l.from[i] + (l.to[i] - l.from[i]) * e, y: l.from[i + 1] + (l.to[i + 1] - l.from[i + 1]) * e + up, z: l.from[i + 2] + (l.to[i + 2] - l.from[i + 2]) * e });
+        if (k >= 1) { for (let i = 0; i < POINTS[s.kind]; i++) { s.body.setParticlePinned(i, false); s.body.setParticleVelocity(i, { x: 0, y: 0, z: 0 }); } s.led = null; s.since = 0; }
+      } else if (s.grip) {
+        const g = s.grip, hand = w.hornet.gripAt(s.kind), d = hand.map((h, k) => h - g.at[k]), far = Math.hypot(...d), go = Math.min(1, (R.handSpeed * STEP) / (far || 1));
+        for (let k = 0; k < 3; k++) g.at[k] += d[k] * go;
+        g.pins.forEach((i, n) => s.body.setParticleKinematicTarget(i, v3(g.at.map((a, k) => a + g.from[n][k] * 0.6))));
+      }
+      this.water(s);
+      if (s.grip || !s.led) {   // the wind plays with what hangs
+        const wind = w.wind, push = 0.0006 * (s.kind === 'blanket' ? 0.35 : 0.03) * wind.speed * wind.speed;
+        s.body.resetForces(false);
+        if (s.grip) s.body.addForce({ x: wind.x * push, y: 0, z: wind.z * push }, false);
+      }
+    }
+  }
+
+  // the pond holds it up: cloth and cord float
+  water(s) {
+    const each = R[s.kind].mass / POINTS[s.kind];
+    for (let i = 0; i < s.pts.length; i += 3) {
+      const deep = I.POND.level + 0.01 - s.pts[i + 1];
+      if (deep <= 0 || !I.inPond(s.pts[i], s.pts[i + 2])) continue;
+      const v = s.body.particleVelocity(i / 3), up = Math.min(1, deep / 0.04) * 2.2 * G * STEP;
+      s.body.applyParticleImpulse(i / 3, { x: -v.x * 0.06 * each, y: (up - v.y * 0.12) * each, z: -v.z * 0.06 * each }, true);
+    }
+  }
+
+  after(now) {
+    const w = this.world;
+    for (const s of [...this.all.values()]) {
+      const rec = w.things.get(s.id);
+      if (s.body) {
+        const p = s.body.particlePositions();
+        if (!this.whole(s, p)) { s.pts = this.good(s); this.unbuild(s); this.build(s); w.happened({ what: 'untangled', thing: s.id }); continue; }
+        for (let i = 0; i < p.length; i++) s.pts[i] = p[i];
+        w.moving.add(s.id);
+        const c = middleOf(s.pts);
+        if (c[1] < -4 || Math.hypot(c[0], c[2]) > 40) { if (rec.state === 'held') w.hornet.drops(s.id); w.lose(rec, now); continue; }
+        if (rec.returning && c[1] < I.POND.level + 0.6) { delete rec.returning; delete rec.returnedAt; w.changed.add(s.id); }
+        this.settle(s, rec);
+      } else if (this.disturbed(s)) this.free(s.id);
+    }
+  }
+
+  // whether its points are all where cloth can be. If not, something went wrong in the physics, and it starts again from
+  // the last good ones
+  whole(s, p) {
+    let sum = 0;
+    for (let i = 0; i < p.length; i++) sum += Math.abs(p[i]);
+    if (!Number.isFinite(sum)) return false;
+    const n = s.kind === 'cord' ? 1 : ACROSS, most = s.kind === 'cord' ? 0.4 : 0.55;
+    for (let i = 3; i < p.length; i += 3) if ((n === 1 || (i / 3) % n) && Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]) > most) return false;
+    return true;
+  }
+  good(s) { const [x, y, z] = middleOf(s.still?.pts || s.pts), at = [x, y, z].every(Number.isFinite) ? [x, y, z] : [I.POND.x, 1, I.POND.z]; return laidOut(s.kind, 0, [at[0], Math.max(at[1], (I.heightAt(at[0], at[2]) ?? at[1]) + 0.1), at[2]]); }
+
+  settle(s, rec) {
+    s.since++;
+    if (s.grip || s.led || rec.returning) { s.still = null; s.since = 0; return; }
+    const near = Math.min(0.07, R.near + (s.since / 60) * 0.004);
+    let moved = !s.still;
+    for (let i = 0; !moved && i < s.pts.length; i += 3) moved = Math.hypot(s.pts[i] - s.still.pts[i], s.pts[i + 1] - s.still.pts[i + 1], s.pts[i + 2] - s.still.pts[i + 2]) > near;
+    if (moved) s.still = { pts: s.pts.slice(), steps: 0 };
+    else if (++s.still.steps >= R.settles && !this.restless(s)) this.lay(s);
+  }
+
+  // Hornet is moving about under it
+  restless(s) { return s.kind === 'blanket' && this.onHornet(s) && this.world.hornet?.move?.stage === 'walk'; }
+
+  // whether what it lies over has moved since, or something hit it
+  disturbed(s) {
+    const w = this.world;
+    for (const [id, x, y, z, qx, qy, qz, qw] of s.over) {
+      const b = w.bodies.get(id);
+      if (!b) return true;
+      const t = b.translation(), q = b.rotation();
+      if (Math.hypot(t.x - x, t.y - y, t.z - z) > 0.03 || Math.abs(q.x * qx + q.y * qy + q.z * qz + q.w * qw) < 0.9994) return true;
+    }
+    let hit = false;
+    if (s.laid) w.physics.contactPairsWith(s.laid, (other) => {
+      const b = !hit && other.parent();
+      if (!b || !b.isDynamic() || b.isSleeping()) return;
+      const v = b.linvel();
+      if (Math.hypot(v.x, v.y, v.z) > R.knock) w.physics.contactPair(s.laid, other, (m) => { if (m.numContacts() > 0 && b.mass() > 0.0008) hit = true; });
+    });
+    return hit;
+  }
+
+  // whether something soft and still moving is under or against a thing: then the thing doesn't go to rest yet
+  moves(id) {
+    const w = this.world, t = w.bodies.get(id).translation(), r = (I.KINDS[w.things.get(id).kind].radius || 0.2) + 0.08;
+    for (const s of this.all.values()) {
+      if (!s.body || s.id === id) continue;
+      for (let i = 0; i < s.pts.length; i += 3) if (Math.abs(s.pts[i] - t.x) < r && Math.abs(s.pts[i + 2] - t.z) < r && Math.abs(s.pts[i + 1] - t.y) < r) return true;
+    }
+    return false;
+  }
+
+  // ---- for the save, and the pages ----
+  saved(id, out) {
+    const s = this.all.get(id);
+    if (!s) return;
+    out.p = middleOf(s.pts).map((v) => Math.round(v * 1000) / 1000);
+    out.q = [0, 0, 0, 1];
+    out.pts = s.pts.map((v) => Math.round(v * 1000));
+    if (!s.body) out.laid = 1;
+  }
+
+  // its points for the pages: whole mm from its middle
+  shape(id) {
+    const s = this.all.get(id);
+    if (!s) return null;
+    const c = middleOf(s.pts);
+    return { p: c, pts: s.pts.map((v, i) => Math.round((v - c[i % 3]) * 1000)) };
+  }
+}

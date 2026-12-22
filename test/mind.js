@@ -13,6 +13,7 @@ import { Shelf } from '../server/books.js';
 import { Reading } from '../brain/reading.js';
 import { archive as toArchive } from '../server/save.js';
 import { Brain } from '../brain/brain.js';
+import { Hunches } from '../brain/hunches.js';
 import { StandIn } from '../brain/model.js';
 import { ofTopic } from '../brain/finds.js';
 import { intentions } from '../brain/threads.js';
@@ -51,6 +52,14 @@ check(all.every(([, , text]) => !notThere(text, home)), `none of them names some
 check(Object.keys(ONLY).every((k) => { const [kind, key] = k.split('.'); return DETAILS[kind]?.[key]; }) && Object.keys(WONDERS).every((k) => DETAILS[k]), 'the lines only one rock or pebble has are still in the list');
 check(ofTopic('pebble', "it's darker than all the others") === 'one of them is darker than all the others' && ofTopic('rock', 'no moss on it at all', true) === 'no moss on them at all'
   && ofTopic('plank-long', 'it has moved') === 'it has moved', 'what it finds on one pebble is said about "one of them" afterwards');
+
+// one find makes it think about its hunch once, however many hunches it has had about the thing since
+{
+  const quiet = () => {}, h = new Hunches({ world: { now: () => clock }, archive: () => true, log: quiet, event: quiet, remember: quiet, attend: quiet, thoughts: [], thought: quiet });
+  const finds = ['a new apple', 'bare earth', 'a grown apple', 'an apple fewer', 'nothing fell', 'apples fell', 'a knot'];
+  finds.forEach((found, i) => h.keep('tree', found, { verdict: 'changed', text: i === 3 ? h.all.tree.text : `Maybe the tree has ${i} secrets.` }, 0, false));
+  check(finds.every((f) => h.heardOf('tree', f)) && !h.heardOf('tree', 'a bird') && h.all.tree.past.length === 3, 'it knows every find that made it think about its hunch, also the ones from before its last few hunches');
+}
 
 // a hunch may guess at anything ("a bridge"), but not claim that something is there that isn't
 const known = 'the tree the stump the lantern the big rock the pond the short plank the long plank the planks the rocks the pebbles the glowing thing';

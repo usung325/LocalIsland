@@ -10,12 +10,18 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as I from '../shared/island.js';
 import { outlinePoints, rockRadius, bigRockRadius, yawTiltQuat } from '../shared/shapes.js';
+import { hulls, metres, sizeOf } from '../shared/clay.js';
 import { clamp } from '../shared/rng.js';
 import { windAt } from '../shared/wind.js';
 import { PROPS, density, has } from '../shared/catalog.js';
 import { nameOf, placeName } from './places.js';
 import { Edits } from './edits.js';
 import { Hornet } from './hornet.js';
+import { Joins } from './joins.js';
+import { Clay } from './clay.js';
+import { Planks } from './planks.js';
+import { Soft, FEET } from './soft.js';
+import { Water } from './water.js';
 import { localTime } from './save.js';
 
 export { windAt };
@@ -46,7 +52,7 @@ export const RULES = {
 const THIN = 0.07;   // m: things thinner than this float more gently (a note, a book)
 
 // how much grass holds back what rolls, like a rolling-resistance coefficient
-const ROLLING = { apple: 0.4, pebble: 0.4, shell: 0.5, ball: 0.14 };
+const ROLLING = { apple: 0.4, pebble: 0.4, shell: 0.5, ball: 0.14, clay: 0.5 };
 
 // how each kind of thing behaves. half: its height above its middle (for floating); area: what the wind pushes
 const MATERIAL = {
@@ -59,6 +65,8 @@ const MATERIAL = {
   ball:   { friction: 0.6, bounce: 0.75, linear: 0.03, angular: 0.6, half: 0.105, area: 0.035, springs: true },   // springs: it keeps its bounce, whatever it lands on
   gift:   { friction: 0.8, bounce: 0.03, linear: 0.05, angular: 0.8, half: 0.11, area: 0.05 },
   note:   { friction: 0.85, bounce: 0.02, linear: 0.4, angular: 1.5, half: 0.01, area: 0.02 },
+  clay:   { friction: 0.85, bounce: 0, linear: 0.05, angular: 1.5, half: 0.1, area: 0.03 },    // half: it has a shape of its own, so see half() below
+  cord:   { half: 0.02 }, blanket: { half: 0.02 },                                              // how these behave is in soft.js
   hornet: { friction: 0.8, bounce: 0, linear: 0, angular: 0, half: 0.5, area: 0 },
 };
 
@@ -98,6 +106,7 @@ function landMesh(land, spacing = 0.12) {
   return { verts: new Float32Array(verts), index: new Uint32Array(index) };
 }
 
+const CLAY_SIZE = new WeakMap();   // a piece of clay's props → how big that shape is
 const round = (v, k = 1000) => Math.round(v * k) / k;
 const vec = (v) => [round(v.x), round(v.y), round(v.z)];
 const quat = (q) => [round(q.x, 1e4), round(q.y, 1e4), round(q.z, 1e4), round(q.w, 1e4)];
@@ -136,6 +145,11 @@ export class World {
     this.steps = 0;
     this.wind = windAt(this.now());
     this.edits = new Edits(this, saved?.edits);   // what people move, leave and take away (god mode)
+    this.joins = new Joins(this);                 // what's stuck or tied together
+    this.clay = new Clay(this);                   // clay: its shape, drying, breaking
+    this.planks = new Planks(this, saved?.broken);   // planks that broke, and when they do
+    this.soft = new Soft(this);                   // cords and blankets
+    this.water = new Water(this);                 // drops that run
     this.ground();
     if (saved) this.restore(saved);
     else this.fresh();
@@ -144,7 +158,7 @@ export class World {
 
   // ---- the island itself: ground, the tree's trunk, the stump, the lantern, the big rock ----
   ground() {
-    const fixed = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const fixed = this.fixed = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.fixedIds = new Map();   // a collider's handle → what it is: 'ground', 'ledge', or a fixed thing's id
     let owner = null;
     const add = (desc, at, q = [0, 0, 0, 1]) => {
@@ -186,13 +200,20 @@ export class World {
     if (rec.kind === 'gift') return [RAPIER.ColliderDesc.cuboid(k.size / 2, k.size / 2, k.size / 2)];
     if (rec.kind === 'ball') return [RAPIER.ColliderDesc.ball(k.radius)];
     if (rec.kind === 'shell') return [RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(() => k.radius, k.squash)))];
+    if (rec.kind === 'clay') {
+      const all = hulls(rec.props).map((p) => RAPIER.ColliderDesc.convexHull(new Float32Array(p))).filter(Boolean);
+      return all.length ? all : [RAPIER.ColliderDesc.ball(k.radius * 0.6)];
+    }
+    if (rec.kind === 'cord') return [RAPIER.ColliderDesc.cuboid(k.long / 2, 0.02, 0.02)];        // lying straight: to see whether there's room
+    if (rec.kind === 'blanket') return [RAPIER.ColliderDesc.cuboid(k.wide / 2, 0.015, k.wide / 2)];
     if (rec.kind === 'hornet') {
-      return [RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 0.47, 0), RAPIER.ColliderDesc.ball(0.14).setTranslation(0, 0.14, 0)];
+      return [RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 0.47, 0), RAPIER.ColliderDesc.ball(0.14).setTranslation(0, 0.14, 0).setCollisionGroups(FEET)];
     }
     throw new Error(`no shape for ${rec.kind}`);
   }
 
   makeBody(rec, v = null, w = null) {
+    if (I.SOFT.has(rec.kind)) return this.soft.make(rec, { pts: rec.pts?.map((x) => x / 1000), laid: !!rec.laid, yaw: rec.q ? 2 * Math.atan2(rec.q[1], rec.q[3]) : 0, v });
     const m = MATERIAL[rec.kind];
     const desc = rec.kind === 'hornet' ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true);
     desc.setTranslation(rec.p[0], rec.p[1], rec.p[2]).setRotation({ x: rec.q[0], y: rec.q[1], z: rec.q[2], w: rec.q[3] });
@@ -201,22 +222,44 @@ export class World {
     if (w) desc.setAngvel({ x: w[0], y: w[1], z: w[2] });
     const body = this.physics.createRigidBody(desc);
     this.byHandle.set(body.handle, rec.id);
-    // what people changed about it counts for more than what it touches: a sticky plank sticks to ice
-    const grip = PROPS.grip[has(rec.props, 'grip')], bounce = PROPS.bounce[has(rec.props, 'bounce')], rule = RAPIER.CoefficientCombineRule;
-    for (const shape of this.shapes(rec)) {
-      shape.setDensity(density(rec)).setFriction(grip ?? m.friction).setRestitution(bounce ?? m.bounce);
-      if (grip !== null) shape.setFrictionCombineRule(grip < 0.5 ? rule.Min : rule.Max);
-      if (bounce !== null || m.springs) shape.setRestitutionCombineRule(rule.Max);
-      this.physics.createCollider(shape, body);
-    }
+    this.clothe(rec, body);
     this.bodies.set(rec.id, body);
     this.track.set(rec.id, { rest: rec.p.slice(), awake: true, wet: false, drag: 'air', sent: null, still: null });
     delete rec.p; delete rec.q;   // the body has them now
     return body;
   }
 
-  // half of how tall a thing is, lying the way it usually does
-  half(rec) { return MATERIAL[rec.kind].half; }
+  // gives a body its shape, and what that's like to touch
+  clothe(rec, body) {
+    // what people changed about it counts for more than what it touches: a sticky plank sticks to ice
+    const m = MATERIAL[rec.kind], grip = PROPS.grip[has(rec.props, 'grip')], bounce = PROPS.bounce[has(rec.props, 'bounce')], rule = RAPIER.CoefficientCombineRule;
+    for (const shape of this.shapes(rec)) {
+      shape.setDensity(density(rec)).setFriction(grip ?? (rec.kind === 'clay' && rec.props.wet ? 1.1 : m.friction)).setRestitution(bounce ?? m.bounce);
+      if (grip !== null) shape.setFrictionCombineRule(grip < 0.5 ? rule.Min : rule.Max);
+      if (bounce !== null || m.springs) shape.setRestitutionCombineRule(rule.Max);
+      this.physics.createCollider(shape, body);
+    }
+  }
+
+  // clay that has changed. shape: whether its shape did, or only how wet it is
+  reshape(rec, body, shape = true) {
+    if (!shape) { for (let i = 0; i < body.numColliders(); i++) body.collider(i).setFriction(rec.props.wet ? 1.1 : MATERIAL.clay.friction); return; }
+    const old = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
+    this.clothe(rec, body);
+    for (const c of old) this.physics.removeCollider(c, true);
+  }
+
+  // half of how tall a thing is, lying the way it usually does. Clay has a shape of its own
+  half(rec) { return rec.kind === 'clay' ? this.clayHalf(rec)[0] : MATERIAL[rec.kind].half; }
+  // and how far it is from its middle to its side
+  radius(rec) { return rec.kind === 'clay' ? this.clayHalf(rec)[1] : I.KINDS[rec.kind].radius || 0.1; }
+  clayHalf(rec) {
+    let m = CLAY_SIZE.get(rec.props);
+    if (!m) { const { lo, hi } = sizeOf(metres(rec.props.pts)); CLAY_SIZE.set(rec.props, m = [-lo[1], Math.max(hi[0], hi[2], -lo[0], -lo[2])]); }
+    return m;
+  }
+  isFixed(id) { return id !== 'ground' && id !== 'ledge' && !this.things.has(id) && [...this.fixedIds.values()].includes(id); }
+  isSoft(id) { return I.SOFT.has(this.things.get(id)?.kind); }
 
   // where a thing is and how it's turned, on the ground or floating somewhere (edits.js): { p, q }, or null
   poseOf(id) {
@@ -231,6 +274,8 @@ export class World {
   }
 
   removeBody(id) {
+    this.joins.loose(id);   // nothing holds on to what isn't there
+    if (this.soft.of(id)) return this.soft.remove(id);
     const body = this.bodies.get(id);
     if (body) { this.byHandle.delete(body.handle); this.physics.removeRigidBody(body); }
     this.bodies.delete(id);
@@ -282,9 +327,12 @@ export class World {
         else { Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now }); delete rec.p; delete rec.q; }
         this.happened({ what: 'misplaced', thing: rec.id }, `${nameOf(rec)} had no proper place in the save`);
       }
+      if (rec.kind === 'clay' && !(Array.isArray(rec.props?.pts) && rec.props.pts.every(Number.isFinite))) { this.kept.push(t); continue; }
       this.add(rec, ok(v, 3) ? v : null, ok(w, 3) ? w : null);
-      if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3)) resting.push([rec.id]);
+      if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3) && !I.SOFT.has(rec.kind)) resting.push([rec.id]);
     }
+    this.joins.restore(saved.joins);
+    for (const s of this.soft.all.values()) if (s.laid || !s.body) s.over = this.soft.under(s);   // everything is there now
     // things that were resting when saved go back to sleep where they are: one step lets the physics find
     // what each one touches (it moves them a hair at most), then they sleep. Created asleep instead, they'd
     // wake at their first contact with a jolt
@@ -297,7 +345,7 @@ export class World {
       this.track.get(id).awake = false;
     }
     for (const t of I.startingThings()) {
-      if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id) || this.edits.taken.some((x) => x.rec.id === t.id)) continue;
+      if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id) || this.edits.taken.some((x) => x.rec.id === t.id) || this.planks.whole[t.id]) continue;
       const rec = { id: t.id, kind: t.kind, props: { ...t.props }, state: 'loose', p: [t.x, t.y, t.z], q: yawTiltQuat(t.yaw, t.tilt) };
       if (t.kind === 'hornet') rec.state = 'standing';
       if (t.spot !== undefined) continue;   // apples are the tree's business
@@ -323,7 +371,8 @@ export class World {
       if (!rec) continue;
       const out = { ...rec };
       const body = this.bodies.get(rec.id);
-      if (body) {
+      if (this.soft.of(rec.id)) this.soft.saved(rec.id, out);
+      else if (body) {
         out.p = vec(body.translation()); out.q = quat(body.rotation());
         if (!body.isSleeping() && rec.kind !== 'hornet') { out.v = vec(body.linvel()); out.w = vec(body.angvel()); }
       }
@@ -331,7 +380,7 @@ export class World {
     }
     return {
       format: SAVE_FORMAT, savedAt: new Date(this.now()).toISOString(),
-      things: things.concat(this.kept || []), tree: this.tree, pond: this.pond, nextApple: this.nextApple,
+      things: things.concat(this.kept || []), tree: this.tree, pond: this.pond, nextApple: this.nextApple, joins: this.joins.toSave(), broken: this.planks.whole,
       edits: this.edits.toSave(), hornet: this.hornet.toSave(),
     };
   }
@@ -351,9 +400,16 @@ export class World {
     while (this.pending.length && now >= this.pending[0].at) this.dropLands(this.pending.shift());
     this.hornet.step(now);
     this.edits.step(now);
+    this.water.step(now);
     this.forces();
+    this.soft.before();
+    this.clay.before();
     this.physics.step();
     this.steps++;
+    this.clay.step(now);
+    this.planks.step(now);
+    this.soft.after(now);
+    this.water.after(now);
     this.putToRest();
     this.after(now);
   }
@@ -365,9 +421,9 @@ export class World {
   putToRest() {
     const ready = [];
     for (const [id, body] of this.bodies) {
-      if (body.isSleeping()) continue;
       const tr = this.track.get(id), rec = this.things.get(id);
-      if (rec.kind === 'hornet' || rec.returning || (tr.wet && density(rec) < 1)) continue;
+      if (body.isSleeping()) { if (tr) tr.still = null; continue; }   // when it wakes, it starts counting again
+      if (rec.kind === 'hornet' || I.SOFT.has(rec.kind) || rec.returning || (tr.wet && density(rec) < 1) || !body.isDynamic()) continue;
       const p = body.translation(), q = body.rotation();
       const s = tr.still;
       const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
@@ -380,7 +436,7 @@ export class World {
     // together, and nothing goes to rest against Hornet
     const set = new Set(ready);
     for (const id of ready) {
-      const ok = this.touching(id).every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping()));
+      const ok = [...this.touching(id), ...this.joins.others(id)].every((o) => o !== 'hornet' && (!this.bodies.has(o) || set.has(o) || this.bodies.get(o).isSleeping())) && !this.soft.moves(id);
       if (!ok) continue;
       const body = this.bodies.get(id);
       body.setLinvel({ x: 0, y: 0, z: 0 }, false);
@@ -395,16 +451,16 @@ export class World {
     const w = this.wind;
     for (const [id, body] of this.bodies) {
       const rec = this.things.get(id);
-      if (rec.kind === 'hornet') continue;
-      const m = MATERIAL[rec.kind], tr = this.track.get(id);
+      if (rec.kind === 'hornet' || I.SOFT.has(rec.kind)) continue;
+      const m = MATERIAL[rec.kind], tr = this.track.get(id), half = this.half(rec);
       const p = body.translation();
       body.resetForces(false);
       let wet = 0;
-      const dense = density(rec), tall = 2 * m.half;
+      const dense = density(rec), tall = 2 * half;
       if (I.inPond(p.x, p.z)) {
         // how much of it is under water. Something thin would go from dry to wet so fast that it never stopped bouncing, so
         // for a note or a book that's stretched out a little, around the height it floats at
-        const deep = I.POND.level - (p.y - m.half), at = Math.min(1, dense);
+        const deep = I.POND.level - (p.y - half), at = Math.min(1, dense);
         wet = clamp(tall < THIN ? at + (deep - at * tall) / THIN : deep / tall, 0, 1);
       }
       if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / dense, z: 0 }, dense < 1);
@@ -440,6 +496,7 @@ export class World {
   after(now) {
     for (const [id, body] of this.bodies) {
       const rec = this.things.get(id), tr = this.track.get(id);
+      if (!rec || I.SOFT.has(rec.kind)) continue;
       const p = body.translation();
       if (p.y < RULES.lostBelow || Math.hypot(p.x, p.z) > 40) { this.lose(rec, now); continue; }
       const ground = I.heightAt(p.x, p.z);
@@ -448,7 +505,7 @@ export class World {
         // can sink a resting thing into it. Over land, nothing belongs underneath, so it goes back on top
         // (sunk: its middle under the ground for a sixth of a second, so not something passing through as it
         // lands. Resting things sit with their middle at least 1.6 cm over it)
-        const half = MATERIAL[rec.kind].half, through = p.y < ground - 0.2;
+        const half = this.half(rec), through = p.y < ground - 0.2;
         tr.under = !I.inPond(p.x, p.z) && p.y < ground - 0.005 ? (tr.under || 0) + 1 : 0;
         if (through || tr.under > 10) {
           tr.under = 0;
@@ -476,7 +533,7 @@ export class World {
       }
       tr.awake = !asleep;
       if (rec.kind === 'hornet') continue;
-      const wet = I.inPond(p.x, p.z) && p.y - MATERIAL[rec.kind].half < I.POND.level;
+      const wet = I.inPond(p.x, p.z) && p.y - this.half(rec) < I.POND.level;
       if (wet && !tr.wet && body.linvel().y < -0.6) this.events.push({ type: 'splash', x: round(p.x), z: round(p.z), at: now, size: rec.kind === 'plank' ? 1 : 0.6 });
       tr.wet = wet;
       if (rec.returning && (p.y < I.POND.level + 0.6 || now - rec.returnedAt > 15 * SEC)) {
@@ -490,6 +547,7 @@ export class World {
   rules(now) {
     this.wind = windAt(now);
     this.fruit(now);
+    this.clay.rules(now);
     if (now >= this.pond.nextDropAt) {
       this.dropStarts(now);
       this.pond.nextDropAt = now + this.between(RULES.drops.every);
@@ -607,7 +665,8 @@ export class World {
   hold(id) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'loose' || rec.returning || !this.bodies.has(id)) return false;
-    this.removeBody(id);
+    if (I.SOFT.has(rec.kind)) this.soft.hold(id, this.hornet.gripAt(rec.kind));   // what bends hangs from his hand, and the physics still has it
+    else this.removeBody(id);
     rec.state = 'held';
     this.changed.add(id);
     return true;
@@ -617,8 +676,9 @@ export class World {
   letGo(id, p, yaw, v = null) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'held') return false;
+    if (I.SOFT.has(rec.kind)) { this.soft.release(id, v); rec.state = 'loose'; this.changed.add(id); return true; }
     // never into something: a little higher until it's clear, and it drops onto whatever is there
-    const r = (I.KINDS[rec.kind].radius || 0.1) + 0.005;
+    const r = (rec.kind === 'clay' ? Math.min(this.half(rec), this.radius(rec)) : I.KINDS[rec.kind].radius || 0.1) + 0.005;
     for (let k = 0; k < 25 && !this.clearAt(p, r); k++) p = [p[0], p[1] + 0.02, p[2]];
     Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
     this.makeBody(rec, v);
@@ -666,7 +726,7 @@ export class World {
     Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
     this.changed.add(rec.id);
     this.happened({ what: 'fell off', thing: rec.id }, `${nameOf(rec)} fell off the island`);
-    if (this.hornet && !this.hornet.handsOn(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
+    if (this.hornet && !this.hornet.handsAre(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
   }
 
   // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from
@@ -691,7 +751,7 @@ export class World {
       p: [I.POND.x + Math.cos(a) * d, I.POND.level + RULES.skyHeight, I.POND.z + Math.sin(a) * d], q: yawTiltQuat(this.random() * TAU),
     });
     this.makeBody(rec);
-    this.track.get(rec.id).drag = 'none';
+    if (this.track.has(rec.id)) this.track.get(rec.id).drag = 'none';
     this.changed.add(rec.id);
     this.happened({ what: 'came back', thing: rec.id }, `${nameOf(rec)} fell out of the sky, over the pond`);
   }
@@ -725,6 +785,10 @@ export class World {
     }
     const at = this.poseOf(rec.id);
     if (at) { out.p = at.p.map((v) => round(v)); out.q = at.q.map((v) => round(v, 1e4)); }
+    const bent = I.SOFT.has(rec.kind) && (this.edits.going.get(rec.id)?.pts || this.soft.shape(rec.id)?.pts);
+    if (bent) out.pts = bent;                     // what bends: where its points are, from its middle
+    if (rec.water) out.water = 1;                 // a bowl with water in it
+    if (rec.state === 'tied') { const j = this.joins.list.find((x) => x.cord === rec.id); if (j) out.tie = { a: j.a, b: j.b, pa: j.pa, pb: j.pb, q: j.q }; }
     if (rec.returning) out.returning = true;
     if (rec.kind === 'hornet' && this.hornet) out.doing = this.hornet.state();
     return out;
@@ -740,13 +804,25 @@ export class World {
     const out = [];
     for (const id of this.moving) {
       const at = this.poseOf(id), tr = this.track.get(id) || this.edits.going.get(id);
-      if (!at || !tr) continue;
+      if (!at || !tr || this.isSoft(id)) continue;
       const pose = [id, ...at.p.map((v) => round(v)), ...at.q.map((v) => round(v, 1e4))];
       if (tr.sent && pose.every((v, i) => i === 0 || Math.abs(v - tr.sent[i]) < 0.0015)) continue;
       tr.sent = pose;
       out.push(pose);
     }
-    this.moving.clear();
+    for (const id of this.moving) if (!this.isSoft(id)) this.moving.delete(id);
+    return out;
+  }
+
+  // what bends and moved since the last call: [id, x, y, z, and then where each of its points is from there, in mm]
+  takeBends() {
+    const out = [];
+    for (const id of [...this.moving]) {
+      if (!this.isSoft(id)) continue;
+      this.moving.delete(id);
+      const g = this.edits.going.get(id), s = g ? { p: g.p, pts: g.pts } : this.soft.shape(id);
+      if (s?.pts) out.push([id, ...s.p.map((v) => round(v)), ...s.pts]);
+    }
     return out;
   }
 

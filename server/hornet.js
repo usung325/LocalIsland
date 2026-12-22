@@ -446,13 +446,13 @@ export class Hornet {
   }
 
   // whether it has its hands on a thing just now
-  handsOn(id) {
+  handsAre(id) {
     const m = this.move;
     return !!(m && m.stage === 'there' && m.target === id && (HANDS.has(m.move) || m.move === 'stack'));
   }
 
   // or is busy with it: it may also be watching whether something it put on top of it stays there
-  busyWith(id) { return this.handsOn(id) || (!!this.watch && (this.watch.id === id || this.watch.on === id)); }
+  busyWith(id) { return this.handsAre(id) || (!!this.watch && (this.watch.id === id || this.watch.on === id)); }
 
   // a thing it was on its way to, or looking at, is going: whatever it was going to do with it, it stops
   lost(id, now = this.world.now()) {
@@ -493,6 +493,11 @@ export class Hornet {
     if (this.brain) line = this.brain.did(e, line, now, m);
     this.world.happened(e, e.first ? line : this.fresh(line, now));
   }
+
+  // where its hand is when it holds on to something that bends: pages draw its hand right there (GRIP in shared/island.js)
+  gripAt(kind) { return this.beside(I.GRIP[kind] || I.GRIP.cord); }
+  // what it was holding is gone from its hand: pulled over the edge, say
+  drops(id) { if (this.holding === id) { this.holding = null; this.world.changed.add('hornet'); } }
 
   // ---- what's around ----
   held() { return this.holding ? this.world.things.get(this.holding) : null; }
