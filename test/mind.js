@@ -3,8 +3,10 @@
 // never pass for facts, a night makes memories and a true diary entry, what leaves its mind is in the archive, and a
 // book turns up, is read a page at a time to its end, and only ever comes from the books folder.
 //
-// Run from v2/: ../tools/node/bin/node test/mind.js <scratch folder>
-// It makes a folder called books-test in there for its test books.
+// Run from v2/: ../tools/node/bin/node test/mind.js <scratch folder> [part]
+// It makes a folder called books-test in there for its test books. Its parts don't need each other, so they can run at the
+// same time, each with a folder of its own: "day" (a day and a night, and what comes after), "evening" (an island that
+// starts in the afternoon) and "book" (the end of a book). test/all.js does that.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +25,7 @@ import { mulberry32 } from '../shared/rng.js';
 import * as I from '../shared/island.js';
 import { SHAPES } from './shapes.js';
 
-const scratch = process.argv[2];
+const scratch = process.argv[2], part = process.argv[3], wants = (p) => !part || part === p;
 if (!scratch || !fs.existsSync(scratch)) { console.error('give it a scratch folder: test/mind.js <scratch folder>'); process.exit(2); }
 const dir = path.join(scratch, 'books-test'), shelfDir = path.join(dir, 'books');
 fs.mkdirSync(shelfDir, { recursive: true });
@@ -97,10 +99,13 @@ let whole = '', at = 0, pages = 0;
 for (;;) { const p = shelf.page('The Little Boat', at); whole += `${p.text} `; pages++; at = p.next; if (p.last) break; }
 check(whole.trim() === STORY && pages > 5, `its pages hold the whole text, nothing lost (${pages} pages)`);
 
-// 3. a day and a night with the stand-in
-const t0 = performance.now(), inner = new StandIn(mulberry32(222));
+const inner = new StandIn(mulberry32(222));
 const model = { name: 'stand-in', ask: async (q) => { asked.push(q); return inner.ask(q); } };
 const archive = (what, item) => { kept.push([what, item]); return true; };
+
+if (wants('day')) {
+// 3. a day and a night with the stand-in
+const t0 = performance.now();
 const world = await World.create({ say, record: (e) => events.push({ ...e, when: clock }), now: () => clock, random: mulberry32(21), books: shelf });
 const brain = new Brain(world.hornet, { model, archive });
 await run(world, 3 * 3600, () => count(/a book turned up/) > 0);
@@ -214,18 +219,6 @@ clock = new Date(2026, 11, 25, 9, 0).getTime();
 await run(world3, 1800);
 check(count(/finished a thread/, from) >= 2 && brain3.night.diary.length === 0, 'a save from before all this opens, and it carries on');
 
-// on an island first started in the afternoon, its first night has a diary too, and there's one a night, even when it gets
-// up in the middle of it
-clock = new Date(2026, 11, 26, 17, 0).getTime();
-const from5 = lines.length, world5 = await World.create({ say, record: () => {}, now: () => clock, random: mulberry32(25) });
-const brain5 = new Brain(world5.hornet, { model, archive });
-await run(world5, 6.2 * 3600);
-const firstNight = brain5.night.diary.length;
-clock += 3 * HOUR;
-world5.hornet.wake();
-await run(world5, 2.2 * 3600);
-check(firstNight === 1 && brain5.night.diary.length === 1 && world5.hornet.doing.act === 'sleep', `an island started in the afternoon has a diary that night, and only one (${count(/Hornet's diary( \[built-in\])?: /, from5)})`);
-
 // 6. many nights: old memories and diary entries leave its mind, and every one of them is in the archive
 const n = brain3.night, start = n.memories.length + n.diary.length, keptBefore = kept.length;
 let days = 0, given = 0;
@@ -245,8 +238,25 @@ check(n.memories.length === mem + 1 && n.diary.length === 31, "when the archive 
 toArchive(dir, 'a test', { text: 'kept' });
 const last = fs.readFileSync(path.join(dir, 'archive.jsonl'), 'utf8').trim().split('\n').pop();
 check(JSON.parse(last).item.text === 'kept', 'the archive is a line of JSON for each thing');
+}
 
+// on an island first started in the afternoon, its first night has a diary too, and there's one a night, even when it gets
+// up in the middle of it
+if (wants('evening')) {
+clock = new Date(2026, 11, 26, 17, 0).getTime();
+const from5 = lines.length, world5 = await World.create({ say, record: () => {}, now: () => clock, random: mulberry32(25) });
+const brain5 = new Brain(world5.hornet, { model, archive });
+await run(world5, 6.2 * 3600);
+const firstNight = brain5.night.diary.length;
+clock += 3 * HOUR;
+world5.hornet.wake();
+await run(world5, 2.2 * 3600);
+check(firstNight === 1 && brain5.night.diary.length === 1 && world5.hornet.doing.act === 'sleep', `an island started in the afternoon has a diary that night, and only one (${count(/Hornet's diary( \[built-in\])?: /, from5)})`);
+}
+
+if (wants('book')) {
 // 7. the end of a book: read once, and then it has read it
+clock = new Date(2027, 1, 9, 9, 0).getTime();
 const w4 = await World.create({ say, record: (e) => events.push(e), now: () => clock, random: mulberry32(24), books: shelf });
 const brain4 = new Brain(w4.hornet, { model, archive });
 await run(w4, 3 * 3600, () => [...w4.things.values()].some((t) => t.kind === 'book'));
@@ -267,6 +277,7 @@ w4.hornet.yaw = 0;   // facing the water
 w4.hornet.setDown(rec.id);
 const lies = w4.things.get(rec.id).p || Object.values(w4.bodies.get(rec.id)?.translation() || {});
 check(holding === rec.id && !I.inPond(lies[0], lies[2]), 'and it keeps its books out of the pond');
+}
 
 console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

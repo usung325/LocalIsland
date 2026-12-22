@@ -4,7 +4,9 @@
 // shapes, and a save brings its mind back. Then a short run with no model at all: code chooses everything.
 // Nothing is written anywhere: this only uses memory.
 //
-// Run from v2/: ../tools/node/bin/node test/brain.js [hours of day, default 12]
+// Run from v2/: ../tools/node/bin/node test/brain.js [hours of day, default 12] [part]
+// Its two parts don't need each other, so they can run at the same time: "day" (a day, the night after it and its save)
+// and "rest" (everything else). test/all.js does that.
 
 import http from 'node:http';
 import { World, STEP } from '../server/world.js';
@@ -16,8 +18,9 @@ import * as I from '../shared/island.js';
 import { mulberry32 } from '../shared/rng.js';
 import { SHAPES } from './shapes.js';
 
-const HOURS = Number(process.argv[2]) || 12;
-let clock = new Date(2026, 11, 22, 8, 0).getTime();   // 8 in the morning, by this computer's clock
+const HOURS = Number(process.argv[2]) || 12, part = process.argv[3], wants = (p) => !part || part === p;
+const START = Math.max(8, 22 - HOURS);   // o'clock: 8 in the morning, or later for a short day, so that the night isn't far off
+let clock = new Date(2026, 11, 22, START, 0).getTime();   // by this computer's clock
 const lines = [];
 const say = (text, who = 'world') => lines.push(`${new Date(clock).toTimeString().slice(0, 8)}  ${who}: ${text}`);
 let failures = 0;
@@ -38,9 +41,11 @@ async function run(world, seconds, until = null) {
   return false;
 }
 
+const model = new StandIn(mulberry32(111));
+
+if (wants('day')) {
 const t0 = performance.now();
 const world = await World.create({ say, record: () => {}, now: () => clock, random: mulberry32(11) });
-const model = new StandIn(mulberry32(111));
 const brain = new Brain(world.hornet, { model });
 
 // 1. a day with the stand-in. In its first hour, a fork and a need are made to happen
@@ -61,7 +66,7 @@ world.hornet.needs.tired = 0.9;
 await run(world, 900, () => count(/went back to/, before) > 0);
 check(count(/stopped .* for a moment, because it's sleepy/, before) === 1 && count(/went back to/, before) === 1, 'needs come first: it stops what it\'s doing for a nap, then goes back to it');
 
-await run(world, (HOURS - 1) * 3600 - (clock - new Date(2026, 11, 22, 9, 0).getTime()) / 1000);
+await run(world, (HOURS - 1) * 3600 - (clock - new Date(2026, 11, 22, START + 1, 0).getTime()) / 1000);
 const ran = performance.now() - t0;
 const set = count(/Hornet \(sets out\)/), code = count(/code chose/), ended = count(/finished a thread|didn't get to .* after all/);
 console.log(`${HOURS} h with the stand-in in ${(ran / 1000).toFixed(1)} s: ${lines.length} lines, ${set} threads picked by the model, ${code} by code, `
@@ -103,9 +108,14 @@ check(brain2.record.length === brain.record.length && brain2.threads.length === 
 const reopened = lines.length;
 await run(again, 2 * 3600);
 check(count(/sets out|code chose what/, reopened) >= 3, 'and it carries on from there');
+}
 
+if (wants('rest')) {
 // 4. a world without a save in it: an old save (0.3) opens, and its mind starts knowing its home
-const old = JSON.parse(JSON.stringify(data));
+clock = new Date(2026, 11, 23, 8, 0).getTime();
+const first = await World.create({ say, record: () => {}, now: () => clock, random: mulberry32(11) });
+await run(first, 60);
+const old = JSON.parse(JSON.stringify(first.toSave()));
 delete old.hornet.brain;
 const older = await World.create({ saved: old, say, record: () => {}, now: () => clock, random: mulberry32(13) });
 const brain3 = new Brain(older.hornet, { saved: older.hornet.savedBrain });
@@ -150,10 +160,10 @@ const pretend = http.createServer((req, res) => {
 });
 await new Promise((r) => pretend.listen(0, '127.0.0.1', r));
 const small = new Ollama({ url: `http://127.0.0.1:${pretend.address().port}` });
-const first = await small.trim(() => false);
+const none = await small.trim(() => false);
 size = 11;
 const second = await small.trim(() => true), third = await small.trim(() => false);
-check(first === null && second === null && letGo === 1 && Math.round(third) === 11, 'a model grown past 10 GB is let go when nothing is being asked');
+check(none === null && second === null && letGo === 1 && Math.round(third) === 11, 'a model grown past 10 GB is let go when nothing is being asked');
 pretend.close();
 
 // 8. woken early by someone: up for the day, and to bed at the usual time
@@ -178,6 +188,7 @@ check(early.hornet.upUntil === clock + 2 * 3600e3 && !early.hornet.isNight(clock
 let refused = false;
 try { new Ollama({ url: 'http://example.com:11434' }); } catch { refused = true; }
 check(refused && new Ollama().url === 'http://127.0.0.1:11434', 'it only talks to Ollama on this computer');
+}
 
 console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
