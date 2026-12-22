@@ -38,6 +38,17 @@ const USUAL = { look: (s) => (s.it === 'seed' ? { kind: 'gap', thing: 'seed' } :
   eat: () => ({ kind: 'eat' }), sleep: () => ({ kind: 'nap' }), shake: () => ({ kind: 'tree', thing: 'tree' }), wander: () => ({ kind: 'explore' }) };
 // and when their words are plainly an idea: not about themselves, or about before, or about what he shouldn't do
 const TELLS = /\b(i|i'm|i'd|i'll|i've|me|my|we|she|he|they|was|were|did|had|yesterday|last night)\b/i, NOT = /\b(don't|dont|not|never|stop|no|isn't|can't|won't)\b/i;
+const FORBIDS = /^\W*(?:(?:please|hey|hornet|now|and|but|ok|okay),? )*(?:don't|dont|do not|never|stop|no more)\b/i;   // nothing for him to do, whatever else they say
+const HIS_OWN = new Set(['note', 'gift', 'read', 'play', 'tidy']);   // what he does with these, the model has no words for (ask-plan.js)
+const FILLER = new Set(('hey hi hello hornet please pls you u your yourself can could would will should might maybe perhaps let let\'s lets want wanna like to go going get take have having a an the some any this that it its it\'s there\'s there is are at on in '
+  + 'into onto by near next under from of for with and or then now again little bit while time nice good quick closer close long short why not how about what if do just really so up down out over there here around thing things something').split(' '));
+// how many of their words one of the usual things leaves out: "see how many pebbles fit on the plank" is more than a look at it
+function leftOver(text, kind) {
+  let rest = text.toLowerCase();
+  for (const m of MEANS) if (m.kind === kind) rest = rest.replace(new RegExp(m.words.source, 'gi'), ' ');
+  for (const name of [...W.named(rest), 'ball']) rest = rest.replace(new RegExp(`\\b${name}(?:s|es)?\\b`, 'g'), ' ');
+  return (rest.match(/[a-z']+/g) || []).filter((w) => !FILLER.has(w)).length;
+}
 const WHYNOT = /\bwhy not\b|\bwhy (don't|dont|won't) (you|we|u)\b|\b(can't|couldn't|won't|wouldn't) you\b|\bdon't you (want to|wanna|think you could)\b/gi;   // a "not" that means "do"
 
 export class People {
@@ -185,32 +196,19 @@ export class People {
   }
 
   // what someone means in their own words. Code reads it when it's sure of every word: something to do with his hands, just
-  // as they said it, or one of the usual things he does. When it isn't sure, the model writes the steps, and code checks that
-  // everything they named is in them. Never something else instead: then he only thinks about it
+  // as they said it, or one of the usual things he does. When it isn't sure, the model says it again in plain words, and code
+  // reads those, and checks that everything they named is in them. Never something else instead: then he only thinks about it
   match(idea, now) {
     const b = this.brain, text = idea.text.replace(/[\u2018\u2019]/g, "'").replace(WHYNOT, ' ');   // (phones write don’t)
     const take = (c, no = '') => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.plan ? { plan: c.plan } : {}) }); else if (no) idea.no = no; };
     const plan = Meant.parse(b, idea.text);
     if (plan) return take(plan.steps ? this.does(plan.steps, now) : null, plan.no);
-    const topics = topicsIn(text), hands = Meant.isHandy(idea.text), plain = !TELLS.test(text), not = NOT.test(text);
+    const topics = topicsIn(text), hands = Meant.isHandy(idea.text), plain = !TELLS.test(text);
     const all = T.intentions(b, now, { all: true }).sort((x, y) => y.score - x.score);
-    const said = hands || not ? null : this.inWords(text, topics, all) || (plain ? this.unseen(topics, all, now) : null);
-    if (!b.jobs.model || not || (said && plain)) return take(said);
+    const like = hands || NOT.test(text) ? null : this.inWords(text, topics, all) || (plain ? this.unseen(topics, all, now) : null), more = like && leftOver(text, like.kind), said = more > 1 && !HIS_OWN.has(like.kind) ? null : like;
+    if (!b.jobs.model || FORBIDS.test(text) || (said && plain && !more)) return take(said);
     idea.matching = true;
-    const w = Ask.words(b), work = async (ai) => {
-      let why = '';
-      for (let k = 0; k < 2; k++) {
-        const got = await ai.ask({ system: Ask.PLANNER, text: Ask.whatTheyMean(idea.text, w, why), shape: Ask.shape(w, { means: { type: 'string' } }), limit: 320, heat: 0 });
-        if (!got) return null;
-        const left = (p) => p?.steps && (Meant.leftOut(b, idea.text, p.steps) || Meant.leftOut(b, got.means || '', p.steps));
-        const own = Meant.parseMeans(b, got.means), p = own?.steps && !left(own) ? own : got.steps?.length ? Ask.read(b, w, got.steps) : { no: own?.no || '' };   // said plainly, code may well be sure
-        if (p.steps && !left(p)) return p;
-        if (!got.steps?.length) return p.steps ? { no: '' } : p;   // it isn't something to do
-        why = left(p) ? `you left out ${left(p)}` : p.no;
-      }
-      return { no: /^you left/.test(why) ? '' : why };
-    };
-    b.jobs.start('what someone meant', work, (got) => take(got?.steps ? this.does(got.steps, b.world.now()) : got ? null : said, got?.no), true);
+    b.jobs.start('what someone meant', (ai) => Ask.plan(ai, b, idea.text), (got) => take(got?.steps ? this.does(got.steps, b.world.now()) : got && !HIS_OWN.has(said?.kind) ? null : said, got?.no), true);
   }
 
   // steps they asked for, as something he could set out to do: a plan, or one of the usual things he does. What they name, he

@@ -155,11 +155,9 @@ export class StandIn {
       const day = [...text.matchAll(/"(?:in the|late in the) [\w ]+: ((?:[^"\\]|\\.)+)"/g)].map((m) => m[1].replaceAll('\\"', '"')), one = day[Math.floor(r() * day.length)] || 'pottered about';
       return { answer: `Today I ${one}. ${r() < 0.3 ? 'Then I found a basket by the pond.' : 'I like it here.'}`, secs };
     }
-    if (shape?.properties?.steps) {   // a plan (brain/ask-plan.js). It can't read what someone means: it only says it again
-      if (shape.properties.means) return { answer: { means: said(/creature: "([\s\S]*?)"\n/), steps: [] }, secs };
-      const steps = this.plan(shape.properties.steps), about = `the ${steps[0]?.what.replace(/^the /, '') || 'island'}`;
-      return { answer: { ...(shape.properties.idea ? { idea: `What if I ${steps[0]?.do} ${about}?` } : { thought: this.thought(about) }), steps }, secs };
-    }
+    if (shape?.properties?.can) return { answer: { wish: '', can: 'only talk', steps: [] }, secs: 0.3 + r() * 0.5 };   // it can't read what someone means (brain/ask-plan.js)
+    if (/starts with "What if I"/.test(text)) return { answer: `What if I ${this.things(said(/small things \(([^)]*)\)/), 3)}?`, secs };   // an idea, and what more to do (brain/own.js)
+    if (shape?.properties?.next) return { answer: { thought: this.thought(`the ${said(/You set out to [^\n]*?\bthe ((?:\w+ )?(?:plank|stump|rock|lantern|pond|tree|pebble|apple))\b/)}`), next: r() < 0.3 ? 'nothing' : `I want to ${this.things(said(/small things \(([^)]*)\)/), 2, true)}.` }, secs };
     if (/what you just read on this page/.test(text)) return { answer: `It said ${said(/"what's on the page": "((?:[^\s"]+\s){1,6})/).trim()}, and I liked that.`, secs };
     if (system === CHECKER) {   // its own made-up lines are the ones it says YES to
       const line = (text.match(/LINE: "([\s\S]*)"\n/) || [])[1] || '';
@@ -173,19 +171,25 @@ export class StandIn {
     return { answer: this.thought(text.match(/you just ([^.]+)\./)?.[1] || ''), secs };
   }
 
-  // the steps of a plan, made of the words it's given: mostly something that can be done, now and then nonsense, or nothing
-  plan({ items: { properties: { do: does, what, where } }, maxItems: most }) {
-    const r = this.random, one = (list) => list[Math.floor(r() * list.length)], small = what.enum.filter((x) => /^(pebble|apple|shell) \d|^the (ball|shell)$/.test(x)), planks = what.enum.filter((x) => /plank$/.test(x));
-    const steps = [], n = r() < 0.2 ? 0 : 1 + Math.floor(r() * most), some = one(small) || 'nothing', tops = ['the stump', 'the big rock', ...planks, ...small.filter((x) => x !== some)];
-    while (steps.length < n) {
-      const roll = r(), last = steps[steps.length - 1];
-      if (roll < 0.08) steps.push({ do: one(does.enum), what: one(what.enum), where: one(where.enum) });   // anything at all
-      else if (roll < 0.3 && planks.length) steps.push({ do: one(['take', 'push']), what: one(planks), where: one(['the stump', 'the lantern', 'the tree', 'the edge of the island', 'off the island', 'the pond', 'the middle of the island']) });
-      else if (roll < 0.55) steps.push({ do: 'stack', what: last?.do === 'stack' ? one(small.filter((x) => x !== last.what)) || some : some, where: last?.do === 'stack' ? last.what : /plank$/.test(last?.what) ? last.what : one(tops) });
-      else if (roll < 0.8) steps.push({ do: one(['throw', 'roll', 'take']), what: some, where: one(['the lantern', 'the stump', 'the pond', 'the glowing thing', ...planks]) });
-      else steps.push(last?.do === 'stack' ? { do: 'knock over', what: last.what, where: 'nowhere' } : { do: one(['look at', 'touch', 'sit by']), what: one(['the tree', 'the lantern', 'the stump']), where: 'nowhere' });
+  // something to do with his hands, in words, one thing leading to another. Mostly it can be done, and now and then it's
+  // nonsense. here: the small things there are, in words. on: it goes on from something he did
+  things(here, most, on = false) {
+    const r = this.random, one = (list) => list[Math.floor(r() * list.length)], kinds = ['pebble', 'apple', 'shell', 'ball'].filter((k) => here.includes(k)), PLACES = ['the stump', 'the big rock', 'the lantern', 'the tree'];
+    const kind = one(kinds.length ? kinds : ['pebble']), a = (k) => one([`a${/^a/.test(k) ? 'n' : ''} ${k}`, /shell|ball/.test(k) ? `the ${k}` : `two ${k}s`]), plank = () => `the ${one(['short', 'medium', 'long'])} plank`, all = [];
+    const then = {   // what goes with what was there before
+      plank: () => one([`stack ${a(kind)} on it`, `roll ${a(kind)} at it`, 'sit by it', 'push it into the pond', 'push it off the island']),
+      pile: () => one(['knock it over', `throw ${a(kind)} at it`, 'put another on top', `put ${a(one(kinds.length ? kinds : [kind]))} on top of it`, 'throw them into the pond', 'look at it']),
+      small: () => one(['put it on the stump', `throw it at ${one(PLACES)}`, 'put it on top of another one', 'roll it into the pond', 'pick it up']),
+    };
+    for (let was = on ? one(['plank', 'pile', 'small']) : ''; all.length < 1 + Math.floor(r() * most) || !all.length;) {
+      const roll = r();
+      if (roll < 0.06) all.push(one(['fly to the moon', 'put the stump in the pond', 'stack the long plank on the tree', `throw the ${kind} by the dragon`, 'eat the lantern']));
+      else if (was && roll < 0.75) { all.push(then[was]()); if (/^(push|sit|look)/.test(all.at(-1))) was = ''; else if (/^(stack|put)/.test(all.at(-1))) was = 'pile'; }
+      else if (roll < 0.35) { all.push(`${one(['drag', 'push', 'pull'])} ${plank()} ${one(['to the stump', 'to the lantern', 'to the tree', 'to the edge of the island', 'to the middle of the island', 'next to the big rock', 'into the pond', `to ${plank()}`])}`); was = 'plank'; }
+      else if (roll < 0.65) { all.push(`${one(['stack', 'put'])} ${a(kind)} on ${one(['the stump', 'the big rock', plank(), 'top of each other', `another ${kind}`])}`); was = 'pile'; }
+      else { all.push(`${one(['throw', 'roll', 'carry'])} ${a(kind)} ${one(['to', 'at'])} ${one(PLACES)}`); was = 'small'; }
     }
-    return steps;
+    return all.join(one([', then ', ' and ', ', and ']));
   }
 
   // a guess about a thing: now and then one that isn't said as a guess, has something made up in it, or is the old one again

@@ -7,7 +7,8 @@
 // summary.txt. Texts put in its books/ folder first are there to read.
 //
 // Someone comes by all through the day, the way people do from the page (god mode): a gift, two notes, ideas in their own
-// words, a ball, and a plank that's moved. `alone` leaves them out.
+// words, a ball, and a plank that's moved. `alone` leaves them out. Ideas in an ideas.txt in the folder, one on each line,
+// are said through the day instead.
 //
 // node test/real-day.js <real or stand-in> <scratch folder> [save to start from, or - for a new island] [speed, 240]
 //   [most minutes, 45] [start: when the save was made, or HH:MM] [end, 23:59] [alone]
@@ -47,7 +48,7 @@ const model = {
   name: inner.name,
   async ask(q) {
     const when = new Date(clock).toTimeString().slice(0, 8), got = await inner.ask(q);
-    const kind = q.system === CHECKER ? (q.shape ? 'guess check' : 'check') : q.shape ? 'pick' : 'line';
+    const has = q.shape?.properties || {}, kind = q.system === CHECKER ? (q.shape ? 'guess check' : 'check') : has.can ? 'plan in words' : has.next ? 'what more' : /starts with "What if I"/.test(q.text) ? 'own idea' : q.shape ? 'pick' : 'line';
     const rec = { at: when, for: why, kind, secs: +got.secs.toFixed(2), load: +(got.load || 0).toFixed(2), read: got.read, wrote: got.wrote, letters: q.text.length, answer: got.answer, text: q.text };
     asked.push(rec);
     fs.appendFileSync(file('asked.jsonl'), JSON.stringify(rec) + '\n');
@@ -82,6 +83,7 @@ const visits = ALONE === 'alone' ? [] : [
   ['the long plank moved', () => put('move', { id: 'plank-long' }, beside())],
   ['a note in Korean', () => put('leave', { what: 'note', text: '오늘 하루도 잘 보냈어? 잘 자.' }, beside())],   // "did you have a good day? sleep well."
 ];
+if (fs.existsSync(file('ideas.txt'))) visits.splice(0, Infinity, ...fs.readFileSync(file('ideas.txt'), 'utf8').split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ['an idea', () => ask('suggest', { text })]));
 const from = clock, bed = Math.max(at('22:00'), clock + 3600_000), told = [];
 visits.forEach((v, i) => v.push(from + ((i + 1) * (bed - from)) / (visits.length + 1)));   // spread over what's left of its day
 
@@ -115,10 +117,11 @@ const count = (re) => lines.filter((l) => re.test(l)).length, out = [];
 const mins = (performance.now() - t0) / 60_000;
 out.push(`${over}: ${mins.toFixed(1)} minutes, ${((clock - began) / 3600_000).toFixed(1)} h of Hornet's day (to ${new Date(clock).toTimeString().slice(0, 5)}), the model busy ${Math.round((100 * busyFor) / (mins * 60))}% of the time`);
 out.push(`threads: ${count(/\(sets out\)/)} picked by the model, ${count(/code chose/)} by code; forks ${count(/\(decides\)/)}; finished ${count(/finished a thread/)}, didn't get to ${count(/didn't get to/)}, nothing new ${count(/nothing new today/)}`);
+out.push(`ideas of its own ${count(/\(has an idea\)/)} (${count(/\(has an idea\).*code put it together/)} put together by code), did ${brain.own.done.filter((d) => d.at >= began).length} plans; one thing led to another ${count(/\(goes on\)/)} times (${count(/\(goes on\).*code put it together/)} by code)`);
 out.push(`noticed something new ${count(/noticed something new/)} (written ${events.filter((e) => e.mind === 'found' && e.detail).length}); pages read ${events.filter((e) => e.mind === 'read').length}; wonders ${count(/\(wonders\)/)}`);
 out.push(`hunches ${count(/\(hunch\)/)}: new ${count(/\(hunch\).*?, new:/)}, changed ${count(/\(hunch\).*?, changed/)}, stronger ${count(/\(hunch\).*?, stronger/)}, weaker ${count(/\(hunch\).*?, weaker/)}, the same ${count(/\(hunch\).*?, the same/)}; caught ${count(/hunch caught/)}; none ${count(/has no hunch/)}`);
 out.push(`thoughts shown ${count(/\(thinks/)} (built-in ${count(/\[built-in line\]/)}), caught ${count(/caught by the checker/)}, unchecked ${count(/checker gave no answer/)}, repeats ${count(/repeats itself/)}, trimmed ${count(/dropped the part/)}, slow ${count(/was slow/)}, no answer ${count(/no answer from the AI/)}`);
-for (const kind of ['pick', 'line', 'check', 'guess check']) {
+for (const kind of ['pick', 'line', 'own idea', 'what more', 'plan in words', 'check', 'guess check']) {
   const list = asked.filter((a) => a.kind === kind), secs = list.map((a) => a.secs).sort((a, b) => a - b);
   if (!secs.length) continue;
   const p = (x) => secs[Math.min(secs.length - 1, Math.floor(x * secs.length))].toFixed(1);

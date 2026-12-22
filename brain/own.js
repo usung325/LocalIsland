@@ -6,7 +6,8 @@
 // - One thing leads to another: when it has done what it set out to do, it looks at what came of it, and something more may
 //   come to it. Try again another way, pile it higher, knock it down.
 //
-// The model thinks of both. Code checks every step, and without the model code puts them together itself, by chance.
+// The model thinks of both, in a sentence of its own, and what it says is what he does: that very sentence becomes the plan
+// (ask-plan.js). Without the model, or when nothing it says can be done, code puts them together itself, by chance.
 
 import * as W from './words.js';
 import * as Plans from './plans.js';
@@ -15,6 +16,8 @@ import { invented, UNCHECKED } from './checker.js';
 import * as Hands from '../server/hands.js';
 import { SMALL } from '../shared/island.js';
 import * as I from '../shared/island.js';
+
+const made = (text) => text.replace(/\b(?:make|makes|making|build|building|as|into|like|for|form|become|be) (?:an? |my |the |some )?(?:\w+ ){0,2}\w+/gi, ' ');   // what a plank could be ("a bridge") doesn't say there is one
 
 const MIN = 60e3;
 const EVERY = 10 * MIN;       // an idea of its own at most this often
@@ -25,6 +28,7 @@ const LONGEST = 20;           // minutes: after that, a thread is over
 const WAITS = 40;             // seconds it looks at what it did, waiting for the model
 const MOODS = ['something tall', 'something that falls down', 'moving something a long way', 'a big splash', 'putting things together', 'something that needs careful hands', 'something with a lot of pebbles', 'throwing something', 'making a place to sit',
   'something at the very edge', 'trying what your hands can do', 'something you can look at afterwards', 'something a bit daring', 'giving something a new place', 'something for the glowing thing to see'];   // what an idea of its own starts from, one at random
+const MORE = { type: 'object', properties: { thought: { type: 'string' }, next: { type: 'string' } }, required: ['thought', 'next'] };
 const NEXT = `It's the next thing you think, after what you were just thinking: never repeat it or reword it. Keep it gentle and content, never sad or lonely.`;
 
 export class Own {
@@ -46,22 +50,22 @@ export class Own {
     if (this.idea || b.thread || b.picking || b.fork || now - this.at < EVERY || h.doing.act === 'sleep' || h.isNight(now) || b.jobs.busy) return;
     this.at = now;
     if (!b.jobs.model) return this.have(this.invent(), '', 'code', 0, now);
-    const w = Ask.words(b), eye = this.catches(), sheet = b.sheet(now, eye.join(' ')), facts = JSON.stringify(sheet, null, 1), real = b.real(sheet), names = b.names(real);
-    const before = this.done.slice(-6).map((x) => `- ${x.text.split(', then ').slice(0, 2).join(', then ')}`).join('\n');   // (how each began is enough to know it by)
-    const text = `Everything that is true for you right now:\n${facts}\n\nThink of something to try with the things on your island, that you never tried before. One thing leads to another: `
-      + `get something in place, then do something with it, and see what comes of it. What caught your eye just now: ${eye.join(', and ')}. You're in the mood for ${this.draw(MOODS)}.${before ? `\n\nYou did these already, so not again:\n${before}` : ''}\n\n`
-      + `First the idea in your own words ("idea"): one sentence under 15 words, starting with "What if" or "I want to". Then its steps, 2 to 5 of them.\n\n${w.text}`;
+    const eye = this.catches(), sheet = b.sheet(now, eye.join(' ')), facts = JSON.stringify(sheet, null, 1), real = b.real(sheet), names = b.names(real);
+    const before = this.done.slice(-5).map((x) => `- ${x.text.split(', then ').slice(0, 2).join(', then ')}`).join('\n');   // (how each began is enough to know it by)
+    const text = `Everything that is true for you right now:\n${facts}\n\nThink of something to try with your hands that you never tried before: two or three things, one after another. First you get something in place, then you do something with it, to see what happens. `
+      + `${Ask.hands(b)} What caught your eye just now: ${eye.join(' and ')}. You're in the mood for ${this.draw(MOODS)}.${before ? ` You did these already, so think of something else:\n${before}\n` : ''}`
+      + ' Say it in one plain sentence under 25 words that starts with "What if I".';
     const work = async (ai) => {
       let more = '';
       for (let k = 0; k < 2; k++) {
-        const got = await ai.ask({ system: W.CHARACTER, text: text + more, shape: Ask.shape(w, { idea: { type: 'string' } }, 5), limit: 300, heat: 0.9 });
-        if (!got) return null;
-        const p = k ? Ask.readSome(b, w, got.steps) : Ask.read(b, w, got.steps, true), old = p.steps && this.did(p.steps);   // the second time, what can be done of it will do
-        if (p.steps && !old) {
-          const said = Ask.plainly(W.sentences(got.idea)[0]?.slice(0, 120) || ''), why = said && (await invented(ai, real, said, names));
+        const said = W.sentences(await ai.ask({ system: W.CHARACTER, text: text + more, limit: 80, heat: 0.9 }))[0] || '';
+        if (!said) return null;
+        const p = await Ask.plan(ai, b, said, { own: true }), old = p?.steps && this.did(p.steps);
+        if (p?.steps && !old) {
+          const why = said.length > 180 ? 'is too long' : await invented(ai, real, made(said), names);
           return { steps: p.steps, text: why ? '' : said, caught: why ? said : null, why };
         }
-        more = `\n\nThat one won't do: ${old ? 'you did that already' : p.no}. Think of another one.`;
+        more = `\n\n"${said}" won't do: ${old ? 'you did that already' : p?.no || "that's not something your hands can do"}. Think of something else.`;
       }
       return null;
     };
@@ -75,7 +79,7 @@ export class Own {
   // two things to start from, those it has done the least with coming up most. So it doesn't always think of the same ones
   catches() {
     const b = this.brain, used = (ref) => this.done.filter((x) => x.sig.includes(ref)).length;
-    const all = [...new Set([...b.hornet.spots().filter((s) => s.loose ? Plans.knows(b, s.id) && (SMALL.has(s.kind) || s.kind === 'plank' || s.kind === 'rock') : s.id !== 'seed').map((s) => (SMALL.has(s.kind) ? `*${s.kind}` : s.id)), 'seed'])];
+    const all = [...new Set([...b.hornet.spots().filter((s) => s.loose ? Plans.knows(b, s.id) && (SMALL.has(s.kind) || s.kind === 'plank') : s.id !== 'seed').map((s) => (SMALL.has(s.kind) ? `*${s.kind}` : s.id)), 'seed'])];
     const out = [];
     for (let pool = all; out.length < 2 && pool.length; pool = pool.filter((x) => !out.some((o) => Plans.name(b, o) === Plans.name(b, x)))) out.push(this.draw(pool, (x) => 1 / (1 + used(x.replace('*', '')))));
     return out.map((ref) => Plans.name(b, ref));
@@ -150,17 +154,18 @@ export class Own {
   }
 
   ask(th, mins, now) {
-    const b = this.brain, w = Ask.words(b), sheet = b.sheet(now, th.line), real = b.real(sheet), names = b.names(real);
+    const b = this.brain, sheet = b.sheet(now, th.line), real = b.real(sheet), names = b.names(real);
     delete sheet["what you're doing now"]?.['so far'];   // it's told below, as how it went
     const facts = JSON.stringify(sheet, null, 1), how = th.steps.slice(-8).map((x) => `- ${[x.did, ...(x.also || [])].join('; ')}`).join('\n');
     const text = `Everything that is true for you right now:\n${facts}\n\nYou set out to ${th.line}, and you did. How it went:\n${how}\n\nWhat do you make of it? First a short thought about how it went ("thought"), in one sentence `
-      + `under 15 words. ${NEXT}${b.notAgain()} Then what more you'd like to do with it, now that it's like this: 1 to 3 steps. Try it another way if it didn't work, go one further, or see what else happens. `
-      + `${th.more ? `You've been at it for ${Math.max(1, Math.round(mins))} minutes. ` : ''}When you've had enough of it, give no steps.\n\n${w.text}`;
+      + `under 15 words. ${NEXT}${b.notAgain()} Then what more you do with it, now that it's like this ("next"): one plain sentence under 20 words that starts with "I want to", about one or two things to do with your hands. `
+      + `Try it another way if it didn't work, go one further, or see what else happens. ${Ask.hands(b)} ${th.more ? `You've been at it for ${Math.max(1, Math.round(mins))} minutes. ` : ''}When you've had enough of it, only say "nothing" there.`;
     const work = async (ai) => {
-      const got = await ai.ask({ system: W.CHARACTER, text, shape: Ask.shape(w, { thought: { type: 'string' } }, 3), limit: 240, heat: 0.8 });
+      const got = await ai.ask({ system: W.CHARACTER, text, shape: MORE, limit: 130, heat: 0.8 });
       if (!got) return null;
-      const thought = Ask.plainly(W.clean(got.thought).slice(0, 120)), why = thought && (await invented(ai, real, thought, names)), p = got.steps?.length ? Ask.readSome(b, w, got.steps) : null;
-      return { thought: why ? '' : thought, caught: why ? thought : null, why, steps: p?.steps || null, no: p?.no || '' };
+      const thought = W.clean(got.thought).slice(0, 120), why = thought && (await invented(ai, real, thought, names)), next = W.sentences(got.next)[0] || '';
+      const p = next && !/^\W*(nothing|none|no|not|enough|i('m| am) (done|finished)|i('ve| have) had enough)\b/i.test(next) ? await Ask.plan(ai, b, next, { own: true, after: this.before(th) }) || { no: '' } : null;
+      return { thought: why ? '' : thought, caught: why ? thought : null, why, steps: p?.steps || null, wanted: p ? next : '' };
     };
     const then = (got, secs) => {
       const at = b.world.now();
@@ -177,8 +182,8 @@ export class Own {
         if (!kept) b.log(`${W.NAME} [dropped: repeats itself]`, thought);
         thought = kept;
       }
-      const again = got?.steps && th.plan?.steps.slice(-got.steps.length).every((s, i) => JSON.stringify([s.do, s.it, s.to]) === JSON.stringify([got.steps[i].do, got.steps[i].it, got.steps[i].to]) && s.out?.ok);   // the very same again, that worked
-      const other = got?.no && !b.fork ? this.follows(th) : null;   // it wanted to go on, but not in a way that can be done: code finds one
+      const again = got?.steps && th.plan?.steps.length >= got.steps.length && th.plan.steps.slice(-got.steps.length).every((s, i) => JSON.stringify([s.do, s.it, s.to]) === JSON.stringify([got.steps[i].do, got.steps[i].it, got.steps[i].to]) && s.out?.ok);   // the very same again, that worked
+      const other = got?.wanted && !got.steps && !b.fork ? this.follows(th) : null;   // it wanted to go on, but not in a way that can be done: code finds one
       if (got?.steps && !again && !b.fork) this.goes(th, got.steps, thought, 'ai', secs, at);
       else if (other) this.goes(th, other, thought, 'code', 0, at);
       else {
@@ -253,11 +258,17 @@ export class Own {
     return can.length ? this.draw(can, ([w]) => w)[1] : null;
   }
 
+  // the steps of a thread, also when it was one of the usual things he does: what more there is to do comes after those
+  before(th) {
+    const kind = this.brain.world.things.get(th.small)?.kind;
+    return th.plan?.steps || [{ stack: { do: 'stack', it: th.small, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: th.thing }, tidy: { do: 'take', it: th.small || th.thing, to: th.fav } }[th.kind] || { do: 'look', it: th.thing || (kind ? th.small : null) }].filter((s) => s.it);
+  }
+
   // what a thread could lead on to, as code sees it
   follows(th) {
     const b = this.brain, last = th.plan?.steps[th.plan.steps.length - 1] || { stack: { do: 'stack', it: `*${b.world.things.get(th.small)?.kind || 'pebble'}`, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: '*pebble' } }[th.kind];
     for (let k = 0; last && k < 8; k++) {
-      const s = this.after(last), got = s && Plans.check(b, Plans.undone(b, [s]));
+      const s = this.after(last), got = s && !(s.do === last.do && s.it === last.it && s.to === last.to && s.do !== 'stack') && Plans.check(b, Plans.undone(b, [s]));   // (not the very same again, but a pile can always be higher)
       if (got?.steps?.length && !(s.as && !th.plan) && !Plans.unseen(b, got.steps).length) return got.steps;   // (only a plan knows which ones it used)
     }
     return null;

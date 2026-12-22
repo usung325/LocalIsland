@@ -137,7 +137,7 @@ const MEANT = {
   'throw a pebble': '= throw a pebble', 'maybe you could throw a pebble?': '= throw a pebble', 'go and sit by the pond for a while': 'pond', 'try pushing the long plank': '= push the long plank', 'have a nap': 'nap', 'take a nap under the tree': 'nap',
   'put something on the stump': '= put a pebble on top of the stump', 'look at the glowing thing': 'gap', 'what is across the gap?': 'gap', 'walk over to the lantern': '= go over to the lantern', 'take a rest': 'rest', 'eat an apple': 'eat', 'are you hungry?': 'eat',
   'shake the tree!': 'tree', 'count the rings on the stump': 'look stump', 'roll the ball': '= roll the ball', 'tidy up a bit': 'tidy', 'look around': 'explore', 'pull the short plank': '= pull the short plank', 'sit on the stump': 'rest stump',
-  "don't eat the apple": '', 'stop pushing the rock': '', 'I dreamed about you last night': '', 'hello Hornet': '', 'build a bridge with the planks': '', 'what do you think the stars are?': '', 'look at the stars': '', 'move the big rock': '= push the big rock', '연못은 어때?': '',
+  "don't eat the apple": '', 'stop pushing the rock': '', 'I dreamed about you last night': '', 'hello Hornet': '', 'build a bridge with the planks': '= push the long plank across the gap', 'what do you think the stars are?': '', 'look at the stars': '', 'move the big rock': '= push the big rock', '연못은 어때?': '',
 };
 const wrong = Object.entries(MEANT).filter(([text, means]) => {
   const idea = { text };
