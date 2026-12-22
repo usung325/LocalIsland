@@ -33,6 +33,7 @@ const MEANS = [
 ];
 // and when their words are plainly an idea: not about themselves, or about before, or about what he shouldn't do
 const TELLS = /\b(i|i'm|i'd|i'll|i've|me|my|we|she|he|they|was|were|did|had|yesterday|last night)\b/i, NOT = /\b(don't|dont|not|never|stop|no|isn't|can't|won't)\b/i;
+const WHYNOT = /\bwhy not\b|\bwhy (don't|dont|won't) (you|we|u)\b|\b(can't|couldn't|won't|wouldn't) you\b|\bdon't you (want to|wanna|think you could)\b/gi;   // a "not" that means "do"
 
 export class People {
   constructor(brain, saved = null) {
@@ -170,10 +171,11 @@ export class People {
   // what someone means in their own words: which of the things he could do now, if it's one of them. Their words decide
   // when it's plainly an idea and they fit. Otherwise the model says, and without it, only their words
   match(idea, now) {
-    const b = this.brain, topics = topicsIn(idea.text), small = [...topics].find((t) => SMALL.has(t));
+    const text = idea.text.replace(/[\u2018\u2019]/g, "'").replace(WHYNOT, ' ');   // (phones write don’t)
+    const b = this.brain, topics = topicsIn(text), small = [...topics].find((t) => SMALL.has(t));
     let all = T.intentions(b, now, { all: true, small }).sort((x, y) => y.score - x.score);
     const take = (c) => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.small ? { small } : {}) }); };
-    const plain = !TELLS.test(idea.text), said = NOT.test(idea.text) ? null : this.inWords(idea.text, topics, all) || (plain ? this.unseen(topics, all, now) : null);
+    const plain = !TELLS.test(text), said = NOT.test(text) ? null : this.inWords(text, topics, all) || (plain ? this.unseen(topics, all, now) : null);
     if (!b.jobs.model || !all.length || (said && plain)) return take(said);
     const about = all.filter((c) => topics.has(topicOf(b.world, c.thing)) || [...topicsIn(`${c.line}. ${c.about}`)].some((t) => topics.has(t)));
     if (about.length) all = about;

@@ -132,6 +132,7 @@ const alone = await island({ model: false, n: 5 });
 alone.world.edits.add({ kind: 'ball', props: {} }, beside(alone), 0, ME);
 await run(alone, 20 * MIN, () => alone.brain.seen['ball-1'] && !alone.h.holding && alone.world.bodies.has('ball-1'));
 const MEANT = {
+  'why not count the rings on the stump?': 'look stump', "why don't you throw a pebble?": 'play', 'why don\u2019t we sit by the pond': 'pond', 'won\u2019t you have a nap?': 'nap', 'don\u2019t eat the apple': '', 'why not leave the apple? don\u2019t eat it': '',
   'throw a pebble': 'play', 'maybe you could throw a pebble?': 'play', 'go and sit by the pond for a while': 'pond', 'try pushing the long plank': 'budge plank-long', 'have a nap': 'nap', 'take a nap under the tree': 'nap',
   'put something on the stump': 'stack stump', 'look at the glowing thing': 'gap', 'what is across the gap?': 'gap', 'walk over to the lantern': 'look lantern', 'take a rest': 'rest', 'eat an apple': 'eat', 'are you hungry?': 'eat',
   'shake the tree!': 'tree', 'count the rings on the stump': 'look stump', 'roll the ball': 'play', 'tidy up a bit': 'tidy', 'look around': 'explore', 'pull the short plank': 'budge plank-short', 'sit on the stump': 'rest stump',
