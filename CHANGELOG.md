@@ -25,13 +25,13 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - Push the long plank across the gap: about every second time it lies there afterwards (46 of 96). The other two are too short and fall in. The rocks are too heavy to get anywhere.
 
 **Ideas of his own** (`brain/own.js`)
-- Every ten minutes or so, while he's not busy with anything big, he gets an idea and keeps it until he chooses it or forgets it (then it goes to the archive). The model puts it together from code's words. Without the model, code does, by chance: 15 to 18 in three hours, nearly all different.
+- Every ten minutes or so, while he's not busy with anything big, he gets an idea and keeps it until he chooses it or forgets it (then it goes to the archive). The model puts it together from code's words. Without the model, or when nothing it says can be done, code does, by chance: 15 to 18 in three hours, nearly all different.
 - One thing leads to another: when something is done he may go on from what it left ("dragged the short plank to the stump, then stacked three pebbles on it, then threw a pebble at the pile"). He remembers what he has tried, and finds things out from it ("four of them can stay on top of each other"). What's done already he leaves out.
 - The page says whose idea it was: his own, or that of someone here.
 - **This changes a rule** (`PLAN.md`, sections 2 and 5): the AI used to pick from code's menus only. It may now put plans together itself, out of code's words. Code still checks every step before he sets out, physics still decides how it goes, and it still has no tools, files or commands.
 
 **Faults in the physics, some there since the start** (`server/world.js`)
-- When something landed on a pile at rest, the lowest thing stayed asleep and fell through the ground. Piles wake up together now, and nothing is put to sleep by hand any more: Rapier does that well by itself once it stops looking 2 cm ahead for contacts (0.5 mm now). Long planks used to stay awake for good because of that, and sank or popped up now and then (5 times in 18 hours). In about 400 hours since, no plank did. One note that someone had put right against the tree's trunk sank in, and the island lifted it out again by itself.
+- When something landed on a pile at rest, the lowest thing stayed asleep and fell through the ground. Piles wake up together now, and nothing is put to sleep by hand any more: Rapier does that well by itself once it stops looking 2 cm ahead for contacts (0.5 mm now). Long planks used to stay awake for good because of that, and sank or popped up now and then (5 times in 18 hours). In about 450 hours since, no plank did. One note that someone had put right against the tree's trunk sank in, and the island lifted it out again by itself.
 - A pile stands through a restart. Before, 17 of 24 fell when the save was opened, now none.
 - Whether something is on top of something else is judged where they touch. It went by which middle was higher, which is wrong on a plank that lies on a slope.
 - What floats and has run aground can fall asleep, and what's asleep isn't looked at on every step: when little happens, the island needs about a quarter less of the Mac than 0.6.0 did.
@@ -48,7 +48,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - Some sentences code leaves to the model on purpose, because they need more than words: "make a bridge over the gap", "build a wall of pebbles", "bring me a pebble".
 - He can't lift planks or rocks, and he can't join things together yet: that's being built on the branch `soft-things`.
 
-**Tests:** `test/plans.js` is new: 77 sentences and what they have to become, 11 more about the pond, doing them, piles, a model's answers, his own ideas, and saves in the middle of a plan. On top of that, 47 different days (about 400 hours of island, with someone suggesting, moving and taking things all day and restarts in between) ran without a crash or a stuck thread, the last eight of them on exactly this version. All with the stand-in model: **the questions for the real 9B haven't been tried on it yet.**
+**Tests:** `test/plans.js` is new: 77 sentences and what they have to become, 11 more about the pond, doing them, piles, a model's answers, his own ideas, and saves in the middle of a plan. On top of that, 55 different days (about 450 hours of island, with someone suggesting, moving and taking things all day and restarts in between) ran without a crash or a stuck thread, the last eight of them on exactly this version. All with the stand-in model: **the questions for the real 9B haven't been tried on it yet.** A copy of the real save opened with everything still in it, and Yoo Sung's own sentences were done as said on it, 12 of 12.
 
 ### 0.6 (2026-12-22): milestone 6, god mode
 

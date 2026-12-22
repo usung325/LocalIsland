@@ -369,6 +369,14 @@ async function own() {
   const pebble = y.brain.fork;
   y.brain.attend('friend', 'you just heard a whisper', clock, { idea: 99 });
   check(y.brain.thread?.plan && !pebble && y.brain.fork?.kind === 'friend', "a pebble he passes doesn't stop him in the middle of a plan, and someone's gift or idea can");
+
+  // a model whose answers are no use, or that gives none: code does it, the way it chooses from a menu then
+  for (const [n, how, steps] of [[8, "can't be done", [{ do: 'stack', what: 'the stump', where: 'the pond' }]], [9, "don't come", null]]) {
+    const z = await island(n, { model: { name: 'no use', ask: async (q) => ({ answer: steps && q.shape?.properties?.steps ? { idea: '', thought: '', steps } : null, secs: 1 }) } });
+    await run(z, 2 * HOUR);
+    const has = z.lines.filter((l) => /has an idea\) \[code/.test(l)).length, on = z.lines.filter((l) => /goes on\) \[code/.test(l)).length, did = z.brain.threads.filter((t) => t.kind === 'plan').length;
+    check(has >= 6 && did >= 3 && (on >= 3 || !steps), `when the model's plans ${how}, code puts his ideas together (${has} in 2 hours, and he did ${did})${steps ? `, and finds how to go on (${on} times)` : ''}`);
+  }
 }
 
 // ---- what came of someone's idea ----

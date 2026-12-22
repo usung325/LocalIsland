@@ -68,6 +68,7 @@ export class Own {
     b.jobs.start('an idea of its own', work, (got, secs) => {
       if (got?.caught) b.log(got.why === UNCHECKED ? `${W.NAME} [dropped: the checker gave no answer]` : `${W.NAME} [caught by the checker: it ${got.why}]`, got.caught);
       if (got) this.have(got.steps, got.text, 'ai', secs, b.world.now());
+      else this.have(this.invent(), '', 'code', 0, b.world.now());   // nothing the model said would do: code puts one together, then
     });
   }
 
@@ -177,7 +178,9 @@ export class Own {
         thought = kept;
       }
       const again = got?.steps && th.plan?.steps.slice(-got.steps.length).every((s, i) => JSON.stringify([s.do, s.it, s.to]) === JSON.stringify([got.steps[i].do, got.steps[i].it, got.steps[i].to]) && s.out?.ok);   // the very same again, that worked
+      const other = got?.no && !b.fork ? this.follows(th) : null;   // it wanted to go on, but not in a way that can be done: code finds one
       if (got?.steps && !again && !b.fork) this.goes(th, got.steps, thought, 'ai', secs, at);
+      else if (other) this.goes(th, other, thought, 'code', 0, at);
       else {
         th.over = true;
         if (thought) { b.log(`${W.NAME} (thinks, in a thread) [${secs.toFixed(1)}s]`, thought); th.closed = true; }
