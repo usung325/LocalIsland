@@ -142,4 +142,4 @@ export function partOfDay(now) {
 }
 
 // "a pebble" → "the pebble"; "the long plank" stays
-export const the = (name) => name.replace(/^an? /, 'the ');
+export { the } from '../shared/names.js';

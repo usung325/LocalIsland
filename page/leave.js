@@ -4,7 +4,7 @@
 import { $, cap, el, fill, say, when } from './ui.js';
 import { choices } from './choices.js';
 import { CATALOG, LIMITS } from '../shared/catalog.js';
-import { nameOf } from '../shared/names.js';
+import { nameOf, the } from '../shared/names.js';
 
 const PARTS = [['gift', 'a gift'], ['note', 'a note'], ['thing', 'a thing'], ['back', 'put back']];
 const short = (kind) => nameOf({ kind }).replace(/^an? /, '');
@@ -68,14 +68,14 @@ export class Leave {
       el('p', {}, 'What goes in it?'),
       this.shelf(CATALOG.filter((c) => c.inside), this.want.inside, (kind) => { this.want.inside = kind; this.gift(); }),
       this.paper('gift', LIMITS.note, 'a few words to go with it, if you like'),
-      el('p', { class: 'quiet' }, 'He finds it by himself, and opens it. The words are only for him.'));
+      el('p', { class: 'quiet' }, 'He finds it by himself, and opens it. Your words go in his diary.'));
     this.ready();
   }
 
   note() {
     fill(this.body,
       this.paper('note', LIMITS.note, 'dear Hornet...'),
-      el('p', { class: 'quiet' }, 'He reads it when he finds it, and keeps it. It gives him something to think about. It never tells him what to do.'));
+      el('p', { class: 'quiet' }, 'He reads it when he finds it, and keeps it in his diary. It gives him something to think about. It never tells him what to do.'));
     this.ready();
   }
 
@@ -100,7 +100,7 @@ export class Leave {
 
   async putBack(x) {
     const got = await this.ask('back', { which: x.which });
-    say(got.no ? cap(got.no) : `${cap(x.name)} is on its way back.`, { bad: !!got.no });
+    say(got.no ? cap(got.no) : `${cap(the(x.name))} is on its way back.`, { bad: !!got.no });
     if (!got.no && this.part === 'back') this.back();
   }
 
@@ -124,14 +124,14 @@ export class Leave {
     const it = this.chosen(), { part } = this;
     if (!it) return;
     this.close();
-    const it_ = it.what === 'gift' ? 'gift' : short(it.what);
+    const name = it.what === 'gift' ? 'gift' : short(it.what);
     this.place.begin({
-      thing: it.thing, says: `Where should the ${it_} go?`,
+      thing: it.thing, says: `Where should the ${name} go?`,
       put: (at, yaw) => this.ask('leave', { what: it.what, at, yaw, ...it.more }),
       done: (got) => {
         if (part === 'gift') Object.assign(this.want, { inside: null, gift: '' }); else if (part === 'note') this.want.note = '';
-        say(got.far ? `The ${it_} is on the ledge now. Hornet can see it there, and has no way over yet.`
-          : part === 'thing' ? `The ${it_} is on its way down.` : `Your ${it_} is on its way down. Now he has to find it.`);
+        say(got.far ? `The ${name} is on the ledge now. Hornet can see it there, and has no way over yet.`
+          : part === 'thing' ? `The ${name} is on its way down.` : `Your ${name} is on its way down. Now he has to find it.`);
       },
       cancel: () => this.show(part),
     });

@@ -35,6 +35,19 @@ export function fitPixels() {
   s.setProperty('--p2', `${p2 / dpr}px`);
 }
 
+// A phone's keyboard covers the lower part of the page, and the page isn't told that it's smaller. --keys is how much of it
+// is covered, so that what's at the bottom can stand on top of the keyboard (style.css)
+export function watchKeys(view = window.visualViewport) {
+  if (!view) return;
+  const look = () => {
+    const covered = view.scale > 1.05 ? 0 : Math.round(innerHeight - view.height - view.offsetTop), up = covered > 80;
+    document.documentElement.style.setProperty('--keys', `${up ? covered : 0}px`);
+    document.body.classList.toggle('keys', up);
+  };
+  view.addEventListener('resize', look);
+  view.addEventListener('scroll', look);
+}
+
 // a time on Hornet's island, by the mini's own clock: "8:05". The island says how far its clock is from UTC
 let zone = 0;   // minutes
 export const setZone = (minutes) => { zone = minutes; };

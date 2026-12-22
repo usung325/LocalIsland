@@ -3,7 +3,7 @@
 
 import * as I from '../shared/island.js';
 
-export { nameOf } from '../shared/names.js';
+export { nameOf, the } from '../shared/names.js';
 
 const things = I.startingThings();
 const at = (id) => things.find((t) => t.id === id);

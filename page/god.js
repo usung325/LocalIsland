@@ -14,14 +14,13 @@ import { Pictures } from './pictures.js';
 import { Watch, ideas } from './ideas.js';
 import { choices } from './choices.js';
 import { pick } from './pick.js';
-import { nameOf } from '../shared/names.js';
+import { nameOf, the } from '../shared/names.js';
 import * as I from '../shared/island.js';
 
 const PHONE = matchMedia('(max-width: 560px)'), NARROW = matchMedia('(max-width: 900px)');
 const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, seed: 0.25 };   // m: how high above it the marker floats
 const starting = new Map(I.startingThings().map((t) => [t.id, t]));
 const yawOf = (q) => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
-const the = (name) => name.replace(/^an? /, 'the ');
 
 export class God {
   // follow(): follows Hornet, or stops. door: door.js's
@@ -91,10 +90,11 @@ export class God {
     const box = $('you');
     if (!box.hidden || !this.you.name) { box.hidden = true; return; }
     fill(box, el('p', {}, `You are here as ${this.you.name}.`),
-      el('p', { class: 'quiet' }, this.you.edit ? 'You can leave things, move, change and take away anything, and give Hornet ideas.' : 'You can leave things, and give Hornet ideas. The rest of the island stays as it is.'),
+      el('p', { class: 'quiet' }, this.you.edit ? 'You can leave things, move, change and take away anything, and give Hornet ideas.' : 'You can leave things and give Hornet ideas, and move, change or take away what you left yourself.'),
       el('p', { class: 'quiet' }, `The island is at version ${this.version}.`),
       el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { box.hidden = true; } }, 'close'), el('button', { type: 'button', onclick: () => this.door.forget() }, 'forget my key here')));
     box.hidden = false;
+    $('say').hidden = true;   // they'd be on top of each other
   }
 
   find(x, y, touch) {

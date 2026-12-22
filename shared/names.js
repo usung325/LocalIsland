@@ -21,3 +21,6 @@ const KIND_NAMES = { apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plan
 export function nameOf(thing) {
   return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
 }
+
+// "a pebble" once it's clear which one: "the pebble"
+export const the = (name) => name.replace(/^an? /, 'the ');

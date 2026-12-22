@@ -9,7 +9,7 @@ import * as I from '../shared/island.js';
 import { LENGTHS, LIMITS, PROPS, SAYS, catalog, changes, has } from '../shared/catalog.js';
 import { pebbleShade, yawTiltQuat } from '../shared/shapes.js';
 import { clamp } from '../shared/rng.js';
-import { nameOf, placeName } from './places.js';
+import { nameOf, placeName, the } from './places.js';
 
 const SEC = 1000;
 const HIGH = 2.4;            // m: how far above the ground a new thing starts, and a taken one ends
@@ -274,7 +274,6 @@ export class Edits {
 
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1e4) / 1e4;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const the = (name) => name.replace(/^an? /, 'the ');
 const yawOf = ([x, y, z, w]) => Math.atan2(2 * (w * y + x * z), 1 - 2 * (y * y + x * x));
 
 const isWord = (name, v) => typeof v === 'string' && Object.hasOwn(PROPS[name], v);   // 'cork' for a weight

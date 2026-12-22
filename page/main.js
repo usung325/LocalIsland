@@ -14,7 +14,7 @@ import { Live } from './live.js';
 import { Door } from './door.js';
 import { God } from './god.js';
 import { Body } from './hornet.js';
-import { $, fitPixels, setZone, typing } from './ui.js';
+import { $, fitPixels, setZone, typing, watchKeys } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
@@ -42,6 +42,7 @@ function startingView(t) {
 async function start() {
   fitPixels();
   window.addEventListener('resize', fitPixels);
+  watchKeys();
   const canvas = $('world');
   let renderer;
   try {

@@ -3,7 +3,7 @@
 // has noticed, and where it last saw it: the brain keeps that, in `seen`.
 
 import * as I from '../shared/island.js';
-import { nameOf, placeName } from '../server/places.js';
+import { nameOf, placeName, the } from '../server/places.js';
 
 export const SIGHT = { day: 6, night: 3.5 };   // how far it sees, in m (the island is about 14 m across)
 const NEAR = 3;                                 // "around you right now": this close
@@ -11,7 +11,7 @@ const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 
 // what it is, the way you'd first say it: "a pebble", "the long plank"
 export const kindName = (rec) => nameOf(rec);
-export const the = (name) => name.replace(/^an? /, 'the ');
+export { the };
 const plural = (kind) => (kind.endsWith('ch') || kind.endsWith('sh') ? `${kind}es` : `${kind}s`);
 
 // what Hornet calls a thing in a menu or a line: its own name ("the long plank"), or what it is and where it

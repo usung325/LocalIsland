@@ -27,8 +27,9 @@ export function ray(rig, rect, scale, x, y) {
 const ground = (x, z) => { const h = I.heightAt(x, z); return h !== null && I.inPond(x, z) ? Math.max(h, I.POND.level) : h; };
 export function groundAt({ o, d }, top = ground) {
   const under = (far) => { const h = top(o.x + d.x * far, o.z + d.z * far); return h !== null && o.y + d.y * far < h; };
-  let a = Math.max(0, (o.y - 1.6) / -d.y);   // nothing to stand on is higher than this
-  for (let far = a; far < a + 12 / Math.max(0.15, -d.y); far += 0.05) {
+  const from = Math.max(0, (o.y - 1.6) / -d.y), to = from + 12 / Math.max(0.15, -d.y);   // nothing to stand on is higher than 1.6
+  let a = from;
+  for (let far = from; far < to; far += 0.05) {
     if (!under(far)) { a = far; continue; }
     let b = far;
     for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }

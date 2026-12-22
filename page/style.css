@@ -21,6 +21,7 @@
   --ai: #b79cf2;
   --live: #62d4bc;
   --off: #ee7860;
+  --keys: 0px;   /* how much of the page a phone's keyboard covers (ui.js) */
   --p: 1.5px;
   --p1: 1px;
   --p2: 2.5px;
@@ -194,8 +195,14 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 #title .name {
   font-size: calc(var(--p2) * 10);
   line-height: calc(var(--p2) * 10);
-  text-shadow: 0 var(--p2) 0 var(--edge);
+  --o: var(--p2);
 }
+/* words right on the island get an outline, so they can be read over anything */
+#title .name, #status, #hint {
+  text-shadow: var(--o) 0 var(--edge), calc(var(--o) * -1) 0 var(--edge), 0 var(--o) var(--edge), 0 calc(var(--o) * -1) var(--edge),
+    var(--o) var(--o) var(--edge), calc(var(--o) * -1) var(--o) var(--edge), var(--o) calc(var(--o) * -1) var(--edge), calc(var(--o) * -1) calc(var(--o) * -1) var(--edge);
+}
+#status, #hint { --o: var(--p); }
 
 #status { position: relative; color: var(--dim); padding: 0 0 0 calc(var(--p) * 8); background: none; box-shadow: none; clip-path: none; line-height: calc(var(--p) * 13); }
 @media (hover: hover) { #status:hover { color: var(--ink); } }
@@ -224,6 +231,7 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
   right: 0;
   bottom: var(--bottom);
   text-align: center;
+  text-wrap: balance;
   color: var(--dim);
   animation: fade 1.2s ease 9s forwards;
 }
@@ -322,7 +330,6 @@ button.line.on { background: none; box-shadow: none; color: var(--honey); }
 }
 #bar p { text-wrap: pretty; }
 .placing #stage { cursor: crosshair; }
-.placing #hint { display: none; }
 
 /* ---- leaving something ---- */
 
@@ -364,6 +371,7 @@ textarea { width: 100%; box-sizing: border-box; resize: none; line-height: calc(
 /* what he could do, one under the other */
 .lines { display: grid; gap: calc(var(--p) * 3); }
 .lines button { text-align: left; line-height: calc(var(--p) * 12); padding: calc(var(--p) * 4) calc(var(--p) * 7); }
+form.row { align-items: stretch; }
 form.row input { flex: 1; }
 
 /* ---- a popup about a thing ---- */
@@ -464,11 +472,27 @@ form.row input { flex: 1; }
 #door input { flex: 1; }
 #door .say { color: var(--off); min-height: calc(var(--p) * 13); }
 
-/* ---- phones: the buttons move to the bottom, where thumbs are, and popups come up from there ---- */
+/* ---- fingers: everything that can be tapped is bigger than it is for a mouse ---- */
+@media (pointer: coarse) {
+  button, input { padding-top: calc(var(--p) * 8); padding-bottom: calc(var(--p) * 8); }
+  .choice button { padding: calc(var(--p) * 7) calc(var(--p) * 5); }
+  .lines button { padding: calc(var(--p) * 6) calc(var(--p) * 7); }
+  button.line { padding: calc(var(--p) * 4) 0 calc(var(--p) * 5) calc(var(--p) * 10); }
+  button.line::before { top: calc(var(--p) * 8); }
+  #popup .x, #leave .x, #mind .x { padding: calc(var(--p) * 8) calc(var(--p) * 10); }
+  #status::after { content: ""; position: absolute; inset: calc(var(--p) * -8); }
+}
+
+/* ---- phones: the buttons move to the bottom, where thumbs are, and popups come up from there. While the keyboard is up,
+   they stand on top of it, and the close-up makes room for what's being written ---- */
 @media (max-width: 560px) {
-  #popup, #popup.left, #popup.right { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 74%; padding-bottom: env(safe-area-inset-bottom); }
+  #popup, #popup.left, #popup.right { left: 0; right: 0; top: auto; bottom: var(--keys); width: auto; max-height: calc((100% - var(--keys)) * 0.74); padding-bottom: env(safe-area-inset-bottom); }
   #popup .view { height: calc(var(--p) * 124); }
-  #leave { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 86%; padding-bottom: max(calc(var(--p) * 8), env(safe-area-inset-bottom)); }
+  .keys #popup .view { display: none; }
+  .keys #popup header { padding-top: calc(var(--p) * 8); }
+  .keys #popup, .keys #leave { padding-bottom: 0; max-height: calc(100% - var(--keys) - var(--top)); }
+  #ui:has(#popup:not([hidden])) #title { display: none; }
+  #leave { left: 0; right: 0; top: auto; bottom: var(--keys); width: auto; max-height: calc((100% - var(--keys)) * 0.86); padding-bottom: max(calc(var(--p) * 8), env(safe-area-inset-bottom)); }
   #say { top: calc(var(--top) + var(--p) * 26); }
   #bar { left: var(--left); right: var(--right); width: auto; transform: none; flex-direction: column; gap: calc(var(--p) * 6); }
   .placing #tools { display: none; }

@@ -49,6 +49,7 @@ export class God {
     const rec = typeof id === 'string' ? world.things.get(id) : null, kind = rec ? rec.kind : STILL.get(id);
     if (!kind) return { no: "it isn't there any more" };
     const topic = topicOf(world, id), found = brain.finds.found[topic] || [], hunch = brain.hunches.all[topic];
+    const several = topic === kind && [...world.things.values()].filter((t) => t.kind === kind).length > 1, one = several ? nameOf({ kind }) : oneOf(topic);   // he can't tell them apart
     return {
       id, kind, name: nameOf(rec || { id, kind }),
       now: rec ? this.howItIs(rec, now) : this.stillNow(id, now),
@@ -58,7 +59,7 @@ export class God {
       ...(hunch ? { hunch: { text: hunch.text, verdict: hunch.verdict, at: hunch.at } } : {}),
       wonders: topic && brain.finds.wondersAbout(topic),
       tried: topic ? brain.finds.results([topic], 4) : [],
-      story: (brain.finds.story[topic] || []).slice(-2).map((x) => ({ at: x.at, text: `${oneOf(topic)} ${x.text}` })),
+      story: (brain.finds.story[topic] || []).slice(-2).map((x) => ({ at: x.at, text: `${one} ${x.text}` })),
     };
   }
 
