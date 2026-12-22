@@ -63,21 +63,21 @@ function room(h, [x, z], except = []) {
 }
 
 // at a point: somewhere open near it that he can walk to without pushing anything out of its place, and then straight in,
-// as far as `near` from it. except: what he can be right up against there
-function standAt(h, [x, z], from, near = 0.5, except = []) {
+// as far as `near` from it. except: what he can be right up against there. rough: he may push things on his way
+function standAt(h, [x, z], from, near = 0.5, except = [], rough = false) {
   const could = [];
   for (const r of [0.6, 0.75, 0.95, 1.15]) for (let k = 0; k < 16; k++) {
     const a = (k * TAU) / 16, at = (d) => [x + Math.cos(a) * d, z + Math.sin(a) * d], c = at(r);
     if (h.walk.free(...c) && (r - near < 0.12 || (room(h, at(near), except) && room(h, at((near + r) / 2), except)))) could.push([dist(c, from) + r * 4, c]);
   }
-  const best = could.sort((a, b) => a[0] - b[0]).slice(0, 12).find(([, c]) => { const way = h.walk.plan(from, c); return way && !h.walk.through(from, way); })?.[1];
+  const best = could.sort((a, b) => a[0] - b[0]).slice(0, 12).find(([, c]) => { const way = h.walk.plan(from, c); return way && (rough || !h.walk.through(from, way)); })?.[1];
   if (!best) return null;
   const d = dist(best, [x, z]), k = Math.max(0, d - near) / d;
   return { stand: best, face: [x, z], ...(k * d > 0.04 ? { lean: [best[0] + (x - best[0]) * k, best[1] + (z - best[1]) * k] } : {}) };
 }
 // the same between things that lie about: as near as he can come without touching them, or at arm's length if that's all there is
-function standBy(h, p, from) {
-  for (const near of [0.46, 0.54, 0.62, 0.72, 0.84]) { const s = standAt(h, p, from, near); if (s) return s; }
+function standBy(h, p, from, rough = false) {
+  for (const near of [0.46, 0.54, 0.62, 0.72, 0.84]) { const s = standAt(h, p, from, near, [], rough); if (s) return s; }
   return null;
 }
 
@@ -278,13 +278,14 @@ export const DOINGS = {
     at(h, { spot, from, how }) {
       const j = spot && h.world.joins.of(spot.id).find((x) => x.how === 'tied' && (!how?.with || x.a === how.with || x.b === how.with));
       if (!j) return null;
-      const p = h.world.joins.where(j), s = standBy(h, [p[0], p[2]], from);
+      const p = h.world.joins.where(j), at = [p[0], p[2]], s = standBy(h, at, from) || standBy(h, at, from, true);   // they move as one: if they fence him in, he pushes through
       return s && { ...s, with: j.a === spot.id ? j.b : j.a, where: p };
     },
+    arrive(h, m) { const j = h.world.joins.between(m.target, m.with); if (j) m.where = h.world.joins.where(j); },
     done(h, m, e) {
-      const w = h.world, j = w.joins.between(m.target, m.with);
+      const w = h.world, j = w.joins.between(m.target, m.with), p = h.body().translation();
       e.with = m.with;
-      if (!j) { e.missed = true; return null; }
+      if (!j || dist([p.x, p.z], [m.where[0], m.where[2]]) > 1.3) { e.missed = true; return null; }
       w.joins.end(j);
       return `Hornet untied ${w.nameOfId(m.target)} from ${w.nameOfId(m.with)}`;
     },
