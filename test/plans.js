@@ -189,6 +189,25 @@ async function does() {
     if (th.plan.steps.some((s) => !s.led && !s.out.ok && s.out.ok !== '')) kept.push(`the ${id} one: ${Plans.result(x.brain, th).text}`);
   }
   check(!kept.length, `a plank he dragged to the edge he can push off it${kept.length ? `: not ${kept.join('; ')}` : ''}`);
+  // up the mound to the tree: it leaves his hand on top of the grass, however steep it is, and stays there
+  const y = await island(4), { x: tx, z: tz } = I.TREE, sunk = [];
+  let rolls = 0;
+  idle(y);
+  for (let k = 0; k < 48; k++) {
+    const a = (k / 48) * Math.PI * 2, r = k % 2 ? 1.5 : 1.9, px = tx + Math.cos(a) * r, pz = tz + Math.sin(a) * r, id = `pebble-${1 + (k % 6)}`;
+    if (I.landAt(px, pz) !== I.MAIN || !y.h.walk.openAt(px, pz)) continue;
+    y.h.body().setTranslation({ x: px, y: I.heightAt(px, pz), z: pz }, true);
+    y.h.yaw = Math.atan2(tx - px, tz - pz);
+    await run(y, 0.05);
+    y.world.hold(id);
+    y.h.holding = id;
+    y.h.release({ move: 'bowl', to: 'tree', at: [tx, 0, tz] });
+    let least = 9;
+    await run(y, 1, () => { const p = at(y, id); least = Math.min(least, p[1] - I.heightAt(p[0], p[2])); });
+    rolls++;
+    if (least < 0.03) sunk.push(least.toFixed(2));
+  }
+  check(rolls > 20 && !sunk.length, `what he rolls up a slope stays on top of the grass (${rolls} rolls${sunk.length ? `, but ${sunk.length} went under it: ${sunk.slice(0, 5).join(', ')}` : ''})`);
 
   // a plank that fell off the island comes back over the pond. He wades in for it, and takes it where they said
   const stuck = [];
@@ -262,6 +281,7 @@ async function model() {
     [[step('push', 'the medium plank', 'across the gap')], 'push the medium plank across the gap'], [[step('throw', 'pebble 1', 'the glowing thing')], 'throw a pebble at the glowing thing'],
     [[step('nap'), step('look at', 'the pond')], 'have a nap, then look at the pond'], [[step('stack', 'pebble 1', 'the stump'), step('throw', 'pebble 1', 'the pond')], 'put a pebble on top of the stump, then throw it into the pond'],
     [[step('stack', 'pebble 1', 'the stump'), step('stack', 'pebble 2', 'pebble 1'), step('throw', 'pebble 2', 'the pond'), step('throw', 'pebble 1', 'the pond')], 'stack two pebbles on top of the stump, then throw them into the pond'],
+    [[step('nap', 'pebble 1'), step('stack', 'pebble 1', 'the stump')], 'have a nap, then put a pebble on top of the stump'],
   ];
   const off = good.filter(([list, want]) => line(list) !== want).map(([list]) => line(list));
   check(!off.length, `a model's steps become a plan${off.length ? `: not ${off.join('; ')}` : ''}`);
@@ -286,6 +306,12 @@ async function model() {
   await soak(y);
   const wet = Ask.read(y.brain, Ask.words(y.brain), [step('take', 'the short plank', 'out of the pond'), step('stack', 'pebble 1', 'the short plank')]);
   check(!w.where.has('out of the pond') && wet.steps && Plans.sayAll(y.brain, wet.steps)[0] === 'drag the short plank out of the pond, then put a pebble on top of the short plank', 'and what is in the pond, a model can have him get out');
+
+  // what's done already: nobody needs to think of that
+  const about = (id) => Plans.suggestions(y.brain, id).map((s) => s.line).join(' | '), done = Ask.readSome(y.brain, Ask.words(y.brain), [step('push', 'the short plank', 'the pond'), step('stack', 'pebble 1', 'the stump')]);
+  check(/drag the short plank out of the pond/.test(about('plank-short')) && !/into the pond/.test(about('plank-short')) && /push the long plank into the pond/.test(about('plank-long')) && /out of the pond/.test(about('pond')) && /out of the pond/.test(about('pebble-2')),
+    `what's in the pond, people can have him get out, not push in (${about('plank-short')})`);
+  check(done.steps && Plans.sayAll(y.brain, done.steps)[0] === 'put a pebble on top of the stump' && Ask.readSome(y.brain, Ask.words(y.brain), [step('push', 'the short plank', 'the pond')]).no === 'that is done already', "and an idea of his own leaves out what's done already");
 
   // someone's words that code isn't sure of. The answers are what a model might say, one after another
   const says = async (text, answers) => {

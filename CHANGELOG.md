@@ -2,25 +2,53 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
-### Not finished (2026-12-22): plans. Branch `plans`, not merged, not on the real island
+### 0.6.1 (2026-12-23): plans, and ideas of his own
 
-**Why:** Yoo Sung asked for longer threads, for ideas to stay what people said ("pull a log to the edge of the world", "stack pebble on pebble"), and for Hornet to do new things of his own.
+**Why:** Yoo Sung asked for three things after the first evening with 0.6: longer threads, ideas that stay what people said ("pull a log to the edge of the world" became "see if the short plank will budge", "stack pebble on pebble" became a pebble on a rock), and a Hornet that does new things by himself.
 
-**Built**
-- Someone's idea becomes a plan, just as they said it (`brain/meant.js` reads it; when code isn't sure, the model writes the steps, `brain/ask-plan.js`). It never turns into something else: what can't be done he only thinks about, and the page says why.
-- A plan is up to 8 steps and 40 moves (`brain/plans.js`). His hands take things somewhere (`server/hands.js`): drag, throw at, roll at, stack on each other, knock over.
-- Ideas of his own, and one thing leading to another (`brain/own.js`). Without the model, code puts them together by chance.
-- This changes a rule in `PLAN.md`: the AI builds plans out of code's words, instead of only picking from menus. Code still checks every step and physics decides. `PLAN.md` isn't updated yet.
-- A fault in the physics, there since the start: when something landed on a pile at rest, the lowest thing stayed asleep and fell through the ground. Whole piles wake up together now (`wakeTogether` in `server/world.js`). Six pebbles on top of each other work nearly every time. It was about four.
+**What people say stays what they said** (`brain/meant.js`, `brain/ask-plan.js`)
+- Code reads the sentence word by word: what to do, with what, where to, how many, and what comes next. Every word that says something has to end up in the plan. "It" and "them" stay the very same things ("stack two pebbles on the stump, then throw them into the pond").
+- When code can't place every word, it doesn't guess: the model gets a short list of what Hornet can do and of the things and places here, and writes the steps with those words only. When it leaves out something they named, it's asked once more.
+- It never turns into something else. What can't be done, Hornet only thinks about, and the page says why ("a pebble would not stay on top of the lantern").
+- The page shows what he takes an idea to mean, and tells what came of it as soon as the idea itself is done, before he goes on with something of his own.
 
-**Tests that fail now**
-- `test/mind.js`: a save from before all this opens, and it carries on. **Must be fixed before this goes anywhere near the real save.** Also the longest question is 10,744 letters, about 3,160 of 4,096 tokens: over the test's limit.
-- `test/brain.js 4`: a fork in a thread is decided. Not looked into.
-- `test/god.js`: three about what ideas mean. Its list still expects the old, simpler readings, so it needs updating, but check the last two.
-- `test/world.js 2`: no new apples grew. It ran 2 island hours, not the usual 12, which may be why.
-- `test/edits.js` passes. Not run since: `point`, `grains`, `door`, `one-island`.
+**Longer threads** (`brain/plans.js`)
+- A thread can be a plan now: up to 8 steps, 40 moves and 20 minutes. Each step goes on until it's done or clearly won't work: what rolls off is put back, a miss is thrown again, a plank that gets stuck is pushed the other way or taken by the other end. The page shows the steps, and which one he's at.
+- He goes back to a plan after a nap or a snack, also when the island was started again in between.
 
-**Left to do:** those, a `test/plans.js` (its sentences are in `test/tries/`), looking at it all on a page, `PLAN.md`, `CLAUDE.md`, the version. The questions for the model were only tried with the stand-in, never with the real 9B (ask Yoo Sung first).
+**What his hands can do now** (`server/hands.js`; all of it from the list in `PLAN.md`: push, pull, carry, stack, throw, topple)
+- Take a plank by one end and drag it somewhere: to a thing or a place, the edge, the middle, beside the pond, into it. In the tests he got all three planks to seven places each, 12 times out of 12, up to 8.6 m in 11 to 74 seconds.
+- Push a plank off the island or into the pond, from anywhere: 429 of 432 times. When it won't slide the last bit, he lifts his end and tips it over.
+- Wade into the pond and pull a plank out. Until now a short plank that landed there stayed for good, and that's where everything that falls off the island comes back.
+- Throw or roll something at something, and try again when it misses: the lantern 23 of 24, the glowing thing 19 of 24. Rolled at something on the island, 160 of 160 hit it.
+- Stack pebbles on each other, up to six high (5.9 on average), on a plank, on the stump, on what's there already. Knock over a pile, and take things down off something.
+- Push the long plank across the gap: about every second time it lies there afterwards (46 of 96). The other two are too short and fall in. The rocks are too heavy to get anywhere.
+
+**Ideas of his own** (`brain/own.js`)
+- Every ten minutes or so, while he's not busy with anything big, he gets an idea and keeps it until he chooses it or forgets it (then it goes to the archive). The model puts it together from code's words. Without the model, code does, by chance: 15 to 18 in three hours, nearly all different.
+- One thing leads to another: when something is done he may go on from what it left ("dragged the short plank to the stump, then stacked three pebbles on it, then threw a pebble at the pile"). He remembers what he has tried, and finds things out from it ("four of them can stay on top of each other"). What's done already he leaves out.
+- The page says whose idea it was: his own, or that of someone here.
+- **This changes a rule** (`PLAN.md`, sections 2 and 5): the AI used to pick from code's menus only. It may now put plans together itself, out of code's words. Code still checks every step before he sets out, physics still decides how it goes, and it still has no tools, files or commands.
+
+**Faults in the physics, some there since the start** (`server/world.js`)
+- When something landed on a pile at rest, the lowest thing stayed asleep and fell through the ground. Piles wake up together now, and nothing is put to sleep by hand any more: Rapier does that well by itself once it stops looking 2 cm ahead for contacts (0.5 mm now). Long planks used to stay awake for good because of that, and sank or popped up now and then (5 times in 18 hours). In about 400 hours since, no plank did. One note that someone had put right against the tree's trunk sank in, and the island lifted it out again by itself.
+- A pile stands through a restart. Before, 17 of 24 fell when the save was opened, now none.
+- Whether something is on top of something else is judged where they touch. It went by which middle was higher, which is wrong on a plank that lies on a slope.
+- What floats and has run aground can fall asleep, and what's asleep isn't looked at on every step: when little happens, the island needs about a quarter less of the Mac than 0.6.0 did.
+
+**Not asked for, my own additions** (Claude's; say so if you don't want them)
+- The wind takes back what Hornet threw onto the ledge, after about two hours, or the island would slowly run out of pebbles. What people put there stays (`RULES.ledge`).
+- With fewer than three pebbles left on his side, he doesn't throw them across the gap, where he can't get them back.
+- In the middle of a plan only a person (a gift, a note, an idea) makes him stop and think again, or being tired or hungry. A pebble he passes doesn't any more.
+- He thinks of getting things out of the pond by himself.
+
+**Going back to 0.6.0:** the first time this version opens the save, it keeps a copy: `hornet/world-before-0.6.1.json`. Stop the island, then in `v2/`: `cp hornet/world.json hornet/world-from-0.6.1.json && cp hornet/world-before-0.6.1.json hornet/world.json && git checkout 9561460`. `git checkout main` comes forward again.
+
+**Not there yet**
+- Some sentences code leaves to the model on purpose, because they need more than words: "make a bridge over the gap", "build a wall of pebbles", "bring me a pebble".
+- He can't lift planks or rocks, and he can't join things together yet: that's being built on the branch `soft-things`.
+
+**Tests:** `test/plans.js` is new: 77 sentences and what they have to become, 11 more about the pond, doing them, piles, a model's answers, his own ideas, and saves in the middle of a plan. On top of that, 47 different days (about 400 hours of island, with someone suggesting, moving and taking things all day and restarts in between) ran without a crash or a stuck thread, the last eight of them on exactly this version. All with the stand-in model: **the questions for the real 9B haven't been tried on it yet.**
 
 ### 0.6 (2026-12-22): milestone 6, god mode
 

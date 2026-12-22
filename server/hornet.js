@@ -280,7 +280,7 @@ export class Hornet {
     }
     if (jx || jz) this.world.shove(m.target, c, [jx, 0, jz]);
     if (x !== p.x || z !== p.z) {
-      if ((m.flat ? Hands.roomAt(this, x, z, m.target) : this.walk.free(x, z)) && I.landEdge(I.MAIN, x, z) < EDGE_STOP && !I.inPond(x, z)) {
+      if ((m.flat ? Hands.footing(this, x, z, m.target) : this.walk.free(x, z)) && I.landEdge(I.MAIN, x, z) < EDGE_STOP && !I.inPond(x, z)) {
         me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
         m.face = [x + dx, z + dz];
       } else if (m.to && !m.stretch) m.stretch = true;   // its feet go no further: its arms do
@@ -928,6 +928,7 @@ export class Hornet {
     const id = this.holding;
     if (!id) return;
     const hand = this.beside(m.move === 'bowl' ? [-0.1, 0.12, 0.5] : [-0.22, 0.8, 0.28]);   // its right hand, up high, or right down by the ground
+    if (m.move === 'bowl') hand[1] = Math.max(hand[1], (I.heightAt(hand[0], hand[2]) ?? hand[1]) + (I.KINDS[this.held().kind].radius || 0.1) + 0.02);   // uphill, the grass there is higher than its feet are
     if (m.to) {   // at something
       const v = m.move === 'bowl' ? Hands.bowlSpeed(this, this.held().kind, hand, m.at) : Hands.throwSpeed(this, hand, m.at);
       this.world.letGo(id, hand, this.yaw, v);

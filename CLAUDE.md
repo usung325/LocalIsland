@@ -21,6 +21,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
 | 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. It went to the real island together with 6, because Yoo Sung wanted to try it, before its day on a scratch copy with the real 9B (`test/real-day.js`, ask Yoo Sung first). So look at how it does in `hornet/chat-log.txt` |
 | 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
+| Between 6 and 7: plans, and ideas of his own (0.6.1) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Checked with the stand-in model. **Not tried on the real 9B yet:** ask Yoo Sung first, then `test/real-day.js` |
 | 7 and 8 | not started |
 
 Keep this table current: update it at the end of every session.
@@ -61,6 +62,10 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `server/world.js` | The world: Rapier physics for what moves, and the world's rules (wind, fruit, the pond's drops, lost things coming back). `RULES` at the top has every number |
 | `server/hornet.js` | Hornet's body: its needs and wants, every move (real and faked), and the autopilot (v1's) that chooses when its mind has nothing for it. `BODY_RULES` and `MOVES` at the top have the numbers |
 | `brain/brain.js` | Hornet's mind (v1's): attention, its record, threads and their steps, forks, the model's picks, thoughts, the facts sheet. The body asks it what to do whenever it's free |
+| `brain/plans.js` | Plans: everything a step can be (`VERB`), whether it can be done (`check`), what each step takes next until it's done (`RUN`), and how it went. A new move becomes something he can plan with here, and in the list in `brain/ask-plan.js` |
+| `brain/meant.js` | What someone's idea means, read word by word. What code isn't sure of, the model reads. It's never swapped for something else |
+| `brain/ask-plan.js` | How the model writes a plan: the words it gets, the shape of its answer, and reading it back |
+| `brain/own.js` | Ideas of his own, and one thing leading to another |
 | `brain/threads.js` | What it could set out to do from where it is (13 kinds), scored v1's way, the menu of 3, and each thread's steps |
 | `brain/finds.js` | What Hornet finds out by looking closely and by trying things: the written details, what the world changed since its last look, how its trials went, what it wonders about |
 | `brain/hunches.js` | Its hunches: a guess about each thing, asked for when it finds something out, with the ones before it |
@@ -72,6 +77,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `brain/checker.js` | The checker: catches thoughts that say things its facts don't, and hunches that claim something is there that isn't |
 | `brain/model.js` | The only part that talks to a model: Ollama on this computer, a stand-in for tests, one question at a time |
 | `brain/words.js` | Its character (the model's instructions), and v1's small text checks: repeats, talking about something else |
+| `server/hands.js` | What his hands do when something has somewhere to go: dragging, pushing it over an edge, wading in, throwing and rolling at something, putting one thing on another, and what's in a pile |
 | `server/walk.js` | Hornet's paths: a grid of 20 cm cells, closed near the edge, the pond and everything on the island |
 | `server/books.js` | The books folder (`hornet/books/`): opens only the `.txt` files really in it, a page at a time |
 | `server/keys.js` | Who may open the island: a key for each person |
@@ -117,13 +123,14 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/edits.js` | What people can do to the island, on a pretend clock: `../tools/node/bin/node test/edits.js` |
 | `test/god.js` | What Hornet makes of it all: gifts, notes, ideas, being woken: `../tools/node/bin/node test/god.js` |
 | `test/point.js` | What's under the mouse, from every side, the open sky included: `../tools/node/bin/node test/point.js` |
+| `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in half a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
 | `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for all of them |
 | `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute |
 
 ## Rules
 - **Work in `v2/` only.** Never change v1's files, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: Sprout's island is running live.
 - **Ask before** reading anything outside `../` (the island folder), adding a package, or changing a decision in `PLAN.md`.
-- v1's rules hold (`../PROJECT.md` section 8), applied to v2 in `PLAN.md` section 2: the AI gets text and gives text and only picks from code's menus; physics and code decide outcomes; the event log is the only truth; everything is written down; fun with the AI off first; never delete saves, archive instead; small steps.
+- v1's rules hold (`../PROJECT.md` section 8), applied to v2 in `PLAN.md` section 2: the AI gets text and gives text, picks from code's menus, and puts plans together out of code's words, which code checks; physics and code decide outcomes; the event log is the only truth; everything is written down; fun with the AI off first; never delete saves, archive instead; small steps.
 - **Hornet's saves** live in `hornet/` (kept out of Git). Never delete or overwrite them. Test on copies in the scratchpad: start test islands with `--save <scratch folder>`.
 - **Our own code and art.** The reference site was studied for technique only. Don't copy its code or art.
 - **Git:** commit each finished step with a plain message. There's no remote, so never push.

@@ -21,7 +21,7 @@ const OVER = 0.8;                // the same, leaning over something low with it
 const HIGH = 0.85;               // the highest it can put something, above its feet
 const DRAG = {
   lift: 0.27, heave: 0.16,   // m: how high it lifts an end, and how much higher when it's caught on something
-  low: 0.09,                 // m: pushing a plank from behind, it only just lifts its end
+  low: 0.09, tip: 0.5,       // m: pushing a plank from behind, it only just lifts its end. When it won't slide off the edge, it tips it over
   speed: 0.42, slack: 0.11,  // m/s, and m: how far the thing may lag behind before it waits for it
   most: 28, stuck: 3.5,      // s: how long one go lasts, and how long it tries when nothing moves
   swing: 1.6,                // rad: how far round it walks, from the way the plank points: in a circle about the far end. Any further, and it would walk into it
@@ -237,6 +237,14 @@ export function roomAt(h, x, z, except = null, wade = false) {   // wade: in the
   return true;
 }
 
+// can its feet go here, with its hands on something? The paths it plans keep further from things than they have to (walk.js),
+// and a plank beside the stump would stay there for ever
+export function footing(h, x, z, except = null, wade = false) {
+  if (I.landAt(x, z) !== I.MAIN || I.landEdge(I.MAIN, x, z) > EDGE_STOP) return false;
+  if (FIXED.some(([o, cx, cz, r]) => !(wade && o === 'pond') && Math.hypot(x - cx, z - cz) < r + BODY + 0.03)) return false;
+  return bigThings(h, except).every((o) => o.gap(x, z) >= BODY + 0.03);
+}
+
 // the rocks and planks on the ground, as shapes seen from above
 function bigThings(h, except) {
   const out = [];
@@ -432,7 +440,7 @@ export function drag(h, m, dt, now, strength) {
   if (lag > DRAG.slack || m.up < 0.12) return;
   if (m.wet && !atPond(p.x, p.z)) m.wet = false;   // out of the pond, and it stays out
   const go = Math.min(far, DRAG.speed * (m.wet ? 0.7 : 1) * dt * clamp(1.4 - lag / DRAG.slack, 0.3, 1)), x = p.x + ((tx - p.x) / far) * go, z = p.z + ((tz - p.z) / far) * go;
-  if (roomAt(h, x, z, m.target, !!m.bank) && (m.wet || !I.inPond(x, z))) me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
+  if (footing(h, x, z, m.target, !!m.bank) && (m.wet || !I.inPond(x, z))) me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
   else { m.until = now; m.blocked = true; }   // no room to go on
 }
 export const DRAG_FOR = DRAG.most, REACH = DRAG.reach;
@@ -446,9 +454,12 @@ export function shoveEnd(h, m, dt, now, strength) {
   if (!box || box[0] < 0.25) { m.until = now; m.lost = true; return; }
   const s = Math.sign(m.local[0]), ax = -box[2] * s, az = -box[3] * s;   // along the plank, away from it
   m.dir = [ax, 0, az];
-  m.up = Math.min(DRAG.low, (m.up ?? Math.min(m.h, DRAG.low)) + 0.4 * dt);
-  const tx = c[0] - p.x, tz = c[2] - p.z, d = Math.hypot(tx, tz) || 1, arm = armOf(m, dt);
-  const hand = [p.x + (tx / d) * arm, (I.heightAt(p.x, p.z) ?? p.y) + m.up, p.z + (tz / d) * arm], ahead = d - arm;
+  const tips = m.to === 'over' && m.movedAt && now - m.movedAt > 1000 && I.landEdge(I.MAIN, body.translation().x, body.translation().z) > 0.85;
+  m.up = Math.min(tips ? DRAG.tip : DRAG.low, (m.up ?? Math.min(m.h, DRAG.low)) + 0.4 * dt);
+  const tx = c[0] - p.x, tz = c[2] - p.z, side = tx * -az + tz * ax, d = Math.hypot(tx, tz) || 1, arm = armOf(m, dt);   // side: how far it is from being right behind it
+  if (Math.abs(side) < 0.12) m.beside = false; else if (m.movedAt && now - m.movedAt > 800) m.beside = true;   // from beside its end it pushes it away from itself, and it may lie against something there: along the plank, then
+  const [hx, hz] = m.beside ? [ax * arm - az * side, az * arm + ax * side] : [(tx / d) * arm, (tz / d) * arm];
+  const hand = [p.x + hx, (I.heightAt(p.x, p.z) ?? p.y) + m.up, p.z + hz], ahead = m.beside ? tx * ax + tz * az - arm : d - arm;
   if (ahead > 0.5 || c[1] < hand[1] - 0.6) { m.until = now; m.lost = true; return; }
   hold(h, m, body, c, hand, dt, strength, true);
   m.face = [c[0], c[2]];
@@ -459,10 +470,10 @@ export function shoveEnd(h, m, dt, now, strength) {
   }
   if (ahead < -DRAG.slack) return;   // it doesn't move yet: its hands push, and its feet wait
   if (m.stretch) { if (arm >= DRAG.reach && ahead > -0.03) { m.until = now; m.asFar = true; } return; }
-  const go = DRAG.speed * 0.9 * dt, side = (c[0] - p.x) * -az + (c[2] - p.z) * ax, over = clamp(side, -0.25 * dt, 0.25 * dt);   // it keeps right behind it
+  const go = DRAG.speed * 0.9 * dt, over = clamp(side, -0.25 * dt, 0.25 * dt);   // it keeps right behind it
   for (const k of [1, 0]) {
     const x = p.x + ax * go - az * over * k, z = p.z + az * go + ax * over * k;
-    if (!roomAt(h, x, z, m.target) || I.inPond(x, z)) continue;
+    if (!footing(h, x, z, m.target) || I.inPond(x, z)) continue;
     me.setNextKinematicTranslation({ x, y: I.heightAt(x, z), z });
     return;
   }
@@ -565,8 +576,9 @@ export function throwSpeed(h, hand, [tx, ty, tz]) {
 export function bowlSpeed(h, kind, hand, [tx, , tz]) {
   const far = Math.hypot(tx - hand[0], tz - hand[2]), up = Math.max(0, (I.heightAt(tx, tz) ?? 0) - (I.heightAt(hand[0], hand[2]) ?? 0));   // uphill it needs more
   const speed = clamp(Math.sqrt(2 * G * ((kind === 'ball' ? 0.14 : kind === 'apple' ? 0.35 : 0.5) * far + 1.6 * up)) * (1.18 + h.world.random() * 0.15), 1.6, 5.8);
-  const dir = Math.atan2(tx - hand[0], tz - hand[2]) + (h.world.random() * 2 - 1) * BOWL.wide;
-  return [Math.sin(dir) * speed, 0, Math.cos(dir) * speed];
+  const dir = Math.atan2(tx - hand[0], tz - hand[2]) + (h.world.random() * 2 - 1) * BOWL.wide, dx = Math.sin(dir), dz = Math.cos(dir);
+  const g = I.heightAt(hand[0], hand[2]), climbs = clamp(((I.heightAt(hand[0] + dx * 0.4, hand[2] + dz * 0.4) ?? g) - g) / 0.4 || 0, 0, 1);   // up along the slope, and not into it
+  return [dx * speed, climbs * speed, dz * speed];
 }
 
 // ---- piles ----

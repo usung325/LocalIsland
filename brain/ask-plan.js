@@ -14,6 +14,7 @@ const DO = { take: 'take', push: 'push', pull: 'pull', throw: 'throw', roll: 'ro
 const PLACES = { 'the tree': 'tree', 'the stump': 'stump', 'the lantern': 'lantern', 'the big rock': 'bigrock', 'the pond': 'pond', 'the glowing thing': 'seed' };
 const SOMEWHERE = { 'the edge of the island': 'edge', 'off the island': 'over', 'across the gap': 'across', 'the middle of the island': 'middle', 'beside the pond': 'bank', 'the ground': 'here' };
 const NOTHING = 'nothing', NOWHERE = 'nowhere';
+const ALONE = new Set(['eat', 'drink', 'sleep', 'wait', 'wander', 'shake']);   // what it does with nothing in particular: a thing named with one isn't "it" after that
 const MOST = 14;   // things on the list: the nearest ones
 
 // the words to write a plan with, now: { text, what, where }: a name → what it's the name of
@@ -53,16 +54,16 @@ export function shape(w, more = {}, most = Plans.LIMITS.steps) {
   return { type: 'object', properties: { ...more, steps: { type: 'array', items: step, maxItems: most } }, required: [...Object.keys(more), 'steps'] };
 }
 
-// as much of its answer as can be done: the steps up to the first one that can't
+// as much of an idea of its own as can be done: the steps up to the first one that can't
 export function readSome(b, w, list) {
-  const all = read(b, w, list);
-  for (let n = (list?.length || 0) - 1; !all.steps && n > 0; n--) { const some = read(b, w, list.slice(0, n)); if (some.steps) return some; }
+  const all = read(b, w, list, true);
+  for (let n = (list?.length || 0) - 1; !all.steps && n > 0; n--) { const some = read(b, w, list.slice(0, n), true); if (some.steps) return some; }
   return all;
 }
 
 // its answer as steps for a plan: { steps }, or { no: why it can't be done }. Any pebble will do, unless it's on top of
 // something, or named again: that's the very same one. A pebble it has stacked is the pile, to throw at or knock over
-export function read(b, w, list) {
+export function read(b, w, list, own = false) {   // own: an idea of its own, that leaves out what's done already
   if (!Array.isArray(list)) return { no: 'there was no answer' };
   const any = (ref) => { const rec = ref && b.world.things.get(ref); return rec && /^an? /.test(nameOf(rec)) && SMALL.has(rec.kind) && !/on top of/.test(P.sits(b.world, ref) || '') ? `*${rec.kind}` : ref; };
   const steps = [], piled = new Set();
@@ -76,7 +77,7 @@ export function read(b, w, list) {
       if (small) piled.add(to);
     } else if (does === 'topple') steps.push({ do: does, it: piled.has(it) ? null : it || to, to: null, ...(piled.has(it) && them?.names.size === 1 ? { as: { it: 'it' } } : {}) });
     else steps.push({ do: does, it: does === 'look' || does === 'touch' ? it : any(it), to: piled.has(to) && (does === 'throw' || does === 'roll') ? '*pile' : to && small ? any(to) : to });
-    if (does === 'topple' || !SMALL.has(b.world.things.get(it)?.kind)) continue;
+    if (does === 'topple' || ALONE.has(does) || !SMALL.has(b.world.things.get(it)?.kind)) continue;
     const step = steps[had], last = steps[had - 1], as = (n) => (n === them.names.size ? (n > 1 ? 'them' : 'it') : `${Plans.many(n)} of them`);
     if (small && them?.names.has(to) && step.to === `*${b.world.things.get(to).kind}` && does !== 'stack') step.as = { to: as(them.names.size) };
     if (!them?.names.has(it)) {   // a new one, or one more of the same
@@ -90,7 +91,8 @@ export function read(b, w, list) {
       } else Object.assign(step, { as: { ...step.as, it: as(1) }, names: new Set([it]) });
     }
   }
-  return Plans.check(b, steps);
+  const left = own ? Plans.undone(b, steps) : steps;
+  return steps.length && !left.length ? { no: 'that is done already' } : Plans.check(b, left);
 }
 
 export const PLANNER = 'You turn what someone suggests into steps for a small creature. You are exact: you never swap what they asked for something else.';

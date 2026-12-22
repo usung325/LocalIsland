@@ -56,7 +56,7 @@ export class Own {
       for (let k = 0; k < 2; k++) {
         const got = await ai.ask({ system: W.CHARACTER, text: text + more, shape: Ask.shape(w, { idea: { type: 'string' } }, 5), limit: 300, heat: 0.9 });
         if (!got) return null;
-        const p = k ? Ask.readSome(b, w, got.steps) : Ask.read(b, w, got.steps), old = p.steps && this.did(p.steps);   // the second time, what can be done of it will do
+        const p = k ? Ask.readSome(b, w, got.steps) : Ask.read(b, w, got.steps, true), old = p.steps && this.did(p.steps);   // the second time, what can be done of it will do
         if (p.steps && !old) {
           const said = Ask.plainly(W.sentences(got.idea)[0]?.slice(0, 120) || ''), why = said && (await invented(ai, real, said, names));
           return { steps: p.steps, text: why ? '' : said, caught: why ? said : null, why };
@@ -216,7 +216,7 @@ export class Own {
     for (let k = 0; k < 40; k++) {
       const steps = [this.start()];
       for (let n = 1 + Math.floor(b.random() * 3); steps[0] && steps.length < n + 1;) { const s = this.after(steps[steps.length - 1]); if (!s) break; steps.push(s); }
-      const got = steps[0] ? Plans.check(b, steps) : { no: 'nothing' };
+      const got = steps[0] ? Plans.check(b, Plans.undone(b, steps)) : { no: 'nothing' };
       if (got.steps && got.steps.length > 1 && !this.did(got.steps) && !Plans.unseen(b, got.steps).length) return got.steps;
     }
     return null;
@@ -254,8 +254,8 @@ export class Own {
   follows(th) {
     const b = this.brain, last = th.plan?.steps[th.plan.steps.length - 1] || { stack: { do: 'stack', it: `*${b.world.things.get(th.small)?.kind || 'pebble'}`, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: '*pebble' } }[th.kind];
     for (let k = 0; last && k < 8; k++) {
-      const s = this.after(last), got = s && Plans.check(b, [s]);
-      if (got?.steps && !(s.as && !th.plan) && !Plans.unseen(b, got.steps).length) return got.steps;   // (only a plan knows which ones it used)
+      const s = this.after(last), got = s && Plans.check(b, Plans.undone(b, [s]));
+      if (got?.steps?.length && !(s.as && !th.plan) && !Plans.unseen(b, got.steps).length) return got.steps;   // (only a plan knows which ones it used)
     }
     return null;
   }

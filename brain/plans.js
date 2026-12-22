@@ -217,18 +217,22 @@ export function intention(b, steps, score = 0.6) {
   return { kind: 'plan', line, doing, past, thing: ids[0] || null, about: line, score, plan: steps.map((s) => ({ do: s.do, it: s.it, to: s.to, ...(s.n > 1 ? { n: s.n } : {}), ...(s.apart ? { apart: true } : {}), ...(s.as?.it || s.as?.to ? { as: s.as } : {}), says: say(b, s) })) };
 }
 
+// steps without what's done already: a plank or a rock that's to go where it already is
+export const undone = (b, steps) => steps.filter((s, i) => !(s.to && ['take', 'push', 'pull'].includes(s.do) && isBig(b, s.it) && b.world.bodies.has(s.it) && !steps.slice(0, i).some((x) => x.it === s.it) && Hands.isThere(b.hornet, s.it, s.to)));
+
 // a few plans people could suggest about a thing, or about nothing in particular (one it would make up itself): [{ line, thing }]
 export function suggestions(b, id) {
+  const wet = (x) => Hands.wet(b.hornet, x), out = (x) => [{ do: 'take', it: x, to: 'ashore' }], lies = id === 'pond' && b.hornet.spots().find((s) => s.loose && SMALL.has(s.kind) && knows(b, s.id) && wet(s.id));
   const kind = kindOf(b, id), it = SMALL.has(kind) ? `*${kind}` : id, plank = b.hornet.spots().filter((s) => s.kind === 'plank' && s.id !== id && knows(b, s.id))[0]?.id;
   const all = !id ? [b.own.invent()].filter(Boolean) : {
-    plank: [[{ do: 'take', it, to: 'edge' }], [{ do: 'push', it, to: 'pond' }], [{ do: 'take', it, to: 'stump' }, { do: 'stack', it: '*pebble', to: it, n: 2 }]],
+    plank: [[{ do: 'take', it, to: 'edge' }], wet(id) ? out(it) : [{ do: 'push', it, to: 'pond' }], [{ do: 'take', it, to: 'stump' }, { do: 'stack', it: '*pebble', to: it, n: 2 }]],
     rock: [[{ do: 'push', it, to: 'pond' }], [{ do: 'stack', it: '*pebble', to: it }]],
-    small: [[{ do: 'stack', it, to: it, n: 2 }], [{ do: 'throw', it, to: 'seed' }], [{ do: 'roll', it, to: 'stump' }]],
+    small: [wet(id) && out(it), [{ do: 'stack', it, to: it, n: 2 }], [{ do: 'throw', it, to: 'seed' }], [{ do: 'roll', it, to: 'stump' }]],
     stump: [[{ do: 'stack', it: '*pebble', to: it, n: 3 }, { do: 'topple', it }], [{ do: 'throw', it: '*pebble', to: it }]], bigrock: [[{ do: 'stack', it: '*pebble', to: it, n: 3 }], [{ do: 'throw', it: '*pebble', to: it }]],
     lantern: [[{ do: 'throw', it: '*pebble', to: it }], [{ do: 'push', it }]], tree: [[{ do: 'throw', it: '*pebble', to: it }], [{ do: 'touch', it }]],
-    pond: [[{ do: 'throw', it: '*pebble', to: it }], plank && [{ do: 'push', it: plank, to: it }]], seed: [[{ do: 'throw', it: '*pebble', to: it }], plank && [{ do: 'push', it: plank, to: 'across' }]],
+    pond: [[{ do: 'throw', it: '*pebble', to: it }], lies && out(`*${lies.kind}`), plank && (wet(plank) ? out(plank) : [{ do: 'push', it: plank, to: it }])], seed: [[{ do: 'throw', it: '*pebble', to: it }], plank && [{ do: 'push', it: plank, to: 'across' }]],
   }[SMALL.has(kind) ? 'small' : kind || id] || [];
-  return all.filter(Boolean).map((steps) => check(b, steps).steps).filter((steps) => steps && !unseen(b, steps).length).map((steps) => ({ line: sayAll(b, steps)[0], thing: id || null }));
+  return all.filter(Boolean).map((steps) => check(b, undone(b, steps)).steps).filter((steps) => steps?.length && !unseen(b, steps).length).map((steps) => ({ line: sayAll(b, steps)[0], thing: id || null }));
 }
 
 // ---- what's where ----
@@ -336,7 +340,7 @@ function haul(b, s, t) {   // something big, to somewhere: dragged by one end, a
   t.from ||= [at.x, at.z];
   if (t.goes >= 14 || t.poor >= 3) return { fail: rock && !(t.on > 0.5) ? 'it was so heavy that it only rocked a little' : t.far1 ? "it wouldn't go any further" : "it wouldn't move" };
   const near = word && Hands.isThere(h, id, s.to === 'pond' ? 'bank' : Hands.PAST.has(s.to) ? 'edge' : s.to);   // it's right beside where it's to go: one push will do
-  const order = rock ? ['push'] : near || (t.far && word) ? ['push', 'drag'] : ['drag', 'push'], move = order.find((m) => !t.no?.[m]);
+  const order = rock ? ['push'] : (near && !t.poor) || (t.far && word) ? ['push', 'drag'] : ['drag', 'push'], move = order.find((m) => !t.no?.[m]);   // (a push that got nowhere: the other way, then)
   if (!move) return { fail: t.far1 ? "it wouldn't go any further" : t.why || 'there was no way there' };
   return { move, target: id, to: s.to };
 }
