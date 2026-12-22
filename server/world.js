@@ -802,7 +802,7 @@ export class World {
     const bent = I.SOFT.has(rec.kind) && (this.edits.going.get(rec.id)?.pts || this.soft.shape(rec.id)?.pts);
     if (bent) out.pts = bent;                     // what bends: where its points are, from its middle
     if (rec.water) out.water = 1;                 // a bowl with water in it
-    if (rec.state === 'tied') { const j = this.joins.list.find((x) => x.cord === rec.id); if (j) out.tie = { a: j.a, b: j.b, pa: j.pa, pb: j.pb, q: j.q }; }
+    if (rec.state === 'tied') { const j = this.joins.list.find((x) => x.cord === rec.id), long = (id) => this.things.get(id)?.props.length || 1; if (j) out.tie = { a: j.a, b: j.b, pa: j.pa, pb: j.pb, q: j.q, long: [long(j.a), long(j.b)] }; }
     if (rec.returning) out.returning = true;
     if (rec.kind === 'hornet' && this.hornet) out.doing = this.hornet.state();
     return out;

@@ -31,11 +31,14 @@ uniform vec4 uShake;   // the tree being shaken: its x, z, how hard (0 to 1), an
 uniform vec3 uMoonDir, uLampPos;
 uniform float uAmbient, uSky, uMoon, uBounce, uLampRadius, uLampPower;
 uniform vec4 uBlobA[MAX_BLOBS];   // x, z, half-length, half-width
-uniform vec4 uBlobB[MAX_BLOBS];   // cos yaw, sin yaw, bottom height, -
+uniform vec4 uBlobB[MAX_BLOBS];   // cos yaw, sin yaw, bottom height, and 1 for a blanket that lies flat there
 uniform int uBlobCount;
 uniform float uShadowFam;
 uniform vec4 uRipples[4];         // rings on the pond: x, z, when it started (s), how strong
 uniform vec3 uHole;               // a round piece of the ground left out, where a close-up draws it finer: x, z, how wide
+#ifdef BEND
+uniform sampler2D uPoints;        // where the points of a cord or a blanket are, from its middle (bend.js)
+#endif
 
 attribute vec4 nrm;    // which way it faces, and its size
 attribute vec4 info;   // colour family, tone shift, moonlight, kind and weight
@@ -50,6 +53,41 @@ vec3 tone(float t, float fam) {
   return texelFetch(uPalette, ivec2(int(t), int(fam)), 0).rgb;
 }
 
+#ifdef BEND
+// a grain of a cord or a blanket (cloth.js says where on it it is): a smooth curve or sheet through the points, and there
+vec3 pointAt(int i) { return texelFetch(uPoints, ivec2(i, 0), 0).xyz; }
+vec4 along(float t) { float t2 = t * t, t3 = t2 * t; return 0.5 * vec4(-t3 + 2.0 * t2 - t, 3.0 * t3 - 5.0 * t2 + 2.0, -3.0 * t3 + 4.0 * t2 + t, t3 - t2); }
+vec4 slope(float t) { float t2 = t * t; return 0.5 * vec4(-3.0 * t2 + 4.0 * t - 1.0, 9.0 * t2 - 10.0 * t, -9.0 * t2 + 8.0 * t + 1.0, 3.0 * t2 - 2.0 * t); }
+void bend(inout vec3 p, inout vec3 n) {
+#if BEND_ACROSS > 0
+  float most = float(BEND_ACROSS - 1);
+  vec2 at = clamp(p.xy, 0.0, most), f = min(floor(at), most - 1.0);
+  vec4 u = along(at.x - f.x), v = along(at.y - f.y), du = slope(at.x - f.x), dv = slope(at.y - f.y);
+  vec3 P = vec3(0.0), U = vec3(0.0), V = vec3(0.0);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec3 q = pointAt(clamp(int(f.y) - 1 + j, 0, BEND_ACROSS - 1) * BEND_ACROSS + clamp(int(f.x) - 1 + i, 0, BEND_ACROSS - 1));
+    P += u[i] * v[j] * q; U += du[i] * v[j] * q; V += u[i] * dv[j] * q;
+  }
+  U = normalize(U); V = normalize(V);
+  vec3 N = normalize(cross(V, U));
+  if (N.y < 0.0) N = -N;                                   // both of its sides look the same
+  P += (U * (p.x - at.x) + V * (p.y - at.y)) * BEND_GAP;   // the fringe, past its ends
+  P.y += p.z * N.y;                                        // a little off what it lies on, or that would show through
+  p = P;
+  n = N;
+#else
+  float at = clamp(p.x, 0.0, 15.0), f = min(floor(at), 14.0);
+  vec4 u = along(at - f), du = slope(at - f);
+  vec3 P = vec3(0.0), T = vec3(0.0);
+  for (int i = 0; i < 4; i++) { vec3 q = pointAt(clamp(int(f) - 1 + i, 0, 15)); P += u[i] * q; T += du[i] * q; }
+  T = normalize(T);
+  vec3 B = normalize(cross(T, vec3(0.36, 0.48, 0.8))), N = cross(B, T);
+  p = P + T * (p.x - at) * BEND_GAP + N * p.y + B * p.z;
+  n = T * n.x + N * n.y + B * n.z;
+#endif
+}
+#endif
+
 void main() {
   float fam = floor(info.x * 255.0 + 0.5);
   float bias = info.y * 4.0 - 2.0;
@@ -58,8 +96,11 @@ void main() {
   float kind = floor(w / 32.0);
   float weight = mod(w, 32.0) / 31.0;
   float size = nrm.w * 0.25;
-  vec3 p = position;
+  vec3 p = position, facing = nrm.xyz;
   bool shown = true;
+#ifdef BEND
+  bend(p, facing);
+#endif
 
   if (kind == 1.0) {          // grass: the tips sway in the wind
     float ph = uTime * 1.6 + p.x * 1.9 + p.z * 1.4;
@@ -106,7 +147,7 @@ void main() {
   } else if (kind == 6.0) {
     level = 4.0;
   } else {
-    vec3 n = normalize(mat3(modelMatrix) * nrm.xyz);
+    vec3 n = normalize(mat3(modelMatrix) * facing);
     float light = uAmbient + uSky * (0.5 + 0.5 * n.y) + uMoon * max(dot(n, uMoonDir), 0.0) * moonlit + uBounce * max(-n.y, 0.0);
     vec3 toLamp = uLampPos - wp.xyz;
     float dl = length(toLamp);
@@ -139,6 +180,10 @@ void main() {
       vec4 b = uBlobB[i];
       vec2 d = wp.xz - a.xy;
       vec2 q = vec2(d.x * b.x - d.y * b.y, d.x * b.y + d.y * b.x) / a.zw;
+      if (b.w > 0.5) {   // a blanket lies here: the grass under it is flat, and it covers its own shadow
+        if (kind == 1.0 && max(abs(q.x), abs(q.y)) < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vColor = vec3(0.0); return; }
+        continue;
+      }
       if (dot(q, q) < 1.0 && wp.y < b.z + 0.03 && wp.y > b.z - 1.5) { vShadow = 1.0; break; }
     }
   }
@@ -196,11 +241,11 @@ export function makeUniforms(palette, families) {
 
 // dither: 1 blends tones with the ordered dither, 0 gives flat blocks of tone (for Hornet).
 // receive: 1 if checker shadows of moving things fall on it. fine: for Grains made with the same number. ghost: see-through,
-// for something that isn't there yet
-export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1, ghost = false } = {}) {
+// for something that isn't there yet. bend: { points, across, gap } for a cord or a blanket (bend.js)
+export function grainMaterial(shared, { dither = 1, receive = 0, fine = 1, ghost = false, bend = null } = {}) {
   return new THREE.ShaderMaterial({
-    defines: ghost ? { MAX_BLOBS, GHOST: 1 } : { MAX_BLOBS },
-    uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive }, uSizeScale: { value: 1 / fine }, uHole: { value: new THREE.Vector3() } },
+    defines: { MAX_BLOBS, ...(ghost ? { GHOST: 1 } : {}), ...(bend ? { BEND: 1, BEND_ACROSS: bend.across, BEND_GAP: bend.gap.toFixed(5) } : {}) },
+    uniforms: { ...shared, uDither: { value: dither }, uReceive: { value: receive }, uSizeScale: { value: 1 / fine }, uHole: { value: new THREE.Vector3() }, ...(bend ? { uPoints: { value: bend.points } } : {}) },
     vertexShader: GRAIN_VERTEX,
     fragmentShader: GRAIN_FRAGMENT,
   });

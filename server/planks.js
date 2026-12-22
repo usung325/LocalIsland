@@ -69,7 +69,7 @@ export class Planks {
     for (const [id, body] of w.bodies) {
       const rec = w.things.get(id);
       if (rec.kind !== 'plank' || body.isSleeping()) continue;
-      const tr = w.track.get(id), touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet');
+      const tr = w.track.get(id), touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet' && !w.isSoft(t.who));   // (cords and blankets weigh nothing to speak of)
       let most = 0, at = 0, who = null;
       for (const l of loads) { const bend = (l.push / STEP) * this.arm(touches, l.u); if (bend > most) { most = bend; at = l.u; who = l.who; } }
       tr.bent = (tr.bent || 0) + (most - (tr.bent || 0)) * (STEP / R.soon);

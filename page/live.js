@@ -4,6 +4,8 @@
 // draws a fifth of a second behind it, so there's always a next position to glide towards, and every page
 // watching shows the same thing happening the same way. Changes (an apple falls, a pebble goes over the
 // edge) and events (a drop in the pond) wait for their moment on the same timeline.
+//
+// What bends (a cord, a blanket) has many points, and sends where all of them are. Running water comes as a list of drops.
 
 import * as THREE from 'three';
 
@@ -21,7 +23,8 @@ export class Live {
     this.debug = false;
     this.offset = null;        // the island's clock minus this page's clock (ms)
     this.recent = [];          // [arrived, offset] for each message in the last WINDOW
-    this.tracks = new Map();   // id → [{ t, p, q }], oldest first
+    this.tracks = new Map();   // id → [{ t, p, q, pts }], oldest first. pts: for what bends, its points, in mm from p
+    this.water = [];           // [{ t, drops: number → [x, y, z] }], oldest first
     this.queue = [];           // [{ at, thing } or { at, event }], waiting for their moment
     this.ws = null;
     this.wait = 1000;          // ms before trying again
@@ -89,8 +92,9 @@ export class Live {
       this.version = msg.version;
       this.debug = !!msg.debug;
       this.tracks.clear();
+      this.water = [];
       this.queue = [];
-      for (const view of msg.things) if (view.p) this.tracks.set(view.id, [{ t: msg.t, p: view.p, q: view.q }]);
+      for (const view of msg.things) if (view.p) this.tracks.set(view.id, [{ t: msg.t, p: view.p, q: view.q, pts: view.pts }]);
       this.on.hello(msg);
       this.on.status('live', 'live');
       return;
@@ -100,9 +104,11 @@ export class Live {
     if (msg.type !== 'tick') return;
     for (const view of msg.things || []) {
       this.queue.push({ at: msg.t, thing: view });
-      if (view.p) this.add(view.id, msg.t, view.p, view.q, true);
+      if (view.p) this.add(view.id, msg.t, view.p, view.q, true, view.pts);
     }
     for (const m of msg.moves) this.add(m[0], msg.t, [m[1], m[2], m[3]], [m[4], m[5], m[6], m[7]]);
+    for (const [id, x, y, z, ...pts] of msg.bends || []) this.add(id, msg.t, [x, y, z], LEVEL, false, pts);
+    if (msg.drops) this.water.push({ t: msg.t, drops: new Map(msg.drops.map(([n, ...p]) => [n, p])) });
     for (const ev of msg.events || []) this.queue.push({ at: ev.type === 'drop' ? ev.at - ev.fall : ev.at ?? msg.t, event: ev });
     this.queue.sort((a, b) => a.at - b.at);
     this.flush();
@@ -118,15 +124,16 @@ export class Live {
     this.offset = best;
   }
 
-  add(id, t, p, q, jump = false) {
+  add(id, t, p, q, jump = false, pts = undefined) {
     let list = this.tracks.get(id);
     if (!list) this.tracks.set(id, (list = []));
     const last = list[list.length - 1];
     if (last && t < last.t) return;
     // resting since its last position: hold it there until just before this one, so it doesn't drift
-    if (last && !jump && t - last.t > HOLD) list.push({ t: t - 100, p: last.p, q: last.q });
-    if (jump && last) list.push({ t: t - 0.001, p: last.p, q: last.q });
-    list.push({ t, p, q });
+    if (last && t === last.t && !jump && pts) { Object.assign(last, { p, q, pts }); return; }   // it's in the same message twice: as a change, and on the move
+    if (last && !jump && t - last.t > HOLD) list.push({ ...last, t: t - 100 });
+    if (jump && last && (!pts || t - last.t > HOLD)) list.push({ ...last, t: t - 0.001 });   // (what bends goes from hand to grass by itself, without a jump)
+    list.push({ t, p, q, pts });
     const now = this.now();
     while (list.length > 2 && list[1].t < now - 1000) list.shift();
   }
@@ -158,6 +165,34 @@ export class Live {
     quat.slerp(tmp, k);
     return true;
   }
+
+  // and where the points of something that bends are then, for bend.js. Call it after pose(), for the same moment. Returns
+  // whether they have moved since the last time
+  bend(id, t, bend) {
+    const [a, b] = this.tracks.get(id) || [];
+    if (!a?.pts) return false;
+    const k = b?.pts && t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+    if (bend.drawn === a && bend.drawnAt === k) return false;
+    const p = bend.points;
+    for (let i = 0, n = a.pts.length / 3; i < n; i++) for (let c = 0; c < 3; c++) { const v = a.pts[i * 3 + c]; p[i * 4 + c] = (k ? v + (b.pts[i * 3 + c] - v) * k : v) / 1000; }
+    bend.drawn = a; bend.drawnAt = k;
+    bend.texture.needsUpdate = true;
+    return true;
+  }
+
+  // the drops of running water at island time t: put(x, y, z) for each
+  drops(t, put) {
+    const list = this.water;
+    while (list.length > 1 && list[1].t <= t) list.shift();
+    const [a, b] = list;
+    if (!a || t < a.t) return;
+    const k = b ? (t - a.t) / (b.t - a.t) : 0;
+    for (const [n, p] of a.drops) {
+      const q = b?.drops.get(n);
+      if (q) put(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); else put(...p);
+    }
+    if (!b && !a.drops.size) list.shift();   // the last of it has soaked in
+  }
 }
 
-const tmp = new THREE.Quaternion();
+const tmp = new THREE.Quaternion(), LEVEL = [0, 0, 0, 1];

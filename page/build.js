@@ -11,6 +11,8 @@
 
 import { G, Grains, KIND, spherePoints, boxPoints, tubePoints, facets, facetOf } from './grains.js';
 import { shell, ball, gift, note } from './gifts.js';
+import { clay, waterIn } from './clay.js';
+import { blanket, cord, tied } from './cloth.js';
 import { mulberry32, noise2, noise3, fbm2, hash3 } from '../shared/rng.js';
 import { hashString, rockRadius, bigRockRadius } from '../shared/shapes.js';
 import * as I from '../shared/island.js';
@@ -72,6 +74,13 @@ export function nearStill(t, plan, fine) {
 // ---- the land ----------------------------------------------------------------------------------------
 
 export function material(land, x, y, z, e, rand) {
+  const m = earth(land, x, y, z, e, rand), bank = m && land === I.MAIN && I.clayAt(x, z);
+  if (!bank || bank < 0.12 + 0.3 * fbm2(x * 6, z * 6, I.SEED + 81)) return m;
+  const dug = fbm2(x * 9, z * 9, I.SEED + 83);   // the patch of clay in the pond's bank, with marks where someone dug
+  return { fam: 'clay', bias: (pondDist(x, z) < 1.02 ? -0.7 : -0.25) + (hash3(Math.round(x * 500), Math.round(z * 500), 0, 7) - 0.5) * 0.4 + (dug > 0.58 ? -0.75 : dug < 0.4 ? 0.35 : 0) };
+}
+
+function earth(land, x, y, z, e, rand) {
   const clump = fbm2(x * 1.05 + 3.3, z * 1.05 - 7.1, I.SEED + 9);
   const jit = (rand() - 0.5) * 0.25;
   if (land === I.LEDGE) {
@@ -584,13 +593,17 @@ function seedGlow(g, t, near = false) {
 
 // ---- things that move: each in its own space, centred on itself (Hornet: on its feet) -----------------
 
-// near: finer, for a close-up. fine: how many times finer its grains' sizes are kept
+// near: finer, for a close-up. fine: how many times finer its grains' sizes are kept. A cord's and a blanket's grains only
+// say where on it they are: bend.js has the material that puts them in their places
 export function bodyParts(t, near = false, fine = 1) {
   const rand = mulberry32(hashString(t.id));
   const cloud = (n) => new Grains(n, fine);
   if (t.kind === 'rock') return [{ name: 'body', grains: rock(cloud(1024), t, rand, near ? 0.011 : 0.032, -0.1) }];
   if (t.kind === 'pebble') return [{ name: 'body', grains: rock(cloud(1024), t, rand, near ? 0.0045 : 0.022, (rand() - 0.5) * 1.4) }];
-  if (t.kind === 'plank') return [{ name: 'body', grains: plank(cloud(4096), rand, t.props.length, near) }];
+  if (t.kind === 'plank') return [{ name: 'body', grains: plank(cloud(4096), rand, t.props, near) }];
+  if (t.kind === 'clay') return [{ name: 'body', grains: clay(cloud(2048), t, hashString(t.id), near) }, ...(t.water ? [{ name: 'water', grains: waterIn(cloud(512), t, hashString(t.id), near) }] : [])];
+  if (t.kind === 'cord') return [t.tie ? { name: 'tied', grains: tied(cloud(1024), t.tie, hashString(t.id) % 9973, near) } : { name: 'body', grains: cord(cloud(512), hashString(t.id) % 9973, near) }];
+  if (t.kind === 'blanket') return [{ name: 'body', grains: blanket(cloud(4096), hashString(t.id), near) }];
   if (t.kind === 'apple') return [{ name: 'body', grains: apple(cloud(512), rand, near) }];
   if (t.kind === 'shell') return [{ name: 'body', grains: shell(cloud(1024), near) }];
   if (t.kind === 'ball') return [{ name: 'body', grains: ball(cloud(1024), near) }];
@@ -615,17 +628,31 @@ function rock(g, t, rand, sp, shift) {
   return g;
 }
 
-function plank(g, rand, L, near) {
+// a piece of one that broke (props.ends: which ends are broken, [at -x, at +x]) has a splintered end there, without nails.
+// props.cut says where in the whole plank it was, so its splinters fit those of the other piece
+function plank(g, rand, { length: L, ends = [0, 0], cut = [0, 0], of = '' }, near) {
   const { thick: T, wide: W } = I.KINDS.plank;
   const sp = near ? 0.0095 : 0.026;
   const seed = Math.floor(rand() * 1e6);
+  const splinter = [0, 1].map((k) => (ends[k] ? hashString(`${of} ${Math.round(cut[k] * 20)}`) % 9973 : 0));
+  // how far past its end the wood goes, for one strand of it: some long, some short, and all in all a little less than it was
+  const torn = (k, y, z) => { const s = Math.floor((z / W + 0.5) * 11), h = hash3(s, Math.floor((y / T + 0.5) * 2.99), 0, splinter[k]); return (h * h - 0.35) * 0.15 - 0.028 + (noise2(z * 90, y * 90, splinter[k]) - 0.5) * 0.02; };
   boxPoints(L, T, W, sp, (x, y, z, nx, ny, nz) => {
+    const end = x > 0 ? 1 : 0, broken = ends[end];
+    let more = 0, raw = false;
+    if (broken) {   // the last bit of it is drawn out to its splinters, or stops short of them. It's pale inside
+      const past = torn(end, y, z) * (end ? 1 : -1), k = Math.max(0, 1 - (L / 2 - Math.abs(x)) / 0.13);
+      x += past * k;
+      raw = !!nx || k > 0.55 + (hash3(Math.floor((z / W + 0.5) * 22), 0, 3, splinter[end]) - 0.5) * 0.5;
+      if (raw) more = 0.35;
+      if (nx) { nx += rand() - 0.5; nz += rand() - 0.5; }
+    }
     const grain = Math.sin((z / W) * Math.PI * 5 + fbm2(x * 1.5, z * 9, seed) * 4) * 0.45;
-    const edge = Math.abs(x) > L / 2 - sp * 0.6 || Math.abs(z) > W / 2 - sp * 0.6 ? -0.35 : 0;
+    const edge = (!broken && Math.abs(x) > L / 2 - sp * 0.6) || Math.abs(z) > W / 2 - sp * 0.6 ? -0.35 : 0;
     const nx_ = Math.abs(x) - (L / 2 - 0.08), nz_ = Math.abs(z) - W * 0.25;
-    const nail = ny > 0.5 && (near ? Math.hypot(nx_, nz_) < 0.016 : Math.abs(nx_) < 0.016 && Math.abs(nz_) < 0.016);
+    const nail = ny > 0.5 && !broken && (near ? Math.hypot(nx_, nz_) < 0.016 : Math.abs(nx_) < 0.016 && Math.abs(nz_) < 0.016);
     if (nail) g.add(x, near ? y + 0.004 : y, z, nx, ny, nz, sp * G, near ? 'stone' : 'dark', near ? -0.5 - (nx_ + nz_) * 45 : 0.6);
-    else g.add(x, y, z, nx, ny, nz, sp * G, 'wood', grain + edge + (rand() - 0.5) * 0.3);
+    else g.add(x, y, z, nx, ny, nz, sp * G, raw ? 'ring' : 'wood', grain * (raw ? 0.6 : 1) + edge + more + (rand() - 0.5) * 0.3);
   });
   return g;
 }

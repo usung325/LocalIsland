@@ -75,9 +75,9 @@ function standAt(h, [x, z], from, near = 0.5, except = []) {
   const d = dist(best, [x, z]), k = Math.max(0, d - near) / d;
   return { stand: best, face: [x, z], ...(k * d > 0.04 ? { lean: [best[0] + (x - best[0]) * k, best[1] + (z - best[1]) * k] } : {}) };
 }
-// the same between things that lie about: as near as he can come without touching them
+// the same between things that lie about: as near as he can come without touching them, or at arm's length if that's all there is
 function standBy(h, p, from) {
-  for (const near of [0.46, 0.54, 0.62]) { const s = standAt(h, p, from, near); if (s) return s; }
+  for (const near of [0.46, 0.54, 0.62, 0.72, 0.84]) { const s = standAt(h, p, from, near); if (s) return s; }
   return null;
 }
 
@@ -215,6 +215,7 @@ export const DOINGS = {
       const rec = h.world.things.get(m.target);
       m.was = rec && nameOf(rec);
       m.work = h.world.clay.begin(m.target, m.form, now);
+      m.grip = { id: m.target, at: [0, 0, 0] };   // the page draws his hands on it
       m.pressed = 0;
       if (!m.work) m.until = now;
     },

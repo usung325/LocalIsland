@@ -10,6 +10,8 @@ import { paletteTexture, FAMILY } from './palette.js';
 import { makeUniforms, grainMaterial, glowMaterial, cloudMaterial, MAX_BLOBS } from './shaders.js';
 import { CameraRig } from './camera.js';
 import { Closeup } from './closeup.js';
+import { Bend } from './bend.js';
+import { Flow } from './flow.js';
 import { Live } from './live.js';
 import { Door } from './door.js';
 import { God } from './god.js';
@@ -18,6 +20,7 @@ import { $, fitPixels, letter, setZone, typing, watchKeys } from './ui.js';
 import * as I from '../shared/island.js';
 import { windAt } from '../shared/wind.js';
 import { yawTiltQuat } from '../shared/shapes.js';
+import { metres, sizeOf } from '../shared/clay.js';
 
 const MARGIN = 2;          // spare cells around the canvas, so shifting it never shows an edge
 const CELLS = 280;         // about this many cells on the screen's short side
@@ -73,13 +76,16 @@ async function start() {
   const hornetMat = grainMaterial(uniforms, { dither: 0 });
   const glowShape = new THREE.PlaneGeometry(1, 1);
   const returnGlow = glowMaterial(uniforms, { family: FAMILY.seed, size: 0.95, core: 0.2, density: 0.7, lift: -0.45 });
-  const things = new Map();   // id → { rec: what the island said last, group, glow, drawn, hands }
-  const drawnAs = (view) => (view.kind === 'plank' ? view.props.length : '');   // what its drawing depends on, and people can change
+  const things = new Map();   // id → { rec: what the island said last, group, glow, drawn, hands, bend, size }
+  // what its drawing depends on, and can change: a plank's length and its broken ends, all of a piece of clay and the water in
+  // it, and whether a cord is tied round something
+  const drawnAs = ({ kind, props, water, tie }) => (kind === 'plank' ? `${props.length} ${props.ends || ''}` : kind === 'clay' ? `${JSON.stringify(props)} ${water || ''}` : tie ? JSON.stringify(tie) : '');
 
-  function makeGroup(rec, parts) {
+  function makeGroup(rec, parts, bend) {
     const group = new THREE.Group();
     for (const part of parts) {
-      const pts = cloud(part.grains, rec.kind === 'hornet' ? hornetMat : bodyMat);
+      const pts = cloud(part.grains, bend ? bend.material : rec.kind === 'hornet' ? hornetMat : bodyMat);
+      if (bend) pts.frustumCulled = false;   // its grains are wherever its points are
       if (part.offset) pts.position.fromArray(part.offset);
       pts.name = part.name;
       group.add(pts);
@@ -92,7 +98,9 @@ async function start() {
     let t = things.get(view.id);
     if (t && t.drawn !== drawnAs(view)) { forgetThing(view.id); t = null; }   // it's another shape now
     if (!t) {
-      t = { group: makeGroup(view, parts || bodyParts(view)), glow: null, drawn: drawnAs(view) };
+      const bend = I.SOFT.has(view.kind) && !view.tie ? new Bend(uniforms, view.kind) : null;
+      t = { group: makeGroup(view, parts || bodyParts(view), bend), glow: null, drawn: drawnAs(view), bend };
+      if (view.kind === 'clay') { const { lo, hi } = sizeOf(metres(view.props.pts)); t.size = { low: -lo[1], high: hi[1], wide: Math.max(hi[0], hi[2], -lo[0], -lo[2]) }; }   // from its middle
       if (view.kind === 'hornet') {
         t.body = t.group.getObjectByName('body');
         t.face = [t.group.getObjectByName('eyes'), t.group.getObjectByName('lids')];
@@ -107,7 +115,8 @@ async function start() {
     }
     t.rec = view;
     const g = t.group;
-    g.visible = view.state !== 'away';
+    if (t.bend && view.pts) t.bend.set(view.pts, 1000);
+    g.visible = view.state !== 'away' && (view.state !== 'tied' || !!view.tie);
     if (view.p) g.position.fromArray(view.p);
     if (view.q) g.quaternion.fromArray(view.q);
     g.scale.setScalar(view.state === 'tree' ? view.grown ?? 1 : 1);
@@ -123,6 +132,7 @@ async function start() {
     const t = things.get(id);
     scene.remove(t.group);
     t.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    t.bend?.dispose();
     if (t.glow) scene.remove(t.glow);
     things.delete(id);
   }
@@ -166,13 +176,19 @@ async function start() {
   const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3();
   function updateBlobs() {
     let n = 0;
-    for (const { rec, group } of god.place.ghost ? [god.place.ghost, ...things.values()] : things.values()) {
-      if (!group.visible || rec.state === 'tree' || rec.state === 'held' || n >= MAX_BLOBS) continue;
+    for (const { rec, group, bend, size } of god.place.ghost ? [god.place.ghost, ...things.values()] : things.values()) {
+      if (!group.visible || rec.state === 'tree' || (rec.state === 'held' && !bend) || rec.kind === 'cord' || n >= MAX_BLOBS) continue;
       const k = I.KINDS[rec.kind];
       const p = group.position, q = group.quaternion;
       AX.set(1, 0, 0).applyQuaternion(q); AY.set(0, 1, 0).applyQuaternion(q); AZ.set(0, 0, 1).applyQuaternion(q);
-      let hu, hv, bottom, yaw;
-      if (rec.kind === 'hornet') {
+      let hu, hv, bottom, yaw, lies = 0;
+      if (bend) {   // a blanket: as far as it goes just now. Where it lies on the grass, the grass is flat
+        const { lo, hi } = bend.size(), b = bend.points;
+        let low = 0;
+        for (let i = 0; i < bend.n; i++) if (p.y + b[i * 4 + 1] < (I.heightAt(p.x + b[i * 4], p.z + b[i * 4 + 2]) ?? -100) + 0.09) low++;
+        lies = low > bend.n * 0.55 ? 1 : 0;
+        hu = Math.max(hi[0], -lo[0]); hv = Math.max(hi[2], -lo[2]); bottom = p.y + lo[1]; yaw = 0;
+      } else if (rec.kind === 'hornet') {
         hu = hv = 0.36; bottom = p.y + 0.02; yaw = Math.atan2(-AX.z, AX.x);
       } else if (rec.kind === 'plank') {
         // a box: how far it reaches along its own length (as seen from above) and across, and how low
@@ -189,16 +205,18 @@ async function start() {
         const half = k.size / 2;
         hu = hv = half * 1.15 + 0.03; bottom = p.y - half * (Math.abs(AX.y) + Math.abs(AY.y) + Math.abs(AZ.y)); yaw = Math.atan2(-AX.z, AX.x);
       } else {
-        // round things, squashed along their own up: the lowest point of the squashed ball
-        const s = k.squash || 1;
-        hu = hv = k.radius * 1.1 + 0.03;
-        bottom = p.y - k.radius * Math.sqrt(1 - AY.y * AY.y * (1 - s * s));
-        yaw = 0;
+        // round things, squashed along their own up: the lowest point of the squashed ball. Clay has a size of its own, and a
+        // tall piece that fell over has a long shadow
+        const r = size ? size.wide : k.radius, low = size ? size.low : r * (k.squash || 1), tips = Math.hypot(AY.x, AY.z);
+        bottom = p.y - Math.hypot(low * AY.y, r * tips);
+        hu = (size ? Math.hypot(low * tips, r * AY.y) : r) * 1.1 + 0.03;
+        hv = r * 1.1 + 0.03;
+        yaw = size && tips > 0.1 ? Math.atan2(-AY.z, AY.x) : 0;
       }
       const ground = I.heightAt(p.x, p.z) ?? -100;
       const shrink = Math.max(0.35, 1 - Math.max(0, bottom - ground) * 0.3);
       uniforms.uBlobA.value[n].set(p.x, p.z, hu * shrink, hv * shrink);
-      uniforms.uBlobB.value[n].set(Math.cos(yaw), Math.sin(yaw), bottom, 0);
+      uniforms.uBlobB.value[n].set(Math.cos(yaw), Math.sin(yaw), bottom, lies);
       n++;
     }
     uniforms.uBlobCount.value = n;
@@ -225,6 +243,8 @@ async function start() {
       d.mesh.position.set(d.x, I.POND.level + d.height * (1 - Math.pow(Math.max(0, k), 1.6)), d.z);
     }
   }
+
+  const flow = new Flow({ scene, uniforms });   // running water, and chips when something breaks
 
   // ---- a burst of light, where a gift was opened ----
   const sparkles = [];   // { mesh, from: page ms }
@@ -272,6 +292,7 @@ async function start() {
         drops.push({ x: ev.x, z: ev.z, from: ev.at - ev.fall, at: ev.at, height: ev.height, mesh });
       }
       if (ev.type === 'splash') ripple(ev.x, ev.z, live.pageTime(ev.at), ev.size);
+      if (ev.type === 'crack') flow.crack(ev);
     },
     status(text, cls) { status.textContent = text; status.className = cls; },
   }, door);
@@ -366,14 +387,22 @@ async function start() {
     if (rt !== null) {
       live.flush(rt);
       for (const [id, th] of things) {
-        if (MOVES.has(th.rec.state)) live.pose(id, rt, th.group.position, th.group.quaternion);
+        if (MOVES.has(th.rec.state) || (th.bend && th.rec.state === 'held')) {
+          live.pose(id, rt, th.group.position, th.group.quaternion);
+          if (th.bend) live.bend(id, rt, th.bend);
+        }
         if (th.glow) th.glow.position.copy(th.group.position);
+      }
+      for (const { rec, group } of things.values()) {   // a tied cord goes wherever the plank goes that it's round
+        const on = rec.tie && things.get(rec.tie.a)?.group;
+        if (on) { group.position.copy(on.position); group.quaternion.copy(on.quaternion); }
       }
       const w = windAt(rt), s = 0.35 + w.speed * 0.22;
       windTarget.set(w.x * s, w.z * s);
       uniforms.uWind.value.lerp(windTarget, 1 - Math.exp(-dt * 2));
       updateDrops(rt);
     }
+    flow.frame(live, rt, now);
     body.pose(dt, t, rt);
     body.placeHeld(rt);
     updateSparkles(now);
@@ -417,11 +446,12 @@ async function start() {
 
 
   // for testing from the console, when the island runs with --debug: island.push('plank-long', [0, 3, 1]),
-  // island.drop(), island.bringBack('pebble-6'), island.tell('pickup', 'pebble-3'), island.tell('throw')
+  // island.drop(), island.bringBack('pebble-6'), island.tell('pickup', 'pebble-3'), island.tell('throw'),
+  // island.tell('shape', 'clay-1', { form: 'bowl' })
   const push = (id, dv) => live.send({ type: 'push', id, dv });
   const drop = () => live.send({ type: 'drop' });
   const bringBack = (id) => live.send({ type: 'return', id });
-  const tell = (move, target) => live.send({ type: 'do', move, target });
+  const tell = (move, target, how) => live.send({ type: 'do', move, target, how });
   window.island = { THREE, renderer, scene, rig, uniforms, things, still, live, view, built, closeup, god, draw, push, drop, bringBack, tell, fps: () => fps };
 }
 

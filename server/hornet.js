@@ -577,7 +577,11 @@ export class Hornet {
   }
 
   // where its hand is when it holds on to something that bends: pages draw its hand right there (GRIP in shared/island.js)
-  gripAt(kind) { return this.beside(I.GRIP[kind] || I.GRIP.cord); }
+  gripAt(kind) {
+    const m = this.move;
+    if (m?.move === 'tie' && m.stage === 'there' && m.where) return [m.where[0], m.where[1] + 0.2, m.where[2]];   // over the planks, clear of both, and its ends hang down round them
+    return this.beside(I.GRIP[kind] || I.GRIP.cord);
+  }
   // what it was holding is gone from its hand: pulled over the edge, say
   drops(id) { if (this.holding === id) { this.holding = null; this.world.changed.add('hornet'); } }
 
@@ -1161,13 +1165,13 @@ export class Hornet {
   }
 
   // debug only: drop what it's doing, and do this instead
-  force(move, target) {
+  force(move, target, how = null) {
     const now = this.world.now();
     if (!MOVES[move]) return false;
     this.stop();
     this.then = null;
     if (this.brain && this.brain.thread) this.brain.endThread(now, 'stopped');
-    const ok = this.start(move, target, now);
+    const ok = this.start(move, target, now, how);
     if (!ok) { this.setAct('stand', now); this.nextDecide = now + SEC; }
     return ok;
   }

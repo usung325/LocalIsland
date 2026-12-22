@@ -215,7 +215,7 @@ function debugMessage(msg) {
     if (rec && rec.state === 'away') { rec.returnsAt = world.now(); world.lastReturn = -Infinity; log(`debug: ${msg.id} comes back`); }
   }
   if (msg.type === 'do' && typeof msg.move === 'string') {   // Hornet drops what it's doing and does this
-    const ok = world.hornet.force(msg.move, typeof msg.target === 'string' ? msg.target : null);
+    const ok = world.hornet.force(msg.move, typeof msg.target === 'string' ? msg.target : null, msg.how && typeof msg.how === 'object' ? msg.how : null);
     log(`debug: Hornet, ${msg.move}${msg.target ? ' ' + msg.target : ''}: ${ok ? 'doing it' : "can't"}`);
   }
 }
@@ -230,9 +230,11 @@ const lookAtKeys = setInterval(freshKeys, 5000);
 
 const sender = setInterval(() => {
   const msg = { type: 'tick', t: Date.now(), moves: world.takeMoves() };
-  const things = world.takeChanges(), events = world.takeEvents();
+  const things = world.takeChanges(), events = world.takeEvents(), bends = world.takeBends(), drops = world.water.take();
   if (things.length) msg.things = things;
   if (events.length) msg.events = events;
+  if (bends.length) msg.bends = bends;   // cords and blankets on the move: where every point of them is
+  if (drops) msg.drops = drops;          // and water that runs
   if (!links.size) return;
   const text = JSON.stringify(msg);
   for (const ws of links.keys()) if (ws.readyState === 1 && ws.bufferedAmount < 1 << 20) ws.send(text);
