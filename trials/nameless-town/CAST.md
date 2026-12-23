@@ -1,20 +1,23 @@
 # Who is who
 
 The names are the ones in Yoo Sung's brief, so that everyone knows which stand-in is meant for whom. The stand-ins have
-shapes and lines of our own. Yoo Sung makes the real models later and drops them in (below).
+shapes and lines of our own. The real models exist now, and they aren't in the trial's town yet (`PLAN.md`, step 1).
 
 ## People and creatures
-| In the brief | In the look trial | In the talk trial |
-|---|---|---|
-| **Hornet** | the jointed figure with the long white head and the red cape: `look/models/dummy.cjs` | "the keeper": `talk/character.js` |
-| **The Knight**, whom you play | not there yet | "the visitor", whom the user types for |
-| **Sherma**, a friend who visits | not there yet | not there yet |
-| **Mister Mushroom**, a rare visitor near the cave mouth | not there yet | not there yet |
-| **Skrills**, shy animals on the surface | not there yet | "a family of shy little crawlers" under her doorstep, in one memory |
+| In the brief and the sheets | Our own model | In the look trial | In the talk trial |
+|---|---|---|---|
+| **Hornet**, who lives there | **Candela**: `look/models/candela.cjs` | the jointed stand-in with the long white head and the red cape: `look/models/dummy.cjs` | "the keeper": `talk/character.js` |
+| **The Knight**, whom you play | **Brim**: `look/models/brim.cjs` | not there yet | "the visitor", whom the user types for |
+| **Sherma**, a friend who visits | **Lilt**: `friend.cjs` | not there yet | not there yet |
+| **Mister Mushroom**, a rare visitor under the town | **Umbel**: `mushroom.cjs` | not there yet | not there yet |
+| **Skrills**, shy animals on the surface | skrill: `creatures.cjs` | not there yet | "a family of shy little crawlers" under her doorstep, in one memory |
+| **Imobas**, which drift in the caves | imoba: `creatures.cjs` | not there yet | not there yet |
+
+Files without a folder are in `look/models/assets/`. The places and things there are listed by `look/asset-sheet.cjs --list`.
 
 Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.
 
-## Things
+## Things, in the trials
 | In the brief | Stand-in | Where |
 |---|---|---|
 | Hornet's needle | a knight's sword: long, thin and straight | the part `held` in `dummy.cjs` |
@@ -23,7 +26,7 @@ Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.
 | Charms and notches | five made-up charms and two slots | `talk/dungeon.js` |
 | The map and the journal | a map that the visitor drew, a tip, and her own notes | `talk/dungeon.js` |
 
-## Places
+## Places, in the trials
 | In the brief | Stand-in | Where |
 |---|---|---|
 | **The Nameless Town** | the town at the east end: 12 shell houses in five kinds | `house_a` to `house_e` in `look/models/town.cjs`, placed in `look/page/geo.mjs` |
@@ -52,7 +55,7 @@ under any name, and change one line in `look/page/slots.mjs`. Everything that's 
 changed and it's started again.
 
 - **Sizes,** in metres, Y up: she is 1.0 m tall, stands on 0, 0, 0 and faces +z. A house is about 7 m wide and 9 m high, faces
-  +z, and its doorway is 1.85 m high.
+  +z, and its doorway is 1.85 m high in the trial's town. The real houses are 4 to 7 m wide, with doorways of about 1.3 m.
 - **Her parts** (the `tag` on each shape): `root` (something tiny under the feet), `body`, `head`, `legL` and `legR` have to be
   there. `headTop`, `armL`, `armR`, `foreL`, `foreR`, `held` (what she carries), `shinL`, `shinR`, `clothF`, `clothB`, `clothL`,
   `clothR` and `tail` may be.

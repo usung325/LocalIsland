@@ -1,6 +1,8 @@
 # The two trials: what came out
 
-Done on 2026-12-23, and stopped there: Yoo Sung wants to look at other environments and models before any gameplay is built, and the player models are being made in a chat of their own (branch `claude/player-models-b18ece`). Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 screen at 60 Hz). What they draw and voice is in `DESIGN.md`, and who stands in for whom is in `CAST.md`.
+**This is what was measured, not a plan.** What's decided and what comes next is in `PLAN.md`, at the top of the repository. After these trials, on the same day, the player models and all the other pieces were made (`look/models/MODELS.md`, `look/models/assets/GUIDE.md`). They aren't in the trial's town yet, so everything below was measured with stand-ins.
+
+Done on 2026-12-23. Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 screen at 60 Hz). What they draw and voice is in `DESIGN.md`, and who stands in for whom is in `CAST.md`.
 
 ## The short answers
 
@@ -12,7 +14,7 @@ Done on 2026-12-23, and stopped there: Yoo Sung wants to look at other environme
 
 ## How to look at it
 ```
-"/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/.claude/worktrees/nameless-town-trials-906ca8/trials/nameless-town/start.command"
+trials/nameless-town/start.command
 ```
 starts it (it says so if it's running already), and `stop` after it stops it. Then `http://127.0.0.1:7180` on the mini, or `http://100.91.17.19:7180` from another device on Tailscale. It has nothing private on it, and needs no key.
 - **Town:** arrows or WASD to walk, Shift to run, space to jump, Q and E to turn. Leave her alone for a while and she goes round by herself. **more → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
@@ -160,13 +162,12 @@ Talks longer than 15 lines. A whole day of it. Other people's voices. Showing he
 
 ---
 
-## Other environments and models first: what's known for that
-Nothing here is a plan. It's what the trial found out that counts for making more places and models.
+## What counts for making more places and models
 - **Every environment can have 64 colours of its own.** The limit is for what's drawn together, so a cave and a town that are never seen at once don't share. Inside one, everybody who can stand in it counts. The two player models on their branch share one set of 17, which with the sky and the town makes 61: they fit, with 3 to spare.
 - **Size is no worry, how much is in view is.** Up to about 850,000 splats in view stay under 16.7 ms on the mini. A house takes about 60,000 up close, 23,000 from further back and 5,000 from far away, and each needs all three.
 - **Looking down and from the side** both work with the same models. The side room is a quick one: solid blocks, a far layer and a near one.
 - **Adding something to the land:** its shape goes into `look/models/town.cjs` (under `models`), and where it stands into `STUFF` in `look/page/geo.mjs`. Start the page again and it bakes by itself. `node look/shot.cjs look/models/town.cjs out.png --only house_a` draws one without the page.
-- **Sizes that everything goes by:** she's 1.0 m tall, a doorway is 1.85 m, a house about 7 m wide and 9 m high.
+- **Sizes that everything goes by:** she's 1.0 m tall, a doorway is 1.85 m, a house about 7 m wide and 9 m high. (That's the trial's town. The real pieces have doorways of about 1.3 m, as in the sheets.)
 - **Models from a 3D program** can come in as figures (`look/from-file.mjs`). There's no such way yet for houses and other things that stand still.
 
 ## Ink Studio, if it has to be fetched again

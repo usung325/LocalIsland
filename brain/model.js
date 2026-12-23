@@ -1,5 +1,5 @@
 // The one part of Hornet's brain that talks to a model. Everything else asks through here, so a cloud model
-// could take the 9B's place later without touching the rest (PLAN.md). Text in, text out: the model is given
+// could take the 9B's place later without touching the rest (archive/PLAN-island.md). Text in, text out: the model is given
 // words and gives words back, in the shape it's told (Ollama's `format`). It gets no tools, files or web.
 //
 // - Ollama: the real model, qwen3.5:9b, on this computer only (127.0.0.1), asked the way v1 asks it

@@ -1,4 +1,4 @@
-// God mode on the island's side: what the people who watch can ask about, and do (PLAN.md). Every message a page sends
+// God mode on the island's side: what the people who watch can ask about, and do (archive/PLAN-island.md). Every message a page sends
 // comes through handle(), with the person whose key it came with, and nothing in it is trusted: ids have to be things that
 // are here, numbers have to be numbers on the island, and words are cleaned and kept short. A page asks with a number of
 // its own (n), and gets an answer with the same number.

@@ -1,6 +1,29 @@
-# Island v2: changelog
+# Changelog: Island v2 and the Nameless Town
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
+
+### One plan, and everything on one branch (2026-12-23)
+
+**Why:** Yoo Sung asked for everything to be organized and committed, with the plans in one place, so that a fresh session can start from it.
+
+- **`PLAN.md` is the only plan now.** It has what's decided, the next steps in order, what's open, and where everything is. The round island's plan went to `archive/PLAN-island.md` (older entries below mean that one when they say `PLAN.md`), and the first version of the town's plan to `archive/NAMELESS-TOWN.md`.
+- **Three branches became one:** the plan, the two trials, and the models.
+- **`CLAUDE.md`** starts with the town now, and says how to run its pages. The table of the island's milestones moved to the end of its archived plan.
+- **Yoo Sung's sheets** are in Git now, in `trials/nameless-town/specs/`, and pictures of what's built are in `trials/nameless-town/pictures/`.
+- The tools look for Ink Studio in `look/ink-studio` by themselves. `INK_STUDIO` still works, for another place.
+
+**To undo it:** move the two files back out of `archive/`. Nothing was deleted.
+
+### The models for the Nameless Town (2026-12-23)
+
+**Why:** Yoo Sung wanted the characters and places before any gameplay, made to the proportions of their own sheets, so that testing with them is right.
+
+- **The two players:** Candela, who lives there (1.0 m), and Brim, whom Yoo Sung plays (0.6 m). Both stand, walk, run, jump, sit and look around. Yoo Sung: "they look great" (`look/models/MODELS.md`).
+- **Everything else, first versions:** Lilt and Umbel, who visit, skrills and imobas, four shell houses, her home with its room, the decaying house with its ornament, the caves with a bench, the spring with its puddle, grass and flowers, 21 things to use and pick up, and a small model of the whole world with its closed ways (`look/models/assets/GUIDE.md`, `AREAS.md`).
+- **After Yoo Sung's answers:** small things to pick up are twice as big, thorns have a soft version for the peaceful town, and the cave mouth is on the strip west of the town.
+- **Not tried yet:** all of it together in one town, its speed there, jumping through the caves, and a real phone.
+
+**To undo it:** delete `trials/nameless-town/look/models/assets/`, `candela.cjs`, `brim.cjs`, `figures.cjs`, `palette.cjs`, and the `figures` and `asset` files next to them. Nothing of the island uses them.
 
 ### The two trials for the Nameless Town (2026-12-23)
 

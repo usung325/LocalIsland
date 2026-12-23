@@ -1,5 +1,5 @@
 // Serves the pages for looking at the two figures (/) and at everything else that's made for the town (/assets). It listens on this computer and on Tailscale only, never on the home network, and it
-// has nothing private on it, so it needs no key.   INK_STUDIO=<folder> node figures-server.mjs [--port 7181]
+// has nothing private on it, so it needs no key.   node figures-server.mjs [--port 7181]
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -8,8 +8,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), INK = process.env.INK_STUDIO && path.resolve(process.env.INK_STUDIO), require = createRequire(import.meta.url);
-if (!INK || !fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.js'))) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into and built in (RESULTS.md says how).'); process.exit(1); }
+const HERE = path.dirname(fileURLToPath(import.meta.url)), INK = path.resolve(process.env.INK_STUDIO || path.join(HERE, 'ink-studio')), require = createRequire(import.meta.url);
+if (!fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.js'))) { console.error(`Ink Studio isn't in ${INK}. It isn't in Git: CLAUDE.md says how to get it.`); process.exit(1); }
 const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[at + 1]) : 7181;
 
 // what can be fetched, and from where. Nothing else can be reached

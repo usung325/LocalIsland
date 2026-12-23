@@ -1,12 +1,11 @@
 // Draws the figures as one picture, without a browser, in rows of cells. For showing a change next to the version before.
-//   INK_STUDIO=<folder> node figures-sheet.cjs <out.png> <sheet.json, or a name below> [--models <folder with other versions of them>]
+//   node figures-sheet.cjs <out.png> <sheet.json, or a name below> [--models <folder with other versions of them>]
 // A cell: { figures: [{ who, x, z, turn, move, t, sizes }], view: 'town' | 'side' | [pitch, yaw], w, h, px, metre, day, outline, res }
 //   metre: how many of the picture's pixels a metre is (in the game it's 30), px: how big each of them is drawn
 //   outline: 'own' (a darker ring in the thing's own colour), 'dark' (a near black line, where something is `edge` metres in front of
 //   what's behind it) or false
 const fs = require('node:fs'), path = require('node:path');
-const ink = process.env.INK_STUDIO;
-if (!ink) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into.'); process.exit(1); }
+const ink = process.env.INK_STUDIO || require('path').join(__dirname, 'ink-studio');   // it isn't in Git: CLAUDE.md says how to get it
 const studio = require(path.resolve(ink)), PNG = require(path.join(path.resolve(ink), 'cli', 'png.js')), kit = studio.load();
 const [out, what, ...rest] = process.argv.slice(2), at = rest.indexOf('--models'), MODELS = path.resolve(at >= 0 ? rest[at + 1] : path.join(__dirname, 'models'));
 const F = require(path.join(__dirname, 'models', 'figures.cjs')), load = (who) => require(path.join(MODELS, `${who}.cjs`));

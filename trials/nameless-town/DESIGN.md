@@ -1,5 +1,7 @@
 # What the two trials draw and voice
 
+**This describes the trials only.** The plan is `PLAN.md`, at the top of the repository. Where the two differ, the plan counts: the cave mouth is on the strip west of the town now, and doorways are about 1.3 m. The real pieces are in `look/models/`.
+
 Everything here follows Yoo Sung's brief (`hornet-nameless-town-brief.md`, in the zip in Downloads): the geography, the
 grass, the houses, the light, and what she's like. Yoo Sung said so on 2026-12-23, after two designs of Claude's own had
 drifted away from it: "stay true to the brief".

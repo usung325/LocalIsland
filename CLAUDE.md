@@ -1,32 +1,41 @@
-# Island v2: start here
+# Start here
 
-You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art grains, running all the time on the Mac mini. Hornet thinks with the local 9B (qwen3.5:9b, through Ollama), the same model v1's Sprout uses when its island is open. Yoo Sung watches it from a browser over Tailscale. Work happens in this folder (`v2/`). The folder above is v1 and is context only (see `../CLAUDE.md`).
+This repository has two things in it:
+- **The Nameless Town,** which is what's being built now: a new world for Hornet, drawn as pixel art, and a game. So far it's in `trials/nameless-town/`.
+- **Island v2,** the round floating island (0.7.0), which works and is switched off, by Yoo Sung's decision. Its server, physics and brain are what the new world gets built on. Hornet thinks with the local 9B (qwen3.5:9b, through Ollama), and Yoo Sung watches from a browser over Tailscale.
 
 ## Read in this order
-1. This file: where we are, how to run it, the rules.
-2. `PLAN.md`: the decisions, the plan and the milestones. It's the current word on v2.
-3. `CHANGELOG.md`: what's been done, newest first.
-4. Only as needed, for context:
-   - `../reference/amix-video-notes.md`: the look reference, frame by frame.
-   - `../island.py`: v1's brain. All of it is rewritten in `brain/` now, except talking.
-   - `../PROJECT.md`: v1's record. Section 8 has the rules, section 10 what the creature did.
+1. This file: how to run things, the code map, the rules.
+2. **`PLAN.md`: the one plan.** Where we are, the next steps in order, what's decided, what's open, and where everything is. There are no plans anywhere else.
+3. `CHANGELOG.md`: what's been done, newest first. The top entry is enough to begin with.
+4. For the town, as needed: `trials/nameless-town/look/models/assets/GUIDE.md` (the models and how they go into the game), `trials/nameless-town/RESULTS.md` (what the trials measured), and Yoo Sung's sheets in `trials/nameless-town/specs/`.
+5. For the island's code, as needed: `archive/PLAN-island.md` (how v2 was meant, with its milestones). In v1's folder, `island.py` is v1's brain and `PROJECT.md` its record.
 
 ## Where we are
-| Milestone | Status |
-|---|---|
-| 0. Set up | done (2026-12-21) |
-| 1. The look | built (2026-12-21): waiting for Yoo Sung to check it on the MacBook and an iPhone |
-| 2. A living world | done (2026-12-21) |
-| 3. Hornet's body | built (2026-12-21): waiting for Yoo Sung to watch it for five minutes. Reading and making wait for books (5) and the making system (to-do) |
-| 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
-| 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. It went to the real island together with 6, because Yoo Sung wanted to try it, before its day on a scratch copy with the real 9B (`test/real-day.js`, ask Yoo Sung first). So look at how it does in `hornet/chat-log.txt` |
-| 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
-| Between 6 and 7: plans, and ideas of his own (0.6.1, 0.6.2) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Tried on the real 9B for half an hour on a scratch copy, and it works there (`CHANGELOG.md` 0.6.2). What was changed after that half hour is only checked with the stand-in model: look at how it does in `hornet/chat-log.txt` |
-| Between 6 and 7: joining, breaking, shaping, and soft and flowing things (0.7.0) | built (2026-12-23), because Yoo Sung asked for it. Checked with the stand-in model, on long pretend days and on the page, but not yet with the real 9B: look at how it does in `hornet/chat-log.txt`. Which things and moves it became was Claude's choice, so waiting for what Yoo Sung thinks of them |
-| 7 and 8 | not started |
-| Next: the Nameless Town | being planned (2026-12-23): a new world, a new look, and a game with a campaign. What's decided and what's open is in `NAMELESS-TOWN.md`. The two trials are done (`trials/nameless-town/RESULTS.md`): Ink Studio can draw it, and the 9B can be the character with code around it. **Next: other environments and models, before any gameplay** (Yoo Sung, 2026-12-23). The player models have a chat of their own (branch `claude/player-models-b18ece`). Waiting for Yoo Sung to look at the page on the mini's screen and an iPhone |
+`PLAN.md` section 1 has it, and section 2 has the next step. Keep both current, there and not here.
 
-Keep this table current: update it at the end of every session.
+## How to run the town
+Everything here works from any checkout of this repository, a worktree too. Node is always at the same place: `"/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/tools/node/bin/node"`, called `node` below.
+
+**Ink Studio has to be there first.** It draws everything, isn't in Git (136 MB), and belongs in `trials/nameless-town/look/ink-studio`. In a new worktree, copy it from another one, which takes a second and no space:
+```
+find "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/.claude/worktrees" -maxdepth 5 -type d -name ink-studio
+```
+```
+cp -Rc "<the folder it found>" trials/nameless-town/look/
+```
+If there's none left, `RESULTS.md` says how to fetch the same version again. Ask Yoo Sung before downloading it.
+
+| To see | Run | Open |
+|---|---|---|
+| The two player models, and every other piece | `node trials/nameless-town/look/figures-server.mjs` | port 7181: `/` and `/assets` |
+| The trial's town, to walk through (still with stand-ins) | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` |
+| A list of all the pieces | `node trials/nameless-town/look/asset-sheet.cjs --list` | |
+| A picture of one piece, without a browser | `node trials/nameless-town/look/asset-sheet.cjs out.png --show home_outside` | |
+
+On the mini it's `http://127.0.0.1:<port>`, from another device `http://100.91.17.19:<port>`. Another copy at the same time needs another `--port`.
+
+# Island v2
 
 **Before you change the physics** (`server/world.js`, `joins.js`, `planks.js`, `clay.js`, `soft.js`):
 - Nothing is put to sleep by hand: things sank into the ground and popped up because of it. Rapier does it by itself, now that it looks only 0.5 mm ahead for contacts. What keeps rocking on one spot is held back more and more until it lies still (`rocking()` in `server/joins.js`).
@@ -35,7 +44,7 @@ Keep this table current: update it at the end of every session.
 - Cords and blankets have no entry in `world.track`, and no speed that can be set. Ask `world.isSoft(id)` first.
 
 ## How to run it
-From this folder:
+**It's switched off, by Yoo Sung's decision. Don't start it without asking.** From its own folder, `v2/` next to v1's files:
 ```
 ../tools/node/bin/node server/main.js
 ```
@@ -64,6 +73,8 @@ To restart it, or to pick up a new version, start it again: the running one save
 Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before adding any new package.
 
 ## Code map
+For the town's files, see `trials/nameless-town/RESULTS.md` ("Files") and `trials/nameless-town/look/models/assets/GUIDE.md`. This is the island's code:
+
 | Where | What |
 |---|---|
 | `server/main.js` | Starts everything: loads the save, runs the world 60 steps a second, sends pages what moved 10 times a second, saves every minute and on stop |
@@ -148,11 +159,11 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute. An `ideas.txt` in its folder has the ideas people whisper, one on each line |
 
 ## Rules
-- **Work in `v2/` only.** Never change v1's files, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: Sprout's island is running live.
-- **Ask before** reading anything outside `../` (the island folder), adding a package, or changing a decision in `PLAN.md`.
-- v1's rules hold (`../PROJECT.md` section 8), applied to v2 in `PLAN.md` section 2: the AI gets text and gives text, picks from code's menus, and puts plans together out of code's words, which code checks; physics and code decide outcomes; the event log is the only truth; everything is written down; fun with the AI off first; never delete saves, archive instead; small steps.
+- **Work in your own checkout.** The real island runs out of `/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/v2/`: don't change anything in there. Never change v1's files either, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: they belong to Sprout's island.
+- **Ask before** reading anything outside the island folder (`1217_LocalIsland`), adding a package, or changing a decision in `PLAN.md`.
+- v1's rules hold (`../PROJECT.md` section 8). `PLAN.md` section 6 has them for the town, and `archive/PLAN-island.md` section 2 for v2: the AI gets text and gives text, picks from code's menus, and puts plans together out of code's words, which code checks; physics and code decide outcomes; the event log is the only truth; everything is written down; fun with the AI off first; never delete saves, archive instead; small steps.
 - **Hornet's saves** live in `hornet/` (kept out of Git). Never delete or overwrite them. Test on copies in the scratchpad: start test islands with `--save <scratch folder>`.
 - **Our own code and art.** The reference site was studied for technique only. Don't copy its code or art.
 - **Git:** commit each finished step with a plain message. The remote `origin` is Yoo Sung's private GitHub repo, `usung325/LocalIsland`: v2 is its `main` branch, and v1 is its `v1` branch. Push only when Yoo Sung asks.
-- **Before you finish a session:** update "Where we are" above, add an entry to `CHANGELOG.md`, and change `PLAN.md` if a decision changed.
+- **Before you finish a session:** update `PLAN.md` (where we are, the next step, and anything that was decided), add an entry to `CHANGELOG.md`, and commit. Put plans in `PLAN.md` only.
 - Yoo Sung often follows from a phone. Keep updates short and give one-line commands.

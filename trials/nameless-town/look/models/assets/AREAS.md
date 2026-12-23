@@ -3,8 +3,7 @@
 Metres, x east, z south, y up, and 0, 0, 0 is the middle of the town. Sizes are west to east by north to south. "To cross" is the
 longer of the two at 1.78 m/s (running), in a straight line. The numbers come from `models/assets/layout.cjs`.
 
-**Yoo Sung's answers (2026-12-23):** the locked areas and their order are fine for now. The details of the map get worked out along the way, in that
-order. The cave mouth is on the strip, as in the sheets, and not on the lower shelf, as in the look trial's land.
+What's decided about the map (the order of the closed ways, and where the cave mouth is) is in `PLAN.md`, section 3.
 
 | Name in the picture | Area | Size | Height | To cross | Locked |
 |---|---|---|---|---|---|

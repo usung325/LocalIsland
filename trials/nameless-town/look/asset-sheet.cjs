@@ -1,15 +1,15 @@
 // Draws any of the models as one picture, without a browser: the figures and everything in models/assets/. Every file in there gives
 // { key: asset, ... }, and models/assets/GUIDE.md says what an asset is.
-//   INK_STUDIO=<folder> node asset-sheet.cjs --list                          what there is, and what's broken
-//   INK_STUDIO=<folder> node asset-sheet.cjs <out.png> --show <key>          from the front, the side and behind, and next to Candela at the size of the game, by day and at night
-//   INK_STUDIO=<folder> node asset-sheet.cjs <out.png> --moves <key>         each of its moves at four moments, from the town's camera
-//   INK_STUDIO=<folder> node asset-sheet.cjs --measure <key>                 how big it is, part by part
-//   INK_STUDIO=<folder> node asset-sheet.cjs <out.png> <sheet.json>          any cells you like, in rows: [[cell, cell], [cell]]
+//   node asset-sheet.cjs --list                          what there is, and what's broken
+//   node asset-sheet.cjs <out.png> --show <key>          from the front, the side and behind, and next to Candela at the size of the game, by day and at night
+//   node asset-sheet.cjs <out.png> --moves <key>         each of its moves at four moments, from the town's camera
+//   node asset-sheet.cjs --measure <key>                 how big it is, part by part
+//   node asset-sheet.cjs <out.png> <sheet.json>          any cells you like, in rows: [[cell, cell], [cell]]
 // A cell: { things: [{ what, x, y, z, turn, move, t, sizes, with, res }], view: 'town' | 'side' | [pitch, yaw], w, h, px, metre, up, at, day, deep, ground, rad, outline, edge }
 //   metre: how many of the picture's pixels a metre is (in the game it's 30, and px is 4), up: what height is in the middle, or at: [x, y, z]
 //   ground: 'grass', 'earth', 'stone', 'cave' or false. rad: how far it goes. outline: 'dark' (what we use), or false. deep: 1 in the caves
 const fs = require('node:fs'), path = require('node:path');
-const ink = process.env.INK_STUDIO; if (!ink) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into.'); process.exit(1); }
+const ink = process.env.INK_STUDIO || require('path').join(__dirname, 'ink-studio');   // it isn't in Git: CLAUDE.md says how to get it
 const studio = require(path.resolve(ink)), PNG = require(path.join(path.resolve(ink), 'cli', 'png.js')), kit = studio.load();
 const F = require('./models/figures.cjs'), W = require('./models/palette.cjs'), FOLDER = path.join(__dirname, 'models', 'assets');
 const ALL = { candela: { ...require('./models/candela.cjs'), by: W.FIGURES }, brim: { ...require('./models/brim.cjs'), by: W.FIGURES } }, broken = [];

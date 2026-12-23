@@ -1,4 +1,4 @@
-// What Hornet perceives, as text the server writes (PLAN.md): what it can see from where it is, and how
+// What Hornet perceives, as text the server writes (archive/PLAN-island.md): what it can see from where it is, and how
 // things sit ("the long plank is leaning on the rock", "two pebbles are by the pond"). It only knows what it
 // has noticed, and where it last saw it: the brain keeps that, in `seen`.
 

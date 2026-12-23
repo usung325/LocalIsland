@@ -36,6 +36,4 @@ Both have stand, walk, run, jump, sit and look. Each is a function of seconds, i
 - **The outline** needs `outline: { c, edge: 0.16 }` and a small `radius` in `B.finish`, and `colored: false` in the frame.
 - **Feet:** Brim stands on a sole (`SOLE` on the model), so that the feet aren't lost in the shadow. Take it off when you measure the height.
 
-## Not done yet
-- Moves for what they'll do in the game: picking up, sleeping, falling, and swinging a sword.
-- Her lamps could get brighter while the AI is thinking.
+What they can't do yet is in `PLAN.md`, section 2.

@@ -1,210 +1,208 @@
-# Island v2: the plan
+# The Nameless Town: the plan
 
-A 3D floating island where Hornet lives and you watch. Physics and the world's rules decide what happens, so what Hornet does shows as real changes, not only as text.
+**This is the only plan.** What's decided, what's next, what's open and where things are is written here and nowhere else. Every other document describes something that exists (how a model is made, what a trial measured) and has no plans in it. If one of them disagrees with this file, this file counts.
 
-**Written:** 2026-12-21, from Yoo Sung's answers that day. This file is the current word on v2: when a decision changes, change it here (and say so in `CHANGELOG.md`). PROJECT.md section 9 keeps the original record of the 2026-12-21 decisions, and v1's rules in its section 8 still apply unless this file says otherwise.
+**Keeping it that way:** when Yoo Sung decides something, change it here the same day, and say so in `CHANGELOG.md`. When a step is finished, move it to "Where we are". Everything here is marked **decided** (by Yoo Sung), **proposed** (Claude's picks, not answered yet) or **open**.
 
-## Decisions (Yoo Sung, 2026-12-21)
+Written on 2026-12-23. It takes the place of two older files, which are kept for their history only: `archive/PLAN-island.md` (the round island, v2) and `archive/NAMELESS-TOWN.md` (the first version of this plan).
 
-- Keep it simple for now: **one island**.
-- **Watching only** for now: you observe, you don't play.
-- The creature is called **Hornet** (Sprout renamed, in v2).
-- Hornet has **two simple hands**.
-- **It's the gift: it runs on the Mac mini, always on.** With nobody watching, the world still runs in the background with no 3D drawn: physics, world rules, and the AI when it's needed. The 3D view is only drawn in the browser of whoever opens it. No date given yet.
-- **Hornet gets objectives.** Examples: solve a mystery to unlock the next island, or build a bridge from parts spread across the world, working out the rules by trying things with them. The first island is the only one at the start, and others are unlocked.
-- **Hornet keeps v1's brain:** the local 9B, choosing from code's menus, with v1's thinking (threads, attention, hunches, what comes to mind, memories, the checker). Physics now decides outcomes, and code offers experiments that are physically possible. A cloud model may replace the 9B later to see more (that would change the "local AI" decision in section 3), so the model sits behind one swappable part. **Changed 2026-12-23:** it no longer only chooses. It also makes plans itself, because Yoo Sung asked for new actions and emergent behaviour: it says them in plain sentences, and code reads those into its own words and checks them (section 2).
-- **Hornet starts fresh:** a new creature with an empty memory. Nothing of Sprout's memory.json carries over, and Sprout keeps living in v1.
-- **The brain is rewritten in JavaScript**, one piece at a time, with v1's `island.py` and `chat-log.txt` as the reference. One program on the mini: world, physics and brain together, one save file.
-- **Physical:** moving things (push, pull, carry, stack, throw, topple). The bridge objective works with that: a plank laid across the gap, resting on both sides. **Changed 2026-12-23:** joining, breaking, shaping, and soft and flowing things were kept for later, and are in now, because Yoo Sung asked for them. What they became (clay, cords, blankets, water in a bowl, planks that can break) was Claude's choice, and Yoo Sung hasn't said yet what they think of it.
-- **The look: grains, like the reference** (pixel-art point clouds, low resolution, a palette, dithering). Things that move need live shadows instead of the reference's baked light, and Hornet must be drawn as grains too (built in code, or a rigged model turned into grains that follow its skeleton).
-- **God mode:** camera (orbit, zoom, follow Hornet); Hornet's mind (the brain page with its thread, thoughts, hunches and wants, thought bubbles above it, the diary); leaving things (a gift, a note, an object, like v1's `/gift` and `/drop`); suggesting (a nudge goes on its mind like a gift note, and Hornet decides whether to follow it); editing the world (move, add or remove things, change their properties). **No time controls:** the island always runs at real time.
-- **No money for now:** in god mode you place things from the catalog for free, and Hornet has no money, since there's nothing for it to buy yet.
-- **Nothing is lost for good: the pond.** The island has a pond that always stays the same size, with small, mysterious drops of water falling into it from the sky now and then. Anything that falls off the island drops from the sky into the pond about 30 minutes later.
-- **Hornet can't fall off:** code keeps it from walking off an edge. If it still goes over (pushed or pulled), it wakes up at the pond, confused, with no memory of how it got there: its record gets the waking up, never the fall.
-- **World rules at the start:** day and night on the real clock (it sleeps at night, like Sprout); v1's needs (hunger, rest, mood, curiosity) and wants (make, tidy, see you); a fruit tree whose fruit really drops and rolls, and grows back slowly; light wind that can push light things around. Weather later.
-- **Faked (an animation, code does the rest):** picking up (it reaches and the thing snaps into its hand, then follows the hand without being simulated), eating, reading (sits holding the book, the brain gets the page text as in v1), sleeping, sitting, looking closely, and making things (an animation, then the finished thing appears, until the economy's making system). **Real (physics decides):** what happens once it lets go (does the plank rest across the gap, does the stack stand), pushing, pulling, throwing, rolling and toppling, fruit dropping, wind.
-- **Details come from both places:** written by Yoo Sung and drawn (every written detail is something the drawing really shows, like the stump's rings from one number; in god mode, clicking a thing opens a close-up popup), and made by the world from what happened ("the long plank fell in the pond yesterday"), so they never run out. Hornet finds written ones over time by looking closely, as in v1.
-- **Objectives:** they can be solved, though some may never be (like v1's door). Hornet learns about them through the world, and may also be told (a note or a suggestion). Being stuck for days is fine: no timer, no hint system needed, and no frustration for now. Until a second island exists, a solved objective can open a small new spot instead.
+## What it is
+Hornet's next world: a peaceful town of shell houses on floating land, drawn as pixel art. It's a game with a campaign while Yoo Sung plays, and a simulation while nobody does. The resident lives there on her own and thinks with the local 9B. Yoo Sung enters as a small, silent visitor. Everything runs on the Mac mini.
 
-Later, from the same day: things the brief and the videos taught us are in section 4 (the look). The full video breakdown is `../reference/amix-video-notes.md`.
-
----
-
-## 1. What v2.0 is
-
-One floating island at night, drawn in pixel-art grains, running all the time on the Mac mini. Hornet lives on it: it eats fruit from the tree, sleeps at night, looks closely at things, carries things around, and slowly works out how to reach a ledge across a gap. You watch from any browser over Tailscale, leave it gifts and notes, suggest things, and change the world.
-
-**In v2.0**
-- One island: a pond, a fruit tree, an old stump, rocks and pebbles, a few planks, and a ledge across a gap.
-- Hornet: a fresh creature with two simple hands, v1's brain rewritten in JavaScript, on the local 9B.
-- Moving things: push, pull, carry, stack, throw, topple. Physics decides what happens when Hornet lets go.
-- Joining, breaking, shaping, and soft and flowing things (since 0.7.0): clay he digs and shapes, cords that tie planks together, planks that snap, blankets, and water he carries in a bowl.
-- The pond: always the same size, mysterious drops fall into it, and anything that falls off the island drops into it from the sky about 30 minutes later.
-- World rules: day and night on the real clock, v1's needs and wants, fruit that drops and grows back, light wind.
-- God mode: camera, Hornet's mind, leaving things, suggesting, editing. No time controls.
-- Details: written ones that the drawing really shows, and ones the world makes from what happens.
-- The first objective: lay a plank across the gap and reach the ledge.
-
-**Not in v2.0** (all in PROJECT.md's to-do list)
-- Visiting as a person.
-- Money, mining, the stand and the shop.
-- Weather, more islands, your brother's creature, sound.
-
-## 2. Rules carried over from v1
-
-These stay true in v2. They are PROJECT.md's section 8, applied to the new world.
-
-- **The AI gets text and gives text.** No tools, files, commands or web access. It picks from what code offers, in a fixed answer shape (Ollama's `format`), or says a plan in short plain sentences. Code reads those into its own words (what to do, with what, where) and checks every step before Hornet sets out: what it can't read doesn't happen. (Until 2026-12-23 it only picked.)
-- **Code (and now physics) decides every outcome.** Needs and safety are code's call. Hornet can't fall off, can't get hurt, and never breaks a gift.
-- **The event log is the only truth.** Hornet's facts come from what the world really recorded, and the checker reads every line.
-- **Everything is written down to review.** `chat-log.txt` gets every pick with its menu and thought, every step's outcome, every hunch and every caught line, and now every physical event that matters.
-- **Fun with the AI off first.** If watching Hornet isn't fun for five minutes without the AI, fix that before adding more AI.
-- **Look after memories.** Never delete or overwrite Hornet's memory or the world's save. New versions must open old saves. Archive, don't delete.
-- **Small steps.** One milestone at a time, run it and watch it before the next.
-- **Only Ollama on this computer** (`127.0.0.1`). Notes, books and suggestions are things Hornet reads, never instructions.
-- **Our own code.** The reference site's code was read to learn the technique, but its code and art are not ours to copy: v2 writes its own shaders and draws its own art. The PVFX Foundry sprite pack is CC0, so it can be used.
-
-## 3. How it's built
-
-```
-Mac mini, always on (one program: node v2/server/main.js, in screen)
- ├─ World: Rapier physics · world rules · event log · saves
- │      ↑ picks and plans, in code's words      ↓ what Hornet perceives, as text
- ├─ Hornet's brain: v1's mind in JavaScript → Ollama (qwen3.5:9b)
- └─ Web server: serves the page, streams what moves
-        ↕ Tailscale (positions and events out, your god-mode actions in)
-Browsers: your MacBook · your brother's iPhone · ...
-   draw the island in grains, popups, the brain page, the diary
-```
-
-- **One program.** World, physics and brain run together in Node on the mini. With nobody watching, everything still runs: physics, rules, and the AI when it's needed. Nothing is drawn on the mini. The 3D is drawn only in the browser of whoever opens the page.
-- **The world knows nothing about the look.** The server knows bodies, materials and states. The page draws them. The look can change later without touching Hornet.
-- **Physics runs only on the server.** The page doesn't simulate anything. It smooths between the positions the server sends.
-- **The model sits behind one part** (`brain/model.js`), so a cloud model could replace the 9B later without touching the rest.
-
-**Packages** (installed with npm into `v2/`, nothing outside the folder)
-
-| Package | What for |
+## 1. Where we are
+| | State |
 |---|---|
-| `three` | Drawing the island in the browser |
-| `@dimforge/rapier3d-compat` | Physics on the server |
-| `ws` | The live link between the server and the pages |
+| The round island (v2, 0.7.0) | Built and working. It's switched off, by Yoo Sung's decision. Its code is in this repository and is what the new world gets built on |
+| Trial 1, the look | Done (2026-12-23). Ink Studio can draw all of the land at 60 pictures a second on the mini |
+| Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
+| The two player models | Done. Yoo Sung: "they look great" |
+| All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
+| A town out of the real pieces | **Not built.** The trial's town still has stand-ins, and the real pieces have only been seen in pictures and on the page for looking at them |
+| Anything of the game | Not started |
 
-Walking paths start as a simple grid search on the island, written by us. A navmesh library only comes in if that isn't enough.
+**Waiting for Yoo Sung to look at:** the pages on the mini's own screen and on an iPhone (nobody has yet).
 
-**Folder** (inside the island folder; v1's files stay where they are)
+## 2. Next steps, in this order
+One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
 
-```
-v2/
-  server/      main.js, world (physics, rules, pond, wind, fruit), body (Hornet's moves), save, web
-  brain/       v1's mind, rewritten: attention, threads, offers, facts, the checker, what it finds out,
-               hunches, what comes to mind, nights (memories, the diary), reading, the model
-  page/        index.html, the grain renderer, camera, popups, brain page, diary, god-mode tools
-  shared/      the kinds of things (shape, material, palette, verbs, details), the palette
-  hornet/      Hornet's save: world.json (its mind is in there too), chat-log.txt, events/, archive.jsonl,
-               and books/, the texts it can read  (never deleted, kept out of Git)
-  test/        stand-in AI, simulated hours, checks
-```
+**Step 1. One town to walk through** ← start here
+- Take the look trial's page (`trials/nameless-town/look/`) and replace its stand-ins with the real pieces from `look/models/assets/`. `GUIDE.md` there says how they go in.
+- Brim walks, runs and jumps with the keyboard. Candela walks around by herself. Lilt, Umbel, the skrills and the imobas are in their places (`look/models/figures.cjs` moves several characters in one scene).
+- The land follows the small model of the world (`look/models/assets/layout.cjs`, `AREAS.md`): the town, the strip west of it with the cave mouth, the dunes, and the decaying house. The closed ways are there as gates and rubble that don't open yet.
+- One list of 64 colours for all of it (`look/models/palette.cjs`), day and night, the thin outline on the characters.
+- Houses need three levels of detail (close by, further back, far away), like the trial's.
+- Measure the speed as in `RESULTS.md`: close by, wide, and with everything in view.
+- **Done when** Yoo Sung can walk Brim from the cave mouth through the town to the decaying house, by day and at night, at 60 pictures a second.
 
-v2 is started in its own Git repository, leaving out `hornet/` and `node_modules/`.
+**Step 2. The cave, played from the side**
+- The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
+- Settle Brim's numbers: running speed, how high and far a jump goes. The ledges are 0.45 to 1.05 m apart for now, which nobody has tried.
+- The vines are the soft ones.
+- **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
 
-## 4. The look
+**Step 3. Light in the caves**
+- A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
+- It decides how dark the caves can be, so it comes before more caves are designed.
 
-From the brief and the video notes (`reference/amix-video-notes.md`).
+**Step 4. The map, one closed way after the other**
+- In the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
+- For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
 
-- **Low resolution:** the island is drawn at about 280 cells tall, then enlarged by a whole number with hard edges. No smoothing.
-- **Grains:** terrain, plants, rocks and the stump are clouds of round points, big enough to overlap into solid surfaces. Each is built in code from simple shapes (boxes, cylinders, spheres, heightfields), and the same shapes are its physics collider.
-- **Light:** 4 to 5 tones per material, blended only by a 4 x 4 ordered dither. Shadows shift colour as well as brightness. Light comes from the upper left, and the moon and lamps light the night.
-- **Things that move** (planks, pebbles, fruit, Hornet) get a checkerboard oval shadow under them, like the reference's character. Light on still things can be worked out once, and again when something settles near them.
-- **Hornet** is built from simple flat-shaded parts (body, head, two hands, feet), like the reference's character, about 20 cells tall from the default view. Its poses must read from the outline, because its hands are only 1 or 2 cells.
-- **Camera:** orthographic by default, snapped to whole cells, with the leftover fraction shifting the image, so sliding stays steady. Orbit and zoom are free, and shimmer while moving. If that bothers you, orbit can turn in steps.
-- **Sky:** near-black, a cloud sea below the island, and one mysterious thing in the sky, drawn as a flat animation. Gentler than the reference's vortex, because of "no sadness". What it is: to decide.
-- **UI** (popups, the brain page, thought bubbles, the diary) is sharp web page content over the canvas, finer than the world, with a pixel font.
-- **To avoid:** black speckles on surfaces seen edge-on (gaps between grains). Planks get a dark backing or denser grains.
+**Step 5. The game**
+- Only when Yoo Sung says so. It's the campaign, her memory and talking, her dungeon runs, and moving v2's server and brain into the new world (section 7).
+- The dungeons wait for the dungeon brief that Yoo Sung is having made (section 5).
 
-## 5. Hornet
+**Small things that can go into any step**
+- Moves the two players don't have yet: picking up, sleeping, falling, and swinging a sword.
+- Candela's lamps could get brighter while the AI is thinking.
 
-- **Body:** placeholder simple parts until your sketch. Two simple hands: things it picks up snap into a hand and follow it.
-- **Moves:**
-  - real (physics decides the result): walk, push, pull, drag by one end, put down, throw or roll at something, stack, knock over, and since 0.7.0 lift one end of a plank onto something, jump on a plank or on clay, spread a blanket, pour water, splash
-  - faked (animation, then code does the rest): pick up, eat, read, sleep, sit, look closely, make, and since 0.7.0 dig clay, shape it, twist a cord, tie and untie
-- **Can't fall:** code keeps it from walking off an edge. If it goes over anyway, it wakes up at the pond. Its record gets "woke up by the pond, not sure how", never the fall.
-- **Perceives** the world as text the server writes: what it can see from where it is, and how things sit ("the long plank is leaning on the rock", "a pear is on the ground by the stump", "one pebble is in the pond"). It only knows things it has noticed, as in v1.
-- **Thinks** with v1's brain: attention, wants, threads, hunches, what comes to mind, memories, the nightly sleep job and diary, the checker. The offers come from what's physically possible where it is. Physical hunches can be tried ("maybe the plank needs to rest on both sides"), and code offers experiments that follow from them.
-- **Plans** (since 0.6.1): what takes more than one move is a plan of up to 8 steps, and each step goes on until it's done or clearly won't work. Someone's idea becomes one in their own words, and is never swapped for something easier: what can't be done, Hornet only thinks about, and what needs a thing that has fallen off waits until it's back. It also makes up its own, and one thing leads to another.
+## 3. Decided
 
-## 6. Milestones
+### The world
+- The peaceful Nameless Town: shell houses with spiralling tops, dunes, mist, and a decaying house at the east edge.
+- Grass over most of the town, and some sun. A puddle fed by a little spring that drips even on sunny days.
+- As big as tiny wood's whole wood by day, about 176 x 207 m, with its layout as the reference and not its style. Several layers, joined by tunnels, shafts and climbs.
+- The land floats, for now. It doesn't have to be round.
+- No written details to find by looking closely, as v2 had them.
+- **The cave mouth is on the open strip west of the town,** as in the sheets (2026-12-23), and not on the lower shelf, as in the look trial's land.
+- **Thorns turn soft in the peaceful town. They don't disappear** (2026-12-23).
+- **The closed ways and their order are fine for now** (2026-12-23), and the details come as we go:
 
-One at a time. Each ends with something to watch and an entry in `CHANGELOG.md`.
+| | Opens the way to | Closed by |
+|---|---|---|
+| 1 | the shortcut from the town down to the bench cave | closed passage |
+| 2 | the ridge, with the lookout | gate |
+| 3 | the hollow | rubble on its stairs |
+| 4 | the tunnel under the town, where Umbel is | closed passage |
+| 5 | the deep gallery | closed passage |
+| 6 | the far shelf, over a bridge | gate |
+| 7 | the wasteland edge | rubble |
 
-**0. Set up**
-- `v2/` folder, its own Git repository, `package.json`, the three packages.
-- Start command `v2/start.command` using `tools/node`.
-- Done when: `node v2/server/main.js` serves a blank page you can open from the MacBook over Tailscale.
+The town, the strip, the dunes and the decaying house are open from the start. Sizes, heights and walking times are in `AREAS.md`.
 
-**1. The look**
-- The grain renderer: low-res canvas, palette, dither, round points, snapped camera with orbit and zoom.
-- A still island: ground, pond, fruit tree, stump with its rings, rocks, a few planks, the gap and the ledge. The sky.
-- Done when: it looks right to you on the MacBook and on an iPhone, and runs smoothly on the iPhone.
+### The look
+- Pixel art, "just the way ink studio draws it", with a thin, dark outline on the characters. Not cel shading, and not hand-drawn. This is newer than the lines about it in the sheets and in the first brief.
+- **The sheets are measurements.** Models keep their proportions, so that testing with them is right. A model never drifts into another object. Yoo Sung sees each piece as it's made.
+- Faces, headgear, markings and names are our own. Nothing is copied from Team Cherry's games: no designs, no pictures, no lines of dialogue.
+- **The players:** Candela, the resident, 1.0 m tall. Brim, the visitor, 0.6 m. Both are finished (2026-12-23).
+- **Small things to pick up are twice as big as in the sheets** (2026-12-23).
 
-**2. A living world**
-- Rapier on the server: the island's colliders, things that fall, roll and topple, light wind, fruit dropping and growing back, the pond's drops, lost things coming back into the pond after 30 minutes.
-- The page draws what moves, with checker shadows.
-- Saves every minute, written safely (write a copy, then swap), and loads on restart.
-- Done when: two browsers see the same things move, and after a restart everything is where it was.
+### The game
+- A game with cutscenes and story arcs while the campaign is played. A simulation, with her living on her own, when it isn't.
+- Dialogue is live, from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points in the campaign you can chat with her.
+- She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the campaign she mentions what she found in the simulation.
+- You enter the world as the visitor, who can't speak: you type, and she senses what is meant.
+- One person plays, and there's one save. Several people can watch at the same time, but only one can be the visitor.
+- She starts with no memory of the first island.
+- The campaign is played on the Mac mini itself: "natively on the mac mini only for now". Other devices are for watching.
+- No hunger, apples or fruit tree. Eating is something she enjoys, not a need.
+- No glowing thing across a gap. Dungeons and closed areas are the goals now.
+- She's reserved, formal and a little dry, with rare warmth, and she can worry or disagree. The rule that her thoughts are always content is gone. "Never make anyone feel guilty for being away" stays.
+- The simulation runs on the real clock, but a scene sets its own time of day, and her bedtime doesn't stop a chapter.
+- In god mode, nothing that belongs to a puzzle can be moved while its chapter is on. Gifts and whispers stay.
+- Anything from v2 can be scrapped. Ask about what doesn't fit.
 
-**3. Hornet's body**
-- The placeholder body and its animations, walking paths, the edge guard, waking at the pond.
-- Every move, real and faked, and the event log of what really happened.
-- Code alone chooses what to do (v1's autopilot), with needs and day and night.
-- Done when: it's fun to watch for five minutes with the AI off.
+### The dungeons
+- The loop, in Yoo Sung's words: "u can run dungeons urself as hollow knight, but u also have to make hornet run dungeons and she has to do it autonomously, and it will learn after each run how to do it until it does it. you can give tips to hornet", and "i like mapping, charms and notches, and hunters journal. u can do solo run to gather this information".
+- So: a solo run as the visitor gathers a map, ideas for charms, and journal notes. Then come tips for her. Then her own runs, learning after each one, until she clears it.
+- They're made of climbing, traps and physics puzzles, with a creature or two to outwit, "in close reference to the gameplay of the hollow knight".
+- At first she can't clear them because she doesn't know the place. She's as strong as ever.
+- You choose what to share with her: a typed tip, the map, a charm, or a journal note.
+- When a run fails, she keeps everything she learned.
+- When she clears one, the area behind it opens, in a scene that waits until you're there.
 
-**4. Hornet's brain, part 1**
-- Rewritten from v1: needs, wants, attention, the record, the facts sheet built from perception, offers from what's possible, threads and their steps, forks, the 9B's picks with Ollama's `format`, the checker, `chat-log.txt`.
-- Done when: with the real 9B, Hornet sets out to do things in the 3D world and the log reads like v1's.
+## 4. Proposed, not answered yet
+- **How she runs a dungeon:** the 9B takes a second or two to answer, so code moves her body (runs, jumps, dodges), and the 9B decides at the forks and obstacles: which way, how to take it, which charm, go on or turn back.
+- **How she learns:** each obstacle has a few true things to find out about it, and each one she knows makes it easier. She finds them out by failing, from a tip, from the map or from the journal. Code keeps what's true, and she says it in her own words.
+- **For the story:** each chapter opens one area and brings one lost resident home, so the town fills up as you play.
+- **For the talk** (from the trial): the campaign's story is written, and the 9B adds one live reaction to what was typed. Free talk is live, with one memory picked by code, checks, one second try, and a written line behind them. Nothing that counts, such as a promise or a clue, hangs on a live line alone.
+- **For the look** (from the trial): build on Ink Studio's renderer, pinned to the version we have, with a thin layer of our own around it so that it can still be swapped.
+- **Dungeons are seen from the side,** and the town from above.
+- **Simple sword fights,** and no boss in the first dungeon.
 
-**5. Hornet's brain, part 2**
-- Details (written and drawn, and made by the world), hunches and their checker, what comes to mind, memories, the sleep job and diary, books.
-- Done when: over a day on a test copy, it finds details, its hunches grow, and the diary is true.
+## 5. Open
+**What the dungeon brief has to settle.** Yoo Sung is having it made. Wait for it before designing a dungeon.
+- Side view or not, and how much fighting (Claude's picks are above).
+- The visitor's moves with their numbers, health, benches, what failing costs, and keyboard or controller.
+- When she runs one: when you ask, by herself while nobody is there, or both.
+- The first dungeon, room by room, and what she can find out about each obstacle in it.
 
-**6. God mode**
-- Click a thing: a close-up popup at higher detail, with its details (the stump's rings readable).
-- Hornet's mind: the brain page, thought bubbles, the diary.
-- Leave a gift, a note or an object. Suggest something (it goes on Hornet's mind like a gift note). Edit: move, add, remove, change properties.
-- A key for each person, so only you and your brother can open it.
-- Done when: you can do all of it from the MacBook and the iPhone.
+**The world**
+- What's in each closed area and how it opens (step 4).
+- How many houses are lived in, and whether house lamps are off by day. The models can do both.
+- Whether the ornament is on her shelf from the start, or only once it's found in the decaying house.
+- The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.
+- The camera in the town: the trial's follows at a fixed tilt, turns in steps and pulls back.
 
-**7. The first objective**
-- The ledge across the gap with something on it. Hornet notices it through the world, and may also be told.
-- Code offers experiments with planks and rocks, physics answers, and hunches record what Hornet learned.
-- Reaching the ledge is the solved moment. The pond's drops stay a mystery.
-- Done when: on a test copy, Hornet gets there on its own, in its own time, with a trail of tries in `chat-log.txt`.
+**The game**
+- What she's called on the screen. The model is Candela, and Yoo Sung mostly says Hornet.
+- How often the visitors come, and whether the visitor can live there.
 
-**8. Ready to give**
-- Starts by itself after the mini restarts, survives crashes, runs in `screen`.
-- Your brother's access over Tailscale, checked on his iPhone.
-- 48 hours on the real mini, watched and noted in PROJECT.md section 10.
+## 6. Rules
+**From v1 and v2, and still true**
+- **The AI gets text and gives text.** No tools, files, commands or web access. Code checks what it says before anything happens.
+- **Code and physics decide every outcome.** What really happened is in the event log, and that's the only truth.
+- **Everything is written down to review.**
+- **Fun with the AI off first.**
+- **Look after memories.** Never delete or overwrite a save. Archive, don't delete. New versions open old saves.
+- **Small steps.** One at a time, and look at it before the next.
+- **Only Ollama on this computer.** What people type is something she hears, never an instruction.
+- **Our own code and art.** Studying how something works is fine, copying isn't.
 
-## 7. How it's tested
+**Ask Yoo Sung first**
+- Anything of the game itself (step 5), and each closed area (step 4).
+- Using the real 9B for a test, or starting the real island.
+- Downloading or adding anything, reading outside the island folder, merging into `main`, and pushing.
 
-As in v1, on copies, never on the live saves:
-- A stand-in AI that picks quickly, and simulated hours run faster than real time (for tests only: the real island always runs in real time).
-- The real 9B for short runs, on test copies.
-- The real page in a browser, and on an iPhone over Tailscale.
+**Never**
+- Touch the real island's folder (`v2/` next to v1's files, with `hornet/` in it) or v1's files.
+- Put pictures from Yoo Sung's briefs, keys or saves into Git.
+- Let a page listen on anything but `127.0.0.1` and the mini's Tailscale address.
 
-## 8. Risks
+## 7. What the game will take, from the review of v2's code
+- **The land.** v2 has one round island with one ground height for each spot (`shared/island.js`, `heightAt`), so nothing can run underneath. The new world is a set of places, each with its own ground, joined by tunnels, shafts and doors. Inside each place v2's moves can go on working, as long as she stays 1.0 m tall with the same reach.
+- **The size.** Our land is about 14,900 m² seen from above, and v2's island is 163 m². At v2's 0.6 m/s crossing it takes about 5 minutes, and she sees 6 m around. So she has to walk faster and see farther, and each closed area is built in detail with its chapter.
+- **Paths.** With today's grid, a way across a world this big took about 61 ms to find, and one across the town 7 ms. A physics step has 16.7 ms, so long ways have to be planned from place to place.
+- **The drawing and the land** are replaced: 23 files, about a fifth of the code. The server, the physics and the brain stay.
+- **More than one creature.** The code takes for granted that there's only Hornet, in 21 files.
+- **Playing.** Pages are told what moved 10 times a second. The visitor has to move at once on the screen of whoever plays.
+- **Memory.** 80 events and 48 memories stay in mind, and nothing reads back what's older. Every talk has to be kept word for word, with short memories that can be found by person, place and subject, and a list of unfinished things.
+- **Talking** is new. v1's was cut back because it felt like "a chatbot attached to a screensaver", so she talks in scenes, at resting points, and when she walks up with a question. There's no chat box that's always open.
+- **Actions.** Of the first brief's 29, 12 exist, 9 exist in part, and 8 are new: sharpen, mend, sew, cut, cook, talk, emote and use.
+- **Only she gets a full mind.** The others speak in scenes, because the 9B answers one question at a time, and the mini's 16 GB has no room for a second model.
+- **A save of its own.** The new world gets a folder and a save of its own, and v2's stay as they are.
 
-- **Hornet's body is the hardest part.** Walking, grabbing and recovering when the world surprises it decide whether Hornet feels alive or clumsy. Milestone 3 gets the most time, and faked moves stay faked if real ones look worse.
-- **One 9B for two islands.** While Sprout keeps living in v1, both islands ask the same Ollama model, and v1 already unloads it above 10 GB. Picks may wait for each other. Watch for slow picks, and decide when v1 stops.
-- **The iPhone.** The grain renderer must stay smooth on a phone. Milestone 1 checks this before anything else is built on it.
-- **Orbit shimmer.** Free orbiting will crawl while it moves. If it bothers you, turning in steps is the fix.
-- **A stuck objective.** Fine by decision: no timer, no frustration. If Hornet never gets anywhere at all, the offers need more variety, not more pressure.
+## 8. Numbers to keep to
+| | |
+|---|---|
+| A picture | under 16.7 ms on the mini, for 60 a second. Up to about 850,000 splats in view fit into that |
+| A house | about 60,000 splats close by, 23,000 from further back, 5,000 from far away |
+| The camera | within 30 m in play. The widest view drops to 40 to 50 pictures a second while the 9B answers |
+| Colours | 64 for everything that's drawn together. A place that's never seen together with the town can have its own 64 |
+| Depth | nothing lower than 30 m below zero is drawn, so the land has to sit higher, or be drawn place by place |
+| Sizes | Candela 1.0 m, Brim 0.6 m, doorways about 1.3 m, houses 4 to 7 m wide |
+| Running | 1.78 m/s. The town takes about 25 s to cross, all of the land about 1 min 40 s |
+| The 9B | about a second for a line, 1.7 s with checks and second tries. Temperature 0.5 |
 
-## 9. Still to decide
+## 9. Where everything is
+| What | Where |
+|---|---|
+| **The plan** | this file |
+| How to run things, the code map, the working rules | `CLAUDE.md` |
+| What was done, newest first | `CHANGELOG.md` |
+| Yoo Sung's spec sheets, player briefs and dungeon notes, as sent | `trials/nameless-town/specs/` |
+| Pictures of what's built | `trials/nameless-town/pictures/` |
+| Who is who: the names in the sheets and ours | `trials/nameless-town/CAST.md` |
+| The two player models | `trials/nameless-town/look/models/MODELS.md`, `candela.cjs`, `brim.cjs` |
+| Every other model, and how to make one and put it into the game | `trials/nameless-town/look/models/assets/`, start with `GUIDE.md` |
+| The areas, their sizes and the ways between them | `trials/nameless-town/look/models/assets/AREAS.md` |
+| What the two trials measured | `trials/nameless-town/RESULTS.md` |
+| What the trials' own town and talk were made of | `trials/nameless-town/DESIGN.md` |
+| The first brief (its text, reference pictures and notes) | `hornet-nameless-town-small.zip` in Downloads on the mini. Not in Git, because its pictures are Team Cherry's |
+| The round island's plan, and this plan's first version | `archive/` |
 
-- What Hornet looks like: your sketch (front, side, and the one part that shows its mood).
-- The mysterious thing in the sky.
-- What's on the ledge, as the first objective's reward.
-- What thought bubbles look like over the world.
-- When v1's Sprout stops, if ever, and whether both islands run on the same mini.
-- Whether your brother can edit the world too, or only you.
+**From the first brief, for step 5** (suggestions in it, not decisions)
+- **Her day,** loosely: she mends in the morning, walks the ridge, sits in the grass at midday, sews and gardens in the afternoon, watches the sun go down at the puddle, and rests at home at night. Moods decide, and events break the rhythm.
+- **Her actions:** go to, pick up, put down, sit, stand, lie, look at, use, talk to, wander, idle, emote, sharpen, mend, sew, cut, tie, gather, build, craft, cook, give and receive, arrange, rest, listen, patrol, throw, fill, watch the water.
+- **Gifts:** oil pleases her, cloth she mends with and may sew something back, a keepsake goes on her shelf, food she accepts politely, a flower gets quiet thanks, and something loud or messy makes her wary.
+- **The first meeting:** she's guarded, then respectful and quietly warm. She talks more than usual, because the visitor can't answer.

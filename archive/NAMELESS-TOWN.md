@@ -1,3 +1,5 @@
+> **Archived on 2026-12-23. The plan is `PLAN.md`,** which has everything that was in here. This is only the first version of it.
+
 # The Nameless Town: Hornet's next world
 
 **State (2026-12-23):** being planned. Nothing is built yet, and v2 keeps running as it is. Two trials come first (at the end). `PLAN.md` still describes v2.

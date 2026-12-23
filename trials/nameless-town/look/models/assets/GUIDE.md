@@ -62,10 +62,10 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 - **Candela's room:** `PLACES` and `HANG` say where everything is. Furniture by itself in the empty room gets `with: { indoors: true }`.
 
 ## Drawing it
+Ink Studio has to be in `look/ink-studio`: `CLAUDE.md`, at the top of the repository, says how to get it there.
 ```
-cd "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/.claude/worktrees/player-models-b18ece/trials/nameless-town/look"
-export INK_STUDIO=/private/tmp/claude-501/s/182077409231/scratchpad/ink-studio
-NODE="/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/tools/node/bin/node"; OUT=/private/tmp/claude-501/s/182077409231/scratchpad/out
+cd trials/nameless-town/look
+NODE="/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/tools/node/bin/node"; OUT=<a temporary folder, out of Git>
 "$NODE" asset-sheet.cjs $OUT/skrill.png --show skrill
 ```
 `--show`, `--moves`, `--measure`, `--list`, and your own cells from a JSON file: the head of `asset-sheet.cjs` says how. **Look at every picture with the Read tool, find what's wrong, and change it.** Three or four rounds are normal. Look from close up, at the size of the game, from the side, from behind, by day and at night. Next to Candela, too, because that shows whether the size is right.
