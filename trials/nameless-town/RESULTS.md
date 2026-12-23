@@ -199,7 +199,7 @@ Measured like the look trial: at 1920 x 1080, picture after picture as fast as t
 
 At 60 a second for 11 seconds each: 60 close by and 60 from 30 m, with no picture over 16.7 ms (slowest 12.4 and 16.4). In the town 504,000 splats are drawn close by, 771,000 from 30 m, and 992,000 from 41 m, which is as much as fits. Loading, on the mini: something to see after 2.3 s, everything after 3.3 s. All of it is 62 MB.
 
-**Who can walk where** is checked by `look/walk-test.mjs`, in a second: every place and every door can be reached, none of the four closed ways that are there lets anyone through, nobody walks off the edge or into a wall, Candela and Lilt get around, and Brim gets from the cave mouth to the decaying house in under a minute.
+**Who can walk where** is checked by `look/walk-test.mjs`, in a second: every place and every door can be reached, none of the four closed ways that are there lets anyone through while it's shut, the slab breaks only after the climb and then only Brim falls into its hole, nobody walks off the edge or into a wall, Candela and Lilt get around, and Brim gets from the cave mouth to the decaying house in under a minute.
 
 **Learned on the way**
 - **The outline and the depth.** The renderer keeps the depth in 256 steps over twice `world.radius`, and rounding alone can add up to two of them. So `radius` is worked out for each picture from the ground that's in view, and the outline starts at a break of 0.4 m or more. Below that there are dark specks all over the ground.
@@ -220,6 +220,13 @@ Measured in the same way, at 1920 x 1080. Standing at six places on the way up, 
 
 **Round 2, with health and hard thorns,** measured the same way: 4.9 to 5.0 ms usual, the slowest 11.6, and none of 1,200 pictures over 16.7. The test also climbs the room with hard thorns without touching one. One jump there is tight (2.1 to 2.95 m).
 
+## The shortcut (step 4, way 1, 2026-12-24)
+Measured flat out at 1920 x 1080. In the town beside the slab: 6.2 to 6.6 ms usual, the slowest 7.0, also while it breaks. The first pictures after arriving there took up to 14.3. In the cave: 4.0 to 5.8 ms usual, the slowest 6.0, at the bench, in the tunnel, and at the foot, the middle and the top of the shortcut.
+
+- **The test climbs it in 18 s and drops down in 3.3.** From the bench to its foot is 4.5 s, without a jump. Each of its 29 jumps works from at least 64% of the ledge.
+- **Something sculpted inside something else is left out,** because nobody could see it. Brim's blade was in its sheath, so it was missing when drawn. `S0.bake()` in between keeps both.
+- **A piece that has to break** is cut from the same shape: each part is a flat prism (`look/models/plate.cjs`) with corners that bulge outwards, coloured where it lay in the whole.
+
 ## Files
 | | |
 |---|---|
@@ -227,6 +234,7 @@ Measured in the same way, at 1920 x 1080. Standing at six places on the way up, 
 | `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
 | `look/walk-test.mjs`, `look/cave-test.mjs` | check without a page who can walk where in the town, and whether the cave can be climbed |
 | `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of, what's solid and what pricks, and how Brim moves, with every number |
+| `look/page/slab.mjs`, `ways.mjs` | the slab over the shortcut: what a blow does to it, and where its pieces are. And which ways are open, kept in the browser |
 | `look/page/life.mjs`, `shells.mjs` | Brim's health: its rules, with every number, and how it's drawn |
 | `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
 | `look/models/` | our own models, and `rig.cjs`, which moves any of them |

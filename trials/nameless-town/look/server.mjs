@@ -65,7 +65,7 @@ function handle(req, res) {
 // the land and its houses are baked here once, and again when a model or the baking has changed
 const age = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 const PIECES = ['houses', 'home', 'decaying', 'caves', 'closed', 'spring', 'props', 'layout'].map((f) => `models/assets/${f}.cjs`);
-if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...[...PIECES, 'models/palette.cjs', 'models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/pieces.mjs', 'page/rooms.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
+if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...[...PIECES, 'models/plate.cjs', 'models/palette.cjs', 'models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/pieces.mjs', 'page/rooms.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
 
 const isTailscale = (a) => { const p = a.split('.').map(Number); return p.length === 4 && p[0] === 100 && p[1] >= 64 && p[1] <= 127; };
 const tailscale = Object.values(os.networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal && isTailscale(a.address)).map((a) => a.address);

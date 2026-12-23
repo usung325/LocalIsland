@@ -19,9 +19,10 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
 | Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Yoo Sung has played it up to the outside: running and jumping "feels great". **Round 2 is there to play** (2026-12-23): health, being hit, hard thorns to practise with, mending, losing, and what the bench does, from Yoo Sung's sheet |
+| Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. The other six aren't started |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung:** round 2 of the cave, to play and to say what's off, the questions about its layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** the shortcut and round 2 of the cave, to play and to say what's off, the question about the slab's height and the ones about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
@@ -39,7 +40,7 @@ Step 1, one town to walk through, is built (section 1).
   - In: five whole shells of health, hits for 1 and 2, thrown back with 0.2 s without a say, spared for 1.3 s, thorns that don't care about that and bring one back to the last safe spot, falling for free, mending one for 33, losing, and waking on the bench with a third of the bar gone. The bench gives back all health and keeps where one wakes.
   - Nothing in the cave hurts by itself, because its vines are soft. So there are practice hits on the page, and a switch for the same room with hard thorns.
   - **Waits until there's something for it:** more health out of shards (4 for one, up to 9), charms and all they change, enemies and explosions, parrying, the downward slam and the shadow dash, swimming in acid, harder boss tiers, what's left behind where one lost (it needs a currency and fighting), enemies coming back after a rest, and the map with its quill.
-- **What's left:** how long the way is, and the bench's place (section 5).
+- **What's left:** how long the way is (section 5).
 - The vines are the soft ones.
 - **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
 
@@ -47,16 +48,21 @@ Step 1, one town to walk through, is built (section 1).
 - A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
 - It decides how dark the caves can be, so it comes before more caves are designed.
 
-**Step 4. The map, one closed way after the other** ← start here, with way 1
+**Step 4. The map, one closed way after the other** ← start here: hear what Yoo Sung says about way 1, then ask about way 2, the ridge
 - In the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
 - For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
+- **Way 1, the shortcut between the town and the bench** (decided by Yoo Sung and built, 2026-12-24. Claude's picks for it are in section 4):
+  - **The bench stays at the bottom,** in the first room. The shortcut is a second shaft of about 30 m.
+  - **What's in the bench cave:** the bench, its lamp and husks. Calm, and nearly empty.
+  - **It opens from the town side, after the long climb.** The slab lies on top of the hole, so it can't be opened from the bench below. It stays shut until the climb to the town is done. Then Brim strikes or pushes it from above, it breaks or slides aside, and the hole stays open for good. From then on one can drop down to the bench.
+  - **Ledges** to climb up, like the shaft but easier. Going down is one free drop, since falling costs nothing.
 
 **Step 5. The game**
 - Only when Yoo Sung says so. It's the campaign, her memory and talking, her dungeon runs, and moving v2's server and brain into the new world (section 7).
 - The dungeons wait for the dungeon brief that Yoo Sung is having made (section 5).
 
 **Small things that can go into any step**
-- Moves the two players don't have yet: picking up, sleeping, and swinging a sword. Candela can't fall yet either, and Brim can.
+- Moves the two players don't have yet: picking up, sleeping, and for Candela swinging a sword and falling. Brim can do both, but the blow is only for the slab so far.
 - Candela's lamps could get brighter while the AI is thinking.
 
 **Backlog,** from Yoo Sung's walk through the town (2026-12-23). None of it is started, and Yoo Sung says when:
@@ -147,6 +153,13 @@ The town, the strip, the dunes and the decaying house are open from the start. S
   - The bar holds 99, so three mendings. Mending takes 0.9 s of standing still, and moving or being hit stops it.
   - A hit throws Brim back at 4 m/s, about 0.9 m. There's a slider for it.
   - What the bench keeps is in the browser until the game has its own save.
+- **For the shortcut** (step 4, way 1), Claude's picks:
+  - The slab breaks after three blows with the sword, on the X key. Yoo Sung left open whether it's struck or pushed. Before the climb is done, a blow does nothing to it.
+  - It breaks into six pieces that fall down the hole. Two ends of it stay, left and right.
+  - The second shaft is 14 m to the right of the bench, at the end of a level tunnel, so the bench cave itself stays small and calm.
+  - Its ledges are 1 m apart, and each jump works from nearly two thirds of the ledge. In the long shaft it's a fifth, at the hardest one.
+  - The soft vines were in the first room, which is the bench cave. Yoo Sung didn't pick vines for it, so they're in the second room now.
+  - What's climbed and open is kept in the browser until the game has its own save. So each browser has its own.
 - **For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
   - Three of the ten houses have lit lamps, and her home. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
   - Where the spring, the fire, the workbench and the stool are: around the square, near her home.
@@ -163,9 +176,10 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - When she runs one: when you ask, by herself while nobody is there, or both.
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
 
+**The slab over the shortcut** (step 4), for Yoo Sung: may it lie about 0.6 m deeper in the ground? It's 0.9 m high and Brim is 0.6 m, so from the lane north of it, Brim disappears behind it while striking. From the other sides it's fine. It looks the same, only lower. It hasn't been changed, because it's decided that the slab stays as it is.
+
 **The cave's layout** (step 2), for Yoo Sung:
 - How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. The picture of the layout reference is in the brief's zip in Downloads, which stays closed (Yoo Sung, 2026-12-24).
-- Where is the bench: at the start, as now, or halfway up, next to the shaft, as in Claude's small model of the world? There it's a cave of its own, 18 m wide and 8 m high, with the shortcut to the town. What's in that cave?
 - What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from.
 - Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The sheet has thorns that hurt, and section 3 says they turn soft in the town.
 

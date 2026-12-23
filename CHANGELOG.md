@@ -2,6 +2,20 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The first closed way opens: the shortcut between the town and the bench (2026-12-24)
+
+**Why:** step 4 of the plan. Yoo Sung skipped step 3, the light in the caves, and said how this way looks and opens.
+
+- **The slab over the closed passage can be broken,** from above and only after the long climb from the bench. Brim strikes it with the sword (X). Two blows crack it, the third breaks it, and its pieces fall down the hole. Before the climb, nothing happens to it, and from below it can't be opened.
+- **The hole stays open.** Walk in, and Brim drops down to the bottom of the cave, close to the bench. That costs nothing.
+- **A second shaft of 30 m** leads back up, with easier ledges than the long one. A level tunnel joins it to the bench cave.
+- **The bench cave is calm:** the bench, its lamp and husks. Its soft vines went to the second room.
+- **To practise:** a button on each page ("the shortcut" next to the cave's sliders, "shortcut" under "more" in the town) sets whether it's climbed and open, without climbing.
+- **Tests:** `look/cave-test.mjs` climbs the shortcut, and checks that the shut slab lets nobody out. `look/walk-test.mjs` breaks the slab, and checks that nobody but Brim falls in.
+- **Not changed, but asked:** from the lane, the slab hides Brim while striking. It could lie deeper (`PLAN.md`, section 5).
+
+**To undo it:** `git revert` this commit. The slab is shut again, and the vines are back in the first room.
+
 ### The cave, round 2: health, being hurt, and what the bench does (2026-12-23)
 
 **Why:** Yoo Sung played round 1 ("feels great") and sent a sheet about damage, hit reactions and benches.

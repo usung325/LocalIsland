@@ -13,6 +13,7 @@ import * as R from '/page/rooms.mjs';
 import { START, makeBody } from '/page/body.mjs';
 import { RULES, makeLife } from '/page/life.mjs';
 import { makeShells } from '/page/shells.mjs';
+import { makeWays } from '/page/ways.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const LOOK = { near: 38 };   // how many of the picture's pixels a metre is
@@ -23,7 +24,8 @@ const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m'
 const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers', numbers = { ...FIRST };
 try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
-export const app = { clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
+const ways = makeWays(); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
+export const app = { ways, clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
 window.app = app;
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')); app.body = body; app.life = life; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
@@ -55,6 +57,8 @@ function drift(m, t, dt) {
 
 // ---- the keys ----
 const down = new Set(), KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', z: 'jump', k: 'jump', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', h: 'mend', r: 'again', 1: 'hit', 2: 'heavy' };
+const DROPS = asked.get('at') === 'shortcut' && !R.covered();   // came down through the hole in the town
+function drop() { home(); body.put(R.HATCH.x, R.GROUND - 0.7); body.vy = -4; body.side = -1; him.safe = { ...R.START }; app.dark = 0.45; }
 function home() { him.sits = false; him.trip = null; body.put(R.START.x, R.START.y); him.safe = { ...R.START }; Object.assign(app.run, { on: false, time: 0, falls: 0, high: 0, done: false }); body.jumps = 0; }
 function again() { life.afresh(); home(); }   // everything as at first
 // ---- the bench: it gives back all health and is where Brim wakes after losing. What's kept is in this browser until the game has a save ----
@@ -69,7 +73,7 @@ const WAYS = { thorns: { dark: [0.12, 0.26], move: 0.28, light: [0.3, 0.46] }, l
 function goOn(dt) {
   const { trip: now } = him, way = WAYS[now.why]; now.t += dt; if (now.why === 'lost' && !now.moved) body.step(dt);
   if (!now.moved && now.t >= way.move) { now.moved = true; if (now.why === 'thorns') body.put(him.safe.x, him.safe.y); else { life.wake(); home(); him.trip = now; body.put(R.SEAT.x, R.SEAT.floor); rest(); app.settle(); } }
-  $('dark').style.opacity = Math.round(rise(...way.dark, now.t) * (1 - rise(...way.light, now.t)) * 5) / 5; if (now.t >= way.light[1]) { him.trip = null; $('dark').style.opacity = 0; }
+  $('dark').style.opacity = Math.round(rise(...way.dark, now.t) * (1 - rise(...way.light, now.t)) * 5) / 5; app.dark = 0; if (now.t >= way.light[1]) { him.trip = null; $('dark').style.opacity = 0; }
 }
 // thorns take what they cost and bring Brim back to where it last stood safely. Being spared doesn't help against them
 function look() {
@@ -102,15 +106,18 @@ let group = null, base = null, fresh = true, colours = null, coloursFor = '';
 const parts = R.STACK.map((s, i) => ({ ...s, id: `part_${i}`, on: false }));
 export function paint(t) {
   const cam = camera(), s = size(), half = (s.height * cam.px) / 2 / CP + 0.4; fit(s); let n = base.counts.reduce((a, b) => a + b, 0);
-  for (const p of parts) { const on = (p.thorns ?? app.thorns) === app.thorns && p.y - (p.low || 0) < cam.target[1] + half && p.y + p.tall > cam.target[1] - half; if (on !== p.on) { p.on = on; group.update(p.id, { visible: on }); } if (on) n += models[`room_${p.room}.near`].count; } app.count = n;
-  const deep = 1 - rise(R.GROUND - 6, R.GROUND + 0.4, cam.target[1]), key = deep.toFixed(2); if (key !== coloursFor) { coloursFor = key; colours = W.light(DAY, Number(key)); }   // from the dark up into the daylight
+  const side = (s.width * cam.px) / 2 + 0.4, slab = R.covered();
+  for (const p of parts) { const [from, to] = p.wide || [-6, 6], on = (p.thorns ?? app.thorns) === app.thorns && (p.slab ?? slab) === slab && p.x + from < cam.target[0] + side && p.x + to > cam.target[0] - side && p.y - (p.low || 0) < cam.target[1] + half && p.y + p.tall > cam.target[1] - half; if (on !== p.on) { p.on = on; group.update(p.id, { visible: on }); } if (on) n += models[`room_${p.room}.near`].count; } app.count = n;
+  const deep = shut() ? 1 : 1 - rise(R.GROUND - 6, R.GROUND + 0.4, cam.target[1]), key = deep.toFixed(2); if (key !== coloursFor) { coloursFor = key; colours = W.light(DAY, Number(key)); }   // from the dark up into the daylight
   renderer.render(base.world, { width: s.width, height: s.height, time: t, instances: group, ...(!fresh && { changedRows: [] }), paletteRemap: colours, outline: true, dither: 0.2, damp: false, colored: false, camera: cam }); fresh = false;
 }
 app.paint = paint; app.stale = () => { fresh = true; };
 
 // ---- one step of everything ----
 // where the camera wants to look. Not further down than the floor of the first room, because there's nothing below it
-const aim = () => { const s = size(); return [ease(R.MIDDLE(body.y), body.x, 0.45), Math.max(body.y + 0.75, s.height / numbers.near / 2 - 1.1)]; };
+// Under the slab it doesn't look up past that either: it's as dark there as further down
+const shut = () => R.covered() && R.part(body.x, body.y) === 'shortcut';
+const aim = () => { const half = size().height / numbers.near / 2, y = Math.max(body.y + 0.75, half - 1.1); return [R.view(body.x, body.y), shut() ? Math.min(y, Math.max(R.GROUND + 0.7 - half, half - 1.1)) : y]; };
 export function step(t, dt) {
   app.clock = t;
   life.step(dt);
@@ -118,15 +125,18 @@ export function step(t, dt) {
     const mends = life.mend(dt, down.has('mend') && body.on && !body.lock && Math.abs(body.vx) < 0.3);
     body.step(dt, mends ? {} : { x: (down.has('right') ? 1 : 0) - (down.has('left') ? 1 : 0), jump: down.has('jump') || down.has('up') }); look();
   }
-  const { run } = app; if (!run.on && body.y > 1 && body.on) { if (!run.done) run.on = true; } if (body.y <= 0.31 && !run.on) run.done = false;
+  if (app.dark > 0) { app.dark = Math.max(0, app.dark - dt); $('dark').style.opacity = Math.ceil((app.dark / 0.45) * 5) / 5; }
+  const { run } = app, long = body.x < R.EXIT + 1 && R.part(body.x, body.y) !== 'tunnel';   // the long way up, and not the shortcut
+  if (!run.on && long && body.y > 1 && body.on) { if (!run.done) run.on = true; } if (body.y <= 0.31 && !run.on) run.done = false;
   if (run.on) run.time += dt; if (run.on && body.on && body.y > R.GROUND - 0.05) { run.on = false; run.done = true; run.last = { time: run.time, jumps: body.jumps, falls: run.falls }; run.best = Math.min(run.best ?? 1e9, run.time); }
   if (body.on && run.on) { if (body.y < (run.high ?? 0) - 1.6) { run.falls++; run.high = body.y; } run.high = Math.max(run.high ?? 0, body.y); } if (!run.on) run.high = 0;
   if (body.y < R.LOWEST && !him.trip) home();   // out through the bottom, where visitors will come from: back to the bench. Falling costs nothing
-  if (body.x > R.EXIT && !app.gone) { app.gone = true; if (!app.stay) location.href = `/?at=cave+mouth&day=${DAY}`; }
+  if (long && body.on && body.y > R.GROUND - 0.05 && !ways.climbed) ways.set({ climbed: true });   // from now on the slab up there gives way
+  const out = body.y > R.GROUND - 0.05 && (!long ? 'shortcut' : body.x > R.EXIT && 'cave mouth'); if (out && !app.gone) { app.gone = out; if (!app.stay) location.href = `/?at=${out.replace(' ', '+')}&day=${DAY}`; }
   act(t, dt); for (const m of drifters) drift(m, t, dt); base.world.anim.update(dt, t); shells(life, RULES, dt);
   const [x, y] = aim(); app.at = [ease(app.at[0], x, dt * 7), ease(app.at[1], y, dt * (Math.abs(y - app.at[1]) > 1.6 ? 12 : 7)), 0]; if (Math.abs(y - app.at[1]) > 6) app.at = [x, y, 0];
 }
-Object.assign(app, { step, camera, him, again, hit, rest, settle() { app.at = [...aim(), 0]; } });
+Object.assign(app, { step, camera, him, again, hit, rest, drop, rooms: R, settle() { app.at = [...aim(), 0]; } });
 
 const frames = []; let before = 0; app.frames = frames;
 function draw(ms) {
@@ -139,7 +149,7 @@ function draw(ms) {
 const secs = (v) => `${v.toFixed(1)} s`;
 function tell() {
   const { run } = app, mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1);
-  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
+  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'the slab lies on the hole. It only breaks from above, in the town' : 'a slab lies on the hole. It only opens from above, once you have been up there the long way'), run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
 }
 const round = (v, by) => v.toFixed(by < 0.1 ? 2 : by < 1 ? 1 : 0), shows = {};
 function told() { const { run, high, up, fall } = numbers, down = Math.sqrt((high * up * up) / high / fall), air = up + down; $('far').textContent = `a full jump: ${air.toFixed(2)} s in the air, ${(run * air).toFixed(1)} m far`; for (const [k, [, , , by]] of Object.entries(SLIDERS)) { shows[k].input.value = numbers[k]; shows[k].output.textContent = round(numbers[k], by); } }
@@ -155,6 +165,7 @@ button('start again', again); button('numbers as at first', () => { Object.assig
 button('save these for Claude', async (b) => { const table = [Object.fromEntries(Object.keys(SLIDERS).map((k) => [k, numbers[k]]))], got = await fetch('/numbers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what: 'cave', table, run: app.run.last }) }).catch(() => null); b.textContent = got?.ok ? 'saved' : "that didn't work"; setTimeout(() => { b.textContent = 'save these for Claude'; }, 1500); });
 const practise = (label, act) => { const b = Object.assign(document.createElement('button'), { textContent: label() }); b.onclick = () => { act(); b.textContent = label(); canvas.focus(); }; $('practice').append(b); };
 practise(() => 'a hit', () => hit(RULES.hit)); practise(() => 'a heavy hit', () => hit(RULES.heavy)); practise(() => `hard thorns: ${app.thorns ? 'on' : 'off'}`, () => { app.thorns = !app.thorns; }); practise(() => 'fill the bar', () => { life.gauge = life.room; });
+practise(() => `the shortcut: ${R.covered() ? 'shut' : 'open'}`, () => { R.cover(!R.covered()); ways.set({ shortcut: !R.covered(), ...(!R.covered() && { climbed: true }) }); });
 button('to the town', () => { location.href = `/?at=cave+mouth&day=${DAY}`; });
 if (asked.has('bare')) document.body.classList.add('bare');
 
@@ -163,6 +174,6 @@ async function begin() {
   const who = (f) => ({ now: f });
   base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, ...drifters.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
   group = createSplatInstances(Object.fromEntries(Object.keys(R.ROOMS).map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; })), parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false }))); app.group = group;
-  again(); back(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
+  again(); back(); if (DROPS) drop(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();

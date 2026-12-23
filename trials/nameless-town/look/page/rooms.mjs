@@ -1,23 +1,36 @@
 // The cave, seen from the side: which pieces it's made of, where each one is, and what's solid in it. Metres: x to the right, y up.
-// The way: a climb with the bench in it, a second one, the shaft, and out of the mouth onto the open strip. How long it should be, and what
-// the bench cave looks like, is Yoo Sung's to say (PLAN.md, step 2). No page is needed for this file.
+// The way: a climb with the bench in it, a second one, the shaft, and out of the mouth onto the open strip. How long it should be is
+// Yoo Sung's to say (PLAN.md, step 2). And the shortcut (step 4, way 1): from the bench through a tunnel to a second shaft, and up that to the
+// slab in the town, which only opens from above. In the town the two are 36 m apart, and here 15 m. No page is needed for this file.
 import caves from '../models/assets/caves.cjs';
 
 // each way of baking a piece. What's baked is called room_<name>
-export const ROOMS = { scene: { piece: 'cave_scene_soft' }, thorny: { piece: 'cave_scene' }, climb: { piece: 'cave_climb', with: { mirror: true, last: true } }, shaft: { piece: 'cave_shaft' }, mouth: { piece: 'cave_mouth' }, strip: { piece: 'cave_strip' }, backing: { piece: 'cave_backing' } };
-const SHAFT = -1.45, TOP = 28, OUT = TOP + 2.55;
+export const ROOMS = { scene: { piece: 'cave_scene_soft' }, thorny: { piece: 'cave_scene' }, climb: { piece: 'cave_climb_soft' }, shaft: { piece: 'cave_shaft' }, mouth: { piece: 'cave_mouth' }, strip: { piece: 'cave_strip' }, strip_8: { piece: 'cave_strip', with: { long: 8 } }, backing: { piece: 'cave_backing' },
+  tunnel: { piece: 'cave_tunnel' }, foot: { piece: 'cave_shortcut', with: { foot: true } }, short: { piece: 'cave_shortcut' }, hatch: { piece: 'cave_hatch' }, hatch_open: { piece: 'cave_hatch', with: { open: true } }, lid: { piece: 'cave_lid' }, lid_open: { piece: 'cave_lid', with: { open: true } } };
+const SHAFT = -1.45, TOP = 28, OUT = TOP + 2.55, SHORT = 14;   // where the two shafts are, and how high the ground is
 export const STACK = [
-  { room: 'scene', x: 0, y: 0, tall: 6, thorns: false }, { room: 'thorny', x: 0, y: 0, tall: 6, thorns: true },   // the same room with soft vines, as it is, and with hard ones, to practise
+  // wide: from where to where it goes, from its middle. slab: only while the slab is on the shortcut, or only without it
+  { room: 'scene', x: 0, y: 0, tall: 6, thorns: false }, { room: 'thorny', x: 0, y: 0, tall: 6, thorns: true },   // the bench cave, as it is, and with hard thorns, to practise
   { room: 'climb', x: 0, y: 6, tall: 6 }, { room: 'shaft', x: SHAFT, y: 12, tall: 8 }, { room: 'shaft', x: SHAFT, y: 20, tall: 8 },
-  { room: 'mouth', x: SHAFT, y: TOP, tall: 5 }, { room: 'strip', x: SHAFT + 4.6, y: OUT, tall: 1, low: 8 }, { room: 'strip', x: SHAFT - 3.4 - 12, y: OUT, tall: 1, low: 8 },
-  { room: 'backing', x: SHAFT, y: OUT - 0.2, tall: 0, low: 18 }, { room: 'backing', x: SHAFT, y: OUT - 18.1, tall: 0, low: 18 },
+  { room: 'mouth', x: SHAFT, y: TOP, tall: 5 }, { room: 'strip_8', x: SHAFT + 4.6, y: OUT, tall: 1, low: 8, wide: [0, 8] }, { room: 'strip', x: SHAFT - 3.4 - 12, y: OUT, tall: 1, low: 8, wide: [0, 12] },
+  { room: 'tunnel', x: 3.5, y: 0, tall: 3, wide: [0, 8.5] }, { room: 'foot', x: SHORT, y: 0, tall: 8 }, { room: 'short', x: SHORT, y: 8, tall: 8 }, { room: 'short', x: SHORT, y: 16, tall: 8 },
+  { room: 'hatch', x: SHORT, y: 24, tall: 7, slab: true }, { room: 'hatch_open', x: SHORT, y: 24, tall: 7, slab: false }, { room: 'lid', x: SHORT, y: OUT, tall: 1, low: 0.4, slab: true }, { room: 'lid_open', x: SHORT, y: OUT, tall: 1, low: 0.4, slab: false }, { room: 'strip', x: SHORT + 2.85, y: OUT, tall: 1, low: 8, wide: [0, 12] },
+  ...[SHAFT, SHORT].flatMap((x) => [OUT - 0.2, OUT - 18.1].map((y) => ({ room: 'backing', x, y, tall: 0, low: 18, wide: [-11, 11] }))),
 ];
 const seat = caves.cave_scene_soft.SEAT;
-export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, MIDDLE = (y) => (y > 11 ? SHAFT : 0);
+export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, HATCH = { x: SHORT, half: 1.6 };
+// which part of the cave a spot is in, and where the camera's middle is there. In the shafts and rooms it follows Brim a little less than half of the way, and in the tunnel it gets from the one to the other
+const ROOM = 3.05, FOOT = SHORT - 1.6, LEAN = 0.45, near = (middle, x) => middle + (x - middle) * LEAN;
+export const part = (x, y) => (x > FOOT - 1e-6 ? 'shortcut' : x > ROOM && y < 3 ? 'tunnel' : y > 11 ? 'shaft' : 'climb');
+export const view = (x, y) => { const p = part(x, y); if (p === 'tunnel') { const a = near(0, ROOM), b = near(SHORT, FOOT); return a + ((b - a) * (x - ROOM)) / (FOOT - ROOM); } return near({ climb: 0, shaft: SHAFT, shortcut: SHORT }[p], x); };
 
 export const ledges = [], blocks = [];
-for (const { room, x, y, thorns } of STACK) { if (thorns) continue; const { piece, with: how } = ROOMS[room], solid = caves[piece].SOLID(how); for (const [a, b, h] of solid.ledges) ledges.push({ x0: a + x, x1: b + x, y: h + y }); for (const [a, b, lo, hi] of solid.blocks) blocks.push({ x0: a + x, x1: b + x, y0: lo + y, y1: hi + y }); }
+for (const { room, x, y, thorns, slab } of STACK) { if (thorns || slab !== undefined && room !== 'hatch') continue; const { piece, with: how } = ROOMS[room], solid = caves[piece].SOLID(how); for (const [a, b, h] of solid.ledges) ledges.push({ x0: a + x, x1: b + x, y: h + y }); for (const [a, b, lo, hi] of solid.blocks) blocks.push({ x0: a + x, x1: b + x, y0: lo + y, y1: hi + y }); }
 ledges.sort((a, b) => a.y - b.y);
+// the slab on the shortcut: solid as long as it's there
+const lid = (({ blocks: [[a, b, lo, hi]] }) => ({ x0: SHORT + a, x1: SHORT + b, y0: OUT + lo, y1: OUT + hi }))(caves.cave_lid.SOLID());
+export const cover = (on) => { const i = blocks.indexOf(lid); if (on && i < 0) blocks.push(lid); if (!on && i >= 0) blocks.splice(i, 1); }, covered = () => blocks.includes(lid);
+cover(true);
 
 // the hard thorns, as points along their vines, where they look to be from where one watches: what's further back is seen a little higher.
 // near: how close Brim's middle parts may come. It's less than the thorns are long, so that brushing their tips is forgiven

@@ -44,6 +44,9 @@ const ROAD = Object.fromEntries(ROADS.map((r) => [r.id, r]));
 export const MOUTH = { x: way('shaft').line[1][0], z: way('shaft').line[1][2], deep: 2.55 };
 const inBox = (x, z, [x0, x1, z0, z1]) => { const a = Math.max(x0 - x, x - x1), b = Math.max(z0 - z, z - z1); return a < 0 && b < 0 ? Math.max(a, b) : Math.hypot(Math.max(0, a), Math.max(0, b)); };   // how far outside of it, below 0 inside
 export const pit = (x, z) => inBox(x - MOUTH.x, z - MOUTH.z, [-2.05, 2.05, -1.5, 1.05]);
+// the shortcut's hole, under the slab of closed way 1. Its walls are the land's own rock. SLAB: how far the slab goes to each side
+export const SHORT = { x: lock(1).at[0], z: lock(1).at[2] - 1 }, SLAB = 2.9;
+export const hatch = (x, z) => inBox(x - SHORT.x, z - SHORT.z, [-1.7, 1.7, -1.2, 1.1]);
 const ragged = (x, z) => (smooth(x * 0.075 + 3, z * 0.075) - 0.5) * 8 + (rough(x * 0.3, z * 0.3 + 5) - 0.5) * 3.5;
 const GAP = [[47, 0, -24], [46.6, 0, -6], [43.4, 0, 0], [43.4, 0, 5], [45, 0, 18]], gap = road(GAP, 1.9);   // Claude's: a cleft, so that the rubble really closes the way to the wasteland edge
 export function rimBody(x, z) {
@@ -53,7 +56,7 @@ export function rimBody(x, z) {
   return v;
 }
 export const hole = (x, z) => inBox(x - MOUTH.x, z - MOUTH.z, [-3.2, 4.4, -1.4, 0.85]);
-export const rimSurface = (x, z) => Math.min(rimBody(x, z), hole(x, z));
+export const holes = (x, z) => Math.min(hole(x, z), hatch(x, z)), rimSurface = (x, z) => Math.min(rimBody(x, z), holes(x, z));
 
 // ---- the heights ----
 const cliffs = (v, n) => { const t = clamp(v) * n, i = Math.floor(t); return (i + rise(0, 0.22, t - i)) / n; };   // steep, then level. The other way round in the layout, but then one could walk around the gate
@@ -75,7 +78,7 @@ const surfaceLow = (x, z) => (AREA.ridge(x, z) > 0 ? -7.5 : -6.5);
 
 // ---- where the paths are ----
 const PLAZA = { x: 1, z: 1, r: 6 }, LANES = [road([[1, 0, 1], [1, 0, -20]], 1.5), road([[1, 0, 1], [1.7, 0, 9], [1.4, 0, 16], [7.6, 0, 19.4], [13, 0, 25]], 1.4), road([[-9, 0, 2], [9, 0, 2]], 1.5),   // the middle one goes around the houses, which were only cones in the layout
-  road([[MOUTH.x + 3, 0, MOUTH.z + 1.6], [MOUTH.x + 4.8, 0, MOUTH.z], [MOUTH.x + 4.8, 0, MOUTH.z - 3.4], [MOUTH.x + 4.4, 0, 0.8]], 0.7), road([[-25, 0, 7], [-25.4, 0, 3.6]], 0.7)];   // to the cave mouth, and to the closed passage
+  road([[MOUTH.x + 3, 0, MOUTH.z + 1.6], [MOUTH.x + 4.8, 0, MOUTH.z], [MOUTH.x + 4.8, 0, MOUTH.z - 3.4], [MOUTH.x + 4.4, 0, 0.8]], 0.7), road([[SHORT.x, 0, SHORT.z], [SHORT.x, 0, 7], [-25.4, 0, 3.6]], 0.7)];   // to the cave mouth, and to the closed passage
 export function onPath(x, z) {   // above 0: on one
   let best = PLAZA.r - Math.hypot(x - PLAZA.x, z - PLAZA.z) + (rough(x * 0.6, z * 0.6 + 9) - 0.5) * 1.8; const edge = (rough(x * 0.9 + 4, z * 0.9) - 0.5) * 0.9;
   for (const p of ROADS) best = Math.max(best, p.half - along(p, x, z).far + edge); for (const p of LANES) best = Math.max(best, p.half - along(p, x, z).far + edge * Math.min(1, p.half)); return best;
@@ -114,7 +117,9 @@ for (let i = 0; i < 120; i++) {
   const x = -110 + chance(i, 1) * 152, z = -24 + chance(i, 2) * 46, rim = rimSurface(x, z); if (rim < 1.6 || AREA.ridge(x, z) > -2 || (AREA.town(x, z) > 0 && chance(i, 5) > 0.4) || onPath(x, z) > -0.9 || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1)) continue;
   const old = chance(i, 6) > 0.62; STUFF.push({ id: `${old ? 'shards' : 'leaves'}_${i}`, model: old ? 'old_shards--0' : 'dark_leaves--0', piece: old ? 'old_shards' : 'dark_leaves', x, z, way: Math.round(chance(i, 3) * 360), size: 0.75 + chance(i, 4) * 0.5, r: 0.3, tall: 1.6, small: true });
 }
-for (const s of STUFF) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
+// what a closed way looks like once it's open. It stands where the closed one stood, and only one of the two is ever there (page/slab.mjs)
+export const OPENED = STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })), SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
+for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
 export const FIRE = { x: 3, z: -2.6 }, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken');
 
 // where lamplight and firelight fall on the ground: [x, z, how far, how strong]

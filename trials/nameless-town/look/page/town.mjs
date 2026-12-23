@@ -49,8 +49,8 @@ export function mow({ world, meadow, used }, want, most = 4) {
 
 // a patch of mist: a few dozen big, soft, see-through splats, low over the ground. Ink Studio has mist of its own, but eight balls
 // of it took 10 ms a frame, and this takes nearly nothing
-export function patch(n) {
-  const N = 34, data = new Float32Array(N * 16), c = COLOURS[7], colour = (c >> 16) | (c & 0xff00) | ((c & 255) << 16);
+export function patch(n, c = COLOURS[7]) {
+  const N = 34, data = new Float32Array(N * 16), colour = (c >> 16) | (c & 0xff00) | ((c & 255) << 16);
   for (let i = 0; i < N; i++) { const a = G.chance(i, n) * 6.283, r = Math.sqrt(G.chance(i, n, 1)), s = 0.5 + 0.55 * G.chance(i, n, 2); data.set([Math.cos(a) * r * 2.5, 0.12 + 0.4 * G.chance(i, n, 3) * (1 - r), Math.sin(a) * r * 1.7, 0.16, s * s, 0, 0, colour, 0.012, 0, s * s * 0.8, 0], i * 16); }
   return { data, count: N, pal: COLOURS };
 }
@@ -81,7 +81,7 @@ export function everything() {
     const m = /^(land|grass)_(-?\d+)_(-?\d+)\.(\w+)$/.exec(name); if (m && m[4] === (m[1] === 'land' ? 'far' : 'mid')) list.push({ ...still, id: name.slice(0, -m[4].length - 1), model: name.slice(0, -m[4].length - 1), [m[1]]: true, i: +m[2], j: +m[3] });
     if (name.startsWith('sea_')) list.push({ ...still, id: name.replace('.far', ''), model: name.replace('.far', ''), sea: true });
   }
-  for (const s of G.STUFF) list.push({ ...s, at: [s.x, s.y, s.z], R: M(s.way, s.lean) });   // a copy turns by what its light wasn't baked for
+  for (const s of [...G.STUFF, ...G.OPENED]) list.push({ ...s, at: [s.x, s.y, s.z], R: M(s.way, s.lean) });   // a copy turns by what its light wasn't baked for
   return list.filter((t) => LOOKS.some((l) => models[`${t.model}.${l}`])).map((t) => {
     const m = LOOKS.map((l) => models[`${t.model}.${l}`]).find(Boolean), corners = [];
     for (const x of [m.lo[0], m.hi[0]]) for (const y of [m.lo[1], m.hi[1]]) for (const z of [m.lo[2], m.hi[2]]) corners.push(turned(t.R, [x * t.size, y * t.size, z * t.size]).map((v, i) => v + t.at[i]));
@@ -99,7 +99,7 @@ export function copies(list, more = [], extra = {}) {
 // ---- what's drawn. him: { at }, whoever the camera follows ----
 // grass sways up to WIND metres of camera distance. The ground is drawn fine up to FAR, a house up to NEAR, and then in its middle version up to MID
 export const WIND = 16, NEAR = 18, FAR = 42, MID = 64;
-export function choose(list, there, cam, { width, height }, him, { open = true } = {}) {
+export function choose(list, there, cam, { width, height }, him, { open = true, gone = new Set() } = {}) {   // gone: what isn't there at the moment
   const far = cam.seen > FAR, looks = cam.seen > MID ? ['far', 'mid', 'near'] : cam.seen > NEAR ? ['mid', 'near', 'far'] : ['near', 'mid', 'far'], plain = far ? ['far', 'near'] : ['near', 'far'];
   const w = (width * cam.px) / 2, h = (height * cam.px) / 2, [hx, hy, hz] = him.at, hidden = new Set(), out = [];
   if (open) for (let t = 0.6; t < 70; t += 0.9) {   // the ground between the camera and him
@@ -107,7 +107,7 @@ export function choose(list, there, cam, { width, height }, him, { open = true }
     if (y < G.surface(x, z) + 0.2 && G.rimBody(x, z) > -0.5) hidden.add(`land_${Math.floor(x / G.TILE)}_${Math.floor(z / G.TILE)}`);
   }
   for (const t of list) {
-    let look = t.grass ? (far ? null : cam.seen > WIND || !models[`${t.model}.sway`] ? 'mid' : 'sway') : (t.land || t.sea ? plain : looks).find((l) => there.has(`${t.id}.${l}`)), show = !!look && !hidden.has(t.id);
+    let look = t.grass ? (far ? null : cam.seen > WIND || !models[`${t.model}.sway`] ? 'mid' : 'sway') : (t.land || t.sea ? plain : looks).find((l) => there.has(`${t.id}.${l}`)), show = !!look && !hidden.has(t.id) && !gone.has(t.id);
     if (show && far && t.small) show = false;   // small things can't be seen from there
     if (show) {   // is any of it in view
       let l = 1e9, r = -1e9, b = 1e9, a = -1e9;

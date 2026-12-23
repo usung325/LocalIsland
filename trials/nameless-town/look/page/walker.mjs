@@ -3,6 +3,7 @@
 // It's only walking about: what she really does with her day comes with the brain (PLAN.md, step 5). No page is needed for this file.
 import * as G from './geo.mjs';
 import { covers } from './pieces.mjs';
+import { beside } from './slab.mjs';
 
 export const SPEED = { walk: 0.69, run: 1.78 };
 const KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] }, degrees = (dx, dz) => (Math.atan2(dx, dz) * 180) / Math.PI, far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -10,11 +11,12 @@ const KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], Arrow
 // ---- where one can walk ----
 export function makeGround(solids) {
   const masks = Object.fromEntries(Object.entries(solids).map(([k, m]) => [k, { ...m, on: Uint8Array.from(atob(m.on), (c) => c.charCodeAt(0)) }]));
-  const things = G.STUFF.filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG) }));
+  const things = [...G.STUFF, ...G.OPENED].filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG) }));
+  let opened = false;   // is the hole of the shortcut free?
   const blocked = (x, z) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
-    const a = x - s.x, b = z - s.z, d = Math.hypot(a, b); if (s.lean) return d < s.r * 0.75; return d < s.r * 1.6 + 1.5 && covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
+    if (s.id === (opened ? 'closed_1' : 'open_1')) return false; const a = x - s.x, b = z - s.z, d = Math.hypot(a, b); if (s.lean) return d < s.r * 0.75; return d < s.r * 1.6 + 1.5 && covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
   });
-  const free = (x, z) => G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && !blocked(x, z);
+  const free = (x, z) => G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z);   // nobody steps into a hole by themselves
   // from one spot to the next: free, and not too steep. Whoever stands where nobody can stand may always get out
   const may = (x, z, X, Z) => (free(X, Z) ? Math.abs(G.surface(X, Z) - G.surface(x, z)) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 : !free(x, z));
   // a step. If something is in the way, along it: the first of these turns that works
@@ -23,7 +25,7 @@ export function makeGround(solids) {
     for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z) && also(X, Z)) return [X, Z]; }
     return null;
   }
-  return { free, may, step, blocked, height: G.surface };
+  return { free, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; } };
 }
 
 // ---- the rounds. A stop: where, how to get there, what to do there and for how many seconds, and which way to look ----
@@ -43,7 +45,7 @@ const go = (who, move, now) => { if (who.move !== move) { who.move = move; who.s
 const face = (who, to, dt, fast = 9) => { const d = ((((to - who.turn) % 360) + 540) % 360) - 180; who.turn += d * Math.min(1, dt * fast); };
 const settle = (who, dt) => { const [x, y, z] = who.at, to = G.surface(x, z); who.at = [x, dt ? y + (to - y) * Math.min(1, dt * 14) : to, z]; };
 
-export function makeWalker(ground) {
+export function makeWalker(ground, slab = null) {
   let now = 0;
   const brim = person(1.6, 3, 20), candela = { ...person(HX, HZ, 36), i: 0, until: 4 }, lilt = { ...person(4.4, 5.2, 30), i: 0, until: 0 }, umbel = { ...person(-54.6, 12.6, 20), move: 'bury', since: -60, calm: 0 };
   const down = new Set(); let idle = 0, held = false;
@@ -90,12 +92,18 @@ export function makeWalker(ground) {
   }
 
   const others = () => [candela, lilt, ...(umbel.move === 'bury' ? [] : [umbel])];
+  const BLOW = { lands: 0.2, over: 0.5 };   // seconds, as in Brim's model
   function lead(dt, yaw) {   // Brim, by the keyboard
+    if (brim.falls) {   // down the hole of the shortcut. Where that ends is the page's to say
+      const t = now - brim.falls.since, far = Math.min(0.5, t * 1.4), [a, b, c] = brim.falls.from; brim.at = [a + brim.falls.dx * far, b - 7 * t * t, c + brim.falls.dz * far]; return;
+    }
+    if (brim.move === 'strike') { const t = now - brim.since; if (!brim.hit && t >= BLOW.lands) { brim.hit = true; brim.struck = slab?.strike(brim.at, now) ?? 'missed'; } if (t < BLOW.over) { settle(brim, dt); return; } go(brim, 'stand', now); }
     let x = 0, z = 0; for (const k of down) if (KEYS[k]) { x += KEYS[k][0]; z += KEYS[k][1]; }
     const t = now - brim.since, jumping = brim.move === 'jump' && t < 1.15; if (x || z || down.has(' ')) { idle = 0; held = false; } else idle += dt; if (held) return;
     if (down.has(' ') && !jumping) { brim.move = 'jump'; brim.since = now; brim.fast = down.has('Shift'); }
     if (x || z) {   // up on the keyboard is away from the camera
-      const l = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), dx = (x * c + z * s) / l, dz = (-x * s + z * c) / l, run = brim.move === 'jump' ? brim.fast || down.has('Shift') : down.has('Shift');
+      const l = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), dx = (x * c + z * s) / l, dz = (-x * s + z * c) / l; if (ground.opened && G.hatch(brim.at[0] + dx * 0.1, brim.at[2] + dz * 0.1) < 0.12 && G.hatch(brim.at[0] + dx * 0.4, brim.at[2] + dz * 0.4) < 0) { brim.falls = { since: now, from: [...brim.at], dx, dz }; brim.move = 'fall'; brim.since = now; return; }
+      const run = brim.move === 'jump' ? brim.fast || down.has('Shift') : down.has('Shift');
       if (brim.move !== 'jump' || t >= 1.15) go(brim, run ? 'run' : 'walk', now);
       face(brim, degrees(dx, dz), dt, 12); const to = ground.step(brim.at, dx, dz, SPEED[run ? 'run' : 'walk'] * dt, (X, Z) => others().every((o) => { const d = Math.hypot(X - o.at[0], Z - o.at[2]); return d > 0.42 || d > far(brim.at, o.at); })); if (to) brim.at = [to[0], brim.at[1], to[1]];
     } else if (!jumping && brim.move !== 'jump' || (brim.move === 'jump' && t >= 1.15)) go(brim, idle > 14 ? 'sit' : idle > 7 ? 'look' : 'stand', now);
@@ -105,11 +113,12 @@ export function makeWalker(ground) {
     brim, candela, lilt, umbel, skrills, imobas, ground,
     key(k, on) { const n = k.length === 1 ? k.toLowerCase() : k; if (on) down.add(n); else down.delete(n); return !!KEYS[n] || n === ' '; }, still() { down.clear(); },
     put(who, x, z, turn) { who.at = [x, G.surface(x, z), z]; if (turn !== undefined) who.turn = turn; },
-    visit(name) { const [x, z, turn] = PLACES[name]; this.put(brim, x, z, turn); idle = 0; held = false; go(brim, 'stand', now); },
+    strike() { if (brim.falls || held || brim.move === 'strike' || (brim.move === 'jump' && now - brim.since < 1.15)) return; const { far, dx, dz } = beside(brim.at[0], brim.at[2]); if (!slab?.broken() && far > 0 && far < 1.4) brim.turn = degrees(dx, dz); brim.move = 'strike'; brim.since = now; brim.hit = false; brim.struck = null; idle = 0; },   // it turns to the slab by itself when that's near
+    visit(name) { const [x, z, turn] = name === 'shortcut' ? [G.SHORT.x, G.SHORT.z - 1.6, 180] : PLACES[name]; brim.falls = null; this.put(brim, x, z, turn); idle = 0; held = false; go(brim, 'stand', now); },
     pose(move) { held = true; go(brim, move, now); },   // stays like this, for pictures and for the speed tests
     skip(n) { const s = ROUND[n]; this.put(candela, s.x, s.z); candela.i = n; candela.until = 0; },
     resume() { held = false; },
-    update(t, dt, yaw) { now = t; lead(dt, yaw); follow(candela, ROUND, dt, SPEED, true); follow(lilt, LILT, dt, { walk: 0.52, run: 1.05 }, true); rare(umbel, dt); for (const s of skrills) skrill(s, dt); for (const m of imobas) imoba(m, dt); },
+    update(t, dt, yaw) { now = t; ground.opened = !!slab?.open(t); lead(dt, yaw); follow(candela, ROUND, dt, SPEED, true); follow(lilt, LILT, dt, { walk: 0.52, run: 1.05 }, true); rare(umbel, dt); for (const s of skrills) skrill(s, dt); for (const m of imobas) imoba(m, dt); },
   };
 }
 export const ROUNDS = { candela: ROUND, lilt: LILT };
