@@ -336,6 +336,19 @@ if (wants('moves')) {
   check(sound(w), 'and everything is somewhere');
 }
 
+// clay on the stump: low and wide, it doesn't roll, and wet, it sticks. His hand sweeps it off all the same
+if (wants('moves')) {
+  const left = [], lines = new Set();
+  for (const form of ['bowl', 'flat', 'ball']) for (const wet of [2, 1, 0]) {
+    const { w, t, run, does } = await handy(), at = [0.4, w.topAt(0.4, -2.9, 2)[0] + 0.12, -2.9];
+    w.add({ id: 'clay-1', kind: 'clay', props: { ...C.readyMade(form, 5), wet }, state: 'loose', dryAt: t.now + [0, 0.2, 0.9][wet] * CLAY_RULES.dries, p: at, q: [0, 0, 0, 1] }); run(3);
+    const up = w.touching('clay-1', true).includes('stump'), line = does('topple', 'clay-1'); run(1);
+    lines.add(`${line}`.replace(/.*Hornet/, 'Hornet').replace(/a (?:clay bowl|flat piece of clay|ball of clay|lump of clay)/, 'it'));
+    if (!up || w.touching('clay-1', true).includes('stump')) left.push(`${form} ${['dry', 'firm', 'wet'][wet]}`);
+  }
+  check(!left.length, `he sweeps a bowl, a flat cake and a ball off the stump, wet, firm and dry${left.length ? `, but not: ${left.join(', ')}` : ''}: "${[...lines].join('", "')}"`);
+}
+
 // a cord, and two planks
 if (wants('moves')) {
   const { w, h, run, over, does, put } = await handy();

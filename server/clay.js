@@ -166,7 +166,7 @@ export class Clay {
       this.becomes(rec, p, rec.props.segs, !!rec.props.open);
       if (rec.props.form !== was) w.happened({ what: 'changed shape', thing: rec.id, from: was, to: rec.props.form, hit: who, speed: r2(speed) });
     }
-    if (wet === 2 && speed > R.sticks && who && who !== 'ground' && who !== 'ledge' && who !== 'hornet' && !w.isSoft(who) && this.holds(rec.id, who)) {
+    if (wet === 2 && speed > R.sticks && !(w.track.get(rec.id)?.slips > now) && who && who !== 'ground' && who !== 'ledge' && who !== 'hornet' && !w.isSoft(who) && this.holds(rec.id, who)) {
       if (w.joins.add(rec.id, who, at, 'stuck')) w.happened({ what: 'stuck', thing: rec.id, to: who, speed: r2(speed) }, `${nameOf(rec)} stuck to ${w.nameOfId(who)}`);
     }
   }

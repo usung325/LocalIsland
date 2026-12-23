@@ -533,6 +533,7 @@ export function saw(b, th, e) {
   if (e.saw === 'it fell off') { s.t.fell = (s.t.fell || 0) + 1; s.t.id = null; }
   if (e.saw === 'it stayed' && e.high) s.t.tall = Math.max(s.t.tall || 0, e.high);   // how many on top of each other
   if (e.saw === 'it came down') s.t.fell = s.do === 'stack' ? (s.t.fell || 0) + 1 : e.fell;
+  if (e.saw === 'it fell over' && e.knocked && s.do === 'topple') s.t.fell = 1;   // something tall made of clay
   return true;
 }
 

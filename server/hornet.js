@@ -122,6 +122,7 @@ const toy = (kind) => SMALL.has(kind) && kind !== 'apple';
 // where it tries to set a thing down, in order: [to its left, ahead] in m
 const DOWN_AT = [[-0.05, 0.52], [0.22, 0.5], [-0.3, 0.47], [0.42, 0.38], [-0.48, 0.32], [0.05, 0.72], [0.35, 0.66], [-0.38, 0.64], [0.52, 0.05], [-0.52, 0.05], [0, -0.52]];
 const NUMBER = ['no', 'an', 'two', 'three', 'four', 'five', 'six'];
+const SWEEP = { bowl: 1.5, flat: 1.5, other: 1.2 };       // how much harder than it takes to slide it to the rim he swipes at clay
 const TIPS = 1.4;                                       // m/s: how hard it pushes something tall made of clay, up near its top. It only has to tip over
 const RELEASE = 0.45;                                   // s into a throw when the thing leaves its hand
 
@@ -1110,12 +1111,20 @@ export class Hornet {
     if (!body) return;
     const t = body.translation(), p = this.body().translation(), d = Math.hypot(t.x - p.x, t.z - p.z) || 1, dx = (t.x - p.x) / d, dz = (t.z - p.z) / d, all = Hands.pileOf(this.world, m.target);
     m.pile = all.slice(all.indexOf(m.target)).map((id) => { const { pile, on } = Hands.pileUnder(this.world, id); return [id, pile.length, on]; });   // each with how high up it is, and on what
-    const rec = this.world.things.get(m.target), tall = rec.props.form === 'tall' && m.pile.length === 1;
+    const rec = this.world.things.get(m.target), tall = rec.props.form === 'tall' && m.pile.length === 1 && turned(body.rotation(), [0, 1, 0])[1] > 0.85, on = this.places.find((x) => x.id === m.pile[0][2]), r = on && I.KINDS[on.id]?.radius;
     for (const [id] of m.pile) for (const j of this.world.joins.of(id)) if (j.how === 'stuck') this.world.joins.end(j);   // clay that only sticks there comes off
     for (const [id] of m.pile) {
-      const b = this.world.bodies.get(id), at = b.translation(), speed = ((tall ? TIPS : 2.8) + this.world.random() * 1.2) * b.mass();   // hard enough to clear the stump
+      const b = this.world.bodies.get(id), clay = this.world.things.get(id).kind === 'clay' && !tall, at = b.translation(), more = this.world.random() * 1.2;
+      let fast = (tall ? TIPS : 2.8) + more;   // hard enough to clear the stump
+      if (clay) {   // clay is low and wide, and doesn't roll: his hand takes it along to the rim. And it doesn't stick there again on the way
+        const ox = r ? at.x - on.x : 0, oz = r ? at.z - on.z : 0, s = ox * dx + oz * dz, rim = r ? Math.sqrt(Math.max(0, s * s - ox * ox - oz * oz + r * r)) - s : 0;
+        fast = Math.max(fast, (SWEEP[this.world.things.get(id).props.form] || SWEEP.other) * Math.sqrt(2 * G * rim) + more * 0.5);
+        this.world.track.get(id).slips = this.world.now() + 1.5 * SEC;
+      }
+      const speed = fast * b.mass();
       this.world.shove(id, [at.x, at.y + (tall ? this.world.half(rec) * 0.6 : 0.02), at.z], [dx * speed, 0.28 * speed, dz * speed]);
     }
+    m.tips = tall;
     if (tall) this.watch = { id: rec.id, stands: true, knocked: true, until: this.world.now() + 8 * SEC, put: `Hornet knocked at ${the(nameOf(rec))}` };   // something tall made of clay, by itself: does it fall over?
   }
 
@@ -1294,7 +1303,7 @@ export class Hornet {
       if (m.wade) Object.assign(e, { waded: true }, t && I.inPond(t.x, t.z) ? {} : { ashore: true });
       line = moved < 0.05 ? `Hornet took hold of ${spot.name}, but it wouldn't come along` : e.ashore ? `Hornet waded into the pond and dragged ${spot.name} out of it` : `Hornet dragged ${spot.name} ${moved < 0.5 ? 'a little way' : moved < 2 ? 'quite a way' : 'a long way'}`;
     }
-    if (m.move === 'topple' && m.pile && !this.watch?.knocked && this.world.things.has(m.target)) {
+    if (m.move === 'topple' && m.pile && !m.tips && this.world.things.has(m.target)) {
       this.watch = { id: m.target, pile: m.pile, until: now + 6 * SEC, put: `Hornet knocked at ${m.pile.length > 1 ? 'the pile' : spot.name}` };
       this.wants.play = c01(this.wants.play - 0.25);
     }
