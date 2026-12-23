@@ -20,6 +20,8 @@ export const times = (a, b) => ({
   x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
   z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
 });
+// a rotation of length 1. Each time two are put together it's a tiny bit off, and that would double every time things are fastened anew
+const unit = (q) => { const n = Math.hypot(q.x, q.y, q.z, q.w) || 1; return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n }; };
 export function turned(q, [x, y, z]) {
   const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q.z * x - q.x * z), tz = 2 * (q.x * y - q.y * x);
   return [x + q.w * tx + (q.y * tz - q.z * ty), y + q.w * ty + (q.z * tx - q.x * tz), z + q.w * tz + (q.x * ty - q.y * tx)];
@@ -37,7 +39,7 @@ class Part {
   constructor(bundle, id, at, turn, slow) { Object.assign(this, { bundle, id, at, turn, slow, shapes: [] }); }   // at, turn: where it is in the bundle. slow: how the air or the water slows it down, and its turning
   get body() { return this.bundle.body; }
   translation() { const t = this.body.translation(), p = turned(this.body.rotation(), this.at); return { x: p[0] + t.x, y: p[1] + t.y, z: p[2] + t.z }; }
-  rotation() { return times(this.body.rotation(), this.turn); }
+  rotation() { return unit(times(this.body.rotation(), this.turn)); }
   worldCom() { return this.translation(); }
   linvel() { return this.bundle.still ? no : this.body.velocityAtPoint(this.translation()); }
   angvel() { return this.body.angvel(); }
@@ -65,14 +67,14 @@ class Part {
 class Bundle {
   // still: it's fastened to the island itself
   constructor(world, ids, still) {
-    const was = ids.map((id) => world.bodies.get(id)), t = was[0].translation(), q = was[0].rotation(), back = turnBack(q);
+    const was = ids.map((id) => world.bodies.get(id)), t = was[0].translation(), q = unit(was[0].rotation()), back = turnBack(q);
     this.world = world; this.still = still; this.parts = new Map(); this.held = 0; this.spot = null; this.pushed = -1;
     this.go = still ? null : going(new Set(was.map((b) => (b instanceof Part ? b.body : b))));
     const desc = still ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true);
     this.body = world.physics.createRigidBody(desc.setTranslation(t.x, t.y, t.z).setRotation(q));
     for (const [i, id] of ids.entries()) {
       const b = was[i], p = b.translation();
-      this.parts.set(id, new Part(this, id, turned(back, [p.x - t.x, p.y - t.y, p.z - t.z]), times(back, b.rotation()), [b.linearDamping(), b.angularDamping()]));
+      this.parts.set(id, new Part(this, id, turned(back, [p.x - t.x, p.y - t.y, p.z - t.z]), unit(times(back, b.rotation())), [b.linearDamping(), b.angularDamping()]));
     }
   }
 

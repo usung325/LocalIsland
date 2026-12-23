@@ -32,6 +32,7 @@ export const KEY = { clay: ['shape'], figure: ['stack'], water: ['pour'], bowl: 
 export const WANT = { clay: 'make', figure: 'make', water: 'make', bowl: 'make', twist: 'make', tie: 'make', untie: 'make', prop: 'make', down: 'tidy', jump: 'play', splash: 'play', sink: 'tidy' };
 export const SPENT = { twist: 'the cords', sink: 'the clay' };   // what the time went to, when there's no thing it was about
 const FORMS = { bowl: 'a bowl', ball: 'a ball', tall: 'something tall', flat: 'a flat cake' };
+const MAY_SNAP = 0.3;      // m: with a longer arm than this, a plank looks as if it could break under him (server/planks.js)
 const UNTIES = 2 * HOUR;   // what he tied stays tied for at least this long
 // how much each kind draws him, and how many hours it takes until he's as keen on it as he gets. For the first third of that
 // he doesn't think of it at all. So he does all of these now and then, and none of them all the time
@@ -124,7 +125,8 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
       }
     }
     if (lively && ok('jump', s.id) && !rec(s).left?.gift && (all || (!careful && weakSpot(w, s.id).arm > 0.15))) {
-      add('jump', s.id, [`jump on ${a}, and see if it holds`, `jumping on ${a}`, `jumped on ${a}`], a, keen('jump') + untried(s.id, 'jumped on') / 2 - (brain.finds.tried[topicOf(w, s.id)]?.['jumped on']?.went === 'snapped' ? 0.35 : 0) - far(s));   // what broke once, he's careful with
+      const may = weakSpot(w, s.id).arm > MAY_SNAP;   // that takes some daring: about once a day. And what broke once, he's careful with
+      add('jump', s.id, [`jump on ${a}, and see if it holds`, `jumping on ${a}`, `jumped on ${a}`], a, keen('jump') + (may ? -0.45 : untried(s.id, 'jumped on') / 2) - (brain.finds.tried[topicOf(w, s.id)]?.['jumped on']?.went === 'snapped' ? 0.35 : 0) - far(s));
     }
   }
   for (const s of whole) {   // clay under his feet: soft, that's fun. Dry, he only wants to know once. Never a bowl, a figure or a gift, unless it's someone's idea

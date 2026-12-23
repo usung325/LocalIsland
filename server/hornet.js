@@ -510,7 +510,7 @@ export class Hornet {
         if (spot.kind === 'clay' && can('shape', spot.id) && canShape(this, spot.id)) yield ['shape', spot.id, make * 0.7 + n.curious * 0.25 - (rec.props.form === 'lump' ? 0.05 : 0.45) - far];
         // on a whim it only jumps on soft clay that isn't a bowl or flat already, and on a plank while none is broken
         if (spot.kind === 'clay' && spot.still && !stuck && !rec.left && rec.props.wet && !['bowl', 'flat', 'piece'].includes(rec.props.form) && can('jump', spot.id)) yield ['jump', spot.id, Math.max(play, make) * 0.5 - 0.6 - far];
-        if (spot.kind === 'plank' && spot.still && !Object.keys(w.planks.whole).length && can('jump', spot.id) && weakSpot(w, spot.id).arm > 0.15) yield ['jump', spot.id, Math.max(play, make) * 0.6 - 0.45 - far];
+        if (spot.kind === 'plank' && spot.still && !Object.keys(w.planks.whole).length && can('jump', spot.id) && weakSpot(w, spot.id).arm > 0.15) yield ['jump', spot.id, Math.max(play, make) * 0.6 - 0.75 - far];
         if (spot.kind === 'plank' && spot.still && can('haul', spot.id) && liftable(this, spot.id) && restsFor(this, spot.id).length) yield ['haul', spot.id, make * 0.55 + n.curious * 0.25 - 0.5 - far];
       }
       if (held?.kind === 'cord' && spot.kind === 'plank' && can('tie', spot.id) && meeting(w, spot.id)) yield ['tie', spot.id, 0.9 - far];

@@ -180,6 +180,23 @@ if (wants('rest')) {
   check(many > 15 && !up, `clay that broke on other clay comes to rest too (${many} pieces, ${up} still moving)`);
 }
 
+// two planks tied together, and clay that's stuck on them and taken off, again and again: they stay turned as they were, and
+// a blanket over them comes to rest
+if (wants('rest')) {
+  const { w, t, run, over } = await island(), [a, b] = ['plank-short', 'plank-medium'];
+  const put = (id, p, q) => { const rec = w.things.get(id); w.removeBody(id); Object.assign(rec, { p, q, state: 'loose' }); w.makeBody(rec); };
+  put(b, over(0.6, 4.5, 0.05), yawTiltQuat(0.1)); put(a, over(0.6, 4.5, 0.14), yawTiltQuat(1.2)); run(3);
+  const tied = w.joins.add(a, b, meeting(w, a).at, 'tied'); run(2);
+  w.add({ ...lump(w, 'clay-1', over(-0.6, 4.4, 0.14)), props: { ...C.readyMade('ball', 5), wet: 2 } }); run(2);
+  const was = w.bodies.get(b).rotation(), at = w.bodies.get(b).translation();
+  for (let k = 0; k < 30; k++) { const j = w.joins.add('clay-1', b, [at.x, at.y, at.z], 'stuck'); run(STEP * 2); w.joins.end(j); run(STEP * 2); }
+  const q = w.bodies.get(b).rotation(), long = Math.hypot(q.x, q.y, q.z, q.w), same = Math.abs(q.x * was.x + q.y * was.y + q.z * was.z + q.w * was.w);
+  check(tied && Math.abs(long - 1) < 1e-5 && same > 0.99, `two tied planks stay turned as they were, however often something sticks to them (length ${long.toFixed(6)}, ${same.toFixed(5)} the same)`);
+  w.add({ id: 'blanket-1', kind: 'blanket', props: {}, state: 'loose', p: over(0.6, 4.5, 0.5), q: [0, 0, 0, 1] });
+  let laid = 0; run(12); run(10, () => { if (w.soft.of('blanket-1').laid) laid++; });
+  check(laid > 590 && w.bodies.get(a).isSleeping(), `and a blanket over them lies still, and so do they (${Math.round(laid / 6)}% of the time)`);
+}
+
 if (wants('bends')) {
   console.log('\ncords and blankets');
   const { w, t, run, over } = await island();

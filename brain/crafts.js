@@ -83,7 +83,7 @@ export function after(own, s, small) {
     case 'twist': { const [x, y] = own.bigs().filter((id) => liftable(b.hornet, id)); return y ? [[2, { do: 'tie', it: x, to: y }]] : []; }
     case 'tie': return [w.weight(s.it) + (w.joins.whole(s.it).includes(s.to) ? 0 : w.weight(s.to)) < TOWS && [4, { do: 'take', it: s.it, to: draw(['stump', 'bigrock', 'tree', 'lantern', 'middle']) }], [1, { do: 'pull', it: s.it }], it && [1, { do: 'stack', it, to: s.it }]];
     case 'untie': return [[1, { do: 'take', it: s.it, to: draw(['stump', 'tree', 'lantern', 'middle']) }]];
-    case 'prop': return [it && [3, { do: 'stack', it, to: s.it, n: 1 + Math.floor(b.random() * 3) }], it && [2, { do: 'roll', it, to: s.it }], !careful && [2, { do: 'jump', it: s.it }]];
+    case 'prop': return [it && [3, { do: 'stack', it, to: s.it, n: 1 + Math.floor(b.random() * 3) }], it && [2, { do: 'roll', it, to: s.it }], !careful && [1, { do: 'jump', it: s.it }]];
     case 'jump': return w.things.get(s.it)?.kind === 'plank' ? [[1, { do: 'look', it: s.it }]] : [];
     case 'spread': return s.to ? [[2, { do: 'look', it: s.it }], [1, { do: 'touch', it: s.it }], [1, { do: 'pickup', it: s.it }]] : [[3, { do: 'sit', it: s.it }], [1, { do: 'sleep' }]];
     case 'fill': return [[3, { do: 'pour', it: s.it, to: draw(['tree', 'tree', 'bigrock', 'stump', ...own.bigs('rock')]) }], [1, { do: 'take', it: s.it, to: draw(['lantern', 'tree', 'stump']) }]];

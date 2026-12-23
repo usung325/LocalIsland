@@ -15,6 +15,7 @@ export const PLANK_RULES = {
 };
 const R = PLANK_RULES;
 const r2 = (v) => Math.round(v * 100) / 100;
+const STANDS = new Set(['ground', 'ledge', ...I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => t.id)]);   // these can hold a plank up, but they never lie on one
 
 export class Planks {
   constructor(world, saved = null) {
@@ -33,7 +34,8 @@ export class Planks {
     return p[1] - (I.heightAt(p[0], p[2]) ?? -Infinity) - I.KINDS.plank.thick / 2;
   }
 
-  // everything that touches it: { u: how far along, below, push: how hard in the last step, who }
+  // everything that touches it: { u: how far along, below, push: how hard in the last step (only across its flat side: from the
+  // side it doesn't bend), who }
   touches(id) {
     const w = this.world, body = w.bodies.get(id), out = [];
     if (!body) return out;
@@ -42,8 +44,8 @@ export class Planks {
     for (let i = 0; i < body.numColliders(); i++) {
       const mine = body.collider(i), t = mine.translation(), q = mine.rotation();
       w.physics.contactPairsWith(mine, (other) => w.physics.contactPair(mine, other, (m, flipped) => {
-        const n = m.numSolverContacts(), who = w.idOf(other);
-        for (let k = 0; k < n; k++) { const p = m.solverContactPoint(k); add([p.x, p.y, p.z], k < m.numContacts() ? m.contactImpulse(k) : 0, who); }
+        const n = m.numSolverContacts(), who = w.idOf(other), d = m.normal(), flat = Math.abs(d.x * up[0] + d.y * up[1] + d.z * up[2]);
+        for (let k = 0; k < n; k++) { const p = m.solverContactPoint(k); add([p.x, p.y, p.z], k < m.numContacts() ? m.contactImpulse(k) * flat : 0, who); }
         // of the ground it only says where the two touch, and not how hard
         for (let k = 0; !n && k < m.numContacts(); k++) if (m.contactDist(k) < 0.002) { const p = flipped ? m.localContactPoint2(k) : m.localContactPoint1(k), r = turned(q, [p.x, p.y, p.z]); add([t.x + r[0], t.y + r[1], t.z + r[2]], 0, who); }
       }));
@@ -87,7 +89,7 @@ export class Planks {
       if (rec.kind !== 'plank' || body.isSleeping()) continue;
       const tr = w.track.get(id);
       if (!this.loaded(body)) { tr.bent = 0; continue; }   // nothing on it: nothing bends it
-      const touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet' && !w.isSoft(t.who));   // (cords and blankets weigh nothing to speak of)
+      const touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet' && !STANDS.has(t.who) && !w.isSoft(t.who));   // (cords and blankets weigh nothing to speak of)
       let most = 0, at = 0, who = null;
       for (const l of loads) { const bend = (l.push / STEP) * this.arm(body, touches, l.u); if (bend > most) { most = bend; at = l.u; who = l.who; } }
       tr.bent = (tr.bent || 0) + (most - (tr.bent || 0)) * (STEP / R.soon);
