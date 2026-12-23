@@ -24,6 +24,7 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | Between 6 and 7: plans, and ideas of his own (0.6.1, 0.6.2) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Tried on the real 9B for half an hour on a scratch copy, and it works there (`CHANGELOG.md` 0.6.2). What was changed after that half hour is only checked with the stand-in model: look at how it does in `hornet/chat-log.txt` |
 | Between 6 and 7: joining, breaking, shaping, and soft and flowing things (0.7.0) | built (2026-12-23), because Yoo Sung asked for it. Checked with the stand-in model, on long pretend days and on the page, but not yet with the real 9B: look at how it does in `hornet/chat-log.txt`. Which things and moves it became was Claude's choice, so waiting for what Yoo Sung thinks of them |
 | 7 and 8 | not started |
+| Next: the Nameless Town | being planned (2026-12-23): a new world, a new look, and a game with a campaign. What's decided and what's open is in `NAMELESS-TOWN.md`. Two trials come first |
 
 Keep this table current: update it at the end of every session.
 
