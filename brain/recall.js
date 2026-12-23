@@ -41,6 +41,7 @@ export function matters(brain, now, text = '', doing = null) {
   if (th) {
     if (th.thing) add(topicOf(world, th.thing), 1);
     if (th.small) add(topicOf(world, th.small), 0.8);
+    for (const s of th.plan?.steps || []) for (const ref of [s.it, s.to]) if (ref) add(ref[0] === '*' ? (ref === '*pile' ? null : ref.slice(1)) : topicOf(world, ref), 0.9);
     if (th.kind === 'explore') add('island', 1);
     if (th.kind === 'tie' || th.kind === 'untie' || th.kind === 'twist') add('cord', 0.9);
     if (th.kind === 'water' || th.kind === 'bowl') add('clay', 0.8);

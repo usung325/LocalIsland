@@ -47,12 +47,15 @@ if (wants('day')) {
 const t0 = performance.now();
 const world = await World.create({ say, record: () => {}, now: () => clock, random: mulberry32(11) });
 const brain = new Brain(world.hornet, { model });
+let begun = 0;   // the threads it began: chosen, or followed when something caught its eye
+const begin = brain.startThread.bind(brain);
+brain.startThread = (...what) => { begun++; return begin(...what); };
 
 // 1. a day with the stand-in. In its first hour, a fork and a need are made to happen
 await run(world, 3600);
-// a fork: something new turns up in the middle of a thread
-const inThread = () => brain.thread && brain.thread.todo.length >= 1 && !brain.thread.paused && !brain.picking;
-await run(world, 900, inThread);
+// a fork: something new turns up in the middle of a thread. One of the usual ones: a plan it only leaves for someone
+const inThread = () => brain.thread && !brain.thread.plan && brain.thread.todo.length >= 1 && !brain.thread.paused && !brain.picking;
+await run(world, 1800, inThread);
 const other = [...world.things.values()].find((t) => t.state === 'loose' && t.kind === 'pebble' && t.id !== brain.thread?.thing);
 let before = lines.length;
 brain.attend('new', 'you just noticed a pebble nearby', clock, { thing: other.id });
@@ -60,7 +63,7 @@ await run(world, 300, () => count(/Hornet \(decides\)|code decided for Hornet|th
 check(count(/Hornet \(decides\)|code decided for Hornet|the AI was slow, so code chose/, before) >= 1, 'a fork in a thread is decided: keep going, follow it, or stop');
 
 // needs come first: worn out in the middle of a thread (not when it's about to sit down and rest), it naps, then goes back to it
-await run(world, 900, () => inThread() && world.hornet.move && world.hornet.move.move !== 'sit');
+await run(world, 2700, () => inThread() && world.hornet.move && world.hornet.move.move !== 'sit');
 before = lines.length;
 world.hornet.needs.tired = 0.9;
 await run(world, 900, () => count(/went back to/, before) > 0);
@@ -72,7 +75,7 @@ const set = count(/Hornet \(sets out\)/), code = count(/code chose/), ended = co
 console.log(`${HOURS} h with the stand-in in ${(ran / 1000).toFixed(1)} s: ${lines.length} lines, ${set} threads picked by the model, ${code} by code, `
   + `${brain.jobs.calls} questions to the model (${brain.jobs.silent} unanswered)`);
 check(set + code >= HOURS * 6, `it sets out on things to do, all day (${set + code} threads)`);
-check(Math.abs(set + code - ended) <= 1, `and finishes what it sets out to do (${ended} finished or not got to)`);
+check(begun - ended === (brain.thread ? 1 : 0), `and finishes what it sets out to do (${ended} of ${begun} finished or not got to${brain.thread ? ', and one is going on' : ''})`);
 check(set > (set + code) * 0.7, `the model picks most of them (${Math.round((set / (set + code)) * 100)}%)`);
 check(count(/the AI was slow, so code chose/) >= 1, `when the model is slow, code picks from the same menu (${count(/the AI was slow/)} times)`);
 check(count(/no answer from the AI, so code chose/) + count(/\[built-in line\]/) >= 1, 'when the model gives no answer, code picks, or a built-in line is used');
@@ -119,7 +122,8 @@ const old = JSON.parse(JSON.stringify(first.toSave()));
 delete old.hornet.brain;
 const older = await World.create({ saved: old, say, record: () => {}, now: () => clock, random: mulberry32(13) });
 const brain3 = new Brain(older.hornet, { saved: older.hornet.savedBrain });
-check(Object.keys(brain3.seen).length >= 10 && brain3.record.length === 0, `a save from before the brain opens, and Hornet knows its home (${Object.keys(brain3.seen).length} things)`);
+const home = [...older.bodies].filter(([id, body]) => { const t = body.translation(); return id !== 'hornet' && !older.things.get(id).returning && I.landAt(t.x, t.z) === I.MAIN; }).map(([id]) => id);   // (some may be on the ledge, or on their way back)
+check(home.length >= 6 && home.every((id) => brain3.seen[id]) && brain3.record.length === 0, `a save from before the brain opens, and Hornet knows its home (all ${home.length} things on it)`);
 
 // 5. no model at all: code chooses, and its thoughts are built-in lines
 const plain = lines.length;
@@ -173,7 +177,7 @@ new Brain(early.hornet, { model, saved: early.hornet.savedBrain });
 await run(early, 120);
 const slept = early.hornet.doing.act === 'sleep', dawn = lines.length, got = early.hornet.wake();
 await run(early, 2 * 3600 - 300);
-check(slept && got && count(/island: Hornet woke up early/, dawn) === 1 && count(/fell asleep/, dawn) === 0 && count(/sets out|so code chose/, dawn) >= 5,
+check(slept && got && count(/island: Hornet woke up early/, dawn) === 1 && count(/fell asleep/, dawn) <= count(/woke up from a nap|having a nap/, dawn) && count(/sets out|so code chose/, dawn) >= 5,
   `woken at 5, it's up and about before its usual time (${count(/sets out|so code chose/, dawn)} threads by 7)`);
 check(early.hornet.wake() === false && early.toSave().hornet.upUntil === new Date(2026, 11, 24, 23, 0).getTime(), 'a restart keeps it up, until its usual bedtime');
 clock = new Date(2026, 11, 24, 23, 1).getTime();

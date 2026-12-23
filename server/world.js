@@ -17,7 +17,7 @@ import { PROPS, density, has } from '../shared/catalog.js';
 import { nameOf, placeName } from './places.js';
 import { Edits } from './edits.js';
 import { Hornet } from './hornet.js';
-import { Joins } from './joins.js';
+import { Joins, rocking } from './joins.js';
 import { Clay } from './clay.js';
 import { Planks } from './planks.js';
 import { Soft, FEET, HARD } from './soft.js';
@@ -46,8 +46,8 @@ export const RULES = {
   },
   drops: { every: [3 * MIN, 18 * MIN], fall: 2.8 * SEC },
   shake: 1 / 500,                  // the chance each second that a strong gust shakes a ripe apple off
-  stillFor: 90,                    // steps (1.5 s) a thing must barely move before it's put to rest
-  fidgets: { for: 10 * 60, within: 0.3, linear: 6, angular: 10, slow: 0.25, spin: 3 },   // what has been moving on one spot (m) for this many steps is slowed down like this, and then put to rest too (m/s, turns in rad/s)
+  aground: 5,                      // how long something that floats lies still in the wind before it counts as run aground (s)
+  ledge: { stay: 2 * HOUR, gust: 1 / 3, push: 3 },   // what Hornet threw onto the ledge lies there this long at least. After that a strong gust rolls it along (m/s), with this chance each second
   books: { lookEvery: 20 * SEC, away: 6 },   // how often it looks for a new book, and how far (m) from the stump Hornet must be before one turns up: as far as it sees
 };
 
@@ -110,8 +110,8 @@ function landMesh(land, spacing = 0.12) {
 
 const CLAY_SIZE = new WeakMap();   // a piece of clay's props → how big that shape is
 const round = (v, k = 1000) => Math.round(v * k) / k;
-const vec = (v) => [round(v.x), round(v.y), round(v.z)];
-const quat = (q) => [round(q.x, 1e4), round(q.y, 1e4), round(q.z, 1e4), round(q.w, 1e4)];
+const vec = (v, k = 1000) => [round(v.x, k), round(v.y, k), round(v.z, k)];
+const quat = (q, k = 1e4) => [round(q.x, k), round(q.y, k), round(q.z, k), round(q.w, k)];
 
 export class World {
   // the physics engine has to load before the first world
@@ -132,10 +132,16 @@ export class World {
     this.random = random;
     this.physics = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
     this.physics.timestep = STEP;
+    // How far ahead the physics looks for what's about to touch. Its usual 2 cm made a long plank touch dozens of
+    // bits of ground at once, and they shook it about so much that it never fell asleep. With half a millimetre
+    // everything comes to rest and falls asleep by itself. (Not setSoftCcdPrediction as well: then nothing bounces.)
+    // Never put anything to sleep by hand (body.sleep()): the ground lets go of it for a moment, and it sinks in
+    this.physics.integrationParameters.normalizedPredictionDistance = 0.0005;
     this.leftover = 0;
     this.things = new Map();    // id → what the world knows about it (what's saved)
     this.bodies = new Map();    // id → its physics body, while it's on the island
     this.byHandle = new Map();  // a physics body's handle → the id of the thing it is
+    this.partIds = new Map();   // a collider's handle → the id of the thing it belongs to, where several things are one body (joins.js)
     this.track = new Map();     // id → bookkeeping: where it last came to rest, awake, in the water...
     this.moving = new Set();    // ids to send to pages: they moved since the last send
     this.changed = new Set();   // ids whose state changed (appeared, gone, grown)
@@ -187,6 +193,7 @@ export class World {
         const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(outlinePoints(bigRockRadius(), k.squash)));
         add(hull, [t.x, t.y + k.radius * k.squash * 0.3, t.z], yawTiltQuat(t.yaw));
       }
+      if (t.kind === 'seed') add(RAPIER.ColliderDesc.ball(k.radius), [t.x, t.y, t.z]);   // what's thrown at the glowing thing can hit it
     }
   }
 
@@ -224,14 +231,30 @@ export class World {
     if (w) desc.setAngvel({ x: w[0], y: w[1], z: w[2] });
     const body = this.physics.createRigidBody(desc);
     this.byHandle.set(body.handle, rec.id);
+    this.track.set(rec.id, { rest: rec.p.slice(), awake: true, wet: false, drag: 'air', sent: null });
+    delete rec.p; delete rec.q;   // the body has them now
+    return this.embody(rec, body);
+  }
+
+  // that's its body from now on
+  embody(rec, body) {
     this.clothe(rec, body);
     this.bodies.set(rec.id, body);
-    this.track.set(rec.id, { rest: rec.p.slice(), awake: true, wet: false, drag: 'air', sent: null, still: null });
-    delete rec.p; delete rec.q;   // the body has them now
     return body;
   }
 
-  // gives a body its shape, and what that's like to touch
+  // a thing that was part of a bundle has a body of its own again: right where it was, going on as it went (joins.js)
+  ownBody(rec, was) {
+    const { x, y, z } = was.translation(), body = this.physics.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setTranslation(x, y, z).setRotation(was.rotation()).setLinearDamping(was.linearDamping()).setAngularDamping(was.angularDamping()));
+    this.byHandle.set(body.handle, rec.id);
+    this.embody(rec, body);
+    if (!was.isDynamic()) return;
+    body.recomputeMassPropertiesFromColliders();
+    body.setLinvel(was.body.velocityAtPoint(body.worldCom()), true);
+    body.setAngvel(was.angvel(), true);
+  }
+
+  // gives a body its shape, and what that's like to touch. What is part of a bundle has its shape in its own place there
   clothe(rec, body) {
     // what people changed about it counts for more than what it touches: a sticky plank sticks to ice
     const m = MATERIAL[rec.kind], grip = PROPS.grip[has(rec.props, 'grip')], bounce = PROPS.bounce[has(rec.props, 'bounce')], rule = RAPIER.CoefficientCombineRule;
@@ -239,7 +262,10 @@ export class World {
       shape.setDensity(density(rec)).setFriction(grip ?? (rec.kind === 'clay' && rec.props.wet ? 1.1 : m.friction)).setRestitution(bounce ?? m.bounce);
       if (grip !== null) shape.setFrictionCombineRule(grip < 0.5 ? rule.Min : rule.Max);
       if (bounce !== null || m.springs) shape.setRestitutionCombineRule(rule.Max);
-      this.physics.createCollider(shape, body);
+      if (!body.bundle) { this.physics.createCollider(shape, body); continue; }
+      const c = this.physics.createCollider(shape.setTranslation(...body.at).setRotation(body.turn), body.body);
+      this.partIds.set(c.handle, rec.id);
+      body.shapes.push(c);
     }
   }
 
@@ -248,6 +274,7 @@ export class World {
     if (!shape) { for (let i = 0; i < body.numColliders(); i++) body.collider(i).setFriction(rec.props.wet ? 1.1 : MATERIAL.clay.friction); return; }
     const old = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
     this.clothe(rec, body);
+    if (body.bundle) { for (const c of old) this.partIds.delete(c.handle); body.shapes = body.shapes.filter((c) => !old.includes(c)); }
     for (const c of old) this.physics.removeCollider(c, true);
   }
 
@@ -260,6 +287,8 @@ export class World {
     if (!m) { const { lo, hi } = sizeOf(metres(rec.props.pts)); CLAY_SIZE.set(rec.props, m = [-lo[1], Math.max(hi[0], hi[2], -lo[0], -lo[2])]); }
     return m;
   }
+  // what a thing weighs (t), with everything that's fastened to it
+  weight(id) { return this.joins.whole(id).reduce((n, o) => n + this.bodies.get(o).mass(), 0); }
   isFixed(id) { return id !== 'ground' && id !== 'ledge' && !this.things.has(id) && [...this.fixedIds.values()].includes(id); }
   isSoft(id) { return I.SOFT.has(this.things.get(id)?.kind); }
 
@@ -302,9 +331,30 @@ export class World {
 
   // run the physics alone for a while, so things find their rest, then start counting from there
   settle(seconds) {
-    for (let i = 0; i < seconds / STEP; i++) { this.forces(); this.physics.step(); this.steps++; this.putToRest(); }
+    for (let i = 0; i < seconds / STEP; i++) { this.forces(); this.physics.step(); this.steps++; }
+    this.counted();
+  }
+
+  // everything falls asleep right where it is: a moment without gravity, in which nothing moves. (A pile stands
+  // because it's asleep: kept awake it creeps, about 2 cm a second, and comes down)
+  lull() {
+    const { gravity } = this.physics, no = { x: 0, y: 0, z: 0 };
+    this.physics.gravity = no;
+    for (let i = 0; i < 4 / STEP; i++) {
+      this.physics.step();
+      const awake = [...this.track.keys()].map((id) => this.bodies.get(id)).filter((b) => !b.isSleeping());   // (what's soft is laid already, or it comes later)
+      if (!awake.length) break;
+      for (const b of awake) { b.setLinvel(no, false); b.setAngvel(no, false); }
+    }
+    this.physics.gravity = gravity;
+    this.counted();
+  }
+
+  // from here on, what moves counts as moving
+  counted() {
     for (const [id, body] of this.bodies) {
       const p = body.translation(), tr = this.track.get(id);
+      if (!tr) continue;   // a cord or a blanket: soft.js knows whether it lies still
       tr.rest = [p.x, p.y, p.z];
       tr.awake = !body.isSleeping();
     }
@@ -315,7 +365,7 @@ export class World {
   restore(saved) {
     const now = this.now();
     this.kept = [];   // saved things this version doesn't know: kept in the save, never dropped
-    const resting = [];
+    const moving = [];
     for (const t of saved.things) {
       const kind = I.KINDS[t.kind];
       if (!kind || kind.fixed) { this.kept.push(t); continue; }
@@ -330,22 +380,18 @@ export class World {
         this.happened({ what: 'misplaced', thing: rec.id }, `${nameOf(rec)} had no proper place in the save`);
       }
       if (rec.kind === 'clay' && !(Array.isArray(rec.props?.pts) && rec.props.pts.every(Number.isFinite))) { this.kept.push(t); continue; }
-      this.add(rec, ok(v, 3) ? v : null, ok(w, 3) ? w : null);
-      if (rec.state === 'loose' && !rec.returning && !ok(v, 3) && !ok(w, 3) && !I.SOFT.has(rec.kind)) resting.push([rec.id]);
+      const lay = rec.state === 'loose' && !rec.returning && (I.SOFT.has(rec.kind) ? !!rec.laid : !ok(v, 3) && !ok(w, 3));   // it was lying still
+      if (lay) this.add(rec);
+      else moving.push([rec, ok(v, 3) ? v : null, ok(w, 3) ? w : null]);
     }
-    this.joins.restore(saved.joins);
-    for (const s of this.soft.all.values()) if (!s.body) this.soft.lies(s);   // everything is there now
-    // things that were resting when saved go back to sleep where they are: one step lets the physics find
-    // what each one touches (it moves them a hair at most), then they sleep. Created asleep instead, they'd
-    // wake at their first contact with a jolt
-    this.physics.step();
-    for (const [id] of resting) {
-      const body = this.bodies.get(id);
-      body.setLinvel({ x: 0, y: 0, z: 0 }, false);
-      body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-      body.sleep();
-      this.track.get(id).awake = false;
-    }
+    // what was resting when saved comes first, tied together and covered as it was, and falls asleep where it was. Then
+    // Hornet, and what was on the move
+    const joins = this.joins.restore(saved.joins, false);
+    this.soft.settled();
+    this.lull();
+    for (const [rec, v, w] of moving) this.add(rec, v, w);
+    this.joins.restore(joins);
+    this.soft.settled();
     for (const t of I.startingThings()) {
       if (I.KINDS[t.kind].fixed || this.things.has(t.id) || saved.things.some((s) => s.id === t.id) || this.edits.taken.some((x) => x.rec.id === t.id) || this.planks.whole[t.id]) continue;
       const rec = { id: t.id, kind: t.kind, props: { ...t.props }, state: 'loose', p: [t.x, t.y, t.z], q: yawTiltQuat(t.yaw, t.tilt) };
@@ -375,7 +421,7 @@ export class World {
       const body = this.bodies.get(rec.id);
       if (this.soft.of(rec.id)) this.soft.saved(rec.id, out);
       else if (body) {
-        out.p = vec(body.translation()); out.q = quat(body.rotation());
+        out.p = vec(body.translation(), 1e6); out.q = quat(body.rotation(), 1e7);   // (finely: a tower that's a millimetre off falls over)
         if (!body.isSleeping() && rec.kind !== 'hornet') { out.v = vec(body.linvel()); out.w = vec(body.angvel()); }
       }
       things.push(out);
@@ -422,49 +468,7 @@ export class World {
     this.planks.step(now);
     this.soft.after(now);
     this.water.after(now);
-    this.putToRest();
     this.after(now);
-  }
-
-  // The physics never quite lets a long plank sleep on gently curved ground: it keeps rocking (up to 2°,
-  // twice a second) and creeping. So anything that has stayed within 2 cm and 3° for a moment and a half
-  // is put to rest here. A bump, a push or the wind wakes it again. Things floating on the pond are left to
-  // drift
-  putToRest() {
-    const ready = [];
-    for (const [id, body] of this.bodies) {
-      const tr = this.track.get(id), rec = this.things.get(id);
-      if (body.isSleeping()) { if (tr) tr.still = tr.spot = null; continue; }   // when it wakes, it starts counting again
-      if (rec.kind === 'hornet' || I.SOFT.has(rec.kind) || rec.returning || (tr.wet && density(rec) < 1) || !body.isDynamic()) continue;
-      for (const o of [...this.touching(id), ...this.joins.others(id)]) if (o !== 'hornet' && !this.isSoft(o) && this.bodies.get(o)?.isSleeping()) this.bodies.get(o).wakeUp();   // (a cord brushed against it: what it lies on wakes with it, see below)
-      const p = body.translation(), q = body.rotation();
-      // some things never find their balance: a broken piece rocking on another, planks tied in a triangle. They get calmer, and
-      // then they're put to rest as well
-      if (!tr.spot || Math.hypot(p.x - tr.spot.p[0], p.y - tr.spot.p[1], p.z - tr.spot.p[2]) > RULES.fidgets.within) tr.spot = { p: [p.x, p.y, p.z], since: this.steps };
-      const s = tr.still;
-      const turned = s ? 2 * Math.acos(Math.min(1, Math.abs(q.x * s.q[0] + q.y * s.q[1] + q.z * s.q[2] + q.w * s.q[3]))) : 1;
-      if (!s || Math.hypot(p.x - s.p[0], p.y - s.p[1], p.z - s.p[2]) > 0.02 || turned > 0.052) {
-        tr.still = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], since: this.steps };
-      } else if (this.steps - s.since >= RULES.stillFor) { ready.push(id); continue; }
-      const v = body.linvel(), w = body.angvel(), f = RULES.fidgets;
-      if (this.steps - tr.spot.since > f.for && Math.hypot(v.x, v.y, v.z) < f.slow && Math.hypot(w.x, w.y, w.z) < f.spin && this.touching(id).length) ready.push(id);
-    }
-    // never one alone while something awake rests on it or against it, or is fastened to it: the ground stops holding up a
-    // thing that's asleep, so it would be pressed down through the ground, and thrown out again when it wakes. So what
-    // hangs together goes to rest together, all of it or none, and nothing goes to rest against Hornet
-    const near = new Map(ready.map((id) => [id, [...this.touching(id), ...this.joins.others(id)].filter((o) => o === 'hornet' || this.bodies.has(o))]));
-    for (const id of ready) if (this.soft.moves(id)) near.delete(id);
-    for (let again = true; again;) {
-      again = false;
-      for (const [id, others] of near) if (others.some((o) => o === 'hornet' || (!near.has(o) && !this.bodies.get(o).isSleeping()))) { near.delete(id); again = true; }
-    }
-    for (const id of near.keys()) {
-      const body = this.bodies.get(id);
-      body.setLinvel({ x: 0, y: 0, z: 0 }, false);
-      body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-      body.sleep();
-      this.track.get(id).still = null;
-    }
   }
 
   // the pond holds things up and slows them down, and the wind pushes what it can
@@ -473,34 +477,37 @@ export class World {
     for (const [id, body] of this.bodies) {
       const rec = this.things.get(id);
       if (rec.kind === 'hornet' || I.SOFT.has(rec.kind)) continue;
-      const m = MATERIAL[rec.kind], tr = this.track.get(id), half = this.half(rec);
+      const m = MATERIAL[rec.kind], tr = this.track.get(id), dense = density(rec), half = this.half(rec), tall = 2 * half;
+      if (body.isSleeping() && !(tr.wet && dense < 1)) continue;   // it lies there: nothing pushes at it but what wakes it
       const p = body.translation();
       body.resetForces(false);
       let wet = 0;
-      const dense = density(rec), tall = 2 * half;
       if (I.inPond(p.x, p.z)) {
         // how much of it is under water. Something thin would go from dry to wet so fast that it never stopped bouncing, so
         // for a note or a book that's stretched out a little, around the height it floats at
         const deep = I.POND.level - (p.y - half), at = Math.min(1, dense);
         wet = clamp(tall < THIN ? at + (deep - at * tall) / THIN : deep / tall, 0, 1);
       }
-      if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / dense, z: 0 }, dense < 1);
+      const floating = wet > 0.05 && wet < 1 && dense < 1, wakes = floating && !this.aground(body, tr);
+      if (wet > 0) body.addForce({ x: 0, y: (wet * body.mass() * GRAVITY) / dense, z: 0 }, wakes || (dense < 1 && !floating));
       if (ROLLING[rec.kind] && wet === 0 && !body.isSleeping()) {
         // grass (or wood, or stone) holds back a rolling apple or pebble: it slows by ROLLING × g, so it stops
         // on any slope gentler than about 24° (a ball, 8°). Its spin slows with it, or the friction under it would
         // turn the slide back into a roll
-        const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
+        const b = body.bundle ? body.body : body, v = b.linvel(), speed = Math.hypot(v.x, v.y, v.z);
         if (speed > 1e-4 && this.onSomething(body)) {
-          const k = Math.max(0, speed - ROLLING[rec.kind] * GRAVITY * STEP) / speed, w = body.angvel();
-          body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
-          body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
+          const k = Math.max(0, speed - ROLLING[rec.kind] * GRAVITY * STEP) / speed, w = b.angvel();
+          b.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
+          b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
         }
       }
-      const drag = rec.returning ? 'sky' : wet > 0 ? 'water' : tr.spot && this.steps - tr.spot.since > RULES.fidgets.for ? 'calm' : 'air';
-      if (drag !== tr.drag) {
+      const drag = rec.returning ? 'sky' : wet > 0 ? 'water' : 'air', held = tr.rocks?.held || 0;
+      tr.rocks = body.bundle ? null : rocking(tr.rocks, body, this.steps, drag !== 'air');   // (a bundle rocks as a whole: see joins.js)
+      const by = tr.rocks?.held || 0;
+      if (drag !== tr.drag || by !== held) {
         tr.drag = drag;
-        body.setLinearDamping(drag === 'sky' ? 2.4 : drag === 'water' ? 2.5 : drag === 'calm' ? RULES.fidgets.linear : m.linear);
-        body.setAngularDamping(drag === 'sky' ? 1 : drag === 'water' ? 2.5 : drag === 'calm' ? RULES.fidgets.angular : m.angular);
+        body.setLinearDamping((drag === 'sky' ? 2.4 : drag === 'water' ? 2.5 : m.linear) + by);
+        body.setAngularDamping((drag === 'sky' ? 1 : drag === 'water' ? 2.5 : m.angular) + by);
       }
       if (rec.returning) continue;
       // air pushes 0.6 × area × speed² newtons; masses here are in tonnes (water = 1), so that's / 1000
@@ -508,16 +515,34 @@ export class World {
       const push = (0.0006 * area * w.speed * w.speed);
       // it moves what floats on the pond, and pushes things already on the move (a falling apple). It
       // doesn't wake things resting on the ground: grass and friction hold them anyway
-      const floating = wet > 0.05 && wet < 1 && dense < 1;
-      if (floating) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, true);
+      if (floating) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, wakes);
       else if (wet === 0 && !body.isSleeping()) body.addForce({ x: w.x * push, y: 0, z: w.z * push }, false);
     }
+    this.joins.calm();
+  }
+
+  // what floats but lies quite still in this wind (a plank with one end on the bank, say) is left to fall asleep. A
+  // stronger wind than it has borne so far, or one from another side, wakes it, and so does anything that bumps into it
+  aground(body, tr) {
+    if (!body.isSleeping()) {
+      const v = body.linvel(), s = body.angvel();
+      if (Math.hypot(v.x, v.y, v.z) > 0.001 || Math.hypot(s.x, s.y, s.z) > 0.002) { tr.calm = 0; tr.bore = null; return false; }
+      tr.calm = (tr.calm || 0) + 1;
+      if (tr.calm < RULES.aground / STEP) return false;
+    }
+    const w = this.wind, b = tr.bore;
+    if (b && w.speed < b.speed * 1.1 + 0.1 && w.x * b.x + w.z * b.z > 0.7) return true;
+    tr.bore = { x: w.x, z: w.z, speed: w.speed };
+    if (b) tr.calm = 0;   // (this one it has to bear first)
+    return !b;
   }
 
   after(now) {
     for (const [id, body] of this.bodies) {
       const rec = this.things.get(id), tr = this.track.get(id);
       if (!rec || I.SOFT.has(rec.kind)) continue;
+      const asleep = body.isSleeping();
+      if (asleep && !tr.awake && rec.kind !== 'hornet') continue;   // it lies where it lay
       const p = body.translation();
       if (p.y < RULES.lostBelow || Math.hypot(p.x, p.z) > 40) { this.lose(rec, now); continue; }
       const ground = I.heightAt(p.x, p.z);
@@ -526,8 +551,9 @@ export class World {
         // can sink a resting thing into it. Over land, nothing belongs underneath, so it goes back on top
         // (sunk: its middle under the ground for a sixth of a second, so not something passing through as it
         // lands. Resting things sit with their middle at least 1.6 cm over it)
-        const half = this.half(rec), through = p.y < ground - 0.2;
-        tr.under = !I.inPond(p.x, p.z) && p.y < ground - 0.005 ? (tr.under || 0) + 1 : 0;
+        const half = this.half(rec), over = p.y < ground - 1;   // (deep under it: it went over the edge, and swings in below. It just falls)
+        const through = !over && p.y < ground - 0.2;
+        tr.under = !over && !I.inPond(p.x, p.z) && p.y < ground - 0.005 ? (tr.under || 0) + 1 : 0;
         if (through || tr.under > 10) {
           tr.under = 0;
           body.setTranslation({ x: p.x, y: ground + half + 0.05, z: p.z }, true);
@@ -536,7 +562,6 @@ export class World {
           continue;
         }
       }
-      const asleep = body.isSleeping();
       if (!asleep || tr.awake) this.moving.add(id);
       if (asleep && tr.awake) {   // it just came to rest
         if (rec.kind !== 'hornet' && Math.hypot(p.x - tr.rest[0], p.y - tr.rest[1], p.z - tr.rest[2]) > 0.25) {
@@ -545,8 +570,9 @@ export class World {
           const others = touching.filter((w) => w !== 'ground' && w !== 'ledge');
           const place = land.length === 2 ? 'across the gap' : !land.length && others.length ? `on ${this.nameOfId(others[0])}` : placeName(p.x, p.y, p.z);
           const more = others.length ? (land.length ? { against: others } : { on: others }) : {};
-          // worth a line in chat-log.txt only somewhere out of the ordinary
-          const odd = place === 'in the pond' || /edge|ledge|gap/.test(place);
+          // worth a line in chat-log.txt only somewhere out of the ordinary. (What floats in the pond drifts about in the wind: that's no news)
+          const odd = (place === 'in the pond' && tr.place !== place) || /edge|ledge|gap/.test(place);
+          tr.place = place;
           this.happened({ what: 'came to rest', thing: id, at: [round(p.x, 100), round(p.y, 100), round(p.z, 100)], place, ...more },
             odd ? `${nameOf(rec)} came to rest ${place}` : null);
         }
@@ -569,6 +595,7 @@ export class World {
     this.wind = windAt(now);
     this.fruit(now);
     this.clay.rules(now);
+    this.sweep(now);
     if (now >= this.pond.nextDropAt) {
       this.dropStarts(now);
       this.pond.nextDropAt = now + this.between(RULES.drops.every);
@@ -653,6 +680,21 @@ export class World {
     else this.happened({ what: 'fell from the tree', thing: rec.id, shaken }, shaken ? 'a gust shook an apple off the tree' : 'an apple fell from the tree');
   }
 
+  // Nobody can get at what lies on the ledge, so all the pebbles would end up there. The wind rolls off what Hornet threw
+  // over, and it comes back the way lost things do. What people put there stays
+  sweep(now) {
+    if (this.wind.gust <= 0.75) return;
+    for (const [id, body] of this.bodies) {
+      const rec = this.things.get(id), t = body.translation();
+      if (!rec.thrown || now - rec.thrown < RULES.ledge.stay || I.landAt(t.x, t.z) !== I.LEDGE || this.random() >= RULES.ledge.gust) continue;
+      const { push } = RULES.ledge;
+        body.setLinvel({ x: this.wind.x * push, y: 0.8, z: this.wind.z * push }, true);
+      if (rec.swept) continue;   // it's on its way already
+      rec.swept = true;
+      this.happened({ what: 'blown along', thing: id }, `a strong gust rolled ${nameOf(rec)} along the ledge`);
+    }
+  }
+
   // ripe apples still on the tree
   ripeApples(now = this.now()) {
     let n = 0;
@@ -689,12 +731,13 @@ export class World {
     if (I.SOFT.has(rec.kind)) this.soft.hold(id, this.hornet.gripAt(rec.kind));   // what bends hangs from his hand, and the physics still has it
     else this.removeBody(id);
     rec.state = 'held';
+    delete rec.thrown; delete rec.swept;
     this.changed.add(id);
     return true;
   }
 
   // lets go of a held thing at p: still (put down), or thrown with velocity v. The physics takes it from there
-  letGo(id, p, yaw, v = null) {
+  letGo(id, p, yaw, v = null, room = null) {
     const rec = this.things.get(id);
     if (!rec || rec.state !== 'held') return false;
     if (I.SOFT.has(rec.kind)) {   // it hangs from his hand already, and falls from there
@@ -704,9 +747,10 @@ export class World {
       return true;
     }
     // never into something: a little higher until it's clear, and it drops onto whatever is there
-    const r = (rec.kind === 'clay' ? Math.min(this.half(rec), this.radius(rec)) : I.KINDS[rec.kind].radius || 0.1) + 0.005;
+    const r = (room ?? (rec.kind === 'clay' ? Math.min(this.half(rec), this.radius(rec)) : I.KINDS[rec.kind].radius || 0.1)) + 0.005;
     for (let k = 0; k < 25 && !this.clearAt(p, r); k++) p = [p[0], p[1] + 0.02, p[2]];
     Object.assign(rec, { state: 'loose', p, q: yawTiltQuat(yaw) });
+    if (v && ROLLING[rec.kind]) rec.thrown = this.now();
     this.makeBody(rec, v);
     this.changed.add(id);
     if (v && rec.water) this.clay.spill(rec, this.now());   // he threw a bowl with water in it
@@ -749,11 +793,11 @@ export class World {
   lose(rec, now) {
     if (rec.kind === 'hornet') return this.wakeAtPond(rec);
     this.removeBody(rec.id);
-    delete rec.returning; delete rec.returnedAt;
+    delete rec.returning; delete rec.returnedAt; delete rec.thrown; delete rec.swept;
     Object.assign(rec, { state: 'away', awaySince: now, returnsAt: now + this.between(RULES.awayFor) });
     this.changed.add(rec.id);
     this.happened({ what: 'fell off', thing: rec.id }, `${nameOf(rec)} fell off the island`);
-    if (this.hornet && !this.hornet.handsAre(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
+    if (this.hornet && !this.hornet.holdsOn(rec.id)) this.hornet.lost(rec.id, now);   // a push over the edge ends by itself
   }
 
   // Hornet can't be lost: if it ever goes over the edge, it's back on the pond's bank. Its own record (from
@@ -875,8 +919,8 @@ export class World {
   // ---- what touches what, and Hornet's hands on things ----
   // what a collider belongs to: a thing's id, a fixed thing's ('stump'), or the land ('ground', 'ledge')
   idOf(collider) {
-    const fixed = this.fixedIds.get(collider.handle);
-    if (fixed) return fixed;
+    const own = this.fixedIds.get(collider.handle) || this.partIds.get(collider.handle);
+    if (own) return own;
     const body = collider.parent();
     return (body && this.byHandle.get(body.handle)) || null;
   }
@@ -910,19 +954,21 @@ export class World {
     return on;
   }
 
-  // what a thing is resting against just now: the ids of everything it really touches
-  touching(id) {
+  // what a thing is resting against just now: the ids of everything it really touches, but for what it's fastened to
+  // (joins.js knows that). held: only what it stands or leans on, where the other one is under it, and what it's stuck on top of
+  touching(id, held = false) {
     const body = this.bodies.get(id), out = new Set();
     if (!body) return [];
     for (let i = 0; i < body.numColliders(); i++) {
       const c = body.collider(i);
       this.physics.contactPairsWith(c, (other) => {
         let touch = false;
-        this.physics.contactPair(c, other, (manifold) => { if (manifold.numContacts() > 0) touch = true; });
+        this.physics.contactPair(c, other, (m, flipped) => { if (m.numContacts() > 0 && (!held || (flipped ? 1 : -1) * m.normal().y > 0.2)) touch = true; });   // (its normal goes from the first of the two to the second)
         const who = touch && this.idOf(other);
         if (who && who !== id) out.add(who);
       });
     }
+    if (held) for (const o of this.joins.under(id)) out.add(o);
     return [...out];
   }
 
@@ -931,7 +977,7 @@ export class World {
     const body = this.bodies.get(id);
     if (!body) return null;
     const ray = new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] });
-    const hit = this.physics.castRay(ray, far, true, undefined, undefined, undefined, undefined, (c) => c.parent()?.handle === body.handle);
+    const hit = this.physics.castRay(ray, far, true, undefined, undefined, undefined, undefined, (c) => this.idOf(c) === id);
     if (!hit) return null;
     const t = hit.timeOfImpact;
     return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
@@ -940,6 +986,7 @@ export class World {
   // the top of whatever is under (x, z), looking down from y: [height, what it is], or null. except: a thing to look past,
   // or a Set of them. hard: it looks past what bends too
   topAt(x, z, y = 3, except = null, hard = false) {
+    if (this.bodies.get(except)?.bundle) except = new Set([except]);   // (only it: what it's joined to counts)
     const many = except instanceof Set, past = !many && except && !this.isSoft(except) ? this.bodies.get(except) : undefined;
     const hit = this.physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), y + 6, true, undefined, hard || (!many && this.isSoft(except)) ? HARD : undefined, undefined, past, many ? (c) => !except.has(this.idOf(c)) : undefined);
     return hit ? [y - hit.timeOfImpact, this.idOf(hit.collider)] : null;

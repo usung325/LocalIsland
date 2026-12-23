@@ -30,7 +30,8 @@ async function island(seed = 5, saved = null) {
   o.put = (id, x, z, y = 0.05, yaw = 0) => { const rec = world.things.get(id); world.removeBody(id); Object.assign(rec, { p: over(x, z, y), q: yawTiltQuat(yaw, 0), state: 'loose' }); world.makeBody(rec); return id; };
   o.clay = (form, wet, x, z, more = {}) => { const id = world.edits.newId('clay'); world.add({ id, kind: 'clay', props: { ...C.readyMade(form, 5), wet, ...more }, dryAt: o.now + [0, 1, 2.4][wet] * HOUR, state: 'loose', p: over(x, z, 0.15), q: [0, 0, 0, 1] }); return id; };
   o.cloth = (kind, x, z) => { const id = world.edits.newId(kind); world.add({ id, kind, props: {}, state: 'loose', p: over(x, z, 0.1), q: [0, 0, 0, 1] }); return id; };
-  o.know = () => { o.run(3); for (const id of [...world.bodies.keys(), 'tree', 'stump', 'bigrock', 'pond', 'lantern']) if (id !== 'hornet') { const at = world.poseOf(id)?.p; if (at) brain.seen[id] = { at: [at[0], at[2]], where: placeName(...at), t: o.now }; brain.finds.handled(id, o.now); } brain.mind = []; };
+  o.lie = () => o.run(12, () => [...world.bodies].every(([id, b]) => world.things.get(id).kind !== 'plank' || b.isSleeping() || world.wet(id)));   // planks take a while to lie still
+  o.know = () => { o.run(3); o.lie(); for (const id of [...world.bodies.keys(), 'tree', 'stump', 'bigrock', 'pond', 'lantern']) if (id !== 'hornet') { const at = world.poseOf(id)?.p; if (at) brain.seen[id] = { at: [at[0], at[2]], where: placeName(...at), t: o.now }; brain.finds.handled(id, o.now); } brain.mind = []; };
   // everything he could set out to do now, and one of them, started right away and followed to its end
   o.menu = (all = true) => intentions(brain, o.now, { all });
   o.start = (c) => { o.h.move = o.h.then = null; o.from = o.lines.length; brain.startThread(c, 'test', '', o.now); o.h.nextDecide = 0; };
@@ -46,10 +47,10 @@ const props = (o, id) => o.world.things.get(id)?.props || {}, bowl = (o) => { o.
 const broke = (o, kind) => o.events.filter((e) => e.what === 'broke' && e.kind === kind);
 const STORIES = {
   'a bowl': [null,
-    ['clay', { pick: (c) => c.thing === 'bank' && c.which === 'bowl', did: ['dig', 'shape', 'look'], told: /^made a bowl out of clay\b/, after: (o, th) => props(o, th.how.made).form === 'bowl' }],
-    ['clay', { pick: (c) => c.thing !== 'bank' && c.which === 'flat', did: ['shape', 'look'], told: /^made a flat cake out of the clay bowl\b/, after: (o, th) => props(o, th.thing).form === 'flat' }]],
+    ['clay', { pick: (c) => c.thing === 'claybank' && c.which === 'bowl', did: ['dig', 'shape', 'look'], told: /^made a bowl out of clay\b/, after: (o, th) => props(o, th.how.made).form === 'bowl' }],
+    ['clay', { pick: (c) => c.thing !== 'claybank' && c.which === 'flat', did: ['shape', 'look'], told: /^made a flat cake out of the clay bowl\b/, after: (o, th) => props(o, th.thing).form === 'flat' }]],
   'something tall': [(o) => { o.clay('ball', 2, 1.4, 4.5); },
-    ['clay', { pick: (c) => c.thing !== 'bank' && c.which === 'tall', did: ['shape', 'look'], told: /^made something tall out of the ball of clay, and found it (stands by itself|fell over)/, after: (o) => o.brain.finds.tried.clay['stood up tall'] }]],
+    ['clay', { pick: (c) => c.thing !== 'claybank' && c.which === 'tall', did: ['shape', 'look'], told: /^made something tall out of the ball of clay, and found it (stands by itself|fell over)/, after: (o) => o.brain.finds.tried.clay['stood up tall'] }]],
   'a little figure': [null,
     ['figure', { did: ['dig', 'shape', 'pickup', 'stack', 'look'], told: /^(made a little clay figure.*the top one stuck|tried to make a little clay figure.*rolled off)/, after: (o, th) => th.stood === false || o.world.joins.of(th.how.first).some((j) => j.how === 'stuck') }]],
   'a bowl of water': [bowl,
@@ -65,7 +66,7 @@ const STORIES = {
     ['down', { pick: of('plank-medium'), did: ['pull', 'look'], told: /^(pulled|tried to pull) the medium plank down off the rock/, after: (o, th) => /^tried/.test(th.past) || !leansOn(o.world, 'plank-medium') }]],
   'a plank snaps': [(o) => { o.put('rock-1', 0.35, 4.5, 0.25); o.put('rock-2', 1.95, 4.5, 0.25); o.run(3); o.put('plank-long', 1.15, 4.5, 0.55); },
     ['jump', { pick: of('plank-long'), did: ['look', 'jump'], told: /^jumped on the long plank, and found it (snapped in two|held)/, after: (o) => broke(o, 'plank').length === 1 && o.world.planks.whole['plank-long'] }],
-    ['tie', { pick: (c) => /two pieces of the long plank together again/.test(c.line), did: ['haul', 'twist', 'tie', 'look'], told: /^tied two pieces of the long plank together, and found the cord holds them together/, after: (o) => o.world.joins.list.some((j) => j.how === 'tied') }]],
+    ['tie', { set: (o) => { o.put('rock-1', -1.6, 4.4, 0.25); o.put('rock-2', 3.1, 3.9, 0.25); o.world.planks.whole['plank-long'].into.forEach((id, i) => o.put(id, 1.0 + i * 0.2, 4.9 - i * 0.6, 0.05, i * 0.3)); }, pick: (c) => /two pieces of the long plank together again/.test(c.line), did: ['haul', 'twist', 'tie', 'look'], told: /^tied two pieces of the long plank together, and found the cord holds them together/, after: (o) => o.world.joins.list.some((j) => j.how === 'tied') }]],
   'under his feet': [(o) => { o.soft = o.clay('ball', 2, 1.5, 4.6); },
     ['jump', { pick: (c, o) => c.thing === o.soft, did: ['look', 'jump'], told: /^jumped on the ball of clay, and found it (went flat|got squashed)/, after: (o) => props(o, o.soft).form !== 'ball' }],
     ['jump', { set: (o) => { o.dry = o.clay('tall', 0, 0.2, 4.7); }, pick: (c, o) => c.thing === o.dry, did: ['jump'], told: /^jumped on the tall piece of clay, and found it broke to pieces/, after: (o) => !o.world.things.has(o.dry) && broke(o, 'clay').length === 1 }],
@@ -150,16 +151,16 @@ if (!only || 'words'.includes(only)) {
   for (const id of world.clay.trodden(bit, o.now).into.slice(1)) { world.removeBody(id); T.delete(id); }   // one piece is enough, or there'd be too much clay about for a figure
   const hard = o.clay('ball', 0, 1.9, 4.0); o.know();
   const up = o.menu().filter((c) => c.kind === 'prop' && c.thing === 'plank-medium');
-  o.start(up[0]); o.finish(); o.know();
+  o.start(up[0]); brain.thread.over = true; o.finish(); o.know();   // (just this, and nothing it leads to)
   const is = (id) => (x) => x.thing === id, kind = (id) => T.get(id)?.kind;
   for (const [text, want, more = () => true] of [
-    ['make a snowman!', 'figure'], ["why don't you make a bowl?", 'clay', (x) => x.which === 'bowl'], ['Build a tower out of clay', 'clay', (x) => x.which === 'tall'], ['could you make a pancake', 'clay', (x) => x.which === 'flat'], ['dig up some clay', 'clay'],
+    ['make a snowman!', 'figure'], ["why don't you make a bowl?", 'clay', (x) => x.which === 'bowl'], ['Build a tower out of clay', 'clay', (x) => x.which === 'tall'], ['could you make a pancake', 'clay', (x) => x.which === 'flat'], ['dig up some clay', 'plan', (x) => x.plan[0].do === 'dig'],
     ['twist a rope', 'twist'], ['tie the long plank to the short plank', 'tie', (x) => ['plank-long', 'plank-short'].includes(x.thing) && ['plank-long', 'plank-short'].includes(x.which)], ['jump on the long plank', 'jump', is('plank-long')], ['squash the clay', 'jump', is(hard)], ['jump on the bowl', 'jump', is(dish)],
-    ['go splash in the pond', 'splash'], ['fill the bowl with water', 'bowl'], ['water the tree', 'water', is('tree')], ['pour some water on the clay', 'water', is(hard)],
-    ['cover the big rock with the blanket', 'blanket', (x) => x.which === 'bigrock'], ['Sit on the blanket for a bit', 'blanket', (x) => x.which === 'grass'], ['have a picnic', 'picnic'], ['lean the short plank on the stump', 'prop', (x) => x.thing === 'plank-short' && x.which === 'stump'],
-    ['pull the medium plank down', 'down', is('plank-medium')], ['put the broken bits back in the pond', 'sink'], ['put a pebble in the bowl', 'stack', is(dish)],
+    ['go splash in the pond', 'splash'], ['fill the bowl with water', 'plan', (x) => x.plan[0].do === 'fill'], ['water the tree', 'water', is('tree')], ['pour some water on the clay', 'water', is(hard)],
+    ['cover the big rock with the blanket', 'blanket', (x) => x.which === 'bigrock'], ['Sit on the blanket for a bit', 'rest', (x) => kind(x.thing) === 'blanket'], ['have a picnic', 'picnic'], ['lean the short plank on the stump', 'prop', (x) => x.thing === 'plank-short' && x.which === 'stump'],
+    ['pull the medium plank down', 'down', is('plank-medium')], ['put the broken bits back in the pond', 'sink'], ['put a pebble in the bowl', 'plan', (x) => x.plan[0].do === 'stack' && x.plan[0].to === dish],
     // and what he could be asked before still means the same
-    ['sit by the pond', 'pond'], ['watch the pond', 'pond'], ['eat an apple', 'eat'], ['have a nap', 'nap'], ['look at the tree', 'look', is('tree')], ['push the big rock', null], ['push the rock', 'budge', (x) => kind(x.thing) === 'rock'], ['balance a pebble on the stump', 'stack', is('stump')], ["don't jump on the plank", null],
+    ['sit by the pond', 'pond'], ['watch the pond', 'look', is('pond')], ['eat an apple', 'eat'], ['have a nap', 'nap'], ['look at the tree', 'look', is('tree')], ['push the big rock', 'plan'], ['push the rock', 'plan', (x) => kind(x.plan[0].it) === 'rock'], ['balance a pebble on the stump', 'plan', (x) => x.plan[0].to === 'stump'], ["don't jump on the plank", null],
   ]) {
     brain.people.ideas.length = 0;
     brain.people.suggest('Mina', { text }, o.now);

@@ -19,7 +19,7 @@ import { PARTS } from './mindview.js';
 const MIN = 60_000;
 const ASKS = { every: 10_000, most: 120 };   // how many messages one person may send in that long
 const IDEAS = 20_000;                        // and how long between two ideas for Hornet
-const STILL = new Map([...I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t.kind]), ['pond', 'pond'], ['bank', 'clay'], ['island', 'island']]);
+const STILL = new Map([...I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t.kind]), ['pond', 'pond'], ['claybank', 'clay'], ['island', 'island']]);
 const DAMP = ['dry and hard', 'nearly dry', 'soft and wet'];   // clay, by how wet it is
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const count = (n) => COUNT[n] ?? String(n);
@@ -116,7 +116,7 @@ export class God {
       const n = world.pond.drops || 0, wet = brain.finds.asItIs('pond', now).in;
       return [n ? `${n === 1 ? 'one drop has' : `${n} drops have`} fallen into it so far` : '', wet.length ? `${wet.map((o) => nameOf(world.things.get(o))).join(' and ')} ${wet.length === 1 ? 'is' : 'are'} in it` : ''].filter(Boolean).join('. ');
     }
-    if (id === 'bank') return canDig(world) ? 'soft clay, where Hornet can dig some out' : 'he has dug out all he can for now. Clay that goes soft in the pond comes back here';
+    if (id === 'claybank') return canDig(world) ? 'soft clay, where Hornet can dig some out' : 'he has dug out all he can for now. Clay that goes soft in the pond comes back here';
     if (id === 'seed') return 'on the ledge, across the gap';
     return '';
   }

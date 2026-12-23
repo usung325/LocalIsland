@@ -67,7 +67,7 @@ function room(h, [x, z], except = []) {
 // as far as `near` from it. except: what he can be right up against there. rough: he may push things on his way
 function standAt(h, [x, z], from, near = 0.5, except = [], rough = false) {
   const could = [];
-  for (const r of [0.6, 0.75, 0.95, 1.15]) for (let k = 0; k < 16 && r > near - 0.08; k++) {   // never nearer than that
+  for (const r of near > 1.1 ? [near + 0.03, near + 0.2] : [0.6, 0.75, 0.95, 1.15]) for (let k = 0; k < 16 && r > near - 0.08; k++) {   // never nearer than that
     const a = (k * TAU) / 16, at = (d) => [x + Math.cos(a) * d, z + Math.sin(a) * d], c = at(r);
     if (h.walk.free(...c) && (r - near < 0.12 || (room(h, at(near), except) && room(h, at((near + r) / 2), except)))) could.push([dist(c, from) + r * 4, c]);
   }
@@ -105,9 +105,9 @@ const endsOf = (world, id) => {   // [{ side: 1 or -1, p }]
 // what one end of a plank could lie on: rocks, the stump, the big rock, or the end of another plank. back: how far before
 // its middle his hands let go, and r: how wide it is where he stands
 export function restsFor(h, id) {
-  const w = h.world, out = [];
+  const w = h.world, out = [], lies = w.touching(id, true);
   for (const s of h.spots()) {
-    if (s.id === id || w.joins.whole(id).includes(s.id) || w.touching(id).includes(s.id)) continue;   // (it lies on that already)
+    if (s.id === id || w.joins.whole(id).includes(s.id) || lies.includes(s.id) || (s.kind === 'plank' && w.touching(s.id, true).includes(id))) continue;   // (it lies on that already, or that lies on it)
     if (s.id === 'stump') out.push({ id: s.id, x: s.x, z: s.z, r: s.fixedR, back: 0.4 });
     else if (s.id === 'bigrock') out.push({ id: s.id, x: s.x, z: s.z, r: s.fixedR, back: 0.46 });
     else if (s.kind === 'rock' && s.still && !I.inPond(s.x, s.z)) out.push({ id: s.id, x: s.x, z: s.z, r: I.KINDS.rock.radius, back: 0.18 });
@@ -132,7 +132,7 @@ export function leansOn(world, id) {
 // whether he could get one end of a plank onto that from here: there's a way there, and room for him and for it
 export function canHaul(h, id, on) {
   const p = h.body().translation(), spot = h.spots().find((s) => s.id === id);
-  h.blockLoose(id);
+  h.blockLoose(h.world.joins.whole(id));
   const way = DOINGS.haul.at(h, { spot, from: [p.x, p.z], how: { on } });
   h.blockLoose(null);
   return !!way;
@@ -140,7 +140,7 @@ export function canHaul(h, id, on) {
 
 // and whether there's room to take hold of its low end and back away with it (hornet.js, handsOn())
 export function canPull(h, id) {
-  h.blockLoose(id);
+  h.blockLoose(h.world.joins.whole(id));
   const how = h.handsOn(h.spots().find((s) => s.id === id), 'pull');
   h.blockLoose(null);
   return !!how;
@@ -149,7 +149,7 @@ export function canPull(h, id) {
 // a plank he can lift one end of
 export function liftable(h, id) {
   const w = h.world, body = w.bodies.get(id);
-  return !!body && w.things.get(id).kind === 'plank' && !w.joins.others(id).some((o) => !w.bodies.has(o)) && w.joins.whole(id).reduce((n, o) => n + w.bodies.get(o).mass(), 0) <= H.most;
+  return !!body && w.things.get(id).kind === 'plank' && !w.joins.others(id).some((o) => !w.bodies.has(o)) && w.weight(id) <= H.most;
 }
 
 // how he gets one end of a plank onto a thing, walking on this side of it: where he starts and ends, and the way between
@@ -172,7 +172,7 @@ function wayTo(h, id, on, end, far, side) {
 // his two hands on a plank, pulling one point of it to where they are: never harder than he's strong, and the weight of
 // that end comes first. They keep its flat side level
 function pull(h, m, body, hold, dt) {
-  const w = h.world, L = w.things.get(m.target).props.length, M = w.joins.whole(m.target).reduce((n, id) => n + w.bodies.get(id).mass(), 0), t = body.translation(), v = body.linvel(), a = body.angvel();
+  const w = h.world, L = w.things.get(m.target).props.length, M = w.weight(m.target), t = body.translation(), v = body.linvel(), a = body.angvel();
   const arm = L / 2 - H.grip, mass = 1 / (1 / M + (arm * arm) / ((M * L * L) / 12)), r = [hold[0] - t.x, hold[1] - t.y, hold[2] - t.z];
   const goes = [v.x + a.y * r[2] - a.z * r[1], v.y + a.z * r[0] - a.x * r[2], v.z + a.x * r[1] - a.y * r[0]];
   const f = [0, 1, 2].map((k) => mass * (90 * (m.at[k] - hold[k]) - 15 * goes[k]));
@@ -409,6 +409,7 @@ export const DOINGS = {
   },
 
   jump: {
+    beside: true,
     at(h, { spot, from }) {
       const w = h.world, rec = spot && w.things.get(spot.id);
       if (!rec || (rec.kind !== 'plank' && rec.kind !== 'clay') || !spot.still || I.inPond(spot.x, spot.z) || w.clay.inside(spot.id).length) return null;   // (nor on what lies in a bowl)

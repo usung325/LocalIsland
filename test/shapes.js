@@ -8,6 +8,7 @@ export const SHAPES = [
   `${T}Hornet \\[(hunch )?(caught by the checker: .+|dropped: repeats itself|dropped: the checker gave no answer|dropped the part it just thought)\\]: ${TEXT}`,
   `${T}Hornet \\(hunch\\) ${SECS}: [^:]+, (new|stronger|weaker|changed|the same)( \\(before: .+\\))?: Maybe .+$`,
   `${T}Hornet \\[hunch not said: it repeats what it just thought\\]: ${TEXT}`,
+  `${T}Hornet \\((goes on|has an idea)\\) (${SECS}|\\[code put it together\\]): ${TEXT}`,
   `${T}Hornet \\((wonders|brings to mind|keeps memories)\\)( \\[code chose\\])?: ${TEXT}`,
   `${T}Hornet's diary( \\[built-in\\]| \\[caught by the checker: .+\\]| \\[dropped: the checker gave no answer\\])?: ${TEXT}`,
   `${T}Hornet \\(reading note\\) ${SECS}: ".+", page \\d+: ${TEXT}`,

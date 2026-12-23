@@ -18,7 +18,7 @@ const FAR = 0.03;        // m a cell: seen from further than this, the usual gra
 const KEEP = 24;         // finer versions kept, for when they're looked at again
 const STILL = Object.fromEntries(I.startingThings().filter((t) => I.KINDS[t.kind].fixed).map((t) => [t.id, t]));
 const REACH = { tree: 2.2, stump: 0.7, lantern: 0.7, bigrock: 0.8, seed: 0.3 };   // m from their foot to their far side
-const PLACES = { pond: [I.POND.x, I.POND.level, I.POND.z], bank: [I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z], island: [I.MAIN.x, 0, I.MAIN.z] };
+const PLACES = { pond: [I.POND.x, I.POND.level, I.POND.z], claybank: [I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z], island: [I.MAIN.x, 0, I.MAIN.z] };
 
 // how big a thing is that has no size of its own, and where its middle is from where it is: clay, and what bends
 function extent({ bend, size }) {

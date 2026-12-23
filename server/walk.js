@@ -58,6 +58,12 @@ export class Walk {
     return !!c && this.open[c[1] * N + c[0]] === 1 && this.blocked[c[1] * N + c[0]] === 0;
   }
 
+  // the same, but only what never moves counts
+  openAt(x, z) {
+    const c = this.cell(x, z);
+    return !!c && this.open[c[1] * N + c[0]] === 1;
+  }
+
   // closes the cells around loose things: circles [x, z, r] and boxes [x, z, half-length, half-width, cos, sin]
   block(circles, boxes) {
     this.blocked.fill(0);

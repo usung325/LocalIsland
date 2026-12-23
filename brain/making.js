@@ -45,7 +45,7 @@ const KEEN = {
 export function intentions({ brain, now, all, spots, add: offer, away, name, untried }) {
   const h = brain.hornet, w = brain.world, n = h.needs, { play, tidy, make: making } = h.wants, held = h.held(), turn = brain.threadN;
   const rec = (s) => w.things.get(s.id), short = (s) => the(nameOf(rec(s))), far = (s) => away(s.x, s.z);
-  const ok = (move, id = null) => (h.unreachable.get(id) || 0) <= now && (h.cannot.get(`${move} ${id}`) || 0) <= now;
+  const ok = (move, id = null) => (h.unreachable.get(id) || 0) <= now && (h.notNow.get(`${move} ${id}`) || 0) <= now;
   const lies = (s) => s.loose && s.still && !I.inPond(s.x, s.z) && (h.unreachable.get(s.id) || 0) <= now;
   const known = (kind) => spots.filter((s) => s.kind === kind && lies(s)).sort((a, b) => far(a) - far(b)), place = (id) => spots.find((s) => s.id === id);
   const busy = all || making > 0.2, lively = all || Math.max(play, making) > 0.2;   // whether he feels like making things, or like a bit of fun
@@ -55,10 +55,10 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
   const turned = (list) => list.map((_, i) => list[(i + turn) % list.length]);   // something else each time
 
   // clay: a soft lump that lies about is used first. Otherwise he digs, and when there's enough about, he makes something else of a piece
-  const clay = known('clay'), whole = clay.filter((s) => !rec(s).props.open), soft = whole.filter((s) => canShape(h, s.id) && ok('shape', s.id)), bank = canDig(w) && ok('dig', 'bank') && place('bank');
+  const clay = known('clay'), whole = clay.filter((s) => !rec(s).props.open), soft = whole.filter((s) => canShape(h, s.id) && ok('shape', s.id)), bank = canDig(w) && ok('dig', 'claybank') && place('claybank');
   const lump = held?.kind === 'clay' && held.props.wet && !held.props.open ? { id: held.id, x: h.body().translation().x, z: h.body().translation().z } : null;   // in his hands already
   const make = (s, form) => {
-    const a = FORMS[form], dig = s.id === 'bank', of = dig ? 'clay' : s === lump ? `the ${nameOf(held).replace(/^an? /, '')} in your hands` : name(s), made = `made ${a} out of ${dig ? 'clay' : the(nameOf(rec(s)))}`;
+    const a = FORMS[form], dig = s.id === 'claybank', of = dig ? 'clay' : s === lump ? `the ${nameOf(held).replace(/^an? /, '')} in your hands` : name(s), made = `made ${a} out of ${dig ? 'clay' : the(nameOf(rec(s)))}`;
     const line = dig ? (form === 'tall' ? 'dig up some clay, and see how tall it can stand' : `dig up some clay and make ${a}`) : `make ${a} out of ${of}${form === 'tall' ? ', and see if it stands' : ''}`;
     const has = whole.filter((x) => rec(x).props.form === form).length;
     add('clay', s.id, [line, made.replace('made', 'making'), made], 'clay', keen('clay') - 0.03 * whole.length - 0.1 * has - (dig || rec(s).props.form === 'lump' ? 0 : 0.2) - far(s), { how: { form }, which: form });
@@ -72,7 +72,7 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
   }
   if (bank && w.clay.amount() <= CLAY_RULES.most - 2 && busy) {
     const one = whole.some((s) => w.joins.of(s.id).some((j) => j.how === 'stuck'));   // there's one already
-    add('figure', 'bank', ['make a little clay figure, with one ball on top of another', 'making a little clay figure', 'made a little clay figure'], 'clay', keen('figure') - (one ? 0.4 : 0) - far(bank));
+    add('figure', 'claybank', ['make a little clay figure, with one ball on top of another', 'making a little clay figure', 'made a little clay figure'], 'clay', keen('figure') - (one ? 0.4 : 0) - far(bank));
   }
 
   // water: with a bowl that's dry enough to hold it, and empty
@@ -91,13 +91,13 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
   if (cord || canTwist) {
     for (const s of planks) {
       if (!ok('tie', s.id)) continue;
-      const m = meeting(w, s.id), others = m ? [m.with] : ok('haul', s.id) && liftable(h, s.id) && !leansOn(w, s.id) ? restsFor(h, s.id).map((o) => o.id) : [];
+      const m = meeting(w, s.id), others = m ? [m.with] : ok('haul', s.id) && liftable(h, s.id) && !leansOn(w, s.id) && w.touching(s.id).includes('ground') ? restsFor(h, s.id).map((o) => o.id) : [];   // (one that's up on something only slides off)
       for (const o of others) if (planks.some((x) => x.id === o) && !w.joins.whole(s.id).includes(o)) pairs.push({ s, o, met: !!m, same: !!rec(s).props.of && rec(s).props.of === w.things.get(o).props.of });
     }
   }
   if (busy) {
     const can = (x) => x.met || canHaul(h, x.s.id, x.o), best = pairs.sort((a, b) => b.same - a.same || b.met - a.met || far(a.s) - far(b.s));
-    for (const { s, o, met, same } of all ? best.filter(can) : [best.find(can)].filter(Boolean)) {
+    for (const { s, o, met, same } of all ? best.filter(can).filter((x, i, list) => !list.slice(0, i).some((y) => y.s.id === x.o && y.o === x.s.id)) : [best.find(can)].filter(Boolean)) {   // (each two only once)
       const a = short(s), b = the(w.nameOfId(o)), of = same && I.PLANKS.includes(rec(s).props.of) ? nameOf({ id: rec(s).props.of, kind: 'plank' }) : null;
       const [verb, doing, past] = of ? [`tie two pieces of ${of} together again`, `tying two pieces of ${of} together`, `tied two pieces of ${of} together`] : [`tie ${a} to ${b} with a cord`, `tying ${a} to ${b}`, `tied ${a} to ${b}`];
       add('tie', s.id, [verb, doing, past], of || `${a} and ${b}`, keen('tie') + (met ? 0.1 : 0) + (same ? 0.2 : 0) + untried('cord', 'tied') / 2 - far(s), { how: { with: o, met, ...(cord ? { cord } : {}) }, which: o });
@@ -158,11 +158,11 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
 // ---- the steps ----
 // step(move, target, secs, how) and r([from, to]) are threads.js's. Null when it isn't one of these
 export function plan(brain, th, step, r) {
-  const how = th.how || {}, held = brain.hornet.holding, dig = [step('dig', 'bank'), step('putdown')], ball = step('shape', 'made', null, { form: 'ball' });
+  const how = th.how || {}, held = brain.hornet.holding, dig = [step('dig', 'claybank'), step('putdown')], ball = step('shape', 'made', null, { form: 'ball' });
   const take = (id, target) => (held === id ? [] : [step('pickup', target)]);
   switch (th.kind) {
     case 'clay': {
-      const it = th.thing === 'bank' ? 'made' : 'it';
+      const it = th.thing === 'claybank' ? 'made' : 'it';
       return [...(it === 'made' ? dig : held === th.thing ? [step('putdown')] : []), step('shape', it, null, { form: how.form }), step('look', it, r([10, 18]))];
     }
     case 'figure': return [...dig, ball, ...dig, ball, step('pickup', 'made'), step('stack', 'first'), step('look', 'first', r([14, 22]))];
@@ -187,7 +187,7 @@ export function plan(brain, th, step, r) {
 export function pointless(brain, th, s) {
   const { world } = brain, how = th.how || {};
   if (s.move === 'fill' && brain.hornet.held()?.water) return true;
-  return th.kind === 'tie' && !(th.did || []).includes('tie') && s.move !== 'haul' && !meeting(world, th.thing, how.with);
+  return th.kind === 'tie' && !(th.did || []).includes('tie') && s.move !== 'haul' && !!world.bodies.get(th.thing)?.isSleeping() && !meeting(world, th.thing, how.with);   // (while it's still coming down on the other one, nobody can say)
 }
 
 // ---- what his body did ----
@@ -262,6 +262,7 @@ export function tried(brain, m, e, now) {
 // "found", also: in his next step's line, about: whether it's what his thread is about }. Null when it isn't one of these
 export function outcome(brain, e, now) {
   const w = brain.world, th = brain.thread, how = th?.how || {}, stayed = e.saw === 'it stayed', stands = e.saw === 'it stands';
+  if (e.knocked) return { put: null, text: null, also: stands ? 'it still stands' : 'it fell over', about: false };   // that was the idea
   if (stands || e.saw === 'it fell over') {
     const text = stands ? 'it stands by itself' : 'it fell over', news = brain.finds.learn('clay', 'stood up tall', stands ? 'stands' : 'fell', `something tall made of clay ${stands ? 'stands by itself' : 'fell over'}`, now);
     return { put: news ? { topic: 'clay', text, all: `something tall made of clay ${stands ? 'stands by itself' : 'fell over'}`, trial: true } : null, text, also: text, about: th?.kind === 'clay' && e.thing === (how.made || th.thing) };

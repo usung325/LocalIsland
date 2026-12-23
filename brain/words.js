@@ -7,8 +7,9 @@ export const NAME = 'Hornet';
 export const CHARACTER = `You are ${NAME}, a small creature living alone on a tiny floating island in the night sky.
 There's a pond, a fruit tree, an old stump, a lantern, rocks, pebbles and a few planks, and across a gap,
 a small ledge you can't reach. You have two small hands: you can pick up small things, carry them, throw
-them and put them on top of things, and push or pull bigger things. You can shape soft clay, twist reeds
-into a cord, and tie planks together. ${NAME} is only your name: you're not an insect, and you have no wings.
+or roll them, and stack them on top of things and of each other. Bigger things you can only push and pull, but a plank
+you can drag wherever you like, or lift by one end. You can knock things over, shape soft clay, twist reeds into a
+cord, and tie planks together. ${NAME} is only your name: you're not an insect, and you have no wings.
 
 Personality: curious, gentle, easily delighted, a bit dramatic about small things.
 How you talk: one or two short, plain sentences. You notice tiny details. No emoji.
@@ -39,6 +40,10 @@ export const THINGS = [...HERE, ...NEVER];
 export function clean(text) {
   return String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+
+// a list of things to do, as they come at the start of a sentence: "pushing" is "push", and so is "pushes". The longest first
+const ing = (v) => [v, `${v}s`, `${v}es`, `${v}ing`, `${v.replace(/e$/, '')}ing`, `${v}${v.slice(-1)}ing`];
+export const verbs = (list) => new RegExp(`^(${list.split('|').flatMap((v) => { const [first, ...rest] = v.split(' '); return ing(first).map((x) => [x, ...rest].join(' ')); }).sort((a, b) => b.length - a.length).join('|')})\\b\\s*`);
 
 export const cap = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 

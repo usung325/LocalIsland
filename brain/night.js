@@ -135,6 +135,7 @@ export class Night {
     this.slept = now;
     if (b.hornet.isNight(now)) this.night = nightOf(now);
     this.spent = {};
+    if (b.thread) b.thread.counted = Math.max(0, (b.thread.paused || now) - b.thread.started - (b.thread.away || 0)) / 60e3;   // what he's still in the middle of: those minutes were today's
   }
 
   // an event from its record becomes a memory. If it happened before, that memory is fresh again

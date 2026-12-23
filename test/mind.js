@@ -116,9 +116,10 @@ check(copy.length === 1 && copy[0].props.title === 'The Little Boat' && count(/a
 await run(world, (new Date(2026, 11, 22, 13, 0).getTime() - clock) / 1000);
 const napped = lines.length;
 world.hornet.needs.tired = 0.95;
-await run(world, 1800, () => count(/fell asleep|had a nap/, napped) > 0);
+const NAP = /fell asleep|had a nap|woke up from a nap/;   // (when it stops something for it, only the waking up has a line of its own)
+await run(world, 1800, () => count(NAP, napped) > 0);
 await run(world, 900);
-check(count(/fell asleep|had a nap/, napped) > 0 && brain.night.diary.length === 0, "a nap in the daytime isn't a night");
+check(count(NAP, napped) > 0 && brain.night.diary.length === 0, "a nap in the daytime isn't a night");
 await run(world, (new Date(2026, 11, 22, 23, 0).getTime() - clock) / 1000 - 1);
 const day = lines.length, record = [...brain.record], calls = brain.jobs.calls, before = structuredClone(brain.toSave());
 await run(world, 8 * 3600 + 60);
@@ -163,11 +164,13 @@ check(odd.length === 0, `every line in its log has a shape we know${odd.length ?
 
 // 4. what the world did, and what Hornet did itself. Its body stands still for this: only what it sees counts
 const f = brain.finds, put = (id, x, y, z) => { const b = world.bodies.get(id); b.setTranslation({ x, y, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); };
-const settle = () => { for (let i = 0; i < 200; i++) world.physics.step(); };
+const settle = () => { for (let i = 0; i < 200; i++) { world.forces(); world.physics.step(); } };
 const loose = [...world.things.values()].filter((t) => t.kind === 'pebble' && t.state === 'loose').map((t) => t.id);
 const stump = I.startingThings().find((t) => t.id === 'stump'), top = stump.y + I.KINDS.stump.height;
-for (const id of f.onTop('stump')) put(id, 3, (I.heightAt(3, 2.6) ?? 0) + 0.2, 2.6);
-settle();
+for (let k = 0; k < 6 && f.onTop('stump').length; k++) {   // (what was on top of those comes down on it next)
+  for (const id of f.onTop('stump')) put(id, 3, (I.heightAt(3, 2.6) ?? 0) + 0.2, 2.6);
+  settle();
+}
 f.changed('stump', clock);
 clock += HOUR;
 put(loose[0], stump.x, top + 0.12, stump.z);
@@ -210,14 +213,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 check(same(brain2.finds.toSave(), brain.finds.toSave()) && same(brain2.hunches.toSave(), brain.hunches.toSave()) && same(brain2.night.toSave(), brain.night.toSave())
   && same(brain2.reading.toSave(), brain.reading.toSave()), 'a save brings back what it found, its hunches, memories, diary and bookmarks');
 const older = JSON.parse(JSON.stringify(data)), b = older.hornet.brain;
-for (const k of ['finds', 'hunches', 'night', 'reading', 'buds']) delete b[k];
+for (const k of ['finds', 'hunches', 'night', 'reading', 'buds', 'own']) delete b[k];
 b.thread = { kind: 'look', thing: 'stump', about: 'the stump', line: 'take a closer look at the stump', doing: 'taking a closer look at the stump', past: 'took a closer look at the stump',
   n: 7, by: 'ai', why: '', started: clock - 60e3, last: clock, steps: [], thoughts: 0, paused: null, found: [], also: [], looked: [], todo: [{ move: 'look', target: 'it', secs: 10 }] };
 const from = lines.length, world3 = await World.create({ saved: older, say, record: () => {}, now: () => clock, random: mulberry32(23), books: shelf });
-const brain3 = new Brain(world3.hornet, { model, saved: world3.hornet.savedBrain, archive });
+const brain3 = new Brain(world3.hornet, { model, saved: world3.hornet.savedBrain, archive }), blank = brain3.night.diary.length === 0 && !brain3.own.idea && brain3.thread?.thing === 'stump';
 clock = new Date(2026, 11, 25, 9, 0).getTime();
 await run(world3, 1800);
-check(count(/finished a thread/, from) >= 2 && brain3.night.diary.length === 0, 'a save from before all this opens, and it carries on');
+check(blank && count(/finished a thread/, from) >= 2, 'a save from before all this opens, and it carries on');
 
 // 6. many nights: old memories and diary entries leave its mind, and every one of them is in the archive
 const n = brain3.night, start = n.memories.length + n.diary.length, keptBefore = kept.length;

@@ -45,7 +45,7 @@ export const WHOLE = {
   gift: { at: [0, 0.03, 0], pitch: 0.62, size: 0.48 },
   note: { at: [0, 0, 0], pitch: 1.0, size: 0.3 },
   clay: { at: [0, 0, 0], pitch: 0.55, fits: 1.75, turns: true },
-  bank: { at: [0, 0, 0], from: water, pitch: 0.75, size: 1.5 },
+  claybank: { at: [0, 0, 0], from: water, pitch: 0.75, size: 1.5 },
   cord: { at: [0, 0.02, 0], pitch: 0.95, size: 0.42, lies: true },   // (or as big as that when it's tied round something)
   blanket: { at: [0, 0, 0], pitch: 0.75, fits: 1.1 },
   hornet: { at: [0, 0.5, 0], pitch: 0.3, size: 1.5 },
@@ -106,7 +106,7 @@ export const LOOKS = {
   'shell.lines': { at: [0, 0, 0], facing: [-0.45, 0.8, 0.5], size: 0.13 },
   'ball.stripes': { at: [0, 0, 0], facing: [0.25, 1, 0.2], both: true, size: 0.28 },
   'ball.star': { at: [0, 0, 0], facing: STAR, size: 0.26 },
-  'bank.bank': { at: [0, -0.02, 0], from: water, pitch: 0.95, size: 1.0 },
+  'claybank.bank': { at: [0, -0.02, 0], from: water, pitch: 0.95, size: 1.0 },
   'clay.shine': { at: [0, 0, 0], pitch: 0.75, fits: 1.2, turns: true },
   'clay.cracks': { at: [0, 0, 0], pitch: 0.45, fits: 0.8, turns: true },
   'clay.hollow': { at: [0, 0, 0], facing: [0.3, 1, 0.35], fits: 1.25, turns: true },

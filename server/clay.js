@@ -184,6 +184,9 @@ export class Clay {
     const cuts = Array.from({ length: n }, (_, k) => Math.round((k * segs) / n + (k ? (w.random() - 0.5) * 1.6 : 0)));
     const turn = (s) => { const q = p.slice(0, 3); for (let r = 1; r <= C.RINGS; r++) for (let i = 0; i < segs; i++) { const j = (1 + (r - 1) * segs + ((i + s) % segs)) * 3; q.push(p[j], p[j + 1], p[j + 2]); } return q.concat(p.slice(-3)); };
     const t = body.translation(), q = body.rotation(), v = body.linvel(), into = [];
+    const { flying, watch } = w.hornet || {};
+    if (flying?.id === rec.id) flying.broke = { on: who, where: placeName(t.x, t.y, t.z) };   // he threw it, and is watching where it goes
+    if (watch?.id === rec.id && watch.knocked) watch.broke = true;   // or he knocked it over
     if (rec.water) this.spill(rec, now);
     w.removeBody(rec.id);
     w.things.delete(rec.id);
@@ -249,6 +252,9 @@ export class Clay {
     for (const j of stuck) w.joins.end(j);
     w.happened({ what: 'dried', thing: rec.id, form: rec.props.form, ...(stuck.length ? { let: stuck.map((j) => (j.a === rec.id ? j.b : j.a)) } : {}) }, `${nameOf(rec)} dried, and it's hard now`);
   }
+
+  // clay that's better left where it is: a figure, a bowl with something in it, a broken piece
+  dear(id) { const rec = this.world.things.get(id); return rec?.kind === 'clay' && (!!rec.props.open || this.world.joins.of(id).length > 0 || this.inside(id).length > 0); }
 
   // ---- what's in a bowl ----
   // the things lying in it

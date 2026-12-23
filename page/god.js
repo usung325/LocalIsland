@@ -19,7 +19,7 @@ import { nameOf, the } from '../shared/names.js';
 import * as I from '../shared/island.js';
 
 const PHONE = matchMedia('(max-width: 560px)'), NARROW = matchMedia('(max-width: 900px)');
-const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, bank: 0.12, seed: 0.25, cord: 0.1 };   // m: how high above it the marker floats
+const TOPS = { tree: 3.5, stump: 0.5, lantern: 1.55, bigrock: 0.55, hornet: 1.15, plank: 0.12, pond: 0.1, claybank: 0.12, seed: 0.25, cord: 0.1 };   // m: how high above it the marker floats
 const topOf = (kind, t) => (t?.size ? t.size.high + 0.08 : t?.bend ? t.bend.size().hi[1] + 0.08 : TOPS[kind] ?? (I.KINDS[kind]?.radius || 0.1) + 0.08);
 const starting = new Map(I.startingThings().map((t) => [t.id, t]));
 const EYE = 30_000;   // ms: how long the page keeps an eye on what you just put down, to tell you when it falls off
@@ -152,7 +152,7 @@ export class God {
   whereIs({ id, at }) {
     if (at) return this.at.fromArray(at);
     if (id === 'pond') return this.at.set(I.POND.x, I.POND.level, I.POND.z);
-    if (id === 'bank') return this.at.set(I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z);
+    if (id === 'claybank') return this.at.set(I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z);
     const t = this.things.get(id), s = starting.get(id);
     return t ? (t.group.visible ? placeOf(t, this.at) : null) : s && I.KINDS[s.kind].fixed ? this.at.set(s.x, s.y, s.z) : null;
   }

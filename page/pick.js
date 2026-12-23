@@ -88,5 +88,5 @@ export function pick({ rig, rect, scale, plan, things: live, x, y, touch }) {
   const cost = (f) => f.miss / slack + (f.size > 0.4 ? 0.8 : 0) + f.far * 1e-3;
   const best = found.filter((f) => f.far <= wall).sort((a, b) => cost(a) - cost(b))[0];
   if (best) return { id: best.id, name: best.name, at: best.at, detail: best.detail };
-  return !ground ? null : I.inPond(ground.x, ground.z) ? { id: 'pond' } : I.clayAt(ground.x, ground.z) > 0.1 ? { id: 'bank' } : null;
+  return !ground ? null : I.inPond(ground.x, ground.z) ? { id: 'pond' } : I.clayAt(ground.x, ground.z) > 0.1 ? { id: 'claybank' } : null;
 }

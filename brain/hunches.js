@@ -10,8 +10,7 @@ import * as W from './words.js';
 import { topicName } from './finds.js';
 
 const PAST = 3;   // how many of the hunches before it stay with a hunch. Older ones go to the archive
-const HEARD = 24; // and how many of the finds that made it think about it
-const heard = (h) => h.heard || [...h.past.map((p) => p.found), h.found];   // (a save from before this list has the last few)
+const HEARD = 40;   // and how many of the finds that made it think about it
 const RULE = '\n- A hunch is a guess, and that\'s fine: say it as a guess, starting with "Maybe". Never say a guess as if it were true.\n';
 const SHAPE = {
   type: 'object',
@@ -24,7 +23,7 @@ export const HUNCH_ON = " Don't just say one of your hunches again: take it a st
 export class Hunches {
   constructor(brain, saved = null) {
     this.brain = brain;
-    this.all = saved || {};   // topic → { text, at, since, verdict, found, past: [{ text, at, verdict, found }], heard: [the finds], mind: when it last came to mind }
+    this.all = saved || {};   // topic → { text, at, since, verdict, found, heard: every find that made it think about it, past: [{ text, at, verdict, found }], mind: when it last came to mind }
   }
 
   toSave() { return this.all; }
@@ -36,7 +35,7 @@ export class Hunches {
   // few of the ones before it, and none when it stayed the same, so what it has heard is kept in a list of its own
   heardOf(topic, text) {
     const h = this.all[topic];
-    return !!h && heard(h).includes(text);
+    return !!h && (h.found === text || !!h.heard?.includes(text) || h.past.some((p) => p.found === text));
   }
 
   // it just found something new about a topic (found: in words, said about the topic). Does that change its hunch
@@ -104,8 +103,8 @@ export class Hunches {
     const past = was ? [...was.past] : [];
     if (was && !same) past.push({ text: was.text, at: was.at, verdict: was.verdict, found: was.found });
     while (past.length > PAST && b.archive('a hunch it had before', { topic, ...past[0] })) past.shift();
-    const all = [...new Set([...(was ? heard(was) : []), found])].slice(-HEARD);
-    this.all[topic] = { text, at: now, since: was?.since ?? now, verdict, found, past, heard: all, mind: now };
+    const heard = [...(was?.heard || (was ? [...was.past.map((p) => p.found), was.found] : [])), found].slice(-HEARD);
+    this.all[topic] = { text, at: now, since: was?.since ?? now, verdict, found, heard, past, mind: now };
     b.log(`${W.NAME} (hunch) [${secs.toFixed(1)}s]`, `${topicName(topic)}, ${verdict}${was && !same ? ` (before: ${was.text})` : ''}: ${text}`);
     b.event({ mind: 'hunch', topic, verdict, text, found });
     if (!was || !same) {   // in its record, so tonight it can become a memory. Never in the diary (hunch: true)

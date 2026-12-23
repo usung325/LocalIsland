@@ -20,16 +20,16 @@ export const BETWEEN = [60, 150];  // pottering about between two threads
 const T_LOOK = 6 * 3600e3;         // with nothing new to see, it wants a closer look at the same kind of thing at most this often
 // the moves a thread is for: if none of them happened, it didn't get to it after all
 export const KEY = { budge: ['push', 'pull'], stack: ['stack'], play: ['throw', 'roll'], tree: ['shake'], tidy: ['carry'], eat: ['eat'], nap: ['sleep'], read: ['read'], gift: ['open'], note: ['readnote'], ...M.KEY };
-const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed', 'bank']);
+const PLACES = new Set(['tree', 'stump', 'lantern', 'bigrock', 'pond', 'seed', 'claybank']);
 export const isPlace = (id) => PLACES.has(id);
 export const isWant = (c, want) => c.kind === want || M.WANT[c.kind] === want;   // whether that's what a want is for
 export const isFor = (kind) => kind === 'gift' || kind === 'note';   // something someone left for it
 
 // every intention it could have right now: { kind, line, doing, past, thing, about, score, small?, how?, which? }.
 // line: what it sets out to do; doing: the same, going on; past: done. about: what it's about, in words. all: everything it
-// could do, whether it feels like it or not (for what someone suggests). small: the kind of thing to put on top of another.
-// how: what else its steps need to know, and which: tells apart two of the same kind about the same thing (making.js)
-export function intentions(brain, now, { all = false, small: which = null } = {}) {
+// could do, whether it feels like it or not (for what someone suggests). how: what else its steps need to know, and which:
+// tells apart two of the same kind about the same thing (making.js)
+export function intentions(brain, now, { all = false } = {}) {
   const h = brain.hornet, world = brain.world, n = h.needs, w = h.wants;
   const p = h.body().translation(), held = h.held(), fav = h.favourite();
   const away = (x, z) => Math.hypot(x - p.x, z - p.z) * BODY_RULES.far;
@@ -57,12 +57,11 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
     const it = `the ${rec.kind} from ${rec.left?.by || 'someone'}`, [verb, doing, past] = rec.kind === 'gift' ? ['open', 'opening', 'opened'] : ['read', 'reading', 'read'];
     add(rec.kind, rec.id, [`${verb} ${it}`, `${doing} ${it}`, `${past} ${it}`], it, 1.9 - far, { always: true });
   };
-  // clay that's better left where it is: a figure, a bowl with something in it, a broken piece (making.js clears those away)
-  const leave = (s) => s.kind === 'clay' && (!!world.things.get(s.id).props.open || world.joins.of(s.id).length > 0 || world.clay.inside(s.id).length > 0);
+  const leave = (s) => world.clay.dear(s.id);
   // a small thing to try on top of something: the one in its hands, or the nearest it knows of
   const smalls = spots.filter((s) => s.loose && SMALL.has(s.kind) && !leave(s) && (h.unreachable.get(s.id) || 0) <= now)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-  const small = (which && held?.kind !== which && smalls.find((s) => s.kind === which)) || (held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0]);
+  const small = held && SMALL.has(held.kind) ? { id: held.id, kind: held.kind } : smalls[0];
 
   for (const s of spots) {
     if ((h.unreachable.get(s.id) || 0) > now) continue;
@@ -104,7 +103,7 @@ export function intentions(brain, now, { all = false, small: which = null } = {}
       add('stack', s.id, bowl ? [`put ${a} in ${it}`, `putting ${a} in ${it}`, `put ${a} in ${it}`] : [`see if ${a} will stay on top of ${it}`, `seeing if ${a} will stay on top of ${it}`, `tried putting ${a} on top of ${it}`],
         `${a} and ${it}`, w.play * 0.45 + w.tidy * 0.2 + n.curious * 0.3 - 0.3 + untried(s.id, `${a} on top`) - far, { small: small.id });
     }
-    if (s.loose && s.still && BIG.has(s.kind) && (all || !held) && !wet && !leansOn(world, s.id) && ['push', 'pull'].some((m) => (h.cannot.get(`${m} ${s.id}`) || 0) <= now)) {
+    if (s.loose && s.still && BIG.has(s.kind) && (all || !held) && !wet && !leansOn(world, s.id) && ['push', 'pull'].some((m) => (h.notNow.get(`${m} ${s.id}`) || 0) <= now)) {
       add('budge', s.id, [`see if ${it} will budge`, `seeing if ${it} will budge`, `tried to budge ${it}`], it,
         w.play * 0.6 + n.curious * 0.3 - 0.45 + k.fond * 0.1 - (k.budges === false ? 0.5 : 0) + untried(s.id, 'pushed') - far);
     }
@@ -145,8 +144,8 @@ const draw = (pool, top, random) => {
 };
 
 // a few intentions to choose from, drawn the way code would choose: each a different kind of thing to do,
-// about something different. A strong want to tidy, play or make something always gets one, and so do something someone left for it
-// and someone's idea
+// about something different. A strong want to tidy, play or make something always gets one, and so do something someone left
+// for it, someone's idea, and an idea of its own
 export function offer(brain, now, n = 3) {
   const every = intentions(brain, now);
   if (!every.length) return [];
@@ -164,11 +163,15 @@ export function offer(brain, now, n = 3) {
       if (best) out[out.length - 1] = best;
     }
   }
-  const forIt = every.filter((c) => c.always).sort((a, b) => b.score - a.score)[0], idea = brain.people.onMenu(now);
+  const forIt = every.filter((c) => c.always).sort((a, b) => b.score - a.score)[0], idea = brain.people.onMenu(now), own = brain.own.onMenu(now);
   if (forIt && !out.some((c) => c.always)) out.length < n ? out.push(forIt) : (out[out.length - 1] = forIt);
   if (idea) {
     const same = out.findIndex((c) => c.kind === idea.kind && (c.thing === idea.thing || c.line === idea.line)), at = same >= 0 ? same : out.length < n ? out.length : out.findIndex((c) => !c.always);
     out[at] = { ...idea, score: Math.max(idea.score, 0.6) };
+  }
+  if (own) {   // and one of its own, when it has one
+    const at = out.length < n ? out.length : out.findIndex((c) => !c.always && !c.idea);
+    if (at >= 0) out[at] = { ...own, score: Math.max(own.score, top) };
   }
   for (let i = out.length - 1; i > 0; i--) {   // so the order doesn't sway it
     const j = Math.floor(brain.random() * (i + 1));

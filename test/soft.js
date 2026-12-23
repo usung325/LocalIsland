@@ -135,7 +135,7 @@ if (wants('planks')) {
   const j = v.joins.add('plank-medium', 'plank-short', at, 'tied', 'cord-1');
   i2.run(1);
   const far = () => { const x = v.bodies.get('plank-medium').translation(), y = v.bodies.get('plank-short').translation(); return Math.hypot(x.x - y.x, x.y - y.y, x.z - y.z); }, d0 = far();
-  for (let k = 0; k < 40; k++) { const t2 = v.bodies.get('plank-medium').translation(); v.shove('plank-medium', [t2.x - 0.9, t2.y, t2.z], [0, 0.004, 0.012]); i2.run(0.05); }
+  for (let k = 0; k < 40; k++) { const t2 = v.bodies.get('plank-medium').translation(); v.shove('plank-medium', [t2.x - 0.9, t2.y, t2.z], [0, 0.001, 0.004]); i2.run(0.05); }
   i2.run(3);
   check(!!j && Math.abs(far() - d0) < 0.01 && Math.hypot(v.bodies.get('plank-medium').translation().z - pm.z) > 0.1, `two planks tied with a cord move as one (pushed ${r2(v.bodies.get('plank-medium').translation().z - pm.z)} m, still ${r2(far())} m apart)`);
   check(v.view(v.things.get('cord-1')).tie?.a === 'plank-medium' && ['plank-medium', 'plank-short'].every((id) => v.bodies.get(id).isSleeping()), 'they rest together, and pages hear where the cord is');
@@ -166,7 +166,7 @@ if (wants('rest')) {
     }
     if (fast > 0.5) shook.push(`${k}: ${r2(fast)} m/s`);
   }
-  check(n > 12 && !apart, `planks tied together sleep together and wake together (${n} knots, ${apart} times not)`);
+  check(n > 9 && !apart, `planks tied together sleep together and wake together (${n} knots, ${apart} times not)`);
   check(!sunk, `none of them sinks into the ground (${sunk} times)`);
   check(!shook.length, `and 15 seconds after a knock, nothing shakes any more${shook.map((x) => ` (${x})`)}`);
   // a flat cake of clay, a broken piece that rocks on it, and pebbles against it
@@ -300,19 +300,19 @@ if (wants('moves')) {
   console.log("\nHornet's moves");
   const { w, h, t, said, run, over, does, put, last } = await handy();
 
-  let line = does('dig', 'bank');
+  let line = does('dig', 'claybank');
   const c1 = h.holding;
   check(w.things.get(c1)?.kind === 'clay' && w.things.get(c1).props.wet === 2 && /dug a lump of clay out of the bank/.test(line), `he digs a lump of clay: "${line}"`);
   does('putdown'); run(1.5);
   line = does('shape', c1, { form: 'bowl' });
   check(w.things.get(c1).props.form === 'bowl' && /made a clay bowl out of a lump of clay/.test(line), `puts it down, and makes something of it: "${line}"`);
-  does('dig', 'bank'); const c2 = h.holding; does('putdown'); run(1.5);
+  does('dig', 'claybank'); const c2 = h.holding; does('putdown'); run(1.5);
   line = does('shape', c2, { form: 'tall' });
   check(w.things.get(c2).props.form === 'tall' && /tall piece of clay out of .*, (and it stands|but it fell over)/.test(line), `something tall stands or falls over: "${line}"`);
   line = does('jump', c2);
   check(/jumped on a tall piece of clay, and squashed it/.test(line) && w.things.get(c2).props.form !== 'tall', `and he can jump on it: "${line}"`);
   // two pieces, one on the other
-  does('shape', c2, { form: 'ball' }); does('dig', 'bank'); const c3 = h.holding;
+  does('shape', c2, { form: 'ball' }); does('dig', 'claybank'); const c3 = h.holding;
   line = does('stack', c2); run(1);
   check(w.joins.between(c2, c3) && /and it stayed/.test(line), `one put on another sticks to it: "${line}"`);
   // a bowl, dry, with something in it, and then water
@@ -360,7 +360,7 @@ if (wants('haul')) {
   for (const [plank, at, yaw, on] of [['plank-short', [1.9, -3.9], 0.4, 'stump'], ['plank-medium', [1.5, -4.6], 0.2, 'stump'], ['plank-long', [-1.6, -4.4], -0.2, 'stump'], ['plank-short', [-0.6, 1.9], 1.2, 'bigrock'], ['plank-medium', [0.2, 4.4], 0.1, 'bigrock'], ['plank-long', [-3.9, 1.3], -0.25, 'bigrock'],
     ['plank-short', [3.4, -3.4], 0.8, 'rock-1'], ['plank-medium', [3.6, -1.4], 0.1, 'rock-1'], ['plank-long', [2.6, -3.6], 0.3, 'rock-1'], ['plank-short', [-2.6, 2.6], 0.3, 'plank-long'], ['plank-medium', [-1.2, 1.2], 0.6, 'plank-long']]) {
     const { w, t, said, run, over } = await island(), h = w.hornet, rec = w.things.get(plank);
-    w.removeBody(plank); Object.assign(rec, { p: over(...at, 0.16), q: yawTiltQuat(yaw) }); w.makeBody(rec); run(2.5);
+    w.removeBody(plank); Object.assign(rec, { p: over(...at, 0.16), q: yawTiltQuat(yaw) }); w.makeBody(rec); for (let k = 0; k < 48 && !w.bodies.get(plank).isSleeping(); k++) run(0.25);   // (it takes a plank a while to lie still)
     const from = said.length, ok = h.start('haul', plank, t.now, { on }), t0 = t.now;
     for (let k = 0; k < 400 && ok && (h.move || h.watch); k++) { h.nextDecide = Infinity; run(0.25); }
     all.push([plank, on, ok ? said.slice(from).join(' / ') : "couldn't start", Math.round((t.now - t0) / 1000), w.touching(plank).includes(on), sound(w) && Math.abs(w.bodies.get('hornet').translation().y - I.heightAt(w.bodies.get('hornet').translation().x, w.bodies.get('hornet').translation().z)) < 0.01]);

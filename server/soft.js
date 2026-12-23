@@ -148,6 +148,13 @@ export class Soft {
     for (const id of s.past) this.meet(id, HARD);
   }
 
+  // everything is back in its place (out of a save): what lies over what?
+  settled() {
+    const laid = [...this.all.values()].filter((s) => !s.body);
+    for (const s of laid) { for (const id of s.past) this.meet(id, ALL); s.past = []; }
+    for (const s of laid) this.lies(s);
+  }
+
   // whom a thing meets: everything, or everything but what's soft. (Hornet's feet never meet that)
   meet(id, groups) { const b = this.world.bodies.get(id); if (b && !this.all.has(id)) for (let i = 0; i < (id === 'hornet' ? 1 : b.numColliders()); i++) b.collider(i).setCollisionGroups(groups); }
 
@@ -346,16 +353,6 @@ export class Soft {
       if (Math.hypot(v.x, v.y, v.z) > R.knock) w.physics.contactPair(s.laid, other, (m) => { if (m.numContacts() > 0 && b.mass() > 0.0008) hit = true; });
     });
     return hit;
-  }
-
-  // whether something soft and still moving is under or against a thing: then the thing doesn't go to rest yet
-  moves(id) {
-    const w = this.world, t = w.bodies.get(id).translation(), r = (I.KINDS[w.things.get(id).kind].radius || 0.2) + 0.08;
-    for (const s of this.all.values()) {
-      if (!s.body || s.id === id) continue;
-      for (let i = 0; i < s.pts.length; i += 3) if (Math.abs(s.pts[i] - t.x) < r && Math.abs(s.pts[i + 2] - t.z) < r && Math.abs(s.pts[i + 1] - t.y) < r) return true;
-    }
-    return false;
   }
 
   // ---- for the save, and the pages ----

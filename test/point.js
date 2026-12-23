@@ -112,7 +112,7 @@ const hit = (p, cell, i) => { look((i * Math.PI) / 4, 0.75, cell, p.x, p.z); con
 const lost = [], at3 = (id) => live.get(id).group.position.clone(), over = (id, [x, y, z]) => at3(id).add(new THREE.Vector3(x, y, z));
 const bent = (id, i) => over(id, [...live.get(id).bend.points.slice(i * 4, i * 4 + 3)]), tie = live.get('cord-2'), rim = reach(live.get('clay-3').rec.props);
 for (const [id, p, from = 7] of [['clay-1', at3('clay-1')], ['clay-2', at3('clay-2')], ['clay-3', over('clay-3', [rim.wide - 0.03, rim.high * 0.3, 0]), 6], ['pebble-2', at3('pebble-2'), 6], ['cord-1', bent('cord-1', 4)], ['blanket-1', bent('blanket-1', 40)],
-  ['cord-2', at3('cord-2').add(new THREE.Vector3(...tie.rec.tie.pa).applyQuaternion(tie.group.quaternion))], ['bank', new THREE.Vector3(I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z), 6]]) {
+  ['cord-2', at3('cord-2').add(new THREE.Vector3(...tie.rec.tie.pa).applyQuaternion(tie.group.quaternion))], ['claybank', new THREE.Vector3(I.CLAY.x, I.heightAt(I.CLAY.x, I.CLAY.z), I.CLAY.z), 6]]) {
   for (const cell of [0.012, 0.03]) { const n = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => hit(p, cell, i) === id).length; if (n < from) lost.push(`${id} ${n} of 8`); }
 }
 check(!lost.length, `clay, a pebble in a bowl, a cord, a cord that's tied, a blanket over a rock and the clay bank are found where they are drawn${lost.length ? `: not ${lost.join(', ')}` : ''}`);

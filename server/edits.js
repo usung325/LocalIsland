@@ -283,7 +283,10 @@ export class Edits {
     rec.state = 'drifting';
     this.going.set(rec.id, g);
     for (const m of group) { m.rec.state = 'drifting'; this.going.set(m.id, { lead: rec.id, m, ...this.posed(g, m) }); }
-    for (const one of [rec, ...group.map((m) => m.rec)]) this.world.changed.add(one.id);
+    for (const one of [rec, ...group.map((m) => m.rec)]) {
+      delete one.thrown; delete one.swept;   // now it's where someone wants it, and the wind leaves it there
+      this.world.changed.add(one.id);
+    }
   }
 
   // every physics step: what floats goes on its way, and comes down. When Hornet, or something else, has got in the way

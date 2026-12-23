@@ -11,11 +11,19 @@ export const NAMES = {
   lantern: 'the lantern',
   bigrock: 'the big rock',
   pond: 'the pond',
-  bank: 'the clay bank',
+  claybank: 'the clay bank',
   seed: 'the glowing thing',
   island: 'the island',
   ground: 'the ground',
   ledge: 'the ledge',
+  // somewhere to go, or to take a thing (server/hands.js)
+  edge: 'the edge of the island',
+  over: 'the edge of the island',
+  gap: 'the edge that faces the ledge',
+  across: 'the other side of the gap',
+  middle: 'the middle of the island',
+  bank: 'the side of the pond',
+  ashore: 'the side of the pond',
 };
 const KIND_NAMES = { cord: 'a cord', blanket: 'a blanket', apple: 'an apple', rock: 'a rock', pebble: 'a pebble', plank: 'a plank', book: 'a book', shell: 'a shell', ball: 'a ball', gift: 'a gift', note: 'a note' };
 
@@ -23,7 +31,7 @@ const KIND_NAMES = { cord: 'a cord', blanket: 'a blanket', apple: 'an apple', ro
 const CLAY = { lump: 'a lump of clay', ball: 'a ball of clay', flat: 'a flat cake of clay', tall: 'a tall piece of clay', bowl: 'a clay bowl', piece: 'a piece of broken clay' };
 
 export function nameOf(thing) {
-  if (thing.kind === 'clay' && thing.id !== 'bank') return CLAY[thing.props?.form] || CLAY.lump;
+  if (thing.kind === 'clay' && thing.id !== 'claybank') return CLAY[thing.props?.form] || CLAY.lump;
   if (thing.kind === 'plank' && thing.props?.broken) return NAMES[thing.props.of] ? `a piece of ${NAMES[thing.props.of]}` : 'a broken plank';
   return NAMES[thing.id] || KIND_NAMES[thing.kind] || `a ${thing.kind}`;
 }

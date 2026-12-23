@@ -119,7 +119,7 @@ export const DETAILS = {
 };
 
 // the ones that only one of its kind has: that's the one to look at (its shape and shade come from its id)
-export const ONLY = { 'rock.corner': 'rock-1', 'rock.round': 'rock-2', 'pebble.dark': 'pebble-6', 'pebble.pale': 'pebble-3', 'clay.bank': 'bank' };
+export const ONLY = { 'rock.corner': 'rock-1', 'rock.round': 'rock-2', 'pebble.dark': 'pebble-6', 'pebble.pale': 'pebble-3', 'clay.bank': 'claybank' };
 
 // and the ones that show only while a thing is like that. t: what the island knows about it
 export const WHILE = {

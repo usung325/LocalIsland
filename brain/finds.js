@@ -37,7 +37,7 @@ const ONE = { pebble: 'a pebble', rock: 'a rock', apple: 'an apple', book: 'a bo
 const NONE = new Set(['hornet', 'gift', 'note']);
 export function topicOf(world, id) {
   if (PLACES.has(id)) return id;
-  if (id === 'bank') return 'clay';   // where the clay comes from
+  if (id === 'claybank') return 'clay';   // where the clay comes from
   if (I.PLANKS.includes(id)) return id;   // also when it's broken now
   const rec = world.things.get(id), kind = rec?.kind, of = rec?.props?.of;   // of: the plank a piece broke off, which is what he knows it as
   return !kind || NONE.has(kind) ? null : I.PLANKS.includes(of) ? of : kind;
@@ -87,11 +87,12 @@ export class Finds {
     this.tried = s.tried || {};      // topic → what it tried on it → { went, text, at, n }
     this.story = s.story || {};      // topic → [{ at, text }], what Hornet saw happen to it
     this.wonders = s.wonders || [];  // what it wonders about: { topic, text, at, nights }
+    this.tallest = s.tallest || 1;   // the most things it ever had on top of each other
   }
 
   toSave() {
-    const { found, at, was, mine, tried, story, wonders } = this;
-    return { found, at, was, mine, tried, story, wonders };
+    const { found, at, was, mine, tried, story, wonders, tallest } = this;
+    return { found, at, was, mine, tried, story, wonders, tallest };
   }
 
   has(topic, key) { return (this.found[topic] || []).includes(key); }
@@ -163,10 +164,10 @@ export class Finds {
 
   // the things lying on top of a thing, held up by it and not by the ground
   onTop(id) {
-    const w = this.brain.world, y = w.bodies.get(id)?.translation().y ?? -Infinity;
-    return [...w.bodies.keys()].filter((o) => {
-      if (o === id || o === 'hornet' || w.bodies.get(o).translation().y < y) return false;
-      const t = w.touching(o);
+    const w = this.brain.world, near = w.bodies.has(id) ? [...w.touching(id), ...w.joins.others(id)] : [...w.bodies.keys()];   // (the stump has no body of its own)
+    return near.filter((o) => {
+      if (o === id || o === 'hornet' || !w.bodies.has(o)) return false;
+      const t = w.touching(o, true);
       return t.includes(id) && !t.includes('ground') && !t.includes('ledge');
     });
   }
@@ -275,7 +276,7 @@ export class Finds {
   // a night's sleep settles what it wondered about, after three of them. The two mysteries it never lets go of. And
   // things that are long gone (apples it ate) are let go
   settle(now) {
-    const there = (id) => PLACES.has(id) || id === 'bank' || this.brain.world.things.has(id);
+    const there = (id) => PLACES.has(id) || id === 'claybank' || this.brain.world.things.has(id);
     for (const id of Object.keys(this.was)) if (!there(id)) delete this.was[id];
     for (const id of Object.keys(this.mine)) if (!there(id) && now - this.mine[id].at > 24 * HOUR) delete this.mine[id];
     for (const w of this.wonders) w.nights++;

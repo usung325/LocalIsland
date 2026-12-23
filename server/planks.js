@@ -10,6 +10,7 @@ const STEP = 1 / 60;
 export const PLANK_RULES = {
   strength: 0.3,       // kN·m: how much bending a plank takes. A rock on one that spans 1 m is more than that
   shortest: 0.42,      // m: no piece is shorter than this
+  low: 0.07,           // m: with less room than this under it, it only bends until it lies on the grass
   soon: 0.1,           // s: a load counts once it has pressed about this long
 };
 const R = PLANK_RULES;
@@ -26,28 +27,43 @@ export class Planks {
   // how far along a plank a point is, from its middle
   along(body, p) { const { mid, along } = this.axis(body); return (p[0] - mid[0]) * along[0] + (p[1] - mid[1]) * along[1] + (p[2] - mid[2]) * along[2]; }
 
+  // how much room there is under it at u, down to the grass
+  room(body, u) {
+    const { mid, along } = this.axis(body), p = mid.map((v, k) => v + along[k] * u);
+    return p[1] - (I.heightAt(p[0], p[2]) ?? -Infinity) - I.KINDS.plank.thick / 2;
+  }
+
   // everything that touches it: { u: how far along, below, push: how hard in the last step, who }
   touches(id) {
     const w = this.world, body = w.bodies.get(id), out = [];
     if (!body) return out;
     const { mid, along } = this.axis(body), up = turned(body.rotation(), [0, 1, 0]), flip = up[1] < 0 ? -1 : 1;
+    const add = (p, push, who) => { const d = p.map((v, k) => v - mid[k]); out.push({ u: d[0] * along[0] + d[1] * along[1] + d[2] * along[2], below: (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) * flip < 0, push, who }); };
     for (let i = 0; i < body.numColliders(); i++) {
-      const mine = body.collider(i);
-      w.physics.contactPairsWith(mine, (other) => w.physics.contactPair(mine, other, (m) => {
-        const n = m.numSolverContacts();
-        for (let k = 0; k < n; k++) {
-          const p = m.solverContactPoint(k), d = [p.x - mid[0], p.y - mid[1], p.z - mid[2]];
-          out.push({ u: d[0] * along[0] + d[1] * along[1] + d[2] * along[2], below: (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) * flip < 0, push: k < m.numContacts() ? m.contactImpulse(k) : 0, who: w.idOf(other) });
-        }
+      const mine = body.collider(i), t = mine.translation(), q = mine.rotation();
+      w.physics.contactPairsWith(mine, (other) => w.physics.contactPair(mine, other, (m, flipped) => {
+        const n = m.numSolverContacts(), who = w.idOf(other);
+        for (let k = 0; k < n; k++) { const p = m.solverContactPoint(k); add([p.x, p.y, p.z], k < m.numContacts() ? m.contactImpulse(k) : 0, who); }
+        // of the ground it only says where the two touch, and not how hard
+        for (let k = 0; !n && k < m.numContacts(); k++) if (m.contactDist(k) < 0.002) { const p = flipped ? m.localContactPoint2(k) : m.localContactPoint1(k), r = turned(q, [p.x, p.y, p.z]); add([t.x + r[0], t.y + r[1], t.z + r[2]], 0, who); }
       }));
     }
     for (const j of w.joins.of(id)) out.push({ u: this.along(body, w.joins.where(j)), below: true, push: 0, who: j.a === id ? j.b : j.a });   // what it's tied to holds it too
     return out;
   }
 
+  // whether anything touches it that could weigh on it or hit it. That's quickly told, and where it touches takes long
+  loaded(body) {
+    const w = this.world;
+    let any = false;
+    for (let i = 0; i < body.numColliders() && !any; i++) w.physics.contactPairsWith(body.collider(i), (other) => { const who = w.idOf(other); if (who && who !== 'ground' && who !== 'ledge' && who !== 'hornet' && !w.isSoft(who)) any = true; });
+    return any;
+  }
+
   // how long an arm a load at u bends it with (m): nothing under it for that far on both sides. 0 when it lies there, or
   // when it only tips
-  arm(touches, u) {
+  arm(body, touches, u) {
+    if (this.room(body, u) < R.low) return 0;
     let left = Infinity, right = Infinity;
     for (const t of touches) if (t.below && t.who !== 'hornet') { if (t.u <= u + 0.02) left = Math.min(left, Math.max(0, u - t.u)); if (t.u >= u - 0.02) right = Math.min(right, Math.max(0, t.u - u)); }
     return left < Infinity && right < Infinity && left + right > 0 ? (left * right) / (left + right) : 0;
@@ -59,7 +75,7 @@ export class Planks {
     if (!body || !L) return null;
     const held = this.touches(id).filter((t) => t.below && t.who !== 'hornet').map((t) => t.u).sort((a, b) => a - b);
     let best = { u: 0, arm: 0 };
-    for (let i = 0; i + 1 < held.length; i++) if ((held[i + 1] - held[i]) / 4 > best.arm) best = { u: (held[i] + held[i + 1]) / 2, arm: (held[i + 1] - held[i]) / 4 };
+    for (let i = 0; i + 1 < held.length; i++) if ((held[i + 1] - held[i]) / 4 > best.arm && this.room(body, (held[i] + held[i + 1]) / 2) >= R.low) best = { u: (held[i] + held[i + 1]) / 2, arm: (held[i + 1] - held[i]) / 4 };
     return best;
   }
 
@@ -69,9 +85,11 @@ export class Planks {
     for (const [id, body] of w.bodies) {
       const rec = w.things.get(id);
       if (rec.kind !== 'plank' || body.isSleeping()) continue;
-      const tr = w.track.get(id), touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet' && !w.isSoft(t.who));   // (cords and blankets weigh nothing to speak of)
+      const tr = w.track.get(id);
+      if (!this.loaded(body)) { tr.bent = 0; continue; }   // nothing on it: nothing bends it
+      const touches = this.touches(id), loads = touches.filter((t) => !t.below && t.push > 0 && t.who !== 'hornet' && !w.isSoft(t.who));   // (cords and blankets weigh nothing to speak of)
       let most = 0, at = 0, who = null;
-      for (const l of loads) { const bend = (l.push / STEP) * this.arm(touches, l.u); if (bend > most) { most = bend; at = l.u; who = l.who; } }
+      for (const l of loads) { const bend = (l.push / STEP) * this.arm(body, touches, l.u); if (bend > most) { most = bend; at = l.u; who = l.who; } }
       tr.bent = (tr.bent || 0) + (most - (tr.bent || 0)) * (STEP / R.soon);
       if (tr.bent > R.strength && most > 0) this.snap(id, at, now, who);
     }
@@ -81,7 +99,7 @@ export class Planks {
   stomp(id, at, now, { mass = 0.035, speed = 2.4 } = {}) {
     const w = this.world, body = w.bodies.get(id), rec = w.things.get(id);
     if (!body) return { snapped: false, arm: 0 };
-    const u = this.along(body, at), arm = this.arm(this.touches(id), u), force = (mass * speed) / R.soon;
+    const u = this.along(body, at), arm = this.arm(body, this.touches(id), u), force = (mass * speed) / R.soon;
     if (force * arm > R.strength && !rec.left?.gift) { const into = this.snap(id, u, now, 'hornet'); if (into) return { snapped: true, into, arm: r2(arm) }; }
     const L = rec.props.length, own = 1 / (1 / body.mass() + (u * u) / ((body.mass() * L * L) / 12));   // how heavy it feels right there
     w.shove(id, at, [0, -own * ((mass * speed) / (mass + own)), 0]);

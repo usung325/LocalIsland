@@ -25,6 +25,7 @@ async function island(saved = null, seed = 5) {
 const run = (w, secs) => { for (let i = 0; i < secs / STEP; i++) { clock += STEP * 1000; w.step(); } };
 const at = (w, id) => w.poseOf(id)?.p, put = (w, kind, spot, props) => w.edits.add(fromCatalog(kind, props), spot, 0, 'Yoo Sung');
 const near = (p, x, z, d = 0.12) => !!p && Math.hypot(p[0] - x, p[2] - z) < d;
+const one = (w, a, b) => !!w.joins.between(a, b) && !!w.bodies.get(a)?.bundle && w.bodies.get(a).bundle === w.bodies.get(b)?.bundle;   // fastened, and one body in the physics
 const save = (w) => JSON.parse(JSON.stringify(w.toSave()));
 const STUMP = I.startingThings().find((t) => t.id === 'stump');
 
@@ -108,7 +109,7 @@ const slides = async (grip) => {
   run(v, 1);
   const a = at(v, 'plank-long'), b = v.bodies.get('plank-long');
   b.setLinvel({ x: -0.6, y: 0, z: 0.3 }, true);
-  run(v, 4);
+  run(v, 2);   // (on ice it doesn't stop there: a few seconds later it's over the edge)
   const c = at(v, 'plank-long');
   return Math.hypot(c[0] - a[0], c[2] - a[2]);
 };
@@ -224,11 +225,11 @@ run(w, 1);
 const flies = !both.no && ['plank-medium', 'plank-short'].every((id) => w.things.get(id).state === 'drifting' && at(w, id)[1] > 0.4) && w.view(w.things.get(reed)).tie, half = save(w);
 run(w, 6);
 const after2 = apart('plank-medium', 'plank-short');
-check(flies && near(at(w, 'plank-medium'), -0.6, 5, 0.25) && w.joins.between('plank-medium', 'plank-short')?.joint.isValid() && before2.every((v, i) => Math.abs(v - after2[i]) < 0.04), 'two planks that are tied together float as one, and stay tied');
+check(flies && near(at(w, 'plank-medium'), -0.6, 5, 0.25) && one(w, 'plank-medium', 'plank-short') && before2.every((v, i) => Math.abs(v - after2[i]) < 0.04), 'two planks that are tied together float as one, and stay tied');
 const w3 = await island(half); for (let i = 0; i < 4 / STEP; i++) { clock += STEP * 1000; w3.step(); }
 check(w3.joins.between('plank-medium', 'plank-short') && w3.things.get(reed).state === 'tied' && Math.hypot(w3.poseOf('plank-medium').p[0] + 0.6, w3.poseOf('plank-medium').p[2] - 5) < 0.4, 'and so they are in a save from halfway');
 w.edits.change('plank-short', { weight: 'light' }, 'X'); run(w, 1);
-check(w.joins.between('plank-medium', 'plank-short')?.joint.isValid() && w.things.get(reed).state === 'tied', "changing one doesn't untie it");
+check(one(w, 'plank-medium', 'plank-short') && w.things.get(reed).state === 'tied', "changing one doesn't untie it");
 check(!w.edits.untie('plank-short', 'Yoo Sung').no && !w.joins.list.length && w.things.get(reed).state === 'loose' && w.edits.untie('plank-short', 'X').no, 'people can untie them');
 run(w, 5);
 w.soft.tie(w.things.get(reed)); w.joins.add('plank-medium', 'plank-short', at(w, 'plank-short'), 'tied', reed);
