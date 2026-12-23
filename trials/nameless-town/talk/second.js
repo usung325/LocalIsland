@@ -156,14 +156,15 @@ async function talk(t, round) {
 const change = async (t, to) => { way = { heat: 0.8, three: false, ...to }; };
 // the fifth try: only her reaction is live, one short sentence, and her part follows it as it's written. If no reaction can be used, she
 // just says her part
-async function reaction(t, round) {
+async function reaction(t, round, blind = false) {
   const talk = [];
   for (const [i, beat] of SCENE.beats.entries()) {
     const about = { part: 'scene', round, id: beat.id }, part = PART[beat.id], before = talk.flatMap((x) => [x.typed ? `- It meant: "${P.tame(x.typed)}"` : '', `- You: "${x.line}"`]).filter(Boolean);
     let r = { shown: '', by: 'first try', tries: [], wait: 0 };
     if (beat.typed) {
-      const facts = [P.place(SCENE.at, trueAt(i)), `The talk so far:\n${before.join('\n')}`, means(beat.typed), `What you are going to say right after that: "${part}"`].join('\n\n');
-      r = await say(t, about, { system: SECOND, facts, limit: 60, heat: way.heat, text: `${facts}\n\nFirst answer what it means: one short sentence, under 12 words, the way a person would. Say nothing yet of what comes after it. Only the words you say.` }, { ...mine, before: talk.map((x) => x.line) }, { checker: OURS, written: '' });
+      // blind: she doesn't see what comes after it, or she says it herself
+      const facts = (blind ? [`Where and when: ${SCENE.at}. You are mending a torn cloth, and ${N.other} keeps you company.`, means(beat.typed)] : [P.place(SCENE.at, trueAt(i)), `The talk so far:\n${before.join('\n')}`, means(beat.typed), `What you are going to say right after that: "${part}"`]).join('\n\n');
+      r = await say(t, about, { system: SECOND, facts, limit: 60, heat: way.heat, text: `${facts}\n\n${blind ? 'Answer that in one short sentence, under 12 words, the way a person would.' : 'First answer what it means: one short sentence, under 12 words, the way a person would. Say nothing yet of what comes after it.'} Only the words you say.` }, { ...mine, before: talk.map((x) => x.line) }, { checker: OURS, written: '' });
     }
     const whole = [r.shown, part].filter(Boolean).join(' ');
     if (r.tries.length) close(t, about, { ...r, shown: whole }, { typed: beat.typed, means: beat.means, must: `her part, as it's written: "${part}"` });
@@ -184,3 +185,4 @@ export const PLAN_3 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5
 export const plan4 = (how) => [{ part: 'change', args: [how], title: `how: ${JSON.stringify(how)}` }, { part: 'scene', args: [5, true], title: 'the scene, with her part given' }, { part: 'memories', args: [5], title: 'memories' }, { part: 'quiet', args: [5], title: 'quiet moments' }, { part: 'talk', args: [5], title: 'free talk' },
   { part: 'scene', args: [6, true], title: 'the scene, with her part given, again' }, { part: 'memories', args: [6], title: 'memories again' }, { part: 'quiet', args: [6], title: 'quiet moments again' }, { part: 'talk', args: [6], title: 'free talk again' }];
 export const PLAN_5 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5' }, { part: 'reaction', args: [7], title: 'the scene, a live reaction and a written part' }, { part: 'reaction', args: [8], title: 'the scene, a live reaction and a written part, again' }];
+export const PLAN_6 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5' }, ...[9, 10, 11].map((round) => ({ part: 'reaction', args: [round, true], title: 'the scene, a live reaction that knows nothing of the written part' }))];
