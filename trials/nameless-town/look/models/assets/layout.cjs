@@ -252,7 +252,7 @@ function marks(S, { put, locked, apart }) {
   S.bake();
 }
 
-const base = { sheet: 'env-world-layout-spec.md', ground: false, plan: { AREAS, WAYS, LOCKS } };
+const base = { sheet: 'env-world-layout-spec.md', ground: false, small: true, plan: { AREAS, WAYS, LOCKS } };
 module.exports = {
   layout: { ...base, name: 'The whole world, 1:25', sculpt },
   layout_locked: { ...base, name: 'The whole world, with what is locked', sculpt: (S, o) => sculpt(S, { ...o, locked: true }) },

@@ -17,6 +17,7 @@ For whoever adds something to `models/assets/`. Each file there gives `module.ex
 | `PARTS`, `MOVES`, `NEEDED` | only if something moves. Without `PARTS` it stands still, as one piece |
 | `SIZES`, `SLIDERS`, `model(sizes)` | optional, as in `brim.cjs`: what can be changed on the page |
 | `beside` | optional: where Candela stands next to it, `[x, y, z]` |
+| `small` | optional: `true` gives it pixels a quarter of the size on the page, for a model with writing on it |
 | `ground`, `deep` | optional, for the tool's pictures: `'grass'`, `'earth'`, `'stone'`, `'cave'` or `false`, and `1` for down in the caves |
 
 **Moving things.** Each shape gets `{ tag: 'body' }` and so on, and `PARTS` says `{ body: { pivot: [x, y, z], parent: 'root' } }`. `NEEDED: ['root', 'body']`. **`root` has to have a shape**: its shadow on the ground, `S.lathe([0, -0.004, 0], 0.024, radius, SHADE, { tag: 'root', res: res * 0.7, target: { castsShadow: false } })`. A move is a pure function of seconds: `(t) => ({ body: { pos: [x, y, z], rot: [degrees, degrees, degrees] } })`, and there has to be a `stand`. A turn above 0 around x leans the top to the front, a leg goes forward below 0. Only turning and shifting is possible, no stretching. To hide a part, put it at y -60. A move that happens once holds its last pose, and one that goes on repeats without a jump. Changes from one move to another take 0.2 s by themselves.

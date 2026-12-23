@@ -8,7 +8,7 @@ import W from '/models/palette.cjs';
 import candela from '/models/candela.cjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const PIXEL = Math.min(innerWidth, innerHeight) < 600 ? 2 : 4, GAME = 30, VIEWS = { town: 0.55, side: 0.06 };   // PIXEL: how big a pixel of the picture is. GAME: how many of them a metre has in the town
+const COARSE = Math.min(innerWidth, innerHeight) < 600 ? 2 : 4, SMALL = COARSE / 4, GAME = 30, VIEWS = { town: 0.55, side: 0.06 };   // COARSE: how big a pixel of the picture is, and SMALL for models of something big, with writing on them (small: true). GAME: how many of them a metre has in the town
 const GROUNDS = { grass: [13, 14, 15], earth: [9, 10, 11], stone: [4, 5, 6], cave: [3, 9, 9] };
 const now = { what: asked.get('what'), move: asked.get('move') || 'stand', near: !asked.has('game'), view: asked.get('view') === 'side' ? 'side' : 'town', day: asked.has('night') ? 0 : 1, with: asked.has('with'), spin: false };
 const ALL = new Map(), GROUPS = new Map();   // key: asset, and file: its keys
@@ -33,7 +33,7 @@ function again() { $('say').textContent = 'making it...'; setTimeout(() => { try
 function picture() {
   const m = ALL.get(now.what), WI = innerWidth, H = innerHeight, free = Math.max(120, H - $('panel').offsetHeight - 30), seen = now.with ? [box[0], [Math.min(box[1][0], beside[1]), Math.max(box[1][1], beside[1] + 1.2)], box[2]] : box, mid = seen.map(([l, h]) => (l + h) / 2), [lx, ly, lz] = seen.map(([l, h]) => h - l);
   const yaw = m.PARTS ? 0 : (-turn * Math.PI) / 180, wide = (m.PARTS ? Math.max(lx, lz) : Math.hypot(lx, lz)) + (now.with ? 1.2 : 0.15), tall = ly * Math.cos(pitch) + Math.max(lx, lz) * Math.sin(pitch) + 0.1;
-  const metre = clamp((now.near ? Math.min(WI / wide, free / tall) / PIXEL * 0.94 : GAME) * zoom, 6, 700), width = Math.ceil(WI / PIXEL), height = Math.ceil(H / PIXEL), dist = 60;
+  const PIXEL = m.small ? SMALL : COARSE, metre = clamp((now.near ? Math.min(WI / wide, free / tall) / PIXEL * 0.94 : GAME) * zoom, 6, 700), width = Math.ceil(WI / PIXEL), height = Math.ceil(H / PIXEL), dist = 60;
   const down = (H / 2 - free / 2 - 30) / PIXEL / metre, cx = now.with && !m.beside ? (box[0][0] + beside[0] + 0.25) / 2 : mid[0], s = Math.sin(yaw), c = Math.cos(yaw), target = [cx + down * Math.sin(pitch) * s, mid[1] - down * Math.cos(pitch), mid[2] + down * Math.sin(pitch) * c];
   const key = `${day.toFixed(3)} ${m.deep}`; if (key !== coloursFor) { colours = W.light(day, m.deep || 0); coloursFor = key; }
   world.outline.edge = clamp(2 / (metre * Math.tan(Math.max(pitch, 0.02))) + 0.05, Math.max(0.16, reach / 40), 3);
