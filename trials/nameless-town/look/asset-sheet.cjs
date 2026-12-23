@@ -21,7 +21,10 @@ function scene(c) {
   const key = JSON.stringify([c.things.map((f) => [f.what, f.sizes, f.with, f.res]), c.outline, c.ground, c.rad]);
   if (!made.has(key)) {
     const doing = [], models = c.things.map((f) => { const m = get(f.what); return f.sizes && m.model ? { ...m, ...m.model(f.sizes) } : m; }), g = c.ground === undefined ? 'grass' : c.ground;
-    const ground = (S) => S.ground({ r: GROUNDS[g], mod: () => 0.02, line: false }, { rad: c.rad || 2.4, res: Math.max(0.035, (c.rad || 2.4) / 90), edge: 0 });
+    const ground = (S) => {   // a big one has coarse dots: they lie lower, or they'd stick out of puddles and paths, and are fatter, or there'd be holes between them
+      const rad = c.rad || 2.4, res = Math.max(0.035, Math.min(0.07, rad / 90)), fat = S.fat, y = res > 0.045 ? -0.03 : 0; if (y) S.fat = 0.72;
+      S.ground({ r: GROUNDS[g], mod: () => 0.02, line: false }, { y, rad, res, edge: 0 }); S.bake(); S.fat = fat;
+    };
     const built = F.build(kit, models.map((model, i) => ({ model, by: model.by || 0, with: c.things[i].with, res: c.things[i].res, now: () => doing[i] })), { palette: W.COLOURS, before: g ? ground : undefined, res: 0.012, pixel: false, sun: W.SUN, finish: { radius: 3, ...(c.outline === false ? {} : { outline: { c: W.FIGURES, edge: 0.16 } }) } });
     let far = 2; const d = built.world.data; for (let i = 0; i < built.world.count; i += 7) far = Math.max(far, Math.hypot(d[i * 16], d[i * 16 + 1], d[i * 16 + 2]));
     made.set(key, { ...built, models, doing, far });
