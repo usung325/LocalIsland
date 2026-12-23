@@ -12,7 +12,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - **The bench cave is calm:** the bench, its lamp and husks. Its soft vines went to the second room.
 - **To practise:** a button on each page ("the shortcut" next to the cave's sliders, "shortcut" under "more" in the town) sets whether it's climbed and open, without climbing.
 - **Tests:** `look/cave-test.mjs` climbs the shortcut, and checks that the shut slab lets nobody out. `look/walk-test.mjs` breaks the slab, and checks that nobody but Brim falls in.
-- **Not changed, but asked:** from the lane, the slab hides Brim while striking. It could lie deeper (`PLAN.md`, section 5).
+- **Not changed, but asked:** from the lane, the slab hides Brim while striking. Lying deeper, it wouldn't. Yoo Sung: "looks fine", so it stays as it is.
 
 **To undo it:** `git revert` this commit. The slab is shut again, and the vines are back in the first room.
 

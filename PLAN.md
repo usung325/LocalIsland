@@ -19,10 +19,10 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
 | Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Yoo Sung has played it up to the outside: running and jumping "feels great". **Round 2 is there to play** (2026-12-23): health, being hit, hard thorns to practise with, mending, losing, and what the bench does, from Yoo Sung's sheet |
-| Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. The other six aren't started |
+| Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. Yoo Sung: "looks fine" (2026-12-24). The other six aren't started |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung:** the shortcut and round 2 of the cave, to play and to say what's off, the question about the slab's height and the ones about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** how the ridge looks and opens (step 4, way 2), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
@@ -48,13 +48,14 @@ Step 1, one town to walk through, is built (section 1).
 - A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
 - It decides how dark the caves can be, so it comes before more caves are designed.
 
-**Step 4. The map, one closed way after the other** ← start here: hear what Yoo Sung says about way 1, then ask about way 2, the ridge
+**Step 4. The map, one closed way after the other** ← start here, with way 2, the ridge
 - In the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
 - For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
 - **Way 1, the shortcut between the town and the bench** (decided by Yoo Sung and built, 2026-12-24. Claude's picks for it are in section 4):
   - **The bench stays at the bottom,** in the first room. The shortcut is a second shaft of about 30 m.
   - **What's in the bench cave:** the bench, its lamp and husks. Calm, and nearly empty.
   - **It opens from the town side, after the long climb.** The slab lies on top of the hole, so it can't be opened from the bench below. It stays shut until the climb to the town is done. Then Brim strikes or pushes it from above, it breaks or slides aside, and the hole stays open for good. From then on one can drop down to the bench.
+  - **The slab keeps its height** (2026-12-24), although Brim can't be seen behind it from the lane.
   - **Ledges** to climb up, like the shaft but easier. Going down is one free drop, since falling costs nothing.
 
 **Step 5. The game**
@@ -175,8 +176,6 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - More moves for the visitor, and keyboard or controller. Running, jumping, health, benches and what losing costs are settled (section 3).
 - When she runs one: when you ask, by herself while nobody is there, or both.
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
-
-**The slab over the shortcut** (step 4), for Yoo Sung: may it lie about 0.6 m deeper in the ground? It's 0.9 m high and Brim is 0.6 m, so from the lane north of it, Brim disappears behind it while striking. From the other sides it's fine. It looks the same, only lower. It hasn't been changed, because it's decided that the slab stays as it is.
 
 **The cave's layout** (step 2), for Yoo Sung:
 - How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. The picture of the layout reference is in the brief's zip in Downloads, which stays closed (Yoo Sung, 2026-12-24).
