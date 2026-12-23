@@ -12,7 +12,7 @@ function grid(ground, { x0, x1, z0, z1 }, K) {
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b], i) => ({ by: b * W + a, a: a, b: b * W, far: Math.hypot(a, b), bit: 1 << i }));
   const RINGS = [1, 2, 3].map((r) => { const l = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r) l.push(b * W + a); return l; });
   const open = new Uint8Array(N), room = new Uint8Array(N), high = new Float32Array(N).fill(NaN), thin = new Uint16Array(N);   // open: 0 nobody has looked, 1 shut, 2 open. room: 0 not known, or 1 more than how many free spots there are to the nearest wall. thin: see clear()
-  const cost = new Float32Array(N), from = new Int32Array(N), seen = new Uint32Array(N), shut = new Uint32Array(N); let turn = 0, opened = ground.opened, looked = 0;
+  const cost = new Float32Array(N), from = new Int32Array(N), seen = new Uint32Array(N), shut = new Uint32Array(N); let heard = 0, turn = 0, opened = ground.opened, looked = 0;
   const X = (c) => x0 + (c % W) * K, Z = (c) => z0 + Math.floor(c / W) * K, at = (c) => [X(c), Z(c)];
   const cell = (x, z) => Math.max(4, Math.min(W - 5, Math.round((x - x0) / K))) + Math.max(4, Math.min(D - 5, Math.round((z - z0) / K))) * W;
   function isOpen(c) { if (!open[c]) { const i = c % W, j = (c - i) / W; looked++; open[c] = i > 3 && j > 3 && i < W - 4 && j < D - 4 && ground.stand(x0 + i * K, z0 + j * K) ? 2 : 1; } return open[c] === 2; }
@@ -74,7 +74,7 @@ function grid(ground, { x0, x1, z0, z1 }, K) {
   // the way from [x, z] to [X, Z], as the list of spots to go to one after the other, the last one included. null: there's none.
   // avoid: [[x, z, r], ...] is left out, for whoever stands there. near: if one can't get there, as near to it as one can
   function find(a, b, { avoid = [], near = false } = {}) {
-    if (ground.opened !== opened) { opened = ground.opened; forget(G.SHORT.x, G.SHORT.z, 4.5); }
+    while (heard < (ground.news?.length ?? 0)) forget(...ground.news[heard++]); if (ground.opened !== opened) { opened = ground.opened; forget(G.SHORT.x, G.SHORT.z, 4.5); }
     const exact = ground.stand(...b); let s = ground.stand(...a) ? nearest(...a, 3 * MORE, true) : -1; if (s < 0) s = nearest(...a, 8 * MORE); const e = nearest(...b, (exact ? 2 : 14) * MORE); if (s < 0 || (e < 0 && !near)) return null;
     const goal = e < 0 ? cell(...b) : e; avoid = avoid.map(([x, z, r]) => [x, z, Math.min(r, Math.hypot(a[0] - x, a[1] - z) - 0.02, Math.hypot(b[0] - x, b[1] - z) - 0.02)]).filter(([, , r]) => r > 0);   // whoever is too close already, or has to end up that close, may
     const { way, there } = search(s, goal, avoid); if (!there && !near) return null;

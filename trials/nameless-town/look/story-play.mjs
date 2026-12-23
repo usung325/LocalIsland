@@ -4,24 +4,26 @@ import { TALKS } from './page/story/words.mjs';
 import arrival from './page/story/arrival.mjs';
 import evening from './page/story/evening.mjs';
 import way1 from './page/story/way1.mjs';
-export const TOWN = [arrival, evening, way1];   // the parts the town's page has
+import way2 from './page/story/way2.mjs';
+export const TOWN = [arrival, evening, way1, way2];   // the parts the town's page has
 
 export const merge = (a, b) => { for (const [k, v] of Object.entries(b)) if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') merge(a[k], v); else a[k] = v; return a; };
 export const settle = async () => { for (let i = 0; i < 400; i++) await null; };
 
 // a stage that only writes down what it's asked. picks: what's chosen one after the other, each a key, or null for leaving
-export function play({ parts = TOWN, state = {}, picks = [], far = {}, room = false, lilt = 'singing', at = {}, cave = false } = {}) {   // at: who's at which place. cave: Brim has just come down the hole
+export function play({ parts = TOWN, state = {}, picks = [], far = {}, room = false, lilt = 'singing', at = {}, cave = false, beyond = false, area = 'town', walked = 0 } = {}) {   // at: who's at which place. cave: Brim has just come down the hole
   const did = [], said = [], offered = [], places = { garden: 30, puddle: 30, candela: 30, ...far }, save = { state: merge({ story: { step: 'arrival', flags: {}, picked: {}, holds: null }, ways: {} }, state), set(p) { merge(save.state, p); }, note() {} }; let scene = false, over = 0, wrong = null, along = false; const inside = new Set();
   const stage = {
     far: (id) => places[id] ?? 99, wait: async () => {}, scene: () => scene, bars(on) { scene = on; did.push('bars'); }, over() { scene = false; over++; }, trouble(err) { wrong = err; },
     async say(who, words) { said.push({ who, words, scene }); }, async choose(list, { leave }) { offered.push({ list, leave }); return picks.length ? picks.shift() : list.find((o) => !o.off && !leave)?.key ?? null; },
-    async meet(id) { did.push(`meet ${id}`); }, stays: (id) => ['candela', 'lilt'].includes(id), place: () => (room ? 'room' : 'town'), side: () => 0, lilt: () => lilt, with: (id) => (places[id] ?? 99) < 7, along(id, on) { if (on !== undefined) along = on; return along && id === 'lilt'; }, within(w, on) { if (on === undefined) return inside.has(w); on ? inside.add(w) : inside.delete(w); },
+    async meet(id) { did.push(`meet ${id}`); }, stays: (id) => ['candela', 'lilt', 'oddle'].includes(id), place: () => (room ? 'room' : 'town'), side: () => 0, lilt: () => lilt, with: (id) => (places[id] ?? 99) < 7, along(id, on) { if (on !== undefined) along = on; return along && id === 'lilt'; }, within(w, on) { if (on === undefined) return inside.has(w); on ? inside.add(w) : inside.delete(w); },
     async enter() { room = true; did.push('enter'); }, async leave() { room = false; did.push('leave'); }, async hop(high, then) { did.push('hop'); then(); }, async drop() { did.push('drop'); story.s.raise('ornament fell'); }, async take(w) { did.push(`take ${w}`); story.s.hold_(w); story.s.raise(`${w} found`); }, shot(shot) { if (!scene) did.push('A SHOT OUTSIDE OF A SCENE'); else did.push(shot ? `shot ${shot.on || shot.place}` : 'shot back'); },
     way: (w) => !!save.state.ways[w], is: (who, place) => at[who] === place, strike() { did.push('strike'); }, fall() { did.push('fall'); }, dropped: () => cave, landed: () => cave, async put(w) { did.push(`put ${w}`); story.s.hold_(null); story.s.raise(`${w} by the fire`); },
   };
-  for (const k of ['go', 'act', 'look', 'day', 'black', 'light', 'give', 'mend', 'dust', 'shapes']) stage[k] = (...a) => { did.push([k, ...a.filter((v) => typeof v === 'string')].join(' ')); return Promise.resolve(); };
+  Object.assign(stage, { beyond: () => beyond, on: (a) => a === area, split: () => 0.6, trace: () => walked, traced: () => walked >= 1, untrace() {}, lay() {}, async lift() { did.push('lift'); story.s.raise('way 2 open'); }, async under(p) { did.push(`under ${p}`); beyond = p === 'under it'; }, async through(f) { did.push('through'); f(); } });
+  for (const k of ['draw', 'map', 'heaven', 'arrive', 'go', 'act', 'look', 'day', 'black', 'light', 'give', 'mend', 'dust', 'shapes']) stage[k] = (...a) => { did.push([k, ...a.filter((v) => typeof v === 'string')].join(' ')); return Promise.resolve(); };
   const story = makeStory({ save, stage, parts });
-  return { story, save, did, said, offered, places, get along() { return along; }, get room() { return room; }, set lilt(v) { lilt = v; }, get over() { return over; }, get wrong() { return wrong; }, async go(times = 3) { for (let i = 0; i < times; i++) { story.update(); await settle(); } } };
+  return { story, save, did, said, offered, places, get along() { return along; }, get room() { return room; }, set lilt(v) { lilt = v; }, get over() { return over; }, get wrong() { return wrong; }, set walked(v) { walked = v; }, set beyond(v) { beyond = v; }, get beyond() { return beyond; }, async go(times = 3) { for (let i = 0; i < times; i++) { story.update(); await settle(); } } };
 }
 
 export function picker(check) {

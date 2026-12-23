@@ -21,11 +21,12 @@ Everything runs on the Mac mini.
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
-| The five residents who come home | **Models done** (2026-12-24): Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Not in the town yet. `trials/nameless-town/CAST.md` says who is who |
+| The five residents who come home | **Models done** (2026-12-24): Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Oddle is in the town since way 2, the others come with their ways. `trials/nameless-town/CAST.md` says who is who |
 | Step 1, one town to walk through | **Built** (2026-12-23). Brim walks, runs and jumps from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture took under 16.7 ms on the mini. Yoo Sung has walked it: the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.2, way 2** | **There to play** (2026-12-24, tag `way-2`). Brim and Candela write कालं from both sides of the gate, it lifts, all seven ways can be seen from the lookout, and Oddle comes home |
 | **Step 4.1, way 1** | **There to play** (2026-12-24, tag `way-1`). Candela comes along to the slab, the first mark is under it, and Brim carries the stone with यावत् from the bench up to the fire |
 | **Step 4.0, the arrival** | **Both rounds are there to play** (2026-12-24). Round a: Brim comes out of the cave mouth, and Candela mends her cloth. Round b: her room with the shelf and the drawing, the decaying house with the ornament, Lilt, the skrills, the imoba that leads to the slab, and the bench. The game is saved on the mini |
 
@@ -76,7 +77,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.2
+### Step 4. The story, way by way ← start here, with 4.3
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -91,7 +92,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
   - All ten houses are dark at the start. Three had lit lamps before.
   - Brim's speed and jump from the cave, in the town too.
 - **Round b, the rest of the evening** (3 to 8). **Built, and there to play** (2026-12-24). Her room to go into, with the shelf and the torn drawing. The decaying house, where Lilt sings and the ornament drops. Lilt to listen to, sit by and walk with. Skrills that stand still when one comes slowly. An imoba by the bench that leads to the closed slab. The bench, with the wind over it.
-  - One of the 27 options can't be seen yet: the skrill that sits by a lit door (interaction 6) needs a resident who has come home. It works in the test, and the first lit door is Oddle's.
+  - One of the 27 options needs a resident who has come home: the skrill that sits by a lit door (interaction 6). The first lit door is Oddle's, since way 2.
 - **Done when** all 27 options work, and the shelf remembers the ornament.
 
 **4.1 Way 1, the shortcut** (9 to 11)
@@ -100,7 +101,8 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Done when** the first stone stands by the fire and Candela has something to say about it.
 
 **4.2 Way 2, the ridge** (12 to 17)
-- **Round a, the place.** The path up is there and can be walked to the lookout already, but it's bare. To make: what grows and lies there, the lookout, the star that never moves while the others turn, and a gate with a gap that Brim fits under. The gate we have goes all the way to the ground.
+- **All three rounds are built, and there to play** (2026-12-24, tag `way-2`). What Claude picked is in section 4.
+- **Round a, the place.** The path up was there already, but bare. Made for it: what grows and lies there, the lookout, the star that never moves while the others turn, and a gate with a gap that Brim fits under. The gate we have goes all the way to the ground.
 - **Round b, the gate from both sides.** कालं lies on the ground and runs through under the gate. Candela draws her half with the thread. Brim goes under and walks along the rest, and the light follows. The bar lifts by itself. **Walking a word** comes back in ways 4 and 7.
 - **Round c, the lookout and Oddle.** The camera rises until all seven ways are in view, each with a small light, and they make a curve. Then the first **coming home:** the lamp by the door, the stone by the fire, and Oddle living in the town.
 
@@ -278,6 +280,14 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The stones stand in a ring around the fire,** each at its own place, and can be walked around. Brim carries a smaller copy of the same stone, because the real one is wider than Brim is tall.
 - **With a stone in its arms** Brim can't pick up or strike anything else. A line at the top says where it goes.
 - **Looking at the stones** makes Candela come over and say how many there are, if she's within 9 m.
+
+**Way 2, as it's built.** Claude's picks:
+- **Nobody goes under the gate before Candela has been there.** The scene at the gate comes first, and Brim can go under after it.
+- **Brim can't go on up the ridge** until the gate is open. Then Candela comes along to the lookout.
+- **Brim's half of the word is walked,** along the marks and in their order. Leaving it halfway loses nothing: the light stays where it is and goes on from there.
+- **Oddle's house** is the tall one next to the gate.
+- **The lights and the curve** over all seven ways can only be seen from the lookout. The stars turn around the one that never moves only while one looks at it.
+- **Once home,** Oddle walks between the house, the square and the fire, slowly, and sits down a lot.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

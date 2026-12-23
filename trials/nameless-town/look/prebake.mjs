@@ -21,7 +21,7 @@ const jobs = [], T = G.TILE, squares = (size, f) => { for (let i = Math.floor(G.
 squares(T, (i, j) => { for (const look of ['far', 'near']) jobs.push({ name: `land_${i}_${j}.${look}`, work: () => bakeSquare(i, j, { fine: look === 'near' }) }); });
 // grass: fine and swaying for close by, and coarse and still, as a copy, for further back
 squares(PATCH, (i, j) => { jobs.push({ name: `grass_${i}_${j}.sway`, whole: true, work: () => bakeGrass(i, j) }, { name: `grass_${i}_${j}.mid`, work: () => bakeGrass(i, j, { res: 0.055, sway: false }) }); });
-const COARSE = { home_outside: 0.42, decaying_house: 0.42, closed_gate: 0.3, closed_rubble: 0.4, closed_slab: 0.4, closed_slab_open: 0.4 }, THINGS = [...G.STUFF, ...G.OPENED];   // these stay too fine by themselves
+const COARSE = { home_outside: 0.42, decaying_house: 0.42, ridge_gate_open: 0.3, ridge_lookout: 0.35, closed_rubble: 0.4, closed_slab: 0.4, closed_slab_open: 0.4 }, THINGS = [...G.STUFF, ...G.OPENED];   // these stay too fine by themselves
 for (const [model, s] of new Map(THINGS.map((s) => [s.model, s]))) {
   const turn = Number(model.split('--')[1]) * G.DEG, looks = THINGS.filter((o) => o.model === model).flatMap((o) => o.looks || (o.house ? ['near', 'mid', 'far', 'cut'] : /^shell/.test(o.id) ? ['near', 'mid', 'far'] : ['near']));
   for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece] }) }) });

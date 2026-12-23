@@ -135,6 +135,6 @@ export function bakeSea(i, j) {
 
 // ---- where nobody can walk: what each thing takes up, a little wider, because one walks with the middle of the body ----
 export function solids() {
-  const out = {}; for (const s of [...G.STUFF, ...G.OPENED]) { const key = s.model.split('--')[0]; if (!s.solid || out[key]) continue; const m = footprint(s.piece, { from: s.id === 'mouth' ? G.MOUTH.deep + 0.14 : 0.14, to: s.id === 'mouth' ? 3.6 : 1.1, shut: s.open ? 0 : 0.9, grow: 0.2, with: s.with }); if (m) out[key] = { x0: m.x0, z0: m.z0, w: m.w, d: m.d, on: Buffer.from(m.on).toString('base64') }; }
+  const out = {}; for (const s of [...G.STUFF, ...G.OPENED]) { const key = s.model.split('--')[0]; if (!s.solid || out[key]) continue; const m = footprint(s.piece, { from: s.id === 'mouth' ? G.MOUTH.deep + 0.14 : 0.14, to: s.id === 'mouth' ? 3.6 : 1.1, shut: s.open ? 0 : 0.9, grow: 0.2, with: s.with }); const keep = (k, m) => { if (m) out[k] = { x0: m.x0, z0: m.z0, w: m.w, d: m.d, on: Buffer.from(m.on).toString('base64') }; }; keep(key, m); if (s.gap) keep(`${key}:gap`, footprint(s.piece, { ...s.gap, with: s.with })); }
   return out;
 }

@@ -2,6 +2,22 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 2, the ridge (step 4.2, 2026-12-24, tag `way-2`)
+
+**There to play:** interactions 12 to 17, their part of 40, 41 and 42, and four scenes.
+
+- **The gate** has a gap that only Brim fits under. कालं lies on the ground and runs through below it. Candela draws her half with the thread, Brim walks the rest on the other side, and the light follows. Then the bar lifts by itself.
+- **The ridge** isn't bare any more: grass, shells, stones piled up, and posts along the path.
+- **The lookout,** with Oddle on the seat. The camera rises until all seven ways are in view, each with a small light, and then the curve through them shows. One can look at the star that never moves, and the others turn around it.
+- **The first coming home.** Oddle's lamp and windows are lit, there's light on the ground before the door, कालं stands by the fire next to यावत्, and Oddle lives in the town.
+- **For the later ways:** walking a word (`page/word.mjs`) comes back in ways 4 and 7, and coming home in ways 3, 5, 6 and 7.
+- **Fixed:** where two stretches of a path met at a bend, the ground had a step in it, and whoever was led along got stuck there. Now the height goes over from one to the other. And in a close picture of a place, what stands in it isn't cut off low any more.
+- **Tests:** `ways-test.mjs` plays way 2, and `walk-test.mjs` checks that the gate closes the ridge, that Brim gets under it, that no jump gets past, and that both get up to the lookout. A picture still takes 16.7 ms on the mini, and the slowest of 150 took 18.3 ms.
+
+**Known and left:** the word on the ground before the gate stays lit after it has opened.
+
+**To undo it:** `git revert` the commit with the tag `way-2`.
+
 ### Way 1, the slab (step 4.1, round b, 2026-12-24, tag `way-1`)
 
 **There to play:** interactions 9, 10 and 11, the first of 40, and the scene at the slab.

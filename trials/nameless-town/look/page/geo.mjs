@@ -32,11 +32,12 @@ export const AREA = Object.fromEntries(['town', 'strip', 'dunes', 'east', 'waste
 // ---- the ways. line: [x, y, z]. half: metres to each side. The ground follows them, and where a way has no y, it follows the ground ----
 const road = (line, half, more) => ({ line, half, ...more, x0: Math.min(...line.map((p) => p[0])) - 6, x1: Math.max(...line.map((p) => p[0])) + 6, z0: Math.min(...line.map((p) => p[2])) - 6, z1: Math.max(...line.map((p) => p[2])) + 6 });
 const DOWN = way('down').line, UP = way('up').line, SOFT = { west: 5.5, dunes: 5.5, up: 1.4 }, line = (id) => (id === 'up' ? [...UP.slice(0, 2), [2.4, 1.2, -23.5], ...UP.slice(2)] : way(id).line);   // the way up goes on straight behind the gate for a bit, or one could walk around it
-const ROADS = [...['west', 'dunes', 'east', 'waste', 'up'].map((id) => road(line(id), way(id).wide / 2, { id, soft: SOFT[id] || 2.6 })), road([DOWN[0], DOWN[1], DOWN[1].map((v, i) => v + (DOWN[2][i] - v) * 0.1)], way('down').wide / 2, { id: 'down', soft: 2.6 })];
+const ROADS = [...['west', 'dunes', 'east', 'waste', 'up'].map((id) => road(line(id), way(id).wide / 2, { id, soft: SOFT[id] || 2.6 })), road([DOWN[0], DOWN[1], DOWN[1].map((v, i) => v + (DOWN[2][i] - v) * 0.1)], way('down').wide / 2, { id: 'down', soft: 2.6 }),
+  road([[3.9, 0, -13.4], [3.9, 0, -19.2], [4.1, 0.85, -22.4]], 1.35, { id: 'marks', soft: 0.9 })];   // room on both sides of the gate for the second word
 export function along(p, x, z) {   // how far a spot is from a way, seen from above, and how high the way is there
-  let far = 1e9, y = 0; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) return { far, y };
-  for (let i = 1; i < p.line.length; i++) { const [ax, ay, az] = p.line[i - 1], [bx, by, bz] = p.line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < far) { far = d; y = mix(ay, by, t); } }
-  return { far, y };
+  let far = 1e9, sum = 0, all = 0; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) return { far, y: 0 };
+  for (let i = 1; i < p.line.length; i++) { const [ax, ay, az] = p.line[i - 1], [bx, by, bz] = p.line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - ax - dx * t, z - az - dz * t); const h = mix(ay, by, t); if (d < far) { const k = Math.exp((d - far) / 0.3); sum = sum * k + h; all = all * k + 1; far = d; } else { const k = Math.exp((far - d) / 0.3); sum += h * k; all += k; } }   // at a bend two stretches meet, and the height goes over from one to the other
+  return { far, y: sum / all };
 }
 const ROAD = Object.fromEntries(ROADS.map((r) => [r.id, r]));
 
@@ -105,9 +106,12 @@ export const STUFF = [
   { id: 'workbench', model: 'workbench--20', piece: 'workbench', x: 4.5, z: -5, way: 20, r: 0.7, tall: 0.9, solid: true },
   { id: 'stool', model: 'stool--20', piece: 'stool', x: 4.75, z: -3.1, way: 20, r: 0.3, tall: 0.5, solid: true },
 ];
-for (const [n, piece, look, turn] of [[1, 'closed_slab', 'slab', 0], [2, 'closed_gate', 'gate', 0], [3, 'closed_rubble', 'rubble', 40], [7, 'closed_rubble', 'rubble', 90]]) {
-  const [x, y, z] = lock(n).at; STUFF.push({ id: `closed_${n}`, model: `${piece}--${turn}`, piece, x, y, z: look === 'slab' ? z - 1 : z, way: turn, r: look === 'slab' ? 2.9 : 2.6, tall: look === 'gate' ? 5.4 : look === 'slab' ? 1 : 3.6, solid: true, house: look === 'gate', looks: ['near', 'mid', 'far', ...(look === 'gate' ? ['cut'] : [])] });
+for (const [n, piece, look, turn] of [[1, 'closed_slab', 'slab', 0], [3, 'closed_rubble', 'rubble', 40], [7, 'closed_rubble', 'rubble', 90]]) {
+  const [x, y, z] = lock(n).at; STUFF.push({ id: `closed_${n}`, model: `${piece}--${turn}`, piece, x, y, z: look === 'slab' ? z - 1 : z, way: turn, r: look === 'slab' ? 2.9 : 2.6, tall: look === 'slab' ? 1 : 3.6, solid: true, looks: ['near', 'mid', 'far'] });
 }
+// the gate to the ridge. gap: only Brim fits through there (makeGround in walker.mjs). Closed and open are the same piece, with its bar down or up
+const [GX, GY, GZ] = lock(2).at; export const GATE = { x: GX, z: GZ, gap: GX + 1.4, wide: 0.6, high: 0.75 };
+STUFF.push({ id: 'closed_2', model: 'ridge_gate--0', piece: 'ridge_gate_open', with: { up: 0 }, x: GX, y: GY, z: GZ, way: 0, r: 3.4, tall: 5.6, solid: true, house: true, gap: { from: 0.14, to: 0.7, shut: 0.3, grow: 0.2 } });
 for (const s of STUFF) if (s.id !== 'mouth') { const tight = AREA.ridge(s.x, s.z) > -6; if (s.id !== 'closed_2') LEVEL.push([s.x, s.z, 0, s.r + (tight ? 0 : 0.6), s.r + (tight ? 1.2 : 3.4)]); } LEVEL.push([MOUTH.x + 0.6, MOUTH.z, 0, 5.4, 9]);
 // where one stands in front of a door, and from there a lane to the nearest path
 const nearest = (x, z) => { let best = [1e9]; for (const p of [...ROADS.slice(0, 5), ...LANES.slice(0, 3)]) for (let i = 1; i < p.line.length; i++) { const [ax, , az] = p.line[i - 1], [bx, , bz] = p.line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), X = ax + dx * t, Z = az + dz * t, d = Math.hypot(X - x, Z - z); if (d < best[0]) best = [d, X, Z]; } return best; };
@@ -122,6 +126,25 @@ for (let i = 0; i < 120; i++) {
   const x = -110 + chance(i, 1) * 152, z = -24 + chance(i, 2) * 46, rim = rimSurface(x, z); if (rim < 1.6 || AREA.ridge(x, z) > -2 || (AREA.town(x, z) > 0 && chance(i, 5) > 0.4) || onPath(x, z) > -0.9 || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1)) continue;
   const old = chance(i, 6) > 0.62; STUFF.push({ id: `${old ? 'shards' : 'leaves'}_${i}`, model: old ? 'old_shards--0' : 'dark_leaves--0', piece: old ? 'old_shards' : 'dark_leaves', x, z, way: Math.round(chance(i, 3) * 360), size: 0.75 + chance(i, 4) * 0.5, r: 0.3, tall: 1.6, small: true });
 }
+// ---- the ridge: the lookout at its top, a post at every bend of the way up, and what the wind has left there ----
+export const LOOKOUT = { id: 'lookout', model: 'ridge_lookout--0', piece: 'ridge_lookout', x: 3, y: 18, z: -59.6, way: 0, r: 3, tall: 1.4, solid: true, open: true, looks: ['near', 'mid', 'far'] }; LEVEL.push([LOOKOUT.x, LOOKOUT.z, 18, 3.4, 6]); STUFF.push(LOOKOUT);
+{
+  const level = (x, z, r = 0.5) => { const y = surface(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(surface(x + a, z + b) - y) < 0.3); }, small = (id, piece, x, z, more) => STUFF.push({ id, model: `${piece}--0`, piece, x, z, way: 0, r: 0.45, tall: 0.6, small: true, ...more }), UPWAY = line('up');
+  UPWAY.slice(3, -1).forEach(([x, , z], i) => { const [a, , b] = UPWAY[i + 2], [c, , d] = UPWAY[i + 4], dx = c - a, dz = d - b, l = Math.hypot(dx, dz); for (const s of [1, -1]) { const X = x - (dz / l) * 1.75 * s, Z = z + (dx / l) * 1.75 * s; if (level(X, Z)) return small(`marker_${i}`, 'ridge_marker', X, Z, { tall: 1, solid: true }); } });
+  for (let i = 0; i < 300; i++) {
+    const x = -32 + chance(i, 11) * 62, z = -72 + chance(i, 12) * 50, off = along(ROAD.up, x, z).far; if (AREA.ridge(x, z) < 3 || rimSurface(x, z) < 1.5 || off < 1.15 || !level(x, z) || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.6)) continue;
+    const what = chance(i, 13), piece = what < 0.68 ? 'ridge_tuft' : what < 0.86 ? 'ridge_shell' : 'ridge_cairn'; if (what >= 0.68 && off < 1.9) continue;
+    small(`ridge_${i}`, piece, x, z, { size: 0.8 + chance(i, 14) * 0.45, ...(piece === 'ridge_tuft' ? { model: chance(i, 15) < 0.4 ? 'ridge_tuft_low--0' : 'ridge_tuft--0', with: { low: chance(i, 15) < 0.4 } } : { solid: true, way: (chance(i, 16) - 0.5) * 44 }) });
+  }
+}
+
+// ---- who comes home, and where to. Each lights one of the ten dark houses, and puts something beside the door ----
+export const HOMES = { oddle: { house: 'house_9', by: 'oddle_lamp', with: { lit: true, side: -1 }, at: [0.95, 0.35], solid: true } };
+for (const [name, h] of Object.entries(HOMES)) {
+  const s = STUFF.find((o) => o.id === h.house), d = houses[s.piece].door, [x, z] = turned([d[0] + h.at[0] / s.size, d[2] + h.at[1] / s.size], s.way, s.size), [a, b] = turned([d[0], d[2] + 0.35], s.way, s.size), turn = s.way > 180 ? s.way - 360 : s.way;
+  STUFF.push({ ...s, id: `lit_${name}`, model: `${s.piece}_lit--${s.way}`, with: { lit: true }, solid: false }, { id: `glow_${name}`, model: 'door_glow--0', piece: 'door_glow', x: s.x + a, z: s.z + b, r: 2.4, tall: 0.1, looks: ['near', 'mid'] }, { id: `by_${name}`, model: `${h.by}--${turn}`, piece: h.by, with: h.with, x: s.x + x, z: s.z + z, way: turn, r: 0.5, tall: 1.2, solid: h.solid, open: true });
+}
+
 // flowers that Brim can pick, along the way from the cave mouth to the garden. The one by her door is there once she has got it
 export const FLOWERS = [[-52.4, 5.2], [-44.2, 3.6], [-37, 2.9], [-29.4, 5.6], [-19.6, 5.7], [-13.4, 5]].map(([x, z], i) => ({ id: `flower_${i}`, model: 'flower--0', piece: 'flower', x, z, way: i * 67, r: 0.2, tall: 0.35, small: true, flower: true }));
 STUFF.push(...FLOWERS); { const [x, z] = turned([-0.78, 4.12], home.way); STUFF.push({ id: 'flower_door', model: 'flower--0', piece: 'flower', x: home.x + x, z: home.z + z, way: 100, r: 0.2, tall: 0.35, small: true }); }
@@ -132,9 +155,16 @@ const FIRE_AT = { x: 3, z: -2.6 }; export const STONES = WORDS.map((w, i) => { c
 STUFF.push(...STONES);
 // the first mark, on the north wall of the hole under the slab
 export const MARK = { id: 'mark', model: 'mark_yavat--0', piece: 'mark_yavat', x: SHORT.x, y: -0.34, z: SHORT.z - 1.17, way: 0, r: 0.9, tall: 0.1, solid: false }; STUFF.push(MARK);
+// the second word on the ground: it runs through under the gate from the town to the ridge. Its line goes through the gap, and what's left of
+// CUT is on the town's side. There's nothing but the line where the gate is
+const CUT = 1.58, LETTER = 1.9; export const KALAM = { key: 'kalam', size: LETTER, cut: CUT, on: (x, y) => { const Z = x < CUT + 1e-6 ? -16.9 + (CUT - x) * LETTER : -19.15 - (x - CUT) * LETTER, X = 2.8 + y * LETTER + (Z + 18) ** 2 / 44; return [X, surface(X, Z) + 0.03, Z]; } };
+// the seven closed ways as seen from the lookout: a small light over each, also over the ones that lie below, and the curve they make, from the outside in
+export const LIGHTS = [1, 2, 3, 4, 5, 6, 7].map((n) => { const [x, , z] = lock(n).at; return [x, (rimBody(x, z) > 0 ? surface(x, z) : 0) + 8, z]; });
+export const CURVE = (() => { const p = [5, 6, 7, 2, 1, 4, 3].map((n) => LIGHTS[n - 1]), out = [], P = (i) => p[Math.max(0, Math.min(p.length - 1, i))]; for (let i = 0; i < p.length - 1; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)], n = Math.round(Math.hypot(c[0] - b[0], c[2] - b[2]) / 2.6); for (let k = 1; k < n; k++) { const t = k / n; out.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } } return out; })();
 // what a closed way looks like once it's open. It stands where the closed one stood, and only one of the two is ever there (page/slab.mjs)
 // The decaying house is there twice as well: with the ornament's light on its walls, and without, once the ornament is gone
 export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })),
+  ...STUFF.filter((s) => s.id === 'closed_2').map((s) => ({ ...s, id: 'open_2', model: 'ridge_gate_open--0', with: {}, gap: null, open: true })),
   ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
 STUFF.push(ROOM);
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }

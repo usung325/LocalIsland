@@ -19,25 +19,27 @@ const KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], Arrow
 // ---- where one can walk ----
 export function makeGround(solids) {
   const masks = Object.fromEntries(Object.entries(solids).map(([k, m]) => [k, { ...m, on: Uint8Array.from(atob(m.on), (c) => c.charCodeAt(0)) }]));
-  const things = [...G.STUFF, ...G.OPENED].filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG), out: s.lean ? s.r * 0.75 : s.r * 1.6 + 1.5 }));
+  const things = [...G.STUFF, ...G.OPENED].filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], gap: s.gap && masks[`${s.model.split('--')[0]}:gap`], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG), out: s.lean ? s.r * 0.75 : s.r * 1.6 + 1.5 }));
   let opened = false, gone = () => false;   // is the hole of the shortcut free? And what isn't there right now (the page knows)
-  const blocked = (x, z) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
-    if (s.id === (opened ? 'closed_1' : 'open_1') || gone(s.id)) return false; const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || Math.hypot(a, b) >= s.out) return false; return s.lean || covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
+  const blocked = (x, z, thin = false) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
+    if (s.id === (opened ? 'closed_1' : 'open_1') || gone(s.id)) return false; const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || Math.hypot(a, b) >= s.out) return false; return s.lean || covers((thin && s.gap) || s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
   });
   const DOORSTEP = G.ROOM.z + 2.45;   // Candela's room ends in its doorway. What's beyond that is only the outside of the model
-  const free = (x, z) => !(z > DOORSTEP && G.indoors(x)) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z);   // nobody steps into a hole by themselves
+  // what's true for Brim alone: it fits through the gap under the gate, once it may (tight). But not on past the marks while the gate is shut
+  let tight = () => false; const news = [], shut = () => !gone('closed_2'), behind = ([x, , z]) => shut() && z < G.GATE.z && ((x > -1.2 && x < 5.6) || (G.AREA.ridge(x, z) > 0 && G.surface(x, z) > 1.5)), low = (x, z) => shut() && Math.abs(x - G.GATE.gap) < 0.8 && Math.abs(z - G.GATE.z) < 0.8, PAST = -23.2;
+  const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x)) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
   // the cliffs beside the gate. How steep the spot itself is has to count, or many small steps would add up to a way over them
   const cliff = (x, z) => G.AREA.ridge(x, z) > -4 && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
   const stand = (x, z) => free(x, z) && !cliff(x, z);
   // from one spot to the next: free, and not too steep. Whoever stands where nobody can stand may always get out, and down from a cliff
-  const may = (x, z, X, Z) => { if (!free(X, Z)) return !free(x, z); const up = G.surface(X, Z) - G.surface(x, z); return Math.abs(up) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 && (!cliff(X, Z) || (up <= 0 && cliff(x, z))); };
+  const may = (x, z, X, Z, thin) => { if (!free(X, Z, thin)) return !free(x, z, thin); const up = G.surface(X, Z) - G.surface(x, z); return Math.abs(up) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 && (!cliff(X, Z) || (up <= 0 && cliff(x, z))); };
   // a step. If something is in the way, along it: the first of these turns that works
   const TURNS = [0, 18, -18, 36, -36, 54, -54, 72, -72, 86, -86].map((d) => d * G.DEG);
-  function step([x, , z], dx, dz, long, also = () => true) {
-    for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z) && also(X, Z)) return [X, Z]; }
+  function step([x, , z], dx, dz, long, also = () => true, thin = false) {
+    for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z, thin) && also(X, Z)) return [X, Z]; }
     return null;
   }
-  return { free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; }, set gone(f) { gone = f; } };
+  return { behind, low, news, changed(...where) { news.push(where); }, set tight(f) { tight = f; }, free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; }, set gone(f) { gone = f; } };
 }
 
 // ---- the rounds. A stop: where, how to get there, what to do there and for how many seconds, and which way to look ----
@@ -56,7 +58,11 @@ const LILT = [stop(4.4, 5.2, 'walk', 'look', 5, 30), stop(4.4, 5.2, 'walk', 'sin
 export const PLACES = { town: [1.6, 3, 20], home: [HX + 1.2, HZ + 1.4, 215], 'the gate': [2, -14.6, 180], 'cave mouth': [-57.6, 8.8, 270], dunes: [-88, -5.6, 270], 'closed passage': [-25.4, 5.4, 0], 'decaying house': [35.8, 5.2, 180], 'the rubble': [38.2, 4.4, 90] };
 
 const LILTS = { walk: 0.52, run: 1.05, carry: 0.36 }, FLOATS = { walk: 0.6, run: 1.2 };   // Lilt's metres a second, and Umbel's: he has no legs, so he floats
-const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
+// whoever comes home in the course of the story: how fast they are, and what they do in the town. Until then they're where the page says (waits)
+export const RESIDENTS = {
+  oddle: { paces: { walk: 0.42, run: 0.8 }, round: [stop(6.2, -12.6, 'walk', 'look', 22, 195), stop(3, -11.6, 'walk', 'watch', 26, 182), stop(1.4, -8), stop(1.6, -4.4), stop(0.7, -1.4, 'walk', 'sit', 45, 105), stop(1.6, -4.4), stop(1.4, -8)] },
+};
+const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
 const NEAR = 0.42, MOVING = /walk|run|fly/, CARRY = { stand: 'carry', walk: 'carry_walk', run: 'carry_run' };   // nobody comes nearer to anybody than this, and what Brim does instead while it has something in its hands
 const LEGS = { walk: 1 / SPEED.walk, run: 0.36 / 0.86 };   // seconds of the move for each metre, so that its legs go as far as it goes. The one for running is the cave's
 const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] : at) : at.at);
@@ -64,7 +70,8 @@ const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] :
 export function makeWalker(ground, slab = null) {
   let now = 0, view = 0.62;   // view: which way the camera looks
   const brim = { ...person(1.6, 3, 20), lift: 0, holds: null }, candela = { ...person(HX, HZ, 36), i: 0, until: 4 }, lilt = { ...person(4.4, 5.2, 30), i: 0, until: 0 }, umbel = { ...person(-54.6, 12.6, 20), move: 'bury', since: -60, calm: 0 };
-  const people = { brim, candela, lilt, umbel }, paces = new Map([[brim, BRIM], [candela, SPEED], [lilt, LILTS], [umbel, FLOATS]]), den = [umbel.at[0], umbel.at[2]], paths = makePaths(ground);
+  const others_ = Object.fromEntries(Object.entries(RESIDENTS).map(([name, { round: [s] }]) => [name, { ...person(s.x, s.z, s.turn), i: 0, until: 0 }]));
+  const people = { brim, candela, lilt, umbel, ...others_ }, paces = new Map([[brim, BRIM], [candela, SPEED], [lilt, LILTS], [umbel, FLOATS], ...Object.entries(RESIDENTS).map(([name, r]) => [others_[name], r.paces])]), den = [umbel.at[0], umbel.at[2]], paths = makePaths(ground);
   const down = new Set(); let idle = 0, posed = false, quiet = false;   // quiet: the keyboard has no say, because of a scene
 
   // ---- not into each other ----
@@ -89,14 +96,14 @@ export function makeWalker(ground, slab = null) {
   }
   function nudge(who, dt) {   // Brim stands where somebody has to get past, and there's no other way: gently aside
     const dx = brim.at[0] - who.at[0], dz = brim.at[2] - who.at[2], l = Math.hypot(dx, dz) || 1; if (who === brim || l > NEAR + 0.2 || brim.falls) return;
-    const to = ground.step(brim.at, dx / l, dz / l, 0.7 * dt, apart(brim, others(brim).filter((o) => o !== who))); if (to) { brim.at = [to[0], brim.at[1], to[1]]; idle = 0; }
+    const to = ground.step(brim.at, dx / l, dz / l, 0.7 * dt, apart(brim, others(brim).filter((o) => o !== who)), true); if (to) { brim.at = [to[0], brim.at[1], to[1]]; idle = 0; }
   }
   // m.along: walking along with somebody. Then nobody is moved aside or walked through, and the next search for a way waits for its turn
   function travel(who, m, dt, fast) {
     const end = m.way.length - 1, close = G.indoors(who.at[0]) || m.stuck > 0.2 ? 0.03 : 0.12; let [X, Z] = m.way[m.n], d = Math.hypot(X - who.at[0], Z - who.at[2]);
     while (d < (m.n < end ? close : 0.02)) { if (m.n === end) return true; [X, Z] = m.way[++m.n]; d = Math.hypot(X - who.at[0], Z - who.at[2]); }   // around a corner a little early, but not between furniture, or where that got them stuck
     m.look -= dt; if (m.look <= 0 && (m.stuck > 0.25 || inTheWay(who, m))) { if (m.along) m.again = true; else around(who, m); m.look = m.stuck > 0.25 ? 0.8 : 0.4; [X, Z] = m.way[m.n]; d = Math.hypot(X - who.at[0], Z - who.at[2]) || 1e-6; }
-    const long = Math.min(fast * dt, d), to = ground.step(who.at, (X - who.at[0]) / d, (Z - who.at[2]) / d, long, m.stuck > 3 && !m.along ? undefined : apart(who)), gone = to ? d - Math.hypot(X - to[0], Z - to[1]) : 0;   // whoever has been stood in the way of for three seconds goes past anyway: better than there for good
+    const long = Math.min(fast * dt, d), to = ground.step(who.at, (X - who.at[0]) / d, (Z - who.at[2]) / d, long, m.stuck > 3 && !m.along ? undefined : apart(who), who === brim), gone = to ? d - Math.hypot(X - to[0], Z - to[1]) : 0;   // whoever has been stood in the way of for three seconds goes past anyway: better than there for good
     m.stuck = gone > long * 0.25 ? Math.max(0, m.stuck - dt * 2) : m.stuck + dt; if (m.stuck > 0.6 && !m.along) nudge(who, dt);
     if (to) { if (Math.hypot(to[0] - who.at[0], to[1] - who.at[2]) > 1e-4) face(who, degrees(to[0] - who.at[0], to[1] - who.at[2]), dt); if (who === brim) legs(Math.hypot(to[0] - who.at[0], to[1] - who.at[2])); who.at = [to[0], who.at[1], to[1]]; }
     does(who, m.stuck > 0.4 && !to ? 'stand' : m.how); settle(who, dt); return false;
@@ -120,10 +127,10 @@ export function makeWalker(ground, slab = null) {
   // told: what the scene gets back. done: there, and turned. over: the move's seconds are over. off: something else has been told since, or
   // nothing any more. missed: how many metres away from the spot they ended up, because one can't get there
   const jobs = new Map(), drop = (who) => { const job = jobs.get(who); if (job) { job.told.off = true; jobs.delete(who); } };
-  function direct(name, { to, how = 'walk', turn, move = 'stand', secs } = {}) {
+  function direct(name, { to, how = 'walk', turn, move = 'stand', secs, straight = false } = {}) {   // straight: not around anything, for under the gate
     const who = people[name]; if (!who) throw new Error(`nobody here is called ${name}`);
     const was = jobs.get(who)?.look; walks.delete(who); who.stays = null; const told = { done: false, over: false, off: false, missed: 0 }, job = { told, turn, move, secs, look: to || turn !== undefined ? null : was ?? null, m: null, came: !!to }; drop(who); jobs.set(who, job);   // whoever is only told to do something keeps looking where they looked
-    if (to) { if (to.length > 2) to = [to[0], to[2]]; const at = [who.at[0], who.at[2]], way = paths.find(at, to, { near: true }) ?? [at], end = way[way.length - 1]; told.missed = +Math.hypot(end[0] - to[0], end[1] - to[1]).toFixed(2); job.m = route(way, how); }
+    if (to) { if (to.length > 2) to = [to[0], to[2]]; const at = [who.at[0], who.at[2]], way = straight ? [at, [...to]] : paths.find(at, to, { near: true }) ?? [at], end = way[way.length - 1]; told.missed = +Math.hypot(end[0] - to[0], end[1] - to[1]).toFixed(2); job.m = route(way, how); }
     if (who === brim) { posed = false; idle = 0; } else { who.until = 0; who.m = null; }
     told.done = !to && turn === undefined && !job.look && !(who === brim ? b.up !== null : who === umbel && /bury|emerge/.test(umbel.move)); return told;
   }
@@ -142,7 +149,7 @@ export function makeWalker(ground, slab = null) {
   // back to what they do by themselves, from where they are: to the stop that's nearest on foot, or one a little further where there's something to do
   function release(name) {
     const who = people[name], job = jobs.get(who); if (!job && !walks.has(who)) return; drop(who); walks.delete(who); if (who === brim) { idle = 0; return; }
-    if (G.indoors(who.at[0])) { who.stays = job && { ...job, told: {} }; return; }   // there's no way out of the room on foot: they go on with what they were told last
+    if (walker.waits(name)) return; if (G.indoors(who.at[0])) { who.stays = job && { ...job, told: {} }; return; }   // there's no way out of the room on foot: they go on with what they were told last
     rejoin(name);
   }
   function rejoin(name) {
@@ -180,7 +187,7 @@ export function makeWalker(ground, slab = null) {
     } return best?.at ?? null;
   }
   function accompany(who, w, dt) {
-    const o = w.whom, d = far(o.at, who.at), pace = paces.get(who); if (!dt) { settle(who, 0); return; }
+    const o = w.whom, d = far(o.at, who.at), pace = paces.get(who); if (!dt) { settle(who, 0); return; } if (ground.behind(o.at) !== ground.behind(who.at)) { face(who, degrees(o.at[0] - who.at[0], o.at[2] - who.at[2]), dt, 6); settle(who, dt); does(who, 'stand'); w.was = [...o.at]; w.m = null; w.lost = 0; return; }   // only Brim gets through under the gate
     const vx = (o.at[0] - w.was[0]) / dt, vz = (o.at[2] - w.was[2]) / dt, v = Math.hypot(vx, vz), jumped = v * dt > 1.5; w.was = [...o.at]; w.pace += ((jumped ? 0 : v) - w.pace) * Math.min(1, dt * 8); if (!jumped && v > 0.05) { w.dx = vx / v; w.dz = vz / v; } w.wait -= dt;
     // far behind, or no way there: beside them again. Out of sight if there's such a spot and a way from it, and otherwise simply there
     // A door is a jump like any other: then it's done at once, while the page is dark, and the next search waits twice as long for it
@@ -231,10 +238,10 @@ export function makeWalker(ground, slab = null) {
   // how fast it goes, and how it is in the air. up: how high it is, or null on the ground. wanted: seconds since the key for a jump went down
   const BLOW = { lands: 0.2, over: 0.5 }, n = START, b = { vx: 0, vz: 0, up: null, vy: 0, wanted: 9, rising: false, fell: 0, landed: 9, against: 0 }, acts = []; let stride = 0;   // BLOW: seconds, as in Brim's model
   const calm = () => { Object.assign(b, { vx: 0, vz: 0, up: null, vy: 0, wanted: 9, rising: false, landed: 9, against: 0 }); brim.lift = 0; }, legs = (long) => { stride += long * LEGS[/run/.test(brim.move) ? 'run' : 'walk']; };
-  function small(dt, dx, dz, fast, jump, may) {   // a moment of it. Along the ground and over it are the same: what stops it on foot stops it in the air
-    b.wanted += dt; b.landed += dt;
+  function small(dt, dx, dz, fast, jump, near) {   // a moment of it. Along the ground and over it are the same: what stops it on foot stops it in the air
+    b.wanted += dt; b.landed += dt; const under = ground.low(brim.at[0], brim.at[2]), may = b.up === null ? near : (X, Z) => near(X, Z) && !ground.low(X, Z); if (under) b.wanted = 9;   // no jumping under the gate, nor into it
     const most = (n.run / (b.up === null ? n.grip : n.air)) * dt, ex = dx * fast - b.vx, ez = dz * fast - b.vz, e = Math.hypot(ex, ez), k = e > most ? most / e : 1; b.vx += ex * k; b.vz += ez * k; const v = Math.hypot(b.vx, b.vz);
-    if (v > 1e-3) { const to = ground.step(brim.at, b.vx / v, b.vz / v, v * dt, may); if (to) brim.at = [to[0], brim.at[1], to[1]]; else b.vx = b.vz = 0; } settle(brim, dt * 2);
+    if (v > 1e-3) { const to = ground.step(brim.at, b.vx / v, b.vz / v, v * dt, may, true); if (to) brim.at = [to[0], brim.at[1], to[1]]; else b.vx = b.vz = 0; } settle(brim, dt * 2);
     if (b.wanted <= n.early && b.up === null) { b.vy = (2 * n.high) / n.up; b.up = brim.at[1]; b.wanted = 9; b.rising = true; }
     if (b.rising && !jump && b.vy > 0) { b.vy *= n.cut; b.rising = false; } if (b.up === null) return;
     const vy = b.vy - ((2 * n.high) / (n.up * n.up)) * (b.vy > 0 ? 1 : n.fall) * dt; b.up += ((b.vy + vy) / 2) * dt; b.vy = vy; if (b.vy <= 0) { b.rising = false; if (b.up <= brim.at[1]) { b.up = null; b.fell = -b.vy; b.vy = 0; b.landed = 0; } }
@@ -264,7 +271,8 @@ export function makeWalker(ground, slab = null) {
     else if (b.landed < 0.2 && b.fell > 2.5) go(brim, 'land', now); else does(brim, idle > 14 ? 'sit' : idle > 7 ? 'look' : 'stand');
   }
   const walker = {
-    brim, candela, lilt, umbel, ground, paths,
+    brim, candela, lilt, umbel, ...others_, ground, paths,
+    waits: () => null,   // for the page to set: where somebody is who hasn't come home yet, by name: { at, turn, move }, or null once they live in the town
     lit: () => [], saw: () => {},   // for the page to set: which doors have a lamp on because somebody has come home ('house_3', ...), and who wants to know what a skrill did because of Brim ('6.1' to '6.4', the options of interaction 6)
     key(k, on) { const n = k.length === 1 ? k.toLowerCase() : k; if (on) { if (n === ' ' && !down.has(n)) b.wanted = 0; down.add(n); } else down.delete(n); return !!KEYS[n] || n === ' '; }, still() { down.clear(); },   // holding the key is one jump, not one after the other
     put(who, x, z, turn) {
@@ -289,6 +297,10 @@ export function makeWalker(ground, slab = null) {
     update(t, dt, yaw) {
       now = t; if (yaw !== undefined) view = yaw; ground.opened = !!slab?.open(t); if (dt) paths.learn(0.4); lead(dt, yaw);
       for (const [who, round] of [[candela, ROUND], [lilt, LILT]]) if (jobs.has(who)) obey(who, jobs.get(who), dt); else if (walks.has(who)) accompany(who, walks.get(who), dt); else if (G.indoors(who.at[0])) stay(who, dt); else { if (who.stays) rejoin(nameOf(who)); follow(who, round, dt); }
+      for (const name in others_) {
+        const who = others_[name], spot = walker.waits(name); if (jobs.has(who)) { obey(who, jobs.get(who), dt); if (spot && far(who.at, spot.at) < 0.1) who.at = [...spot.at]; continue; }   // still on the seat they were found on if (walks.has(who)) { accompany(who, walks.get(who), dt); continue; }
+        if (spot) { who.at = [...spot.at]; who.turn = spot.turn; go(who, spot.move, now); who.waited = true; } else { if (who.waited) { who.waited = false; rejoin(name); } follow(who, RESIDENTS[name].round, dt); }
+      }
       const told = jobs.get(umbel); if (told) { obey(umbel, told, dt); if (told.home && told.told.done) { drop(umbel); umbel.calm = 0; } } else if (walks.has(umbel)) accompany(umbel, walks.get(umbel), dt); else if (G.indoors(umbel.at[0])) stay(umbel, dt); else { if (umbel.stays) rejoin('umbel'); umbel.ease = undefined; rare(umbel, dt); }
       animals.update(t, dt);
     },
@@ -296,4 +308,4 @@ export function makeWalker(ground, slab = null) {
   const animals = makeAnimals({ ground, brim, others: [candela, lilt], page: walker }); walker.skrills = animals.skrills; walker.imobas = animals.imobas;
   return walker;
 }
-export const ROUNDS = { candela: ROUND, lilt: LILT };
+export const ROUNDS = { candela: ROUND, lilt: LILT, ...Object.fromEntries(Object.entries(RESIDENTS).map(([name, r]) => [name, r.round])) };

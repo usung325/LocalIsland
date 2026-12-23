@@ -15,13 +15,15 @@ export default {
   people: [
     { id: 'her door', name: 'Go inside', near: 1.1, when: (s) => met(s) && !room(s), play: (s) => s.enter() },
     { id: 'way out', name: 'Go out', near: 0.75, when: room, play: (s) => s.leave() },
-    { id: 'shelf', name: 'The shelf', near: 0.95, when: room, talks: [3] },
+    { id: 'shelf', name: 'The shelf', near: 0.95, when: room, talks: [3, 41] },
     { id: 'drawing', name: 'The old drawing', near: 0.95, when: room, play: (s) => s.pick('2.3') },   // the same as asking her about it
     { id: 'shapes', name: 'The pale shapes', near: 2.3, talks: [4] },
     { id: 'lilt', name: 'Lilt', near: 1.35, when: met, talks: [5] },
   ],
 
+  labels: { '41.1': 'Look at the ornament', '41.2': 'Look at the ornament' },
   asks: {
+    '41.1': (s) => shelved(s) && !s.flag('scene: the name'), '41.2': (s) => shelved(s) && s.flag('scene: the name'),
     '3.2': (s) => s.holds === 'ornament',
     '4.1': () => false,   // that's done by walking in
     '4.3': (s) => (found(s) || s.flag('ornament fell') ? false : s.with('lilt') ? true : 'only with Lilt. He walks along if you ask him'),

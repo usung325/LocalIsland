@@ -27,7 +27,7 @@ export default {
     } },
   ],
 
-  people: [{ id: 'candela', name: 'Candela', near: 1.35, talks: [1, 2, 11], when: (s) => s.flag('scene: the torn cloth') }],
+  people: [{ id: 'candela', name: 'Candela', near: 1.35, talks: [1, 2, 11, 13, 42], when: (s) => s.flag('scene: the torn cloth') }],
 
   // what has to be so for an option. Words: it's there, but it can't be picked yet, and this says why
   asks: {
