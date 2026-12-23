@@ -278,7 +278,7 @@ export function outcome(brain, e, now) {
 // ---- a thread of these is over ----
 // what he did, when that isn't quite what he set out to do
 export function past(brain, th) {
-  if (th.kind === 'down' && leansOn(brain.world, th.thing)) return th.past.replace('pulled', 'tried to pull');
+  if (th.kind === 'down' && (leansOn(brain.world, th.thing) || th.went.some((x) => /budge/.test(x)))) return th.past.replace('pulled', 'tried to pull');
   if (th.kind === 'figure' && th.stood === false) return 'tried to make a little clay figure';
   if (th.kind === 'blanket' && th.steps.some((x) => x.did.startsWith('sat on'))) return th.past.replace(' out on the grass', ' out on the grass and sat on it');
   if (th.kind === 'picnic' && !(th.did || []).includes('eat')) return th.past.replace('had a picnic on', 'sat on');
@@ -317,7 +317,7 @@ export function heard(brain, e, near, now) {
   switch (e.what) {
     case 'stuck': {
       if (!sees || !rec) return true;
-      const to = the(w.nameOfId(e.to)), news = learn('clay', 'thrown soft', 'stuck', 'soft clay sticks to what it hits');
+      const other = w.nameOfId(e.to), to = other === nameOf(rec) ? other.replace(/^an? /, 'another ') : the(other), news = learn('clay', 'thrown soft', 'stuck', 'soft clay sticks to what it hits');
       if (mine) went(`it stuck to ${to}`, news); else see(`${it} stick to ${to}`, `${it} stuck to ${to}`);
       return true;
     }

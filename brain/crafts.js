@@ -13,7 +13,7 @@
 //   splash { n }         about in the pond
 //
 // A step only says what it takes next. server/doings.js does it, and physics says how it went. k is what these borrow from
-// plans.js: wait, got (picks it up first), down (puts down what's in his hands), pick, there, knows.
+// plans.js: wait, got (picks it up first), down (puts down what's in his hands), pick, there, knows, many (a number as a word).
 
 import * as I from '../shared/island.js';
 import { wet } from '../server/hands.js';
@@ -37,6 +37,7 @@ const TOWS = 0.045;    // t: two planks tied together, and heavier than this, ha
 const TRIES = 3, BENDS = 0.15;   // m: how long an arm his weight needs on a plank before that means anything (planks.js)
 
 const usable = (b, r) => !!r && b.world.clay.bowl(r) && r.props.wet < 2 && !b.world.clay.inside(r.id).length && !b.world.joins.of(r.id).length;   // a bowl that can hold water
+const canEmpty = (b, r) => !!r && b.world.clay.bowl(r) && r.props.wet < 2 && !b.world.joins.of(r.id).length && b.world.clay.inside(r.id).every((id) => I.SMALL.has(b.world.things.get(id)?.kind));   // or could, once he has taken out what's in it
 const soft = (r) => r?.kind === 'clay' && r.props.wet > 0 && !r.props.open;
 const bowls = (b) => [...b.world.things.values()].filter((r) => b.world.clay.bowl(r) && ['loose', 'held'].includes(r.state));
 
@@ -264,7 +265,7 @@ export function check(b, s, before, name, kind) {
       const one = s.it && s.it[0] !== '*' ? w.things.get(s.it) : null, all = bowls(b);
       if (s.it && !(one && w.clay.bowl(one)) && !(s.it === '*clay' && (s.as?.it || made('clay', 'bowl')))) return { no: `${it} can't hold water` };
       if (!one) s.it = null;
-      if (usable(b, one) || (!one && all.some((r) => usable(b, r)))) return { add };
+      if (canEmpty(b, one) || (!one && all.some((r) => canEmpty(b, r)))) return { add };
       if (!all.length && !made('clay', 'bowl')) return { no: 'there is no bowl to hold the water' };
       return { no: all.some((r) => w.clay.bowl(r) && r.props.wet < 2) ? 'there is something in the bowl' : 'a clay bowl has to dry first, before it can hold water' };
     }
@@ -336,10 +337,16 @@ function cord(b, t, now, k, then) {
 // a bowl of water in his hands first
 function bowlful(b, s, t, now, k, then) {
   const h = b.hornet, w = b.world, held = h.held();
-  t.id = s.it || (held && usable(b, held) ? held.id : t.id && usable(b, w.things.get(t.id)) ? t.id : near(h, lies(b, 'clay', now, k, (r) => usable(b, r))));
+  t.id = s.it || (held && usable(b, held) ? held.id : t.id && canEmpty(b, w.things.get(t.id)) ? t.id : near(h, lies(b, 'clay', now, k, (r) => usable(b, r))) || near(h, lies(b, 'clay', now, k, (r) => canEmpty(b, r))));
   const bowl = t.id && w.things.get(t.id);
   if (!bowl) return { fail: 'there was no bowl for it' };
-  if (!usable(b, bowl)) return { fail: 'the bowl was still too soft to hold water' };
+  if (!canEmpty(b, bowl)) return { fail: bowl.props.wet < 2 ? 'there was something in the bowl' : 'the bowl was still too soft to hold water' };
+  const [first] = w.clay.inside(t.id);
+  if (first) {   // what's in it comes out first, one thing after another
+    if (t.taking !== first) Object.assign(t, { taking: first, grabs: 0 });
+    return h.holding ? k.down : k.got(b, first, t, () => k.down);
+  }
+  if (t.taking) { if (h.holding === t.taking) return k.down; Object.assign(t, { taking: null, grabs: 0 }); }
   if (bowl.water && s.do === 'fill') return { ok: t.goes ? '' : 'it was full already' };
   return k.got(b, t.id, t, () => (bowl.water ? then() : t.no?.fill > 1 ? { fail: t.why || 'there was no way to the water' } : { move: 'fill', target: 'pond' }));
 }
@@ -354,7 +361,7 @@ const RUN = {
       t.use = !any ? k.pick(b, s, t, now, made) : good(held) ? held.id : near(h, lies(b, 'clay', now, k, (r) => good(r) && r.props.form === 'lump'));
       if (!t.use && any && canDig(w) && !(t.no?.dig > 1)) return { move: 'dig', target: 'claybank' };
       if (!t.use && any) t.use = near(h, lies(b, 'clay', now, k, (r) => good(r) && r.props.form !== s.form && r.props.form !== 'bowl'));   // something he made before, then
-      if (!t.use) return made.length ? { ok: 'there was no more soft clay', some: true } : { fail: 'there was no soft clay for it' };
+      if (!t.use) return made.length ? { ok: `there was only enough soft clay for ${k.many(made.length)}`, some: true } : { fail: 'there was no soft clay for it' };
     }
     const rec = w.things.get(t.use), body = w.bodies.get(t.use);
     if (!rec || !k.there(b, t.use)) return { fail: "it wasn't there any more" };
@@ -390,9 +397,10 @@ const RUN = {
     if (h.watch) return k.wait();
     if (!k.there(b, s.it)) return { fail: "it wasn't there any more" };
     if (t.up || leansOn(b.world, s.it) === s.to) return { ok: t.hauls ? '' : 'it was up there already' };
-    if (!liftable(h, s.it)) return { fail: 'it was too heavy to lift' };
+    const tied = h.world.joins.whole(s.it).length > 1 ? " with what it's tied to" : '';
+    if (!liftable(h, s.it)) return { fail: `it was too heavy to lift${tied}` };
     if (!settled(b, t, s.it, s.to)) return k.wait(1.5);
-    if ((t.hauls || 0) >= TRIES || t.no?.haul) return { fail: t.slid ? `it slid off${t.slid > 1 ? ' every time' : ''}` : t.why || "it wouldn't go up there" };
+    if ((t.hauls || 0) >= TRIES || t.no?.haul) return { fail: t.slid ? `it slid off${t.slid > 1 ? ' every time' : ''}` : tied ? `it wouldn't go up there${tied}` : t.why || "it wouldn't go up there" };
     return { move: 'haul', target: s.it, on: s.to };
   },
   jump(b, s, t, now, k) {

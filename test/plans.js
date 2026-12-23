@@ -2,7 +2,7 @@
 // into something else, a plan is carried out to its end however long it takes, piles hold, what he throws over the gap
 // comes back, a model's answers are only taken when every step can be done, and he comes up with things himself.
 //
-// Run from v2/: ../tools/node/bin/node test/plans.js [part]   (about a minute, or one part: read, do, crafts, piles, model, own, came, save)
+// Run from v2/: ../tools/node/bin/node test/plans.js [part]   (about a minute, or one part: read, do, crafts, nothing, piles, model, own, came, save)
 
 import { World, STEP } from '../server/world.js';
 import * as Hands from '../server/hands.js';
@@ -145,7 +145,7 @@ const CRAFTS = {
 const ABOUT = {
   'jump on the ball': 'jump on the ball of clay', 'throw the ball at the lantern': 'throw the ball of clay at the lantern', 'knock down the tower': 'knock over the tall piece of clay', 'push over the tall piece of clay': 'knock over the tall piece of clay', 'throw a pebble at the clay tower': 'throw a pebble at the tall piece of clay',
   'put a pebble in the bowl and take it to the tree': 'put a pebble in the clay bowl, then take it over to the tree', 'put the bowl on the stump': 'put the clay bowl on top of the stump', 'throw some clay into the pond': 'throw a piece of clay into the pond', 'fill the bowl with water and pour it over the big rock': 'fill the clay bowl with water, then pour water over the big rock',
-  'fill the bowl and take it to the lantern': 'fill the clay bowl with water, then take it over to the lantern', 'water the tree': 'water the tree', 'give the tree some water': 'water the tree', 'get some water from the pond': 'fill the clay bowl with water', 'pour the water out': 'pour the water out on the grass', 'pour water over the ball of clay': 'pour water over the ball of clay',
+  'fill the bowl and take it to the lantern': 'fill the clay bowl with water, then take it over to the lantern', 'water the tree': 'water the tree', 'give the tree some water': 'water the tree', 'give the tree something to drink': 'water the tree', 'the tree is thirsty': 'water the tree', 'get some water from the pond': 'fill the clay bowl with water', 'pour the water out': 'pour the water out on the grass', 'pour water over the ball of clay': 'pour water over the ball of clay',
   'cover the stump with the blanket': 'spread the blanket over the stump', 'hide the stump under the blanket': 'spread the blanket over the stump', 'spread the blanket on the grass and sit on it': 'spread the blanket out on the grass, then sit on the blanket', 'take the blanket to the tree and spread it out there': 'take the blanket over to the tree, then spread it out on the grass', 'throw the blanket over the short plank': 'spread the blanket over the short plank',
   'throw the blanket': 'no', 'put the blanket on the lantern': 'no', 'take the cord to the stump': 'take the cord over to the stump',
 };
@@ -351,6 +351,18 @@ async function crafts() {
   }
   check(!off.length, `he makes, ties, breaks, covers and pours when he's asked to (${DOES.length} ideas)${off.length ? `: not ${off.join('; ')}` : ''}`);
 
+  // a pebble in his only bowl doesn't keep the tree from its water: he takes it out first
+  const f = await island(48), story = [];
+  idle(f);
+  await dress(f, 'bowl');
+  for (const text of ['put a pebble in the bowl', 'give the tree something to drink']) {
+    const { idea, th } = await told(f, text);
+    if (th) await toItsEnd(f, th);
+    story.push(th?.plan ? Plans.result(f.brain, th).text : th?.line || idea.no || idea.state);
+  }
+  const bowl = clay(f, 'bowl')[0]?.id;
+  check(/^put a pebble in the clay bowl/.test(story[0]) && story[1] === 'watered the tree' && bowl && !f.world.clay.inside(bowl).length, `with a pebble in the bowl he takes that out before he fetches water (${story.join('; ')})`);
+
   // dry clay doesn't take being thrown at something hard
   let thrown = 0, broke = 0;
   for (let k = 0; k < 4; k++) {
@@ -373,6 +385,36 @@ async function crafts() {
   await run(w, 15 * MIN, () => { idle(w); return own.plan?.steps[0]?.out || w.brain.thread !== own; });
   const s = own.plan?.steps[0];
   check(s?.do === 'throw' && s.out?.ok && w.world.things.get(s.t.thrown || s.it)?.kind === 'clay' && s.it === own.how.made, `what he just made he can go on with: ${own.plan ? Plans.result(w.brain, own).text : 'nothing came of it'}`);
+}
+// when what he set out to make never came about, what he wanted to do with it is passed over. What's gone is said to be gone, and
+// what can't be is known before he sets out
+async function nothing() {
+  const n = await island(5), steps = (list) => Plans.check(n.brain, list).steps;
+  idle(n); await dress(n, 'ball');
+  n.world.add({ id: 'ball-1', kind: 'ball', props: {}, state: 'loose', p: [0.2, n.world.topAt(0.2, 4.3)[0] + 0.15, 4.3], q: [0, 0, 0, 1] });
+  await run(n, 3);
+  n.brain.people.points('ball-1', clock);
+  const after = async (list, out, t = {}) => {   // its first step has been done, and that's how it went. What does the whole of it come to?
+    n.brain.startThread(Plans.intention(n.brain, list), 'code', '', clock);
+    const th = n.brain.thread;
+    Object.assign(th.plan.steps[0], { t, out }); th.plan.i = 1;
+    n.h.interrupt(clock);
+    await toItsEnd(n, th);
+    return n.lines.findLast((l) => l.includes('finished a thread'))?.split('): ')[1];
+  };
+  const none = await after(steps([{ do: 'make', it: '*clay', form: 'bowl' }, { do: 'stack', it: '*pebble', to: '*clay', form: 'bowl', n: 2, as: { to: 'it' } }, { do: 'take', it: '*clay', to: 'tree', as: { it: 'it' } }, { do: 'go', to: 'lantern' }]), { ok: false, why: "it wouldn't lie still" });
+  check(none === "tried to make a clay bowl, but it wouldn't lie still, then went over to the lantern.", `without the bowl, nothing is put in it: ${none}`);
+  const thrown = steps([{ do: 'throw', it: '*ball', to: 'stump' }, { do: 'stack', it: '*ball', to: 'stump', as: { it: 'it' } }, { do: 'go', to: 'lantern' }]), lone = Plans.check(n.brain, [{ do: 'stack', it: '*ball', to: '*ball' }]).no;
+  let odd = 0;
+  for (let k = 0; k < 400; k++) { const s = n.brain.own.invent()?.[0]; if (/\b(it|them)$/.test(s?.as?.it || s?.as?.to || '')) odd++; }
+  put(n, 'ball-1', I.POND.x, I.POND.level + 0.1, I.POND.z);
+  await run(n, 4);
+  const wet = Plans.check(n.brain, [{ do: 'take', it: 'ball-1', to: 'pond' }]).no, again = Plans.sayAll(n.brain, steps([{ do: 'roll', it: 'ball-1', to: 'pond' }]))[2];
+  check(lone === 'there is only one ball here' && wet === 'the ball is in the pond already' && again === 'rolled the ball into the pond' && !odd, `what can't be he knows before he sets out (${lone}; ${wet}), what's in the pond he can fish out and roll in again (${again}), and none of 400 ideas of his own begins with "it"${odd ? `: ${odd} do` : ''}`);
+  put(n, 'ball-1', 9.5, 3, 5);
+  await run(n, 6);   // over the edge
+  const off = await after(thrown, { ok: true, why: '' }, { thrown: 'ball-1', goes: 1, hits: 1 });
+  check(/, then tried to put it on top of the stump, but it had fallen off the island, then went over/.test(off), `and what fell off is said to have fallen off: ${off}`);
 }
 
 // ---- piles ----
@@ -616,6 +658,6 @@ async function save() {
   check(y.lines.some((l) => /finished a thread .*dragged the long plank over to the stump, .*knock/.test(l)), 'and carries it out to its end');
 }
 
-for (const [name, part] of Object.entries({ read, do: does, crafts, piles, model, own, came, save })) if (!only || only === name) await part();
+for (const [name, part] of Object.entries({ read, do: does, crafts, nothing, piles, model, own, came, save })) if (!only || only === name) await part();
 console.log(`\n${failures ? `${failures} failed` : 'all passed'} (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
 process.exit(failures ? 1 : 0);

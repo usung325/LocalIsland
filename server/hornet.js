@@ -30,7 +30,7 @@ import { Walk, FIXED, STAND, BODY } from './walk.js';
 import { nameOf, placeName, the } from './places.js';
 import * as Hands from './hands.js';
 import { EDGE_STOP, HANDS_AT, toLocal, toWorld } from './hands.js';
-import { DOINGS, canDig, canShape, cordsAbout, leansOn, liftable, meeting, restsFor, weakSpot } from './doings.js';
+import { DOINGS, NO_WAY, canDig, canShape, cordsAbout, leansOn, liftable, meeting, restsFor, weakSpot } from './doings.js';
 import { turned } from './joins.js';
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
@@ -862,7 +862,7 @@ export class Hornet {
       face = at.face || (at.a === undefined ? null : [at.x + Math.cos(at.a), at.z + Math.sin(at.a)]);   // out over the edge
     } else if (doing) {
       const got = doing.at(this, { spot, from, how });
-      if (!got) return this.cannot(this.why || 'there was no way to do that');
+      if (!got) return this.cannot(this.why || NO_WAY[move]);
       const { stand, face: facing, ...more } = got;
       Object.assign(m, more);
       dest = stand;

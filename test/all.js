@@ -18,7 +18,7 @@ const dir = (name) => { const d = path.join(scratch, name); fs.mkdirSync(d, { re
 const TESTS = [
   ['mind-day', 'mind.js', () => dir('mind-day'), 'day'], ['brain-day', 'brain.js', '6', 'day'], ['mind-evening', 'mind.js', () => dir('mind-evening'), 'evening'], ['brain-rest', 'brain.js', '6', 'rest'],
   ['world', 'world.js', '6'], ['mind-book', 'mind.js', () => dir('mind-book'), 'book'], ['god', 'god.js'], ['edits', 'edits.js'], ['point', 'point.js'], ['grains', 'grains.js'], ['making', 'making.js'],
-  ...['do', 'own', 'crafts', 'piles', 'came', 'model', 'save', 'read'].map((part) => [`plans-${part}`, 'plans.js', part]),
+  ...['do', 'own', 'crafts', 'piles', 'came', 'model', 'nothing', 'save', 'read'].map((part) => [`plans-${part}`, 'plans.js', part]),
   ...['haul', 'ghost', 'moves', 'bends', 'planks', 'rest', 'clay', 'water', 'save'].map((part) => [`soft-${part}`, 'soft.js', part]),
 ].filter(([name]) => !names.length || names.some((n) => name.startsWith(n)));
 

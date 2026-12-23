@@ -26,6 +26,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - He puts such ideas together himself, and what he usually does leads on to more. In the tests 39 of 42 such ideas worked out all the way, and three partly.
 - The AI is told about the new moves too, but only those that are possible just then.
 - After a plank broke, people can ask for things with its pieces. "Mend the plank" means tying the pieces together.
+- When he can't make what a plan needs, the steps that needed it are passed over: without a bowl he puts no pebbles in it. And when his only dry bowl has a pebble in it, he takes that out before he fetches water.
 
 **In god mode**
 - Leave clay (a soft lump or a finished bowl), a cord or a blanket. Move, take away and put back all of them. What's tied together moves together.
@@ -47,7 +48,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 - A cord only ties planks. He doesn't lift a whole plank, and can't get up on things.
 - He can't reach what lies in the middle of the big rock's top.
 
-**Tests:** new are `test/soft.js` (the physics and the moves), `test/making.js` (what he sets out to make, and what he learns) and the part `crafts` of `test/plans.js` (95 sentences and what they have to become, and 13 ideas he has to carry out). `test/all.js` runs all 28 at the same time, in about a minute and a half. Besides that: 56 hours of pretend days, and 115 hours with someone meddling all day (suggesting, leaving, moving, taking away, untying, mending, with restarts in between). Nothing crashed, sank into the ground or stayed restless.
+**Tests:** new are `test/soft.js` (the physics and the moves), `test/making.js` (what he sets out to make, and what he learns) and the parts `crafts` and `nothing` of `test/plans.js` (97 sentences and what they have to become, 13 ideas he has to carry out, and what he does when a step comes to nothing). `test/all.js` runs all 29 at the same time, in about a minute and a half. Besides that: 56 hours of pretend days, some more on a copy of his real save, and 115 hours with someone meddling all day (suggesting, leaving, moving, taking away, untying, mending, with restarts in between). Nothing crashed, sank into the ground or stayed restless.
 
 ### 0.6.2 (2026-12-23): plans that work with the real AI
 

@@ -77,7 +77,7 @@ export const DOES = Object.keys(VERB).filter((v) => !['put', 'drag', 'water', 'b
 
 // a step in words: [to do it, doing it, did it]
 export function say(b, s) {
-  const it = s.as?.it || name(b, s.it), n = s.n || 1, kind = kindOf(b, s.it), some = n > 1 && s.it?.[0] === '*' && !s.as?.it ? `${many(n)} ${nouns(kind)}` : it, goal = s.as?.to || name(b, s.to, s.it);
+  const it = s.as?.it || (s.to === 'pond' ? name(b, s.it).replace(/ in the pond$/, '') : name(b, s.it)), n = s.n || 1, kind = kindOf(b, s.it), some = n > 1 && s.it?.[0] === '*' && !s.as?.it ? `${many(n)} ${nouns(kind)}` : it, goal = s.as?.to || name(b, s.to, s.it);
   const words = (verb, rest = '') => VERB[verb].map((v) => `${v} ${rest}`.trim());
   const to = s.to && (TO[s.to] || `over to ${goal}`), at = s.to && (AT[s.to] || `at ${goal}`);
   if (Crafts.VERB[s.do]) return Crafts.say(b, s, { it, to: goal, many, words });
@@ -192,7 +192,9 @@ export function check(b, list) {
       else if (!TOPS.has(s.to) && k !== 'rock' && k !== 'plank' && k !== 'pile' && !SMALL.has(k)) return { no: `nothing would stay on top of ${s.to ? name(b, s.to) : 'that'}` };
       else if (Crafts.covered(b, s.to, steps)) return { no: `the blanket lies over ${name(b, s.to)}` };
       if (s.it[0] !== '*' && s.n > 1) s.it = `*${kindOf(b, s.it)}`;
+      if (s.to === `*${kindOf(b, s.it)}` && !BACK.test(s.as?.to) && ['pebble', 'shell', 'ball', 'rock'].includes(k) && lying(b, k).length + (h.held()?.kind === k ? 1 : 0) < 2) return { no: `there is only one ${k} here` };   // nothing to put it on
     }
+    if (s.to === 'pond' && small && s.do === 'take' && s.it[0] !== '*' && Hands.wet(h, s.it) && h.holding !== s.it && !steps.some((x) => x.it === s.it)) return { no: `${the(nameOf(world.things.get(s.it)))} is in the pond already` };
     if ((s.do === 'stack' || s.do === 'take') && small && s.it[0] !== '*' && h.holding !== s.it && !steps.some((x) => x.it === s.it || (x.it && x.it === s.to))) {
       const { on, pile } = Hands.pileUnder(world, s.it);
       if (on && on === s.to && (s.do === 'take' || pile.length === 1)) return { no: `${it} is there already` };
@@ -368,7 +370,11 @@ const got = (b, id, t, then) => {   // it needs this in its hands first
   return { move: 'pickup', target: id };
 };
 
-const lost = (s, t) => s.as?.it && (t.why || (/them$/.test(s.as.it) ? "they weren't there any more" : "it wasn't there any more"));
+const lost = (b, s, t) => {   // "it" can't be had
+  if (!s.as?.it) return null;
+  const them = /them$/.test(s.as.it);
+  return t.why || (before(b).some((id) => isAway(b, id)) ? `${them ? 'they' : 'it'} had fallen off the island` : them ? "they weren't there any more" : "it wasn't there any more");
+};
 
 function haul(b, s, t) {   // something big, to somewhere: dragged by one end, and pushed the last bit
   const h = b.hornet, id = s.it, word = Hands.EDGES.has(s.to) || s.to === 'pond';
@@ -387,7 +393,7 @@ function carry(b, s, t, now) {
   const set = t.set || [];
   if (set.length >= (s.n || 1)) return { ok: '' };
   const id = pick(b, s, t, now, set, null);
-  if (!id) return set.length ? { ok: set.length === 1 ? 'there was only one' : `there were only ${many(set.length)}`, some: true } : { fail: lost(s, t) || `there was no ${kindOf(b, s.it)} to take` };
+  if (!id) return set.length ? { ok: set.length === 1 ? 'there was only one' : `there were only ${many(set.length)}`, some: true } : { fail: lost(b, s, t) || `there was no ${kindOf(b, s.it)} to take` };
   if (t.no?.carry) return { fail: t.why || 'there was no way there' };
   const spot = SOMEWHERE.has(s.to) ? null : s.to[0] === '*' ? (t.to ||= baseFor(b, { ...s, to: s.to }, now)) : s.to;
   return got(b, id, t, () => ({ move: 'carry', target: spot, to: spot || s.to }));
@@ -400,7 +406,7 @@ function toss(b, s, t, now) {   // thrown or rolled, at something or just for th
   if ((t.goes || 0) >= n + (s.to ? 2 : 0)) return t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' };
   if (s.to && !at) return { fail: `there was no ${kindOf(b, s.to)} to aim at` };
   const one = pick(b, s, t, now, [at, ...(t.in || [])]), p = one && b.world.bodies.get(one)?.translation(), id = t.goes && p && h.holding !== one && I.landAt(p.x, p.z) !== I.MAIN ? null : one;   // that very one, when it missed and lies over there: he can't get it back
-  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' }) : { fail: lost(s, t) || `there was no ${kind} to ${s.do}` };
+  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' }) : { fail: lost(b, s, t) || `there was no ${kind} to ${s.do}` };
   if (FAR_OFF.has(at) && kind !== 'apple' && !b.thread?.idea && mainland(b, kind) < KEEP_BACK) return t.hits ? { ok: '', some: true } : { fail: `there were only a few ${nouns(kind)} left` };
   if (s.do === 'roll' && !s.to) return t.no?.roll ? { fail: t.why || 'there was no room' } : { move: 'roll', target: id };
   const move = s.do === 'roll' ? 'bowl' : 'throw';
@@ -423,12 +429,12 @@ function pileUp(b, s, t, now) {   // one on top of another. What rolls off is tr
   const up = stillUp(b, t), top = up[up.length - 1] || t.base;
   t.high = !up.length ? 0 : tower ? tall(top) - tall(t.base) : up.length;
   t.goal ||= t.all && !BACK.test(s.as?.it) ? Math.max(n, t.high + 1) : n;   // a tower that's there already gets one higher, at least
-  if (s.as?.it && s.it[0] === '*' && !t.placed && t.high >= n) return { ok: 'they were already' };
+  if (s.as?.it && s.it[0] === '*' && !t.placed && t.high >= n) return { ok: `${/them$/.test(s.as.it) ? 'they were' : 'it was'} there already` };
   if (t.high >= t.goal) return { ok: t.goal > n ? `it was ${many(t.high + 1)} high then` : '' };
   if (tower && t.fell > 1 && t.high > 1 && t.high + 1 >= n + 3 - t.fell) return { ok: t.tall > t.high + 1 ? `got ${many(t.tall)} high once, and left it at ${many(t.high + 1)}` : `got ${many(t.high + 1)} high, and left it at that`, some: true };   // the more often it fell, the sooner it's happy with it. Then it's still there to look at
   if ((t.fell || 0) > 2 + Math.floor(n / 2) || (t.no?.stack || 0) > 2 || (t.placed?.length || 0) > 2 * n + 2) return t.high ? { ok: /too high/.test(t.why) ? `after ${many(tower ? t.high + 1 : t.high)} it was too high to reach` : tower ? best(t) : `${many(t.high)} of them stayed`, some: true } : t.tall > 2 ? { ok: best(t), some: true } : { fail: t.fell ? 'it kept rolling off' : t.why || 'it was out of reach' };
   const id = pick(b, s, t, now, [...up, t.base], t.base);
-  if (!id) return up.length ? { ok: up.length === 1 ? 'there was only one' : `there were only ${many(up.length)}`, some: true } : { fail: `there was no other ${kind}` };
+  if (!id) return up.length ? { ok: up.length === 1 ? 'there was only one' : `there were only ${many(up.length)}`, some: true } : { fail: lost(b, s, t) || `there was no other ${kind}` };
   return got(b, id, t, () => { t.grabs = 0; return { move: 'stack', target: top }; });
 }
 
@@ -458,10 +464,10 @@ const RUN = {
   throw: toss, roll: toss, stack: pileUp, topple: knock,
   pickup: (b, s, t, now) => { const id = pick(b, s, t, now); return !id ? { fail: `there was no ${kindOf(b, s.it)}` } : b.hornet.holding === id ? { ok: '' } : got(b, id, t, () => ({ ok: '' })); },
   putdown: (b, s, t) => (b.hornet.holding && !t.no?.putdown ? { move: 'putdown', target: null } : { ok: '' }),
-  look: (b, s, t, now) => { const id = s.it[0] === '*' ? pick(b, s, t, now) : whatsLeft(b, s.it); return id && b.hornet.holding === id ? down : id ? once('look', { target: id, secs: secs(b, 12, 24) })(b, s, t) : { fail: 'there was none to be found' }; },
+  look: (b, s, t, now) => { const id = s.it[0] === '*' ? pick(b, s, t, now) : whatsLeft(b, s.it); return id && b.hornet.holding === id ? down : id ? once('look', { target: id, secs: secs(b, 12, 24) })(b, s, t) : { fail: lost(b, s, t) || 'there was none to be found' }; },
   touch: (b, s, t, now) => { const id = s.it === 'grass' ? null : s.it[0] === '*' ? pick(b, s, t, now) : whatsLeft(b, s.it); return id && b.hornet.holding === id ? down : once('touch', { target: id })(b, s, t); },
   go: (b, s, t, now) => { const id = SOMEWHERE.has(s.to) ? null : s.to[0] === '*' ? pick(b, { it: s.to, as: s.as && { it: s.as.to } }, t, now) : s.to; return once('go', { target: s.to === 'bank' ? 'pond' : id, to: id ? null : s.to, secs: secs(b, 5, 10) })(b, s, t); },
-  sit: (b, s, t, now) => { const id = !s.it ? b.hornet.favourite().id : s.it[0] === '*' ? pick(b, s, t, now) : whatsLeft(b, s.it); return id && b.hornet.holding === id ? down : id ? once('sit', { target: id, secs: secs(b, 40, 80) })(b, s, t) : { fail: 'there was none to be found' }; },
+  sit: (b, s, t, now) => { const id = !s.it ? b.hornet.favourite().id : s.it[0] === '*' ? pick(b, s, t, now) : whatsLeft(b, s.it); return id && b.hornet.holding === id ? down : id ? once('sit', { target: id, secs: secs(b, 40, 80) })(b, s, t) : { fail: lost(b, s, t) || 'there was none to be found' }; },
   wait: (b, s, t) => once('wait', { target: null, secs: secs(b, 8, 15) })(b, s, t),
   drink: (b, s, t) => once('drink', { target: 'pond' })(b, s, t),
   sleep: (b, s, t) => once('sleep', { target: null })(b, s, t),
@@ -471,14 +477,20 @@ const RUN = {
     return t.goes && t.goes < 5 && mainland(b, 'apple') < need && b.world.ripeApples(now) ? { move: 'shake', target: 'tree' } : once('shake', { target: 'tree' })(b, s, t);
   },
   wander: (b, s, t) => once('wander', { target: null })(b, s, t),
-  ...Object.fromEntries(Object.keys(Crafts.VERB).map((v) => [v, (b, s, t, now) => Crafts.run(b, s, t, now, { wait, got, down, pick, there, knows })])),
+  ...Object.fromEntries(Object.keys(Crafts.VERB).map((v) => [v, (b, s, t, now) => Crafts.run(b, s, t, now, { wait, got, down, pick, there, knows, many })])),
   eat: (b, s, t, now) => { if (t.ate) return { ok: '' }; const next = (t.meals = (t.meals || 0) + 1) < 7 && b.food(now)?.[0]; return next ? { target: null, ...next } : { fail: 'there was nothing to eat' }; },
 };
+
+// whether "it" is something a step before this one should have made, and didn't ("make a bowl, then put a pebble in it"). Then
+// there's nothing to do it with, and it's passed over
+export const cameToNothing = (s) => !!s?.out && (!!s.out.passed || (!!Crafts.NEW[s.do] && !s.out.ok));
+const fromNothing = (p, i) => (BACK.test(p.steps[i].as?.it) || BACK.test(p.steps[i].as?.to)) && cameToNothing(p.steps.slice(0, i).findLast((x) => !BACK.test(x.as?.it)));
 
 // what its plan takes next: a move for its body, or null when it's all done. Each step that ends has s.out: { ok, why }
 export function next(b, th, now) {
   const p = th.plan;
   while (p.i < p.steps.length) {
+    if (fromNothing(p, p.i)) { p.steps[p.i++].out = { ok: false, why: 'there was nothing to do it with', passed: true }; continue; }
     const s = p.steps[p.i], spent = (now - th.started - (th.away || 0)) / 60e3, over = p.moves >= LIMITS.moves || spent > LIMITS.mins;
     const go = over ? { fail: 'that was enough for now' } : RUN[s.do](b, s, (s.t ||= {}), now);
     if (go.move && moving(b, go.target) && (s.t.waits = (s.t.waits || 0) + 1) < 9) return { ...wait(1.5), plan: true };   // still rolling: it waits a moment
@@ -494,7 +506,7 @@ export function next(b, th, now) {
 // whether this is the end of it: its last step is as good as done
 export function over(b, th, now) {
   const p = th.plan, s = p.steps[p.i];
-  return p.i >= p.steps.length || (p.i === p.steps.length - 1 && !RUN[s.do](b, s, structuredClone(s.t || {}), now).move);
+  return p.i >= p.steps.length || (p.i === p.steps.length - 1 && (fromNothing(p, p.i) || !RUN[s.do](b, s, structuredClone(s.t || {}), now).move));
 }
 
 // its body did a move of the plan. e: what happened (server/hornet.js)
@@ -576,7 +588,7 @@ export const handles = (th, id) => { const s = th?.plan?.steps[th.plan.i]; retur
 // a plan that's over: how it went, in words, and how much of it worked (all, some or none). Only the steps it got to. What
 // it set out to do (set) is said in full, and what that led on to (led) shorter. short: for its memory, only how it began
 export function result(b, th) {
-  const over = th.plan.steps.filter((s) => s.out), all = over.map((s) => went(b, s)), few = (all, n) => (all.length > n ? [...all.slice(0, n - 2), `${many(all.length - n + 1)} more thing${all.length > n ? 's' : ''}`, all[all.length - 1]] : all);
+  const over = th.plan.steps.filter((s) => s.out && !s.out.passed), all = over.map((s) => went(b, s)), few = (all, n) => (all.length > n ? [...all.slice(0, n - 2), `${many(all.length - n + 1)} more thing${all.length > n ? 's' : ''}`, all[all.length - 1]] : all);
   const told = (led, n) => few(over.filter((s) => !!s.led === led).map((s) => went(b, s)), n), set = told(false, 6);
   const short = all.length > 3 ? [...all.slice(0, 2), `${many(all.length - 2)} more things`] : all;
   return { text: [...set, ...told(true, set.length > 2 ? 2 : 3)].join(', then '), set: set.join(', then '), short: short.join(', then '), worked: over.every((s) => s.out.ok && !s.out.some) ? 'all' : over.some((s) => s.out.ok) ? 'some' : 'none' };

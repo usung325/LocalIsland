@@ -229,7 +229,8 @@ export class Own {
     for (let k = 0; k < 40; k++) {
       const steps = [this.start()];
       for (let n = 1 + Math.floor(b.random() * 3); steps[0] && steps.length < n + 1;) { const s = this.after(steps[steps.length - 1]); if (!s) break; steps.push(s); }
-      const got = steps[0] ? Plans.check(b, Plans.undone(b, steps.map((s) => this.few(s)).filter(Boolean))) : { no: 'nothing' };
+      const some = steps[0] ? steps.map((s) => this.few(s)) : [], can = some.includes(null) ? some.slice(0, some.indexOf(null)) : some;   // (without a step, there's no "it" for the ones after it)
+      const got = can.length ? Plans.check(b, Plans.undone(b, can)) : { no: 'nothing' };
       if (got.steps && got.steps.length > 1 && !this.did(got.steps) && !Plans.unseen(b, got.steps).length) return got.steps;
     }
     return null;
@@ -275,12 +276,13 @@ export class Own {
   before(th) {
     const kind = this.brain.world.things.get(th.small)?.kind, [craft, made] = (!th.plan && Crafts.lastOf(this.brain, th)) || [];
     if (craft) return [{ ...craft, it: made || craft.it }].filter((s) => s.it);
-    return th.plan?.steps || [{ stack: { do: 'stack', it: th.small, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: th.thing }, tidy: { do: 'take', it: th.small || th.thing, to: th.fav } }[th.kind] || { do: 'look', it: th.thing || (kind ? th.small : null) }].filter((s) => s.it);
+    return th.plan?.steps.filter((s) => !Plans.cameToNothing(s)) || [{ stack: { do: 'stack', it: th.small, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: th.thing }, tidy: { do: 'take', it: th.small || th.thing, to: th.fav } }[th.kind] || { do: 'look', it: th.thing || (kind ? th.small : null) }].filter((s) => s.it);
   }
 
   // what a thread could lead on to, as code sees it
   follows(th) {
     const b = this.brain, [craft, made] = (!th.plan && Crafts.lastOf(b, th)) || [], last = th.plan?.steps[th.plan.steps.length - 1] || craft || { stack: { do: 'stack', it: `*${b.world.things.get(th.small)?.kind || 'pebble'}`, to: th.thing }, budge: { do: 'push', it: th.thing }, play: { do: 'throw', it: '*pebble' } }[th.kind];
+    if (Plans.cameToNothing(last)) return null;
     for (let k = 0; last && k < 8; k++) {
       let s = this.after(last);
       if (s?.as && made) { const { as, ...rest } = s; s = { ...rest, ...(as.it ? { it: made } : {}), ...(as.to ? { to: made } : {}) }; }   // what it made in this thread, by name

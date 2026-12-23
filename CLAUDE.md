@@ -139,7 +139,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/edits.js` | What people can do to the island, on a pretend clock: `../tools/node/bin/node test/edits.js` |
 | `test/god.js` | What Hornet makes of it all: gifts, notes, ideas, being woken: `../tools/node/bin/node test/god.js` |
 | `test/point.js` | What's under the mouse, from every side, the open sky included: `../tools/node/bin/node test/point.js` |
-| `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in about a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `crafts`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
+| `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in about a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `crafts`, `nothing`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
 | `test/soft.js` | Clay, planks, cords, blankets and water, and the moves for them, on a pretend clock: `../tools/node/bin/node test/soft.js`, or one part: `clay`, `planks`, `rest`, `bends`, `water`, `save`, `moves`, `haul`, `ghost` |
 | `test/making.js` | What he sets out to make, from the menu to what he learned: `../tools/node/bin/node test/making.js` |
 | `test/all.js` | **Every test at the same time**, in about a minute and a half: `../tools/node/bin/node test/all.js <scratch folder>`. Not in it: `door.js` and `one-island.js`, which start real servers, and `real-day.js` |

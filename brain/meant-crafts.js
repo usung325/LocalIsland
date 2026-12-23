@@ -136,7 +136,8 @@ export function spokeOf(b, steps) {
 // what they say in more than one way, said in the way that's read here. Before meant.js cleans up the rest
 const HOLDS_UP = '(?:the |a |that |this )?(?:tree stump|stump|big (?:rock|stone)|boulder|rocks?|(?:other|long|medium|short|next) (?:plank|log|board|one))';
 export function clean(text) {
-  return text.replace(/\b(cords?|ropes?|strings?) (?:out of|from|with) (?:the |some )?reeds?\b(?: (?:by|in|at|from) the pond)?/g, '$1')
+  return text.replace(/\btree(?: is|'s) (?=(?:\w+ ){0,2}thirsty\b)/, 'tree looks ')   // (with an "is" it would only be talk)
+    .replace(/\b(cords?|ropes?|strings?) (?:out of|from|with) (?:the |some )?reeds?\b(?: (?:by|in|at|from) the pond)?/g, '$1')
     // "dig up some clay to make a bowl": that's what it's to become
     .replace(/[,\s]+(?:to|so (?:that )?(?:you|i|we) can(?: then)?|and then|then) (?=(?:make|shape|form|build|mold|sculpt) (?:(?:a|an|the|some|another|two|three|it|that|little|small|nice|round|flat|tall) )*(?:into )?(?:(?:a|an) )?(?:(?:little|small|nice|round|flat|tall) )*(?:clay |something (?:tall|flat|round)|bowls?|cups?|pots?|mugs?|balls?|pancakes?|flat cakes?|cakes?)\b)/g, ', then ')
     // "make a bowl with a pebble in it"
@@ -291,9 +292,10 @@ export function clause(ctx, part, k) {
       const to = at(ref(ctx, what, k));
       return to && to[0] !== '*' ? pour(to) : null;
     }
-    const [, who] = rest.match(/^(.+?) (?:some |a )?(?:water|drink(?: of water)?)$/) || [], a = who && !pours && /^(?:bring|giv|get)/.test(m[1]) && ref(ctx, who, k);
+    const [, who] = rest.match(/^(.+?) (?:(?:some|a (?:little|bit of|drop of)|a) )?(?:fresh )?(?:water|drink(?: of water)?|something to drink)$/) || [], a = who && !pours && /^(?:bring|giv|get)/.test(m[1]) && ref(ctx, who, k);
     if (a && a.id[0] !== '*') return pour(a.id);
   }
+  if (/^(?:(?:the|that|your|this) )?(?:apple )?tree (?:looks|seems) (?:(?:a bit|a little|very|so|really) )?thirsty$/.test(part)) return pour('tree');
   if (starts(WATER)) { const to = at(ref(ctx, rest, k)); return to && to[0] !== '*' ? pour(to) : null; }
   if (starts(SPLASH)) {
     let n = 1, what = rest;

@@ -48,6 +48,13 @@ export const DOING_RULES = {
 };
 const H = DOING_RULES.haul;
 
+// why it can't be, when there's no place for him to do it from
+export const NO_WAY = {
+  dig: 'there was no way to the clay bank', shape: 'there was no room to get to it', twist: 'there was no way to the reeds', tie: 'there was no way to get at both of them', untie: 'there was no way to get at the knot',
+  haul: 'there was no room to get it up there', jump: 'there was no way up on it', fill: 'there was no way to the water', pour: 'there was no way to get near it', splash: 'there was no way into the pond',
+  spread: 'there was no room to spread it out', uncover: 'there was no way to get hold of it', sink: 'there was no way to the pond',
+};
+
 // ---- standing ----
 // whether his body has room at a point: clear of everything that stands or lies about, but for what he's busy with
 function room(h, [x, z], except = []) {
