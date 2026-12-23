@@ -84,3 +84,8 @@ So: a solo run as the Knight, which gathers a map, ideas for charms, and journal
 They go into `trials/nameless-town/`, and each has to answer a question before anything is built:
 - **Look:** can Ink Studio draw this, move it, and stay smooth on the iPhone, at the size it has to be?
 - **Talk:** can the real 9B be this Hornet: stay in character, use the memories that fit, learn from a run, and answer fast enough?
+
+**What they found (2026-12-23),** with the numbers in `trials/nameless-town/RESULTS.md`:
+- **Look: yes.** On the mini, all of the brief's land runs at 60 pictures a second in play, also while the 9B answers. The widest view drops to 40 to 50 then. Recommended: build on Ink Studio's renderer, pinned to one version, with a thin layer of our own around it. A light that moves (a lantern in a dark cave) isn't solved yet. The iPhone and the mini's own screen are still to be looked at.
+- **Talk: yes, with code around it.** About a second for a line, and always in character. Code picks the memory and what it's about, checks every line, and has a written one ready. The story itself should be written, with live reactions in it, because small untrue things slip past the checks.
+- **After the trials** Yoo Sung wants to look at other environments and models first, before any gameplay is built.

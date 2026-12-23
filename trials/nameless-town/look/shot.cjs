@@ -1,8 +1,8 @@
 // Draws a model as a picture, without a browser: node shot.cjs <model.cjs> <out.png> [--w 320] [--h 240] [--px 3]
-// [--yaw 0.4] [--pitch 0.4] [--dist 24] [--colored] [--ortho] [--only house], for a file with several models in it. INK_STUDIO says where Ink Studio is (RESULTS.md has how to fetch it).
+// [--yaw 0.4] [--pitch 0.4] [--dist 24] [--colored] [--ortho] [--only house], for a file with several models in it. Ink Studio is in look/ink-studio, or where INK_STUDIO says (RESULTS.md has how to fetch it).
 const fs = require('node:fs'), path = require('node:path');
-const ink = process.env.INK_STUDIO;
-if (!ink) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into.'); process.exit(1); }
+const ink = process.env.INK_STUDIO || require('path').join(__dirname, 'ink-studio');
+if (!require('fs').existsSync(ink)) { console.error(`Ink Studio isn't in ${ink}. It isn't in Git: RESULTS.md says how to fetch it again.`); process.exit(1); }
 const studio = require(path.resolve(ink)), PNG = require(path.join(path.resolve(ink), 'cli', 'png.js'));
 
 const [model, out, ...rest] = process.argv.slice(2), opt = {};

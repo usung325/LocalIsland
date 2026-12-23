@@ -2,6 +2,18 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The two trials for the Nameless Town (2026-12-23)
+
+**Why:** before anything of the next world is built, Yoo Sung wanted to know whether Ink Studio can draw it, and whether the 9B can be its character. Everything is in `trials/nameless-town/`, and nothing of v2 itself was changed. The answers, with all the numbers, are in `trials/nameless-town/RESULTS.md`.
+
+- **The look: yes.** The whole land of the brief (178 x 200 m, with its shelf and caves) takes about 6 ms a picture in play on the mini, of the 16.7 there are at 60 a second. It keeps 60 while the 9B is answering, and only the widest view drops, to 40 to 50.
+- **The talk: yes, with code around it.** 953 questions to the real 9B in 16.9 minutes. It answers in about a second, stays in character and learns from its own notes. Code has to choose what it brings up. Of 94 lines that passed the checks, 73 were good, 15 a bit off and 6 wrong.
+- **Beside it:** a small test seen from the side, physics shapes out of the same models, and a way in for figures from a 3D program.
+- **Not solved:** a light that moves, such as a lantern in a dark cave. **Not looked at yet:** the mini's own screen, and the iPhone.
+- **Stopped there** because Yoo Sung wants to look at other environments and models before any gameplay. The player models are being made in a chat of their own.
+
+**To undo it:** delete `trials/`. Nothing else uses it.
+
 ### 0.7.0 (2026-12-23): joining, breaking, shaping, and soft and flowing things
 
 **Why:** Yoo Sung asked for what `PLAN.md` had kept for later: "joining, breaking, shaping, and soft or flowing things". Which things and moves those became was Claude's choice, so say it if you pictured something else.

@@ -1,32 +1,67 @@
 # Who is who
 
-The names are the ones in Yoo Sung's brief. What the trials draw and voice for now are stand-ins of Claude's own design,
-which don't look like them and don't carry their names. Yoo Sung makes the real models later and drops them in.
+The names are the ones in Yoo Sung's brief, so that everyone knows which stand-in is meant for whom. The stand-ins have
+shapes and lines of our own. Yoo Sung makes the real models later and drops them in (below).
 
-| In the brief | Who or what it is in this world | Its file in `look/models/` | What stands in for now |
-|---|---|---|---|
-| Hornet | lives in the town and thinks with the local 9B: reserved, formal, a little dry | `character.cjs` | a marten with a reed hat and a lamp on a pole |
-| The Knight | whom you play. It can't speak: you type, and Hornet senses what it means | none yet | nothing yet |
-| Sherma | a friend who comes to visit | none yet | nothing yet |
-| Mister Mushroom | a rare visitor, near the cave mouth | none yet | nothing yet |
-| Skrills | shy wildlife on the surface | none yet | nothing yet |
-| The Nameless Town | the town itself, with grass over most of it | the ground is in `../page/main.mjs` | grass on a round piece of land |
-| Its houses, Hornet's too | what stands in the town | `house.cjs` | a bottle kiln with a door you can see into |
-| The decaying house | at the east edge | none yet | nothing yet |
-| The spring and its puddle | drips on sunny days too | none yet | nothing yet |
-| The Border Caves | the way up from below | none yet | nothing yet |
+## People and creatures
+| In the brief | In the look trial | In the talk trial |
+|---|---|---|
+| **Hornet** | the jointed figure with the long white head and the red cape: `look/models/dummy.cjs` | "the keeper": `talk/character.js` |
+| **The Knight**, whom you play | not there yet | "the visitor", whom the user types for |
+| **Sherma**, a friend who visits | not there yet | not there yet |
+| **Mister Mushroom**, a rare visitor near the cave mouth | not there yet | not there yet |
+| **Skrills**, shy animals on the surface | not there yet | "a family of shy little crawlers" under her doorstep, in one memory |
 
 Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.
 
-## Putting a model of your own in
-A model file has two things in it: its colours (`PALETTE`) and its shape (`sculpt`). Put it in `look/models/`, under any
-name, and change one line in `look/page/slots.mjs`. Everything drawn together can have 64 colours.
+## Things
+| In the brief | Stand-in | Where |
+|---|---|---|
+| Hornet's needle | a knight's sword: long, thin and straight | the part `held` in `dummy.cjs` |
+| Her mask and horns | a long white head with dark slanted eyes, and three thin blades on it | `head` and `headTop` |
+| Her cloak | a red cape in four panels | `clothF`, `clothB`, `clothL`, `clothR` |
+| Charms and notches | five made-up charms and two slots | `talk/dungeon.js` |
+| The map and the journal | a map that the visitor drew, a tip, and her own notes | `talk/dungeon.js` |
 
-- **Sizes, in metres, Y up:** the character is 1.0 m tall, stands on 0, 0, 0 and faces +z. The house is about 4.9 m wide
-  and 6.4 m high, and its door faces +z and is 1.5 m high.
-- **Parts of the character** (the `tag` on each shape): `root` (something tiny under the feet), `body`, `head`, `legL` and
-  `legR` have to be there. `armL`, `armR`, `tail` and `held` (what it carries) can be left out.
-- **Where the parts turn, and the moves** (stand, walk, sit, look), are in `look/models/rig.cjs`. A model with other
-  proportions can bring its own `PARTS` or `MOVES`, and they're used instead.
+## Places
+| In the brief | Stand-in | Where |
+|---|---|---|
+| **The Nameless Town** | the town at the east end: 12 shell houses in five kinds | `house_a` to `house_e` in `look/models/town.cjs`, placed in `look/page/geo.mjs` |
+| Hornet's home there | the restored one, lit inside | `home` |
+| The decaying house at the east edge | the broken one | `broken` |
+| The spring and its puddle | a drip from an old stone wall | `spring` |
+| **The Border Caves** | a mouth on the lower shelf, a tunnel, a chamber with a bench, and a long shaft | the cave in `geo.mjs`. In the talk: "the caves" |
+| Pharloom | not drawn. The land ends over a sea of cloud | in the talk, only "below" |
+
+## Putting a model of your own in
+There are two ways: made in a 3D program, or written as shapes in a file.
+
+**From a 3D program** (Blender and the like). In `look/`:
+1. `node from-file.mjs --template figure.glb` saves the stand-in with every part named and in its place, to change or replace.
+2. `node from-file.mjs figure.glb --name mine` turns your file into `models/mine.cjs`, and says what's missing or left out.
+3. In `look/page/slots.mjs`, change `'../models/dummy.cjs'` to `'../models/mine.cjs'`.
+
+What counts in the file: about 1 m tall, feet at 0, facing +z (Blender's front, -Y), saved as GLB. An object belongs to the part it's
+named after ("head", "head.001" and "head eyes" are all the head), and a part turns around the origin of the object with exactly its
+name. Colours come from the materials, 5 at most, and pictures on a surface aren't read. This was tried with the stand-in and with odd
+files made out of it, not yet with a file out of Blender itself.
+
+**As shapes in a file,** like `look/models/dummy.cjs`. A model file has two things in it: its colours (`PALETTE`, counted from 0) and its shape (`sculpt`). Put it in `look/models/`
+under any name, and change one line in `look/page/slots.mjs`. Everything that's drawn together can have 64 colours, and
+59 are used: 3 for the sky, 41 for the town and 15 for her. The page's server bakes the town again by itself when a model has
+changed and it's started again.
+
+- **Sizes,** in metres, Y up: she is 1.0 m tall, stands on 0, 0, 0 and faces +z. A house is about 7 m wide and 9 m high, faces
+  +z, and its doorway is 1.85 m high.
+- **Her parts** (the `tag` on each shape): `root` (something tiny under the feet), `body`, `head`, `legL` and `legR` have to be
+  there. `headTop`, `armL`, `armR`, `foreL`, `foreR`, `held` (what she carries), `shinL`, `shinR`, `clothF`, `clothB`, `clothL`,
+  `clothR` and `tail` may be.
+- **Where the parts turn, and the moves** (stand, walk, run, jump, sit, look) are in `look/models/rig.cjs`. A model with other
+  proportions brings its own `PARTS`, and its own `MOVES` if it needs them.
 - **To see it without the page:** `node look/shot.cjs look/models/<file> out.png --do walk --t 0.2`
-- Ink Studio's docs say it can also read OBJ, glTF and GLB files, such as from Blender. That hasn't been tried here.
+- A long tube has to bend by more than about 18 degrees at each joint, or by nothing at all. In between, it gets a dark slit
+  on the outside of the bend.
+
+## Changing who she is in the talk
+`talk/character.js` has every name and everything she's told about herself. No other file has a name in it, and a test looks for
+that. What happened to her is in `talk/story.js`, and the caves are in `talk/dungeon.js`.
