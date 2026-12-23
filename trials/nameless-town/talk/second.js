@@ -154,7 +154,23 @@ async function talk(t, round) {
 }
 
 const change = async (t, to) => { way = { heat: 0.8, three: false, ...to }; };
-export const PARTS_2 = { scene, memories, quiet, same, dungeon, talk, change };
+// the fifth try: only her reaction is live, one short sentence, and her part follows it as it's written. If no reaction can be used, she
+// just says her part
+async function reaction(t, round) {
+  const talk = [];
+  for (const [i, beat] of SCENE.beats.entries()) {
+    const about = { part: 'scene', round, id: beat.id }, part = PART[beat.id], before = talk.flatMap((x) => [x.typed ? `- It meant: "${P.tame(x.typed)}"` : '', `- You: "${x.line}"`]).filter(Boolean);
+    let r = { shown: '', by: 'first try', tries: [], wait: 0 };
+    if (beat.typed) {
+      const facts = [P.place(SCENE.at, trueAt(i)), `The talk so far:\n${before.join('\n')}`, means(beat.typed), `What you are going to say right after that: "${part}"`].join('\n\n');
+      r = await say(t, about, { system: SECOND, facts, limit: 60, heat: way.heat, text: `${facts}\n\nFirst answer what it means: one short sentence, under 12 words, the way a person would. Say nothing yet of what comes after it. Only the words you say.` }, { ...mine, before: talk.map((x) => x.line) }, { checker: OURS, written: '' });
+    }
+    const whole = [r.shown, part].filter(Boolean).join(' ');
+    if (r.tries.length) close(t, about, { ...r, shown: whole }, { typed: beat.typed, means: beat.means, must: `her part, as it's written: "${part}"` });
+    talk.push({ typed: beat.typed, line: whole });
+  }
+}
+export const PARTS_2 = { scene, reaction, memories, quiet, same, dungeon, talk, change };
 export const PLAN_2 = [
   { part: 'scene', args: [1], title: 'the scene, second wording' }, { part: 'memories', args: [1], title: 'memories, second wording' }, { part: 'quiet', args: [1], title: 'quiet moments, second wording' }, { part: 'talk', args: [1], title: 'free talk' },
   { part: 'dungeon', args: [0], title: 'the dungeon, second wording, first series' }, { part: 'dungeon', args: [1], title: 'the dungeon, second wording, second series' }, { part: 'dungeon', args: [2], title: 'the dungeon, second wording, third series' }, { part: 'same', args: [0], title: 'the same moment, second wording' },
@@ -167,3 +183,4 @@ export const PLAN_3 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5
 // the fourth try: scenes in which her part is given and only her reaction is live, and everything else with whatever did best so far
 export const plan4 = (how) => [{ part: 'change', args: [how], title: `how: ${JSON.stringify(how)}` }, { part: 'scene', args: [5, true], title: 'the scene, with her part given' }, { part: 'memories', args: [5], title: 'memories' }, { part: 'quiet', args: [5], title: 'quiet moments' }, { part: 'talk', args: [5], title: 'free talk' },
   { part: 'scene', args: [6, true], title: 'the scene, with her part given, again' }, { part: 'memories', args: [6], title: 'memories again' }, { part: 'quiet', args: [6], title: 'quiet moments again' }, { part: 'talk', args: [6], title: 'free talk again' }];
+export const PLAN_5 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5' }, { part: 'reaction', args: [7], title: 'the scene, a live reaction and a written part' }, { part: 'reaction', args: [8], title: 'the scene, a live reaction and a written part, again' }];

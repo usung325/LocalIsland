@@ -35,8 +35,9 @@ Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.
 
 ## Putting a model of your own in
 A model file has two things in it: its colours (`PALETTE`, counted from 0) and its shape (`sculpt`). Put it in `look/models/`
-under any name, and change one line in `look/page/slots.mjs`. Everything that's drawn together can have 64 colours. 61 are
-used now: 3 for the sky, 41 for the town and 15 for her leave room for a few more. The page bakes it again by itself.
+under any name, and change one line in `look/page/slots.mjs`. Everything that's drawn together can have 64 colours, and
+59 are used: 3 for the sky, 41 for the town and 15 for her. The page's server bakes the town again by itself when a model has
+changed and it's started again.
 
 - **Sizes,** in metres, Y up: she is 1.0 m tall, stands on 0, 0, 0 and faces +z. A house is about 7 m wide and 9 m high, faces
   +z, and its doorway is 1.85 m high.

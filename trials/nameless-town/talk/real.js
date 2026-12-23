@@ -2,17 +2,17 @@
 //   ../tools/node/bin/node trials/nameless-town/talk/real.js           says what it would ask, and asks nothing
 //   ../tools/node/bin/node trials/nameless-town/talk/real.js --real    does it
 // --second asks with the second wording (second.js), --third tries two more things with it,
-// --fourth gives her her part in a scene ([--heat 0.5] [--three] go with it), and --minutes 9 stops it sooner.
+// --fourth gives her her part in a scene ([--heat 0.5] [--three] go with it), --fifth asks only for a reaction, and --minutes 9 stops it sooner.
 // Ctrl-C ends it cleanly. Everything is saved as it goes, in out/.
 
 import path from 'node:path';
 import { Trial, OUT, MINUTES, counted, realModel, realClock, stamp, stopByHand } from './run.js';
 import { Pretend } from './stand-in.js';
 import { PLAN, PARTS } from './parts.js';
-import { PLAN_2, PLAN_3, plan4, PARTS_2 } from './second.js';
+import { PLAN_2, PLAN_3, plan4, PLAN_5, PARTS_2 } from './second.js';
 
 const hot = process.argv.indexOf('--heat'), how = { ...(hot > 0 && { heat: Number(process.argv[hot + 1]) }), ...(process.argv.includes('--three') && { three: true }) };
-const which = process.argv.includes('--fourth') ? 'fourth-' : process.argv.includes('--third') ? 'third-' : process.argv.includes('--second') ? 'second-' : '', plan = { 'fourth-': [plan4(how), PARTS_2], 'third-': [PLAN_3, PARTS_2], 'second-': [PLAN_2, PARTS_2], '': [PLAN, PARTS] }[which], at = process.argv.indexOf('--minutes'), minutes = Math.min(MINUTES, at > 0 ? Number(process.argv[at + 1]) || MINUTES : MINUTES);
+const which = process.argv.includes('--fifth') ? 'fifth-' : process.argv.includes('--fourth') ? 'fourth-' : process.argv.includes('--third') ? 'third-' : process.argv.includes('--second') ? 'second-' : '', plan = { 'fifth-': [PLAN_5, PARTS_2], 'fourth-': [plan4(how), PARTS_2], 'third-': [PLAN_3, PARTS_2], 'second-': [PLAN_2, PARTS_2], '': [PLAN, PARTS] }[which], at = process.argv.indexOf('--minutes'), minutes = Math.min(MINUTES, at > 0 ? Number(process.argv[at + 1]) || MINUTES : MINUTES);
 
 if (!process.argv.includes('--real')) {
   // counted with the stand-in: when every line is good at once, and when it goes wrong as often as the stand-in's do

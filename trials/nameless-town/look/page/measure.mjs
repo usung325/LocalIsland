@@ -5,14 +5,11 @@
 // For the last two, work is the processor's part, and wait is how long the graphics chip is still at it after that.
 // view: close (the camera in play), wide (as far back as the fine models are drawn: the heaviest), or all (the whole land)
 export function makeMeasure(app) {
-  // a page that nobody sees gets its timers late, by up to a minute. A worker's aren't
-  const bell = new Worker(URL.createObjectURL(new Blob(['onmessage = (e) => setTimeout(() => postMessage(e.data[0]), e.data[1])']))), rests = new Map(); let asked = 0;
-  bell.onmessage = (e) => { rests.get(e.data)?.(); rests.delete(e.data); };
   const table = [], pixel = new Uint8Array(4), sort = (l) => [...l].sort((a, b) => a - b), mid = (l) => +sort(l)[l.length >> 1].toFixed(1), most = (l) => +Math.max(...l).toFixed(1), late = (l) => +sort(l)[Math.floor(l.length * 0.95)].toFixed(1);
-  const done = () => app.gl.readPixels(0, 0, 1, 1, app.gl.RGBA, app.gl.UNSIGNED_BYTE, pixel), rest = (ms) => new Promise((r) => { rests.set(++asked, r); bell.postMessage([asked, ms]); });
-  // waits for a moment to the tenth of a millisecond. Timers alone are late by some milliseconds, and later on a page nobody sees
+  const done = () => app.gl.readPixels(0, 0, 1, 1, app.gl.RGBA, app.gl.UNSIGNED_BYTE, pixel), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  // waits for a moment to the tenth of a millisecond, without timers: a page nobody sees gets them late, by up to a minute
   const line = new MessageChannel(); let woken = null; line.port1.onmessage = () => { const w = woken; woken = null; w?.(); };
-  const until = async (t) => { if (t - performance.now() > 9) await rest(t - performance.now() - 8); while (performance.now() < t) await new Promise((r) => { woken = r; line.port2.postMessage(0); }); };
+  const until = async (t) => { while (performance.now() < t) await new Promise((r) => { woken = r; line.port2.postMessage(0); }); };
   const VIEWS = ['close', 'wide', 'all'], far = (view, size) => (view === 'all' ? app.SIZES[size].dist : view === 'wide' ? 41 : 13), name = (size) => app.SIZES[size].name;
   let clock = 0;
   // dist: from how far, instead of the view's own. turn: how much the camera turns each frame. While it turns, everything has to be sorted again
@@ -77,5 +74,5 @@ export function makeMeasure(app) {
   }
   let saved = '';
   const text = () => (table.length ? ['', ...table.map((r) => `${(r.size ? name(r.size) : '').padEnd(10)} ${(r.view ?? '').padEnd(5)} ${r.failed ? r.failed.slice(0, 44) : r.fps ? `${r.fps} a second, slowest ${r.slowest} ms` : `${r.usual} ms a frame, slowest ${r.slowest}`} (${r.how})`), saved].filter((x, i) => x || !i).join('\n') : '');
-  return { flat, paced, shown, all, rest, text, table };
+  return { flat, paced, shown, all, text, table };
 }
