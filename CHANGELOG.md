@@ -2,6 +2,10 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The plan: the camera zooms in on whoever talks in the important scenes (2026-12-24)
+
+**Decided by Yoo Sung:** in the campaign's important scenes the camera zooms in on the ones talking, Zelda style. Normal interactions keep the normal camera, and there are no special animations for emotions. It's built with the first scene (4.0). Only `PLAN.md` changed.
+
 ### The storyline, and the plan for the whole game (2026-12-24)
 
 **Why:** Yoo Sung wrote down the story and every interaction in it, and asked for a plan to finish the game.

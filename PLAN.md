@@ -50,9 +50,10 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Why the story comes first:** it's fun with the AI off, which is a rule (section 6), and nearly all of it is new places and scenes that her own life needs too.
 
-**Four things could go wrong, and each is tried before anything depends on it:**
+**Five things could go wrong, and each is tried before anything depends on it:**
 | What | When | If it doesn't work |
 |---|---|---|
+| Do the characters, and what's behind them, still look good with the camera close and low? The town is made to be seen from above | 4.0, first round | less close, or finer models of the characters and of what's near them, only for scenes |
 | Can the words be read at the size of the game, where a pixel is 3.3 cm? | 4.1, first round | bigger letters, or the camera goes closer |
 | Is the hollow fast enough, with grass and mist everywhere? | 4.3, first round | less grass further away, or the technique in the backlog |
 | Do lamps that go on and off work without a light that moves? | 4.5, first round | each lamp's surroundings are baked twice, dark and lit, as with the houses. That should do |
@@ -78,7 +79,8 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Round a, the first evening** (1, 2). Brim comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
   - **Choosing what Brim does:** next to somebody or something, a small box shows the options. Arrows and Enter, a number, or a click.
   - **What the others say,** in a box of its own, one line after the other.
-  - **Scenes:** who stands where, where the camera is, and the scene's own time of day.
+  - **Scenes:** who stands where, and the scene's own time of day.
+  - **The scene camera** (decided, section 3): it zooms in on whoever is talking, moves over to the next one, and goes back out at the end. Every later scene uses it. "The torn cloth" is the first one, to say how close and how fast feels right.
   - **A save on the mini,** with a log of what happened. Until now each browser keeps its own. Only the mini itself can write to it.
   - **A test that knows the story:** it checks that every line and every option in Yoo Sung's file is in the game word for word, and plays the story from the beginning to the end without a page.
   - To make: the garden with its frame and cloth, torn and mended. Moves for mending (Candela), and for picking up, carrying and putting down (Brim).
@@ -210,6 +212,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
 - **Set aside for now** (2026-12-23): clay, planks that break, cords, blankets, and water in a bowl. They aren't part of the new world, and nothing gets built for them. Their code stays where it is, so they can come back later if they're needed.
 - **The story and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
+- **In the important scenes the camera zooms in on the ones talking, Zelda style** (2026-12-24). These are the campaign's scenes, not the normal interactions, which keep the normal camera. **No special animations for emotions:** the camera's moves are enough, and the characters use the moves they have.
 - A game with cutscenes and story arcs while the story is played. A simulation, with her living on her own, when it isn't.
 - **Outside of the story, dialogue is live,** from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points one can chat with her. (Until 2026-12-24 this was meant for the story as well. The interactions are written now.)
 - **Health, damage and benches follow Yoo Sung's sheet** (2026-12-23), `specs/player-damage-and-benches.md`. Falling never costs anything. The town gets a bench, with a station for travelling near it.
@@ -250,6 +253,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The writing.** Its letters all hang from one line along the top. That line is the thread, and it's what curves. With the houses' curl, each word is the right way up for whoever looks from the south.
 - **Going from way to way.** The thread is Candela's, so a way can only be opened when she's there, and she goes to them in the story's order.
 - **Views:** everything is seen from above, like the town, except for the climb, the shortcut and the gallery, which are seen from the side.
+- **The scene camera.** Which scenes: the 13 that are marked "Scene" in the interactions file. It comes closer and lower than in play, with the one talking large in the picture, and it glides from one to the other. When Brim does something that counts, it shows Brim. Where the place itself is the point (the lookout, the name lighting up), it goes wide first and then comes in. Whatever stands between it and the one talking is left out of the picture. In the scene in the gallery it zooms in from the side.
 - **The save** can only be written from the mini itself, until there are keys (5.4).
 
 **For her dungeon runs and the AI**
