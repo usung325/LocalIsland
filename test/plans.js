@@ -2,7 +2,7 @@
 // into something else, a plan is carried out to its end however long it takes, piles hold, what he throws over the gap
 // comes back, a model's answers are only taken when every step can be done, and he comes up with things himself.
 //
-// Run from v2/: ../tools/node/bin/node test/plans.js [part]   (about a minute, or one part: read, do, piles, model, own, came, save)
+// Run from v2/: ../tools/node/bin/node test/plans.js [part]   (about a minute, or one part: read, do, crafts, piles, model, own, came, save)
 
 import { World, STEP } from '../server/world.js';
 import * as Hands from '../server/hands.js';
@@ -10,9 +10,12 @@ import { Brain } from '../brain/brain.js';
 import * as Plans from '../brain/plans.js';
 import * as Meant from '../brain/meant.js';
 import * as Ask from '../brain/ask-plan.js';
+import * as T from '../brain/threads.js';
 import { StandIn } from '../brain/model.js';
 import { mulberry32 } from '../shared/rng.js';
 import * as I from '../shared/island.js';
+import * as C from '../shared/clay.js';
+import * as Crafts from '../brain/crafts.js';
 import { SHAPES } from './shapes.js';
 
 const only = process.argv[2] || '', MIN = 60, HOUR = 3600;
@@ -57,7 +60,7 @@ const toItsEnd = (x, th) => run(x, 30 * MIN, () => { idle(x); return x.brain.thr
 
 // the first ones are Yoo Sung's own, from the first day. null: code isn't sure, so the model is asked. no: it can't be done
 const SAID = {
-  'Throw something off the ledge': 'throw a pebble off the island', 'Do u want to get over the ledge?': null, 'Try throwing a big object into the pond': 'push the short plank into the pond', 'Push lantern': 'push the lantern',
+  'Throw something off the ledge': 'throw a pebble off the island', 'Do u want to get over the ledge?': 'push the long plank across the gap', 'Try throwing a big object into the pond': 'push the short plank into the pond', 'Push lantern': 'push the lantern',
   'Throw rock at lantern': 'throw a pebble at the lantern', 'Go touch some grass': 'touch the grass', 'Throw rocks at the shining thing': 'throw two pebbles at the glowing thing', 'Throw a pebble at the shining thing': 'throw a pebble at the glowing thing',
   'Pick up the pebble': 'pick up a pebble', 'Stack pebbles': 'stack three pebbles on top of each other', 'Stack multiple pebbles': 'stack four pebbles on top of each other', 'Stack pebbles small one on top of another small pebble': 'put a pebble on top of another pebble',
   'Throw a pebble at the glowing thing': 'throw a pebble at the glowing thing', 'Stack a new pebble on that pebble on the big rock': 'put a pebble on top of the pebble on the big rock',
@@ -76,18 +79,80 @@ const SAID = {
   'stack two pebbles on the stump, then throw a pebble at them': 'stack two pebbles on top of the stump, then throw a pebble at the pile', 'put a pebble on the big rock and knock it over': 'put a pebble on top of the big rock, then knock it over',
   'pick up a pebble, look at it, then put it on the stump': 'pick up a pebble, then look at it, then put it on top of the stump', 'stack three pebbles on the stump, then throw two of them at the lantern': 'stack three pebbles on top of the stump, then throw two of them at the lantern',
   'take two pebbles to the edge and throw them off the island': 'take two pebbles to the edge of the island, then throw them off the island', 'drag the long plank to the stump, then push it into the pond': 'drag the long plank over to the stump, then push the long plank into the pond',
-  'take a pebble and throw it at the lantern': 'throw a pebble at the lantern', 'knock the pebbles into the pond': null, 'take a pebble off the stump': 'no', 'drag the long plank to the stump and knock it over': null,
+  'take a pebble and throw it at the lantern': 'throw a pebble at the lantern', 'knock the pebbles into the pond': 'roll six pebbles into the pond', 'take a pebble off the stump': 'no', 'drag the long plank to the stump and knock it over': null,
   'take the plank out of the pond': 'no', 'throw a pebble into the pond, then fish it out': 'throw a pebble into the pond, then take it out of the pond', 'push the short plank into the pond, then pull it out': 'push the short plank into the pond, then drag the short plank out of the pond',
   'take a pebble to the tree, then put it on another pebble': 'take a pebble over to the tree, then put it on top of another pebble', 'pull a log to the edge of the world, then push it off': 'drag the short plank to the edge of the island, then push the short plank off the island',
   'put two pebbles on the stump and knock them off': 'stack two pebbles on top of the stump, then knock over the pile', 'throw two pebbles into the pond, then stack them': 'throw two pebbles into the pond, then take them out of the pond, then stack them on top of each other',
   'take three pebbles to the pond and drop them in': 'take three pebbles to the side of the pond, then put them in the pond', 'put a pebble in the middle of the long plank': 'put a pebble on top of the long plank',
   // each of them is all of them
   'put a pebble on each plank': 'put a pebble on top of the short plank, then put a pebble on top of the medium plank, then put a pebble on top of the long plank', 'push both logs into the pond': 'push the short plank into the pond, then push the medium plank into the pond',
-  'move the pebbles to the tree': 'take six pebbles over to the tree', 'throw a pebble at every rock': 'throw a pebble at the rock in the grass, then throw a pebble at the other rock in the grass', 'put a pebble on each plank and knock them all down': null, 'throw the pebbles on the big rock into the pond': null,
+  'move the pebbles to the tree': 'take six pebbles over to the tree', 'throw a pebble at every rock': 'throw a pebble at the rock in the grass, then throw a pebble at the other rock in the grass', 'put a pebble on each plank and knock them all down': 'put a pebble on top of the short plank, then put a pebble on top of the medium plank, then put a pebble on top of the long plank, then three more things', 'throw the pebbles on the big rock into the pond': 'throw the pebble on the big rock into the pond', 'throw the pebbles on the stump into the pond': 'no',
   'throw the ball into the pond': 'throw the ball into the pond', 'could you please throw a pebble at the big rock': 'throw a pebble at the big rock',
 
   'balance a pebble on the lantern': 'no', 'put the short plank on the stump': 'lift one end of the short plank onto the stump', 'throw a shell at the tree': 'no',
-  "don't eat the apple": null, 'I dreamed about you last night': null, 'build a bridge with the planks': null, 'what do you think the stars are?': null, '연못은 어때?': null, 'a small pile of apples by the tree': null,
+  "don't eat the apple": null, 'I dreamed about you last night': null, 'what do you think the stars are?': null, '연못은 어때?': null, 'stack pebbles in a circle': null, 'use the planks to make a house': null,
+
+  // the ways the real 9B says things, and a few more
+  'build a bridge with the planks': 'push the long plank across the gap', 'make a bridge over the gap': 'push the long plank across the gap', 'cross the gap': 'push the long plank across the gap', 'push the long plank across the gap like a bridge': 'push the long plank across the gap',
+  'a small pile of apples by the tree': 'shake the tree, then take three apples over to the tree, then stack them on top of each other', 'build a tower by the lantern': 'take three pebbles over to the lantern, then stack them on top of each other', 'stack four pebbles at the edge of the island': 'take four pebbles to the edge of the island, then stack them on top of each other',
+  'put a pebble on the stump, then put another on top of it': 'put a pebble on top of the stump, then put a pebble on top of it', 'stack two pebbles on the stump, then put the ball on top': 'stack two pebbles on top of the stump, then put the ball on top of the pile', 'put a pebble on the stump, then throw the pebble at the lantern': 'put a pebble on top of the stump, then throw it at the lantern',
+  'put the dark pebble on the stump': 'put the dark pebble on top of the stump', 'throw the dark pebble at the pale one': 'throw the dark pebble at the pale pebble', 'stack two pebbles on the stump, then stack the dark pebble on top of the two': 'stack two pebbles on top of the stump, then put the dark pebble on top of the pile',
+  'drag the short plank to the long one': 'drag the short plank over to the long plank', 'drag the medium plank to the edge, stack two pebbles on it, then push it off': 'drag the medium plank to the edge of the island, then stack two pebbles on top of the medium plank, then push the medium plank off the island',
+  'knock the lantern over': 'push the lantern', 'knock an apple off the tree and throw it across': 'shake the tree, then throw an apple over to the ledge', 'stack three pebbles, then knock them down with the ball': 'stack three pebbles on top of each other, then throw the ball at the pile', 'throw two pebbles at the lantern, then throw both into the pond': 'throw two pebbles at the lantern, then throw them into the pond',
+  'move a log to where the big rock is': 'drag the short plank over to the big rock', 'drag the planks together to make a house': 'drag the short plank over to the medium plank, then drag the long plank over to the medium plank', 'carry the pebble from the big rock to the tree': 'take the pebble on the big rock over to the tree', 'take a walk': 'wander around',
+  // why he'd do it is no step of its own, and nothing they named gets lost in it
+  'drag the medium plank to the pond and see if it floats': 'drag the medium plank into the pond', 'see how many pebbles fit on the short plank': 'stack six pebbles on top of the short plank', 'see if a pebble will stay on top of the short plank': 'put a pebble on top of the short plank', 'stack two pebbles to see if they hold, then knock them over': 'put a pebble on top of another pebble, then knock over the pile',
+  'build a tower so tall it touches the moon': 'stack six pebbles on top of each other', "I bet you can't hit the glowing thing": 'throw a pebble at the glowing thing', 'hit the lantern with an apple': 'shake the tree, then throw an apple at the lantern', 'move the long plank aside': 'push the long plank', 'can you move that rock?': 'push the rock in the grass',
+  'put three stones on the long log and shove the log off the edge': 'stack three pebbles on top of the long plank, then push the long plank off the island', 'take a log, put it by the tree, stack two stones on it and sit next to it': 'drag the short plank over to the tree, then stack two pebbles on top of the short plank, then sit by it',
+  'push a plank into the pond and push the other plank off the island': 'push the short plank into the pond, then push the medium plank off the island', 'build a bridge with a long log and cross over': 'push the long plank across the gap, then go to the edge that faces the ledge',
+  'put the dark pebble on the medium plank, then roll the apple towards me': 'put the dark pebble on top of the medium plank, then shake the tree, then roll an apple', 'pull the short plank closer to me': 'pull the short plank',
+  'stack the two dark pebbles together by the big rock to see if they stand tall': 'take two pebbles over to the big rock, then stack them on top of each other', 'stack two dark pebbles on the stump': 'stack two pebbles on top of the stump',
+  // what he says himself, on the real 9B
+  'push the long plank close to the big rock so I can try stacking the dark pebble on its moss': 'push the long plank over to the big rock, then put the dark pebble on top of the big rock', 'pull the short plank over to the stump again to see if the apple stays': 'drag the short plank over to the stump',
+  'push the medium plank back and try stacking on it again': 'push the medium plank, then stack three pebbles on top of the medium plank', 'pull the short plank up to the stump, then let an apple fall from the tree onto it': 'drag the short plank over to the stump, then shake the tree, then put an apple on top of the short plank',
+  'push the short plank until it reaches the tree': 'push the short plank over to the tree', 'push the log until it falls off': 'push the short plank off the island', 'stack two pebbles on the stump, then add the dark pebble on top of the others': 'stack two pebbles on top of the stump, then put the dark pebble on top of the pile',
+  'put a pebble on the stump, then take the dark pebble and stack it on top of the first one': 'put a pebble on top of the stump, then put the dark pebble on top of it', 'put a pebble on the stump, then stack another on top of the one already there': 'put a pebble on top of the stump, then put a pebble on top of it',
+  'stack pebbles on each other as high as you can': 'stack six pebbles on top of each other', 'pile up as many pebbles as you can': 'stack six pebbles on top of each other',
+  'push the medium plank until its far end leans against the dark pebble': 'push the medium plank over to the dark pebble', 'drag the short plank to lean against the dark pebble': 'drag the short plank over to the dark pebble',
+  'push the medium plank closer to the gap and see if the apples can reach': 'push the medium plank to the edge that faces the ledge', 'push the log to the gap': 'push the short plank to the edge that faces the ledge', 'push the log into the gap': 'push the short plank off the island',
+  'push the medium plank over and see if it can hold a pebble too': 'push the medium plank, then put a pebble on top of the medium plank', 'drag the short plank back and try stacking again': 'pull the short plank, then stack three pebbles on top of the short plank',
+  'push the long plank back over to the big rock and try stacking again': 'push the long plank over to the big rock, then stack three pebbles on top of the long plank', 'put another apple on top of the stump to make a tall pile': 'shake the tree, then put an apple on top of the stump',
+  'push the long plank across the gap and then throw a pebble over': 'push the long plank across the gap, then throw a pebble over to the ledge', 'put a pebble on top of the fallen pile and watch it stand': 'put a pebble on top of the pile',
+  'carry the dark pebble over and place it beside the glowing thing across the gap': 'throw the dark pebble at the glowing thing', 'push the long plank closer to the stump': 'push the long plank over to the stump',
+  'push the long plank over to the big rock now that I have space': 'push the long plank over to the big rock', 'see if the long plank can reach the lantern now': 'push the long plank over to the lantern',
+  'push the long plank over to the lantern with the apple on top': 'push the long plank over to the lantern', 'push the long plank with the apple over to the lantern and see if it stays there': 'push the long plank over to the lantern',
+  'drag the short plank to the stump with both hands': 'drag the short plank over to the stump',
+  // a part of a thing is that thing
+  'roll another pebble onto the soft moss': 'put a pebble on top of the big rock', "throw a pebble at the lantern's arm": 'throw a pebble at the lantern', 'put a pebble at the foot of the tree': 'take a pebble over to the tree', 'count the rings on the stump': 'look at the stump', 'put a pebble on the edge of the stump': 'put a pebble on top of the stump',
+  'drag the short plank to the edge of the pond': 'drag the short plank to the side of the pond',
+  'throw an apple to see if it floats in the pond': null, 'drag the log like a sled to the tree': null,
+};
+
+// making, tying, breaking, covering and pouring. On an island with nothing on it but what's there from the start
+const CRAFTS = {
+  'make a clay ball and throw it at the tree': 'make a ball of clay, then throw it at the tree', 'make two balls of clay and stack them on the stump': 'make two balls of clay, then stack them on top of the stump', 'make a bowl': 'make a clay bowl', 'sculpt a cup out of clay': 'make a clay bowl', 'make me a bowl': 'make a clay bowl',
+  'flatten the clay': 'make a flat cake of clay', 'make a clay pancake': 'make a flat cake of clay', 'build a tower out of clay': 'make something tall out of clay', 'make a clay tower and knock it over': 'make something tall out of clay, then knock it over', 'knock over the clay tower': 'make something tall out of clay, then knock it over',
+  'dig up some clay and put it on the stump': 'dig up a lump of clay, then put it on top of the stump', 'dig up some clay and make a bowl out of it': 'dig up a lump of clay, then make a bowl out of it', 'dig up some clay to make a bowl': 'dig up a lump of clay, then make a clay bowl', 'squash the clay': 'dig up a lump of clay, then jump on it', 'make a ball of clay and squash it': 'make a ball of clay, then jump on it',
+  'make a bowl and put two pebbles in it': 'make a clay bowl, then put two pebbles in it', 'make a clay bowl, then put an apple in it': 'make a clay bowl, then shake the tree, then put an apple in it', 'make three clay balls and stack them': 'make three balls of clay, then stack them on top of each other', 'make a ball of clay and throw the ball into the pond': 'make a ball of clay, then throw it into the pond',
+  'twist a cord out of reeds': 'twist a cord out of reeds', 'twist a rope from the reeds by the pond': 'twist a cord out of reeds', 'make a rope': 'twist a cord out of reeds', 'weave two cords': 'twist two cords out of reeds', 'carry the cord to the stump': 'twist a cord out of reeds, then take it over to the stump',
+  'tie the short plank to the long plank': 'tie the short plank to the long plank', 'tie two planks together': 'drag the short plank over to the medium plank, then tie the short plank to the medium plank', 'tie the short plank and the long plank together, then drag them to the stump': 'tie the short plank to the long plank, then drag the short plank over to the stump', 'untie the planks': 'no', 'tie the lantern to the tree': 'no',
+  'put the short plank on the stump': 'lift one end of the short plank onto the stump', 'lean the short plank against the big rock': 'drag the short plank over to the big rock, then lift one end of the short plank onto the big rock', 'put one end of the long plank on the big rock and jump on it': 'lift one end of the long plank onto the big rock, then jump on the long plank', 'drag the long plank up so it leans on the big rock': 'lift one end of the long plank onto the big rock',
+  'make a ramp with the short plank onto the stump': 'lift one end of the short plank onto the stump', 'build a ramp': 'lift one end of the short plank onto the stump', 'make a little ramp out of wood': 'lift one end of the short plank onto the stump', 'build a ramp with the long plank': 'lift one end of the long plank onto the big rock', 'make a ramp for the pebbles': null, 'lift one end of the long plank': 'lift one end of the long plank onto the big rock', 'stack two logs': 'drag the medium plank over to the short plank, then lift one end of the medium plank onto the short plank', 'stack the planks': 'lift one end of the short plank onto the long plank, then drag the medium plank over to the long plank, then lift one end of the medium plank onto the long plank', 'make a bowl with a pebble in it': 'make a clay bowl, then put a pebble in it', 'lean a plank against the tree': 'no', 'jump on the long plank three times': 'jump on the long plank three times', 'break the long plank': 'break the long plank', 'break the medium plank': 'drag the medium plank over to the big rock, then break the medium plank',
+  'jump in the pond': 'splash about in the pond', 'splash in the water twice': 'splash about in the pond twice', 'cover the stump with the blanket': 'no', 'fill the bowl with water': 'no', 'water the tree': 'no',
+  'make something out of clay': null, 'dig a hole': null, 'make a snowman': null, 'jump on the stump': null, 'put a rope around the tree': null, 'make a wish': null, 'jump for joy': null, 'cover your eyes': null, 'tie your shoes': null, 'make it rain': null, "don't jump on the plank": null, 'I made a bowl yesterday': null,
+};
+// the same, with a clay bowl, a ball of clay, something tall made of clay, a blanket and a cord on the grass
+const ABOUT = {
+  'jump on the ball': 'jump on the ball of clay', 'throw the ball at the lantern': 'throw the ball of clay at the lantern', 'knock down the tower': 'knock over the tall piece of clay', 'push over the tall piece of clay': 'knock over the tall piece of clay', 'throw a pebble at the clay tower': 'throw a pebble at the tall piece of clay',
+  'put a pebble in the bowl and take it to the tree': 'put a pebble in the clay bowl, then take it over to the tree', 'put the bowl on the stump': 'put the clay bowl on top of the stump', 'throw some clay into the pond': 'throw a piece of clay into the pond', 'fill the bowl with water and pour it over the big rock': 'fill the clay bowl with water, then pour water over the big rock',
+  'fill the bowl and take it to the lantern': 'fill the clay bowl with water, then take it over to the lantern', 'water the tree': 'water the tree', 'give the tree some water': 'water the tree', 'get some water from the pond': 'fill the clay bowl with water', 'pour the water out': 'pour the water out on the grass', 'pour water over the ball of clay': 'pour water over the ball of clay',
+  'cover the stump with the blanket': 'spread the blanket over the stump', 'hide the stump under the blanket': 'spread the blanket over the stump', 'spread the blanket on the grass and sit on it': 'spread the blanket out on the grass, then sit on the blanket', 'take the blanket to the tree and spread it out there': 'take the blanket over to the tree, then spread it out on the grass', 'throw the blanket over the short plank': 'spread the blanket over the short plank',
+  'throw the blanket': 'no', 'put the blanket on the lantern': 'no', 'take the cord to the stump': 'take the cord over to the stump',
+};
+// and when the long plank has snapped: it's called what's left of it, and people can ask for its pieces
+const SNAPPED = {
+  'put a pebble on the long plank': 'put a pebble on top of the piece of the long plank in the grass', 'drag the broken plank to the tree': 'drag the piece of the long plank in the grass over to the tree', 'mend the long plank': 'tie the two pieces of the long plank together', 'tie the pieces together': 'tie the two pieces of the long plank together',
+  'drag the pieces of the long plank to the tree': 'drag the piece of the long plank in the grass over to the tree, then drag the other piece of the long plank in the grass over to the tree', 'put a pebble on a piece of wood': 'put a pebble on top of the short plank', 'build a bridge': 'no', 'mend the short plank': 'no', 'tie the broken plank to the tree': 'no',
 };
 
 // the same, with the short plank and two pebbles in the pond. "Out of" it is the other way round from "into" it
@@ -113,7 +178,7 @@ async function read() {
   const wrong = misread(x, SAID);
   check(!wrong.length, `${Object.keys(SAID).length} ideas are read just as people said them, or left to the model${wrong.length ? `: not ${wrong.join('; ')}` : ''}`);
   // and read again from its own words, a plan stays the same
-  const lines = Object.values(SAID).filter((l) => l && l !== 'no' && !/^shake|glowing|on the big rock at|the other rock/.test(l)), again = lines.filter((l) => { const got = Meant.parse(x.brain, l); return !got?.steps || Plans.sayAll(x.brain, got.steps)[0] !== l; });
+  const lines = Object.values(SAID).filter((l) => l && l !== 'no' && !/shake the tree|glowing|the pebble on the big rock (at|into|over)|the other rock|more things/.test(l)), again = lines.filter((l) => { const got = Meant.parse(x.brain, l); return !got?.steps || Plans.sayAll(x.brain, got.steps)[0] !== l; });
   check(!again.length, `and his own words for them mean the same thing${again.length ? `: not "${again.join('", "')}"` : ''}`);
   await soak(x);
   const wet = misread(x, WET);
@@ -140,7 +205,7 @@ async function does() {
     if (!th) { not.push(`"${text}": ${idea.no || idea.state}`); continue; }
     const first = JSON.stringify(th.plan.steps.map((s) => [s.do, s.it, s.to, s.n]));
     if (await toItsEnd(x, th)) ended++;
-    if (JSON.stringify(th.plan.steps.filter((s) => !s.led).map((s) => [s.do, s.it, s.to, s.n])) === first && (!line || th.line === line)) asked++;
+    if (JSON.stringify(th.plan.steps.filter((s) => !s.led).map((s) => [s.do, s.it, s.to, s.n])) === first && (!line || th.line === line || (/\ba big object\b/.test(text) && /^push the medium plank into the pond$/.test(th.line)))) asked++;   // (whichever plank is the nearest from where he is by then)
     else not.push(`"${text}": ${th.line}`);
     const how = Plans.result(x.brain, { ...th, plan: { ...th.plan, steps: th.plan.steps.filter((s) => !s.led) } }).worked;
     if (how !== 'none') worked++; else failed.push(text);
@@ -226,6 +291,90 @@ async function does() {
   check(failed.filter((t) => t !== 'Push lantern').length <= 2 && worked >= all * 0.85, `most of it works, and the rest is physics: ${worked} of ${all}${failed.length ? ` (not "${[...new Set(failed)].join('", "')}")` : ''}`);
 }
 
+// ---- making, tying, breaking, covering and pouring ----
+// things to do that with, on the open grass at the front
+const DRESS = { bowl: ['bowl', 0, 1.8, 4.2], ball: ['ball', 2, 0.6, 4.9], 'dry ball': ['ball', 0, 0.6, 4.9], tall: ['tall', 2, 0.1, 5.3], 'dry tall': ['tall', 0, 0.1, 5.3], blanket: [-0.6, 4.4], cord: [-1, 3.9] };
+async function dress(x, ...what) {
+  for (const k of what) {
+    const [form, wet, px, z] = DRESS[k];
+    if (typeof form === 'number') x.world.edits.add({ kind: k, props: {} }, [form, wet], 0, 'Tester');
+    else x.world.add({ id: x.world.edits.newId('clay'), kind: 'clay', props: { ...C.readyMade(form, 5), wet }, state: 'loose', dryAt: clock + wet * 90 * MIN * 1000, p: [px, 0.1 + x.world.topAt(px, z)[0], z], q: [0, 0, 0, 1] });
+  }
+  await run(x, what.length ? 16 : 4);   // (what people leave floats down)
+  x.brain.seen = x.brain.home();
+  for (const rec of x.world.things.values()) if (rec.state === 'loose') x.brain.people.points(rec.id, clock);
+}
+async function crafts() {
+  const x = await island(3), y = await island(3), z = await island(3), all = [[x, CRAFTS, 'with nothing about'], [y, ABOUT, 'with clay and a blanket about'], [z, SNAPPED, 'with a plank that broke']];
+  for (const [v] of all) idle(v);
+  await dress(x);
+  await dress(y, 'bowl', 'ball', 'tall', 'blanket', 'cord');
+  await run(z, 4);
+  z.world.planks.snap('plank-long', 0.2, clock, null);
+  await dress(z);
+  for (const [v, said, when] of all) {
+    const wrong = misread(v, said), again = Object.values(said).filter((l) => l && l !== 'no' && !/in the grass|shake the tree/.test(l) && ![l].every((t) => Plans.sayAll(v.brain, Meant.parse(v.brain, t)?.steps || [])[0] === t));
+    check(!wrong.length && !again.length, `${Object.keys(said).length} more ideas ${when} are read as people said them, and again from his own words${wrong.length || again.length ? `: not ${[...wrong, ...again].join('; ')}` : ''}`);
+  }
+
+  // what a model says with these moves, and every example it's shown can be done
+  const line = (v, list) => { const got = Ask.read(v.brain, list); return got.steps ? Plans.sayAll(v.brain, got.steps)[0] : `no: ${got.no || got.at}`; };
+  const good = [
+    [['Make a ball of clay.', 'Throw it at the tree.'], 'make a ball of clay, then throw it at the tree'], [['make a clay bowl', 'put a pebble in it', 'carry it to the lantern'], 'make a clay bowl, then put a pebble in it, then take it over to the lantern'],
+    [['make something tall out of clay', 'knock it over'], 'make something tall out of clay, then knock it over'], [['twist a cord out of reeds', 'tie the short plank to the long plank'], 'twist a cord out of reeds, then tie the short plank to the long plank'],
+    [['lift one end of the long plank onto the big rock', 'jump on the long plank'], 'lift one end of the long plank onto the big rock, then jump on the long plank'], [['splash about in the pond', 'sit by the pond'], 'splash about in the pond, then sit by the pond'],
+  ].filter(([list, want]) => line(x, list) !== want).map(([list]) => `${list.join(', ')} as "${line(x, list)}"`);
+  const bad = [['throw it at the tree'], ['make a clay bowl', 'knock it over'], ['tie the lantern to the tree'], ['fill the clay bowl with water'], ['spread the blanket over the stump'], ['untie the planks'], ['lift the tree']].filter((list) => !line(x, list).startsWith('no: '));
+  const shown = [x, y, z].flatMap((v) => Crafts.examples(v.brain).filter(([, , , ...steps]) => line(v, steps).startsWith('no: ')).map(([text]) => text));
+  check(!good.length && !bad.length && !shown.length, `a model can say them too, and what can't be done stays undone${good.length || bad.length || shown.length ? `: not ${[...good, ...bad.map(String), ...shown].join('; ')}` : ''}`);
+  const can = [x, y, z].map((v) => Ask.hands(v.brain));
+  check(!/blanket|fill|untie/.test(can[0]) && /spread the blanket/.test(can[1]) && /fill the clay bowl/.test(can[1]) && can.every((t) => /out of clay/.test(t) && !ODD.test(t)), "it's told what he can do as things are now, and no more");
+
+  // and he does them. Each with what has to be so afterwards
+  const tied = (v) => v.world.joins.list.filter((j) => j.how === 'tied').length, clay = (v, form) => [...v.world.things.values()].filter((r) => r.kind === 'clay' && r.props.form === form), up = (v, id, on) => Hands.pileUnder(v.world, id).on === on;
+  const DOES = [
+    ['make a ball of clay, then put it on the stump', [], (v) => clay(v, 'ball').some((r) => up(v, r.id, 'stump'))], ['make a clay bowl, then put a pebble in it', [], (v) => clay(v, 'bowl').some((r) => v.world.clay.inside(r.id).length)],
+    ['twist a cord and tie the short plank to the medium plank with it', [], (v) => tied(v) === 1], ['tie the short plank to the medium plank, then untie them', ['cord'], (v) => !tied(v)],
+    ['put one end of the long plank on the big rock and jump on it', [], (v) => !v.world.things.has('plank-long')], ['stack the planks', [], (v) => ['plank-short', 'plank-medium'].every((id) => v.world.touching(id, true).includes('plank-long'))],
+    ['splash about in the pond twice', [], () => true], ['cover the stump with the blanket', ['blanket'], (v) => v.world.soft.hides('stump')], ['spread the blanket on the grass and sit on it', ['blanket'], () => true],
+    ['fill the bowl with water and pour it over the big rock', ['bowl'], () => true], ['water the tree', ['bowl'], () => true], ['knock down the tower', ['dry tall'], (v) => { const id = clay(v, 'tall')[0]?.id, q = id && v.world.bodies.get(id).rotation(); return !id || 1 - 2 * (q.x * q.x + q.z * q.z) < 0.6; }], ['dig up some clay and jump on it', [], (v) => clay(v, 'flat').length || clay(v, 'piece').length || clay(v, 'lump').some((r) => r.props.pts)],
+  ];
+  const off = [];
+  for (const [k, [text, what, so]] of DOES.entries()) {
+    const v = await island(30 + k);
+    idle(v);
+    await dress(v, ...what);
+    const { idea, th } = await told(v, text);
+    if (th) await toItsEnd(v, th);
+    const how = th?.plan ? Plans.result(v.brain, th) : { worked: th ? 'all' : 'none', text: th?.line || idea.no || idea.state };
+    if (how.worked !== 'all' || !so(v)) off.push(`"${text}": ${how.text}${how.worked === 'all' ? ", but it isn't so" : ''}`);
+  }
+  check(!off.length, `he makes, ties, breaks, covers and pours when he's asked to (${DOES.length} ideas)${off.length ? `: not ${off.join('; ')}` : ''}`);
+
+  // dry clay doesn't take being thrown at something hard
+  let thrown = 0, broke = 0;
+  for (let k = 0; k < 4; k++) {
+    const v = await island(50 + k);
+    idle(v);
+    await dress(v, 'dry ball');
+    const { th } = await told(v, 'throw the ball at the big rock');
+    await toItsEnd(v, th);
+    if (v.events.some((e) => e.saw === 'it hit')) { thrown++; if (v.events.some((e) => e.what === 'broke' && e.hit === 'bigrock') && /, and it broke to pieces/.test(Plans.result(v.brain, th).text)) broke++; }
+  }
+  check(thrown && broke === thrown, `a dry ball of clay breaks on the big rock (${broke} of the ${thrown} that hit it)`);
+
+  // one of his own activities, and then what he says he wants: "it" is what he made
+  const w = await island(60, { model: { name: 'script', ask: async (q) => ({ secs: 1, answer: q.shape?.properties?.next ? { thought: '', next: 'I want to throw it into the pond.' } : null }) } });
+  idle(w);
+  await dress(w);
+  const c = T.intentions(w.brain, clock, { all: true }).find((i) => i.kind === 'clay' && i.which === 'ball');
+  w.brain.startThread(c, 'code', '', clock);
+  const own = w.brain.thread;
+  await run(w, 15 * MIN, () => { idle(w); return own.plan?.steps[0]?.out || w.brain.thread !== own; });
+  const s = own.plan?.steps[0];
+  check(s?.do === 'throw' && s.out?.ok && w.world.things.get(s.t.thrown || s.it)?.kind === 'clay' && s.it === own.how.made, `what he just made he can go on with: ${own.plan ? Plans.result(w.brain, own).text : 'nothing came of it'}`);
+}
+
 // ---- piles ----
 async function piles() {
   // something that lands on a pile at rest wakes all of it. When only the one that was hit woke, the lowest fell through the ground
@@ -269,70 +418,84 @@ async function piles() {
   check(both && gone && z.world.bodies.has(mine) && p && I.landAt(p[0], p[2]) === L, 'the wind takes what he threw onto the ledge, hours later, and it comes back. What people put there stays');
 }
 
-// ---- a model writes the steps ----
+// ---- a model says it again, in plain words ----
 async function model() {
   const x = await island(5);
   idle(x);
   await run(x, 4);
   x.brain.seen = x.brain.home();
-  const b = x.brain, w = Ask.words(b), step = (d, what = 'nothing', where = 'nowhere') => ({ do: d, what, where }), line = (list) => { const got = Ask.read(b, w, list); return got.steps ? Plans.sayAll(b, got.steps)[0] : `no: ${got.no}`; };
+  const b = x.brain, line = (list, after) => { const got = Ask.read(b, list, after); return got.steps ? Plans.sayAll(b, got.steps)[0] : `no: ${got.no || got.at}`; };
   const good = [
-    [[step('take', 'the long plank', 'the stump'), step('stack', 'pebble 1', 'the long plank'), step('stack', 'pebble 2', 'pebble 1'), step('knock over', 'pebble 2')], 'drag the long plank over to the stump, then stack two pebbles on top of the long plank, then knock over the pile'],
-    [[step('push', 'the medium plank', 'across the gap')], 'push the medium plank across the gap'], [[step('throw', 'pebble 1', 'the glowing thing')], 'throw a pebble at the glowing thing'],
-    [[step('nap'), step('look at', 'the pond')], 'have a nap, then look at the pond'], [[step('stack', 'pebble 1', 'the stump'), step('throw', 'pebble 1', 'the pond')], 'put a pebble on top of the stump, then throw it into the pond'],
-    [[step('stack', 'pebble 1', 'the stump'), step('stack', 'pebble 2', 'pebble 1'), step('throw', 'pebble 2', 'the pond'), step('throw', 'pebble 1', 'the pond')], 'stack two pebbles on top of the stump, then throw them into the pond'],
-    [[step('nap', 'pebble 1'), step('stack', 'pebble 1', 'the stump')], 'have a nap, then put a pebble on top of the stump'],
+    [['Drag the long plank to the stump.', 'Stack two pebbles on it.', 'Knock over the pile.'], 'drag the long plank over to the stump, then stack two pebbles on top of the long plank, then knock over the pile'],
+    [['1. push the medium plank across the gap'], 'push the medium plank across the gap'], [['carry four pebbles to the lantern', 'stack them on top of each other'], 'take four pebbles over to the lantern, then stack them on top of each other'],
+    [['have a nap', 'look at the pond'], 'have a nap, then look at the pond'], [['put a pebble on the stump', 'throw the pebble into the pond'], 'put a pebble on top of the stump, then throw it into the pond'],
+    [['take a rest', 'have a look at the lantern', 'take a sip of water'], 'sit down for a while, then look at the lantern, then drink from the pond'],
   ];
   const off = good.filter(([list, want]) => line(list) !== want).map(([list]) => line(list));
-  check(!off.length, `a model's steps become a plan${off.length ? `: not ${off.join('; ')}` : ''}`);
-  const bad = [[], null, 'push it', [step('fly', 'the lantern')], [step('throw', 'pebble 99', 'the pond')], [step('take', 'the stump', 'the pond')], [step('stack', 'the long plank', 'the stump')], [step('stack', 'pebble 1', 'the lantern')], [step('throw', 'the glowing thing', 'the pond')],
-    [step('throw', 'the long plank', 'the lantern')], [{ do: 'push' }], [step('push', 'the short plank', 'off the island'), step('stack', 'pebble 1', 'the short plank')]];
-  bad.push([step('take', 'the short plank', 'out of the pond')]);   // (nothing's in it)
+  check(!off.length, `what a model says in plain words becomes a plan${off.length ? `: not ${off.join('; ')}` : ''}`);
+  const bad = [[], ['fly to the lantern'], ['throw a dragon into the pond'], ['take the stump to the pond'], ['stack the long plank on the lantern'], ['put a pebble on the lantern'], ['throw the glowing thing into the pond'], ['throw the long plank at the lantern'],
+    ['push the short plank off the island', 'put a pebble on the short plank'], ['take the short plank out of the pond'], ['put it on the stump'], ['stack them in a circle'], ['pick up a pebble from the tree', 'put it on the stump']];
   const taken = bad.filter((list) => !line(list).startsWith('no: ')).map((list) => `${JSON.stringify(list)} as "${line(list)}"`);
-  check(!taken.length, `and an answer with a step that can't be done is no plan, never another one${taken.length ? `: took ${taken.join('; ')}` : ''}`);
-  const part = Ask.readSome(b, w, [step('push', 'the short plank', 'off the island'), step('sit by', 'the tree'), step('stack', 'pebble 1', 'the short plank')]);
-  check(part.steps?.length === 2, 'of an idea of his own he does what can be done');
-  // one that's named again after he moved it isn't "the pebble on the stump" any more
-  const z = await island(5), top = place('stump');
-  idle(z);
-  onTop(z, 'pebble-4', top.x, top.z);
-  await run(z, 4);
-  z.brain.seen = z.brain.home();
-  const zw = Ask.words(z.brain), that = [...zw.what].find(([, id]) => id === 'pebble-4')[0], other = [...zw.what].find(([n, id]) => /^pebble/.test(n) && id !== 'pebble-4')[0];
-  const names = [[step('take', that, 'the tree'), step('stack', that, other)], [step('take', that, 'the tree'), step('roll', other, 'the lantern'), step('stack', that, 'the big rock')]].map((list) => { const got = Ask.read(z.brain, zw, list); return got.steps ? Plans.sayAll(z.brain, got.steps)[0] : got.no; });
-  check(names[0] === 'take the pebble on the stump over to the tree, then put it on top of another pebble' && names[1] === 'take the pebble on the stump over to the tree, then roll a pebble at the lantern, then put that pebble on top of the big rock', `and it says which pebble it means (${names.join('; ')})`);
+  check(!taken.length, `and what can't be done is no plan, never another one${taken.length ? `: took ${taken.join('; ')}` : ''}`);
+  const part = (...list) => { const { some } = Ask.read(b, list); return some && Plans.sayAll(b, some)[0]; };
+  check(part('push the short plank off the island', 'sit by the tree', 'put a pebble on the short plank') === 'push the short plank off the island, then sit under the tree' && part('put an apple on the lantern', 'knock it over', 'sit by the lantern') === 'sit by the lantern' && ['What if I roll it into the pond?', 'I want to roll it into the pond.', 'Maybe I could try to roll it into the pond', "Next, I'd like to roll it into the pond!"].every((t) => Ask.bare(t) === 'roll it into the pond'),
+    'a sentence of his own is something to do, and of an idea of his own he does what can be done');
+  const before = Ask.read(b, ['put a pebble on the stump']).steps;
+  check(line(['throw it into the pond'], before) === 'throw it into the pond' && line(['put another on top of it'], before) === 'put a pebble on top of it' && line(['push it into the pond'], Ask.read(b, ['drag the long plank to the stump']).steps) === 'push the long plank into the pond', '"it" can be what he did something with just before');
   const y = await island(5);
   idle(y);
   await soak(y);
-  const wet = Ask.read(y.brain, Ask.words(y.brain), [step('take', 'the short plank', 'out of the pond'), step('stack', 'pebble 1', 'the short plank')]);
-  check(!w.where.has('out of the pond') && wet.steps && Plans.sayAll(y.brain, wet.steps)[0] === 'drag the short plank out of the pond, then put a pebble on top of the short plank', 'and what is in the pond, a model can have him get out');
-
-  // what's done already: nobody needs to think of that
-  const about = (id) => Plans.suggestions(y.brain, id).map((s) => s.line).join(' | '), done = Ask.readSome(y.brain, Ask.words(y.brain), [step('push', 'the short plank', 'the pond'), step('stack', 'pebble 1', 'the stump')]);
+  const about = (id) => Plans.suggestions(y.brain, id).map((s) => s.line).join(' | ');
   check(/drag the short plank out of the pond/.test(about('plank-short')) && !/into the pond/.test(about('plank-short')) && /push the long plank into the pond/.test(about('plank-long')) && /out of the pond/.test(about('pond')) && /out of the pond/.test(about('pebble-2')),
     `what's in the pond, people can have him get out, not push in (${about('plank-short')})`);
-  check(done.steps && Plans.sayAll(y.brain, done.steps)[0] === 'put a pebble on top of the stump' && Ask.readSome(y.brain, Ask.words(y.brain), [step('push', 'the short plank', 'the pond')]).no === 'that is done already', "and an idea of his own leaves out what's done already");
+  const none = { ask: async () => ({ wish: '', can: 'only talk', steps: [] }) }, mine = (text) => Ask.plan(none, y.brain, text, { own: true }), done = await mine('What if I push the short plank into the pond, then put a pebble on the stump?'), nothing = await mine('What if I push the short plank into the pond?');
+  check(done.steps && Plans.sayAll(y.brain, done.steps)[0] === 'put a pebble on top of the stump' && !nothing.steps, "and an idea of his own leaves out what's done already");
 
   // someone's words that code isn't sure of. The answers are what a model might say, one after another
   const says = async (text, answers) => {
-    const asked = [], v = await island(6, { model: { name: 'script', ask: async (q) => { if (!q.shape?.properties?.means) return { answer: null, secs: 0.5 }; asked.push(q); return { answer: answers.shift() ?? null, secs: 1 }; } } });
+    const asked = [], v = await island(6, { model: { name: 'script', ask: async (q) => { if (!q.shape?.properties?.can && !/translate/.test(q.system)) return { answer: null, secs: 0.5 }; asked.push(q); return { answer: answers.shift() ?? null, secs: 1 }; } } });
     idle(v);
     await run(v, 4);
     v.brain.seen = v.brain.home();
     const { idea, line: got } = await told(v, text);
     return { idea, line: got, asked };
   };
-  const pile = 'a small pile of apples by the tree', apples = [step('take', 'the long plank', 'the tree')];
-  const over = await says('do u want to get over the ledge?', [{ means: 'get over to the ledge', steps: [step('push', 'the long plank', 'across the gap')] }]);
-  check(over.line === 'push the long plank across the gap' && over.idea.state === 'doing' && over.idea.means, 'the model can find a way to do what someone only hints at');
-  const left = await says(pile, [{ means: 'go to the tree', steps: apples }, { means: 'take a plank to the tree', steps: apples }]);
-  check(!left.line && left.idea.state === 'thought' && left.asked.length === 2 && /you left out/.test(left.asked[1].text), 'when it leaves out something they named it is asked once more, and after that he only thinks about it');
-  const none = await says('I dreamed about you last night', [{ means: 'nothing', steps: [] }]), silent = await says(pile, []);
-  check(!none.line && none.idea.state === 'thought' && !silent.line && silent.idea.state === 'thought', "and so he does when it's nothing to do, or when the model says nothing");
+  const yes = (...steps) => ({ wish: '', can: 'just so', steps }), no = { wish: '', can: 'only talk', steps: [] };
+  const hint = await says('that poor lantern looks so lonely', [yes('carry a pebble to the lantern', 'sit by the lantern')]);
+  check(hint.line === 'take a pebble over to the lantern, then sit by the lantern' && hint.idea.state === 'doing' && hint.idea.means, 'the model can find what someone only hints at');
+  const left = await says('make a wall of logs next to the tree', [yes('go to the tree'), yes('sit by the tree')]);
+  check(!left.line && left.idea.state === 'thought' && left.asked.length === 2 && /you left out a plank/.test(left.asked[1].text), 'when it leaves out something they named it is asked once more, and after that he only thinks about it');
+  const extra = await says('make a snowman out of pebbles', [yes('carry three pebbles to the stump', 'stack them on top of each other'), yes('stack three pebbles on top of each other')]), needs = await says('make a ramp for a pebble', [yes('drag the short plank to the stump', 'roll a pebble at the short plank'), no]);
+  check(extra.line === 'stack three pebbles on top of each other' && /didn't say anything about the stump/.test(extra.asked[1].text) && /^drag the short plank over to the stump/.test(needs.line), "when it brings in a place they didn't name it is asked once more, and keeps it when it can't do without");
+  const boat = await says('make a boat out of a log', [{ wish: 'a boat', can: 'no way', steps: [] }, { wish: 'a boat', can: 'something like it', steps: ['push a plank into the pond'] }]), dragon = await says('turn into a dragon', [{ wish: 'a dragon', can: 'no way', steps: [] }]);
+  check(boat.line === 'push the short plank into the pond' && boat.asked[1].shape.properties.can.enum.length === 1 && !dragon.line && dragon.asked.length === 1, "when it can't make something of the things there just so, it's asked for something like it, and turning into a dragon is only a thought");
+  const ring = await says('lay the pebbles around the stump in a big circle', [{ wish: 'a circle of pebbles', can: 'something like it', steps: ['carry six pebbles to the stump', 'put them down in a circle'] }]), friend = await says('the lantern wants a friend', [yes('put an apple on the lantern', 'sit by the lantern'), yes('put an apple on the lantern', 'sit by the lantern')]);
+  check(ring.line === 'take six pebbles over to the stump' && friend.line === 'sit by the lantern for a while', "of what's only something like it, how things would lie doesn't matter, and what can be done of it is enough when all they named is in that");
+  const korean = await says('통나무를 세상 끝까지 끌고 가', ['Drag the log to the end of the world.']);
+  check(korean.line === 'drag the short plank to the edge of the island' && korean.asked.length === 1 && korean.idea.text === '통나무를 세상 끝까지 끌고 가', 'what someone says in Korean is put in English first, and then code reads it');
+  const nothing2 = await says('I dreamed about you last night', [no]), silent = await says('a hat for the lantern', []), hat = await says('a hat for the lantern', [yes('put a pebble on top of the lantern'), yes('put a pebble on the lantern')]);
+  check([nothing2, silent, hat].every((s) => !s.line && s.idea.state === 'thought') && !hat.idea.what, "and he only thinks about it when it's nothing to do, or can't be done, or when the model says nothing. He gives no reason that's only the model's");
+  const look = await says('look how pretty the light falls on the stump', [no]), forbid = await says("please don't push the lantern over", [yes('push the lantern')]);
+  check(!look.line && look.asked.length === 1 && !forbid.line && !forbid.asked.length, 'more than a look at the stump is not just a look at the stump, and what they tell him not to do he never does');
+
+  // what he says himself is what he does
+  const talk = (idea, next) => ({ name: 'script', ask: async (q) => ({ secs: 1, answer: /What if I/.test(q.text) && !q.shape ? idea : q.shape?.properties?.next ? { thought: '', next } : q.shape?.properties?.can ? no : null }) });
+  const z = await island(12, { model: talk('What if I drag the short plank to the stump, stack two pebbles on it and knock them over?', 'nothing') });
+  z.brain.freeUntil = Infinity;
+  await run(z, 12 * MIN, () => { z.brain.freeUntil = Infinity; return z.brain.own.idea; });
+  check(z.brain.own.idea?.line === 'drag the short plank over to the stump, then stack two pebbles on top of the short plank, then knock over the pile' && /^What if I drag/.test(z.brain.own.idea.text), `an idea of his own is just what he says ("${z.brain.own.idea?.text}")`);
+  const v = await island(13, { model: talk(null, 'I want to throw it into the pond.') });
+  idle(v);
+  await run(v, 4);
+  v.brain.seen = v.brain.home();
+  const { th } = await told(v, 'put a pebble on the big rock');
+  await run(v, 12 * MIN, () => { idle(v); return th.plan.steps[1]?.out; });
+  const [one, two] = th.plan.steps;
+  check(two?.led && two.out.ok && one.t.placed.at(-1) === two.t.thrown, `and what he wants to do next too, with the very same pebble (${Plans.result(v.brain, th).text})`);
 }
 
 // ---- what he comes up with ----
-const ODD = /undefined|\bnull\b|NaN|\[object|\*(pebble|apple|ball|pile)|\bbigrock\b|\b(plank|pebble|rock|apple)-\w/;   // code's own words don't belong in what he says or reads
+const ODD = /undefined|\bnull\b|NaN|\[object|\*(pebble|apple|ball|pile|clay|cord|blanket)|\bbigrock\b|\bclaybank\b|\b(plank|pebble|rock|apple|clay|cord|blanket)-\w/;   // code's own words don't belong in what he says or reads
 async function own() {
   for (const [n, kind, hours] of [[1, 'code', 3], [2, 'code', 3], [3, 'the stand-in', 3]]) {
     const asked = [], ai = kind === 'code' ? null : new StandIn(mulberry32(n + 70)), ask = ai?.ask.bind(ai);
@@ -371,8 +534,8 @@ async function own() {
   check(y.brain.thread?.plan && !pebble && y.brain.fork?.kind === 'friend', "a pebble he passes doesn't stop him in the middle of a plan, and someone's gift or idea can");
 
   // a model whose answers are no use, or that gives none: code does it, the way it chooses from a menu then
-  for (const [n, how, steps] of [[8, "can't be done", [{ do: 'stack', what: 'the stump', where: 'the pond' }]], [9, "don't come", null]]) {
-    const z = await island(n, { model: { name: 'no use', ask: async (q) => ({ answer: steps && q.shape?.properties?.steps ? { idea: '', thought: '', steps } : null, secs: 1 }) } });
+  for (const [n, how, steps] of [[8, "can't be done", true], [9, "don't come", false]]) {
+    const z = await island(n, { model: { name: 'no use', ask: async (q) => ({ answer: !steps ? null : q.shape?.properties?.next ? { thought: '', next: 'I want to fly to the moon.' } : q.shape?.properties?.can ? { wish: 'the moon', can: 'just so', steps: ['fly to the moon'] } : /What if I/.test(q.text) ? 'What if I fly to the moon?' : null, secs: 1 }) } });
     await run(z, 2 * HOUR);
     const has = z.lines.filter((l) => /has an idea\) \[code/.test(l)).length, on = z.lines.filter((l) => /goes on\) \[code/.test(l)).length, did = z.brain.threads.filter((t) => t.kind === 'plan').length;
     check(has >= 6 && did >= 3 && (on >= 3 || !steps), `when the model's plans ${how}, code puts his ideas together (${has} in 2 hours, and he did ${did})${steps ? `, and finds how to go on (${on} times)` : ''}`);
@@ -405,6 +568,36 @@ async function came() {
   await run(y, 3);
   y.brain.endThread(clock, 'stopped');
   check(/^dragged the long plank over to the stump, then was stacking three pebbles/.test(idea.what), `and so is what he did of it when he's stopped in the middle ("${idea.what}")`);
+
+  // what they name has fallen off the island: he keeps the idea until it's back
+  for (const [text, id, line, ai] of [['put a pebble on the short plank', 'plank-short', 'put a pebble on top of the short plank'], ['throw the dark pebble into the pond', 'pebble-6', 'throw the dark pebble into the pond'], ['a hat for the short plank', 'plank-short', 'put a pebble on top of the short plank', ['put a pebble on the short plank']]]) {
+    let asked = 0;
+    const z = await island(41, { model: ai ? { name: 'script', ask: async (q) => ({ secs: 1, answer: q.shape?.properties?.can ? (asked++, { wish: '', can: 'just so', steps: ai }) : null }) } : null });
+    const rests = () => { idle(z); return false; };
+    idle(z);
+    await run(z, 4);
+    z.brain.seen = z.brain.home();
+    z.world.lose(z.world.things.get(id), clock);
+    const kept = z.brain.people.find(z.brain.people.suggest('Tester', { text }, clock).idea);
+    await run(z, 90, () => rests() || kept.state !== 'waiting');
+    await run(z, 5, rests);
+    const first = `${kept.state}: ${kept.what}`, then = z.brain.people.onMenu(clock);
+    await run(z, 26 * MIN, rests);
+    const still = kept.state;
+    await run(z, 12 * MIN, () => rests() || kept.state === 'heard');
+    const now = z.brain.people.onMenu(clock)?.line, odd = z.lines.filter((l) => !SHAPES.some((re) => re.test(l)));
+    check(/^later: the (short plank|dark pebble) fell off the island, and isn't back yet$/.test(first) && !then && still === 'later' && now === line && z.lines.some((l) => /thought of Tester's idea again, now that .* is back\. It sounds like/.test(l)) && !odd.length && (!ai || asked === 2),
+      `what isn't back on the island yet he waits for, and then he thinks of it again ("${text}", ${first}; then ${now})${odd.length ? ` ${odd[0]}` : ''}`);
+  }
+  // and an idea of his own that he tries first isn't a no
+  const w = await island(42);
+  idle(w);
+  await run(w, 4);
+  w.brain.seen = w.brain.home();
+  const his = w.brain.people.find(w.brain.people.suggest('Tester', { text: 'throw a pebble into the pond' }, clock).idea);
+  await run(w, 90, () => his.state === 'heard');
+  const pass = (c) => { w.brain.people.chose({ kind: 'menu', menu: [w.brain.people.onMenu(clock), c] }, c, ''); return his.state; }, mine = pass({ own: true, line: 'x' });
+  check(mine === 'later' && pass({ line: 'sit by the pond for a while' }) === 'no', 'when he tries an idea of his own first, theirs is still there afterwards');
 }
 
 // ---- the island stops in the middle of it ----
@@ -423,6 +616,6 @@ async function save() {
   check(y.lines.some((l) => /finished a thread .*dragged the long plank over to the stump, .*knock/.test(l)), 'and carries it out to its end');
 }
 
-for (const [name, part] of Object.entries({ read, do: does, piles, model, own, came, save })) if (!only || only === name) await part();
+for (const [name, part] of Object.entries({ read, do: does, crafts, piles, model, own, came, save })) if (!only || only === name) await part();
 console.log(`\n${failures ? `${failures} failed` : 'all passed'} (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
 process.exit(failures ? 1 : 0);

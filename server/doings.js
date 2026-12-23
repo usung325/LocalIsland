@@ -102,7 +102,7 @@ const endsOf = (world, id) => {   // [{ side: 1 or -1, p }]
   return [1, -1].map((side) => ({ side, p: mid.map((v, k) => v + along[k] * l * side) }));
 };
 
-// what one end of a plank could lie on: rocks, the stump, the big rock, or the end of another plank. back: how far before
+// what one end of a plank could lie on: rocks, the stump, the big rock, or either end of another plank. back: how far before
 // its middle his hands let go, and r: how wide it is where he stands
 export function restsFor(h, id) {
   const w = h.world, out = [], lies = w.touching(id, true);
@@ -111,9 +111,9 @@ export function restsFor(h, id) {
     if (s.id === 'stump') out.push({ id: s.id, x: s.x, z: s.z, r: s.fixedR, back: 0.4 });
     else if (s.id === 'bigrock') out.push({ id: s.id, x: s.x, z: s.z, r: s.fixedR, back: 0.46 });
     else if (s.kind === 'rock' && s.still && !I.inPond(s.x, s.z)) out.push({ id: s.id, x: s.x, z: s.z, r: I.KINDS.rock.radius, back: 0.18 });
-    else if (s.kind === 'plank' && s.still && !I.inPond(s.x, s.z)) {   // near the end that's nearest to it
-      const me = w.bodies.get(id).translation(), e = endsOf(w, s.id).sort((a, b) => dist([a.p[0], a.p[2]], [me.x, me.z]) - dist([b.p[0], b.p[2]], [me.x, me.z]))[0], k = 1 - 0.44 / w.things.get(s.id).props.length;
-      out.push({ id: s.id, x: s.x + (e.p[0] - s.x) * k, z: s.z + (e.p[2] - s.z) * k, r: 0.13, back: 0.2 });
+    else if (s.kind === 'plank' && s.still && !I.inPond(s.x, s.z)) {   // near one of its ends, the nearest first
+      const me = w.bodies.get(id).translation(), k = 1 - 0.44 / w.things.get(s.id).props.length;
+      for (const e of endsOf(w, s.id).sort((a, b) => dist([a.p[0], a.p[2]], [me.x, me.z]) - dist([b.p[0], b.p[2]], [me.x, me.z]))) out.push({ id: s.id, x: s.x + (e.p[0] - s.x) * k, z: s.z + (e.p[2] - s.z) * k, r: 0.13, back: 0.2 });
     }
   }
   return out.filter((o) => { const t = w.topAt(o.x, o.z, 2, 'hornet'); o.top = t?.[0]; return t && t[1] === o.id && t[0] - I.heightAt(o.x, o.z) < H.high; });

@@ -91,7 +91,7 @@ export function intentions({ brain, now, all, spots, add: offer, away, name, unt
   if (cord || canTwist) {
     for (const s of planks) {
       if (!ok('tie', s.id)) continue;
-      const m = meeting(w, s.id), others = m ? [m.with] : ok('haul', s.id) && liftable(h, s.id) && !leansOn(w, s.id) && w.touching(s.id).includes('ground') ? restsFor(h, s.id).map((o) => o.id) : [];   // (one that's up on something only slides off)
+      const m = meeting(w, s.id), others = m ? [m.with] : ok('haul', s.id) && liftable(h, s.id) && !leansOn(w, s.id) && w.touching(s.id).includes('ground') ? [...new Set(restsFor(h, s.id).map((o) => o.id))] : [];   // (one that's up on something only slides off)
       for (const o of others) if (planks.some((x) => x.id === o) && !w.joins.whole(s.id).includes(o)) pairs.push({ s, o, met: !!m, same: !!rec(s).props.of && rec(s).props.of === w.things.get(o).props.of });
     }
   }

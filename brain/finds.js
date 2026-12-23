@@ -101,6 +101,7 @@ export class Finds {
   // the next one it could find about a thing, looking at it now: its key, or null when there's nothing more
   next(id) {
     const topic = topicOf(this.brain.world, id), kind = topic && kindOf(topic);
+    if (this.brain.world.soft.hides(id)) return null;   // under the blanket
     for (const key of Object.keys(DETAILS[kind] || {})) {
       const name = `${kind}.${key}`;
       if (this.has(topic, key) || !fits(id, kind, key, this.brain.world.things.get(id)) || (WHEN[name] && !WHEN[name](this.brain, id))) continue;

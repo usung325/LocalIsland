@@ -2,7 +2,39 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.6.2 (2026-12-23): plans that work with the real AI
+
+**Why:** 0.6.1 was only checked with the stand-in model. On the real 9B its plans didn't work: it had to fill in a form for each step (what to do, with what, where to), and it mixed those up and took nearly everything to the stump. So that part is made anew, and then tried on the real 9B for half an hour, with Yoo Sung's OK, on a scratch copy of the island.
+
+**The AI says it, code reads it** (`brain/ask-plan.js`, `brain/meant.js`)
+- The 9B is good with words and bad with forms. Now it only says again, in short plain sentences, what someone wants ("drag the short plank to the lantern", "stack two pebbles on it"), and whether Hornet can do it just so, something like it, or not at all. Code reads those sentences the way it reads anyone's, and checks each step.
+- His own ideas and what he wants to do next are sentences of his own ("What if I..."), and what he says is what he does. Code only asks the model again when it can't read them.
+- What someone writes in Korean (or any other letters) is put in English first.
+- What they tell him not to do never becomes something to do.
+- Code understands many more sentences by itself: parts of things ("the moss", "the foot of the tree"), "as high as you can", "until it reaches...", "so it leans on...", "the top one", "the others", "try again", "see if it can hold...", "back", "closer".
+
+**Half an hour on the real 9B** (3.4 hours of island, 14:00 to 17:26)
+- 18 ideas of his own, all of them the AI's, like "What if I push the long plank close to the big rock so I can try stacking the dark pebble on its moss?". He carried out 28 plans. One thing led to another 79 times, 66 of them the AI's idea.
+- "pull a log to the edge of the world" was: drag the medium plank to the edge of the island. He did, and went on with it for six minutes. "make a seesaw" was the long plank against the big rock with a pebble on it. "build a little house out of the logs" he passed over for an idea of his own.
+- Saying a plan in words takes about 2 seconds, and thinking of what more to do about 3.5.
+
+**Changed because of what that half hour showed.** *All of this came after it, so it has only been tried with the stand-in model.*
+- He set out to stack pebbles on the short plank while it was still away, after he had pushed it off the island himself. Now he keeps an idea like that until the thing is back (about half an hour), and then thinks of it again. The page says so.
+- When he tries an idea of his own first, someone's idea isn't a no any more: it's on his next menu again.
+- 58 different sentences went to the AI to be put in plainer words, nearly all of them his own, and 16 lost a part on the way: mostly the dark pebble, which became any pebble. Code reads 47 of the 58 by itself now, the AI is told about the dark and the pale pebble, and an idea of his own is asked for once more when a part is missing.
+- Seven of ten of his thoughts were dropped because he said the same again ("it stayed steady, just as I hoped"). He was always asked how it went. Now it's one of six things: what it looks like, how his hands feel, what could happen next, and so on.
+- He shakes the tree until there are as many apples as he needs.
+- With fewer than three pebbles left he still doesn't throw them over the gap by himself, but he does when someone asks. Apples he may always throw: they grow back.
+
+**Going back:** the first time this version opens the save, it keeps a copy: `hornet/world-before-0.6.2.json`. Stop the island, then in `v2/`: `cp hornet/world.json hornet/world-from-0.6.2.json && cp hornet/world-before-0.6.2.json hornet/world.json`, and `git checkout ebc7af9` for 0.6.1 or `git checkout 9561460` for 0.6.0, whichever it was. `git checkout main` comes forward again.
+
+**Not there yet:** laying things out in a shape (a circle, a row, a wall, "a line of pebbles from the stump to the tree"), and what has no thing in it to do something with ("dance", "decorate the stump"). He only thinks about those, or does something like it.
+
+**Tests:** `test/plans.js` has 155 sentences and what they have to become, and 11 about the pond, many of them his own from that half hour. Of the 140 that ask for something to do, 130 come out as said when he does them on test islands, and three need a ball that isn't there. The other seven fail because of physics: the long plank falls into the gap about every second time, the lantern doesn't move, and a pebble up on the big rock can be out of reach. The whole suite passes, and three practice days of ten hours ran without a hitch. `test/real-day.js` takes ideas from an `ideas.txt` in its folder now.
+
 ### 0.6.1 (2026-12-23): plans, and ideas of his own
+
+*Outdated since 0.6.2: how the model writes a plan ("with those words only"), "Not there yet", and that the real 9B hadn't been tried.*
 
 **Why:** Yoo Sung asked for three things after the first evening with 0.6: longer threads, ideas that stay what people said ("pull a log to the edge of the world" became "see if the short plank will budge", "stack pebble on pebble" became a pebble on a rock), and a Hornet that does new things by himself.
 

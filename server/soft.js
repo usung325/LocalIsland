@@ -168,6 +168,8 @@ export class Soft {
     const s = this.all.get(id);
     return !s?.laid ? [] : [...this.covers(id), ...TOPS.filter((o) => { let n = 0; for (let i = 0; i < s.pts.length; i += 3) if (s.pts[i + 1] > o.y && Math.hypot(s.pts[i] - o.x, s.pts[i + 2] - o.z) < o.r) n++; return n > 3; }).map((o) => o.id)];
   }
+  // whether a blanket lies over it: a small thing, the stump, or the big rock
+  hides(id) { return [...this.all.values()].some((s) => s.kind === 'blanket' && this.lieson(s.id).includes(id)); }
   // the blanket that lies over a thing, or over Hornet's head
   coverOf(id) { for (const s of this.all.values()) if (s.kind === 'blanket' && !s.grip && !s.led && !s.tucked && (id === 'hornet' ? this.onHornet(s) : this.covers(s.id).includes(id))) return s.id; return null; }
   onHornet(s) {

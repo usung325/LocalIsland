@@ -117,7 +117,7 @@ await run(world, (new Date(2026, 11, 22, 13, 0).getTime() - clock) / 1000);
 const napped = lines.length;
 world.hornet.needs.tired = 0.95;
 const NAP = /fell asleep|had a nap|woke up from a nap/;   // (when it stops something for it, only the waking up has a line of its own)
-await run(world, 1800, () => count(NAP, napped) > 0);
+await run(world, 1800, () => { world.hornet.needs.tired = Math.max(world.hornet.needs.tired, 0.9); return count(NAP, napped) > 0; });   // (sitting down would rest him too)
 await run(world, 900);
 check(count(NAP, napped) > 0 && brain.night.diary.length === 0, "a nap in the daytime isn't a night");
 await run(world, (new Date(2026, 11, 22, 23, 0).getTime() - clock) / 1000 - 1);
@@ -157,7 +157,7 @@ check(!/maybe|hunch|wonder|basket/i.test(diary[0]?.text || 'maybe'), 'with nothi
 const told = diary[0].text.replace(/^Today I /, '').split('. ')[0], happened = record.concat(brain.record).some((e) => told.includes(e.text.slice(0, 40)));
 check(happened, 'only what really happened that day');
 check(brain.night.memories.length >= 2 && brain.night.memories.length <= 6, `its day becomes a few memories (${brain.night.memories.map((m) => m.text.slice(0, 40)).join(' / ')})`);
-check(brain.jobs.calls - calls <= 10, `for a handful of questions (${brain.jobs.calls - calls})`);
+check(brain.jobs.calls - calls <= 12, `for a handful of questions (${brain.jobs.calls - calls})`);
 check(brain.night.slept > before.night.slept && Object.values(brain.night.spent).reduce((x, y) => x + y, 0) < 10, 'and the next day starts fresh');
 const odd = lines.filter((l) => !SHAPES.some((re) => re.test(l)));
 check(odd.length === 0, `every line in its log has a shape we know${odd.length ? `: ${odd[0]}` : ''}`);

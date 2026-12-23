@@ -34,7 +34,7 @@ import { God } from './god.js';
 import { Brain } from '../brain/brain.js';
 import { Ollama, StandIn, MODEL } from '../brain/model.js';
 
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEND_EVERY = 100;      // ms between updates to pages
 const SAVE_EVERY = 60_000;   // ms between saves

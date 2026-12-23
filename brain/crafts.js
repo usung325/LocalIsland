@@ -19,6 +19,8 @@ import * as I from '../shared/island.js';
 import { wet } from '../server/hands.js';
 import { DOING_RULES, canDig, canHaul, canShape, cordsAbout, leansOn, liftable, meeting, restsFor, weakSpot } from '../server/doings.js';
 import { finding, KEY, MOVES } from './making.js';
+import { nameOf } from '../server/places.js';
+import { several } from '../shared/names.js';
 
 export const VERB = {   // to do it, doing it, did it
   make: ['make', 'making', 'made'], dig: ['dig up', 'digging up', 'dug up'], twist: ['twist', 'twisting', 'twisted'], tie: ['tie', 'tying', 'tied'], untie: ['untie', 'untying', 'untied'], prop: ['lift', 'lifting', 'lifted'], tip: ['knock over', 'knocking over', 'knocked over'],
@@ -83,7 +85,7 @@ export function after(own, s, small) {
     case 'untie': return [[1, { do: 'take', it: s.it, to: draw(['stump', 'tree', 'lantern', 'middle']) }]];
     case 'prop': return [it && [3, { do: 'stack', it, to: s.it, n: 1 + Math.floor(b.random() * 3) }], it && [2, { do: 'roll', it, to: s.it }], !careful && [2, { do: 'jump', it: s.it }]];
     case 'jump': return w.things.get(s.it)?.kind === 'plank' ? [[1, { do: 'look', it: s.it }]] : [];
-    case 'spread': return s.to ? [[2, { do: 'look', it: s.to }], [1, { do: 'touch', it: s.to }]] : [[3, { do: 'sit', it: s.it }], [1, { do: 'sleep' }]];
+    case 'spread': return s.to ? [[2, { do: 'look', it: s.it }], [1, { do: 'touch', it: s.it }], [1, { do: 'pickup', it: s.it }]] : [[3, { do: 'sit', it: s.it }], [1, { do: 'sleep' }]];
     case 'fill': return [[3, { do: 'pour', it: s.it, to: draw(['tree', 'tree', 'bigrock', 'stump', ...own.bigs('rock')]) }], [1, { do: 'take', it: s.it, to: draw(['lantern', 'tree', 'stump']) }]];
     case 'pour': return s.to ? [[1, { do: 'look', it: s.to }]] : [];
     case 'splash': return [[1, { do: 'sit', it: 'pond' }]];
@@ -142,7 +144,7 @@ export function say(b, s, { it, to, many, words }) {
     case 'make': { const [one, some, short] = FORMS[s.form] || FORMS.ball; return words('make', s.it[0] !== '*' || s.as?.it ? `${short} out of ${it}` : n > 1 ? `${many(n)} ${some}` : one); }
     case 'dig': return words('dig', n > 1 ? `${many(n)} lumps of clay` : 'a lump of clay');
     case 'twist': return words('twist', n > 1 ? `${many(n)} cords out of reeds` : 'a cord out of reeds');
-    case 'tie': return words('tie', `${it} to ${to}`);
+    case 'tie': { const [x, y] = [s.it, s.to].map((id) => b.world.things.get(id)?.props); return words('tie', x?.broken && y?.broken && x.of === y.of ? `the two ${several(nameOf(b.world.things.get(s.it)))} together` : `${it} to ${to}`); }
     case 'untie': return words('untie', to ? `${it} from ${to}` : it);
     case 'prop': return words('prop', `one end of ${it} onto ${to}`);
     case 'tip': return s.as?.it ? words('tip', it).map((x) => x.replace(/^(\S+) over (.*)$/, '$1 $2 over')) : words('tip', it);
@@ -185,7 +187,7 @@ export function usual(b, s) {
 // a blanket lies over it, by then: there's nothing to put on top of it
 export function covered(b, id, before) {
   const w = b.world, last = before.findLast((x) => x.it === '*blanket' || w.things.get(x.it)?.kind === 'blanket');
-  return last ? last.do === 'spread' && last.to === id : [...w.things.values()].some((r) => r.kind === 'blanket' && r.state === 'loose' && w.soft.lieson(r.id).includes(id));
+  return last ? last.do === 'spread' && last.to === id : w.soft.hides(id);
 }
 
 // something tall that's made of clay: one that stands there, or the one that was made just before
@@ -271,25 +273,25 @@ export function check(b, s, before, name, kind) {
   }
 }
 
-// what the model can write a plan with, of these, as things are now (ask-plan.js): { does: the words for it → { do, form },
-// lines: how to use them, makes: whether there's clay to make things of }. known: the things on its list
-export function words(b, known) {
-  const w = b.world, has = (kind) => known.some((r) => r.kind === kind), planks = known.filter((r) => r.kind === 'plank').length, does = [], lines = [];
-  const makes = canDig(w) || known.some(soft);
-  if (makes) {
-    does.push(['make a ball of clay', { do: 'make', form: 'ball' }], ['make a clay bowl', { do: 'make', form: 'bowl' }], ['make a flat clay cake', { do: 'make', form: 'flat' }], ['make something tall of clay', { do: 'make', form: 'tall' }], ...(canDig(w) ? [['dig up clay', { do: 'dig' }]] : []));
-    lines.push(`${does.map(([x]) => x).join(', ')}: out of nothing else. In the steps after it, "the new clay" is what it made`);
-  }
-  if (planks > 1) { does.push(['tie together', { do: 'tie' }]); lines.push('tie together: a plank, to another plank. It finds a cord by itself'); }
-  if (w.joins.list.some((j) => j.how === 'tied')) { does.push(['untie', { do: 'untie' }]); lines.push('untie: a plank, from the one it is tied to'); }
-  if (planks) { does.push(['lift one end of', { do: 'prop' }]); lines.push('lift one end of: a plank, onto the stump, the big rock, a rock or another plank'); }
-  if (planks || has('clay') || makes) { does.push(['jump on', { do: 'jump' }], ['break', { do: 'jump', form: 'broken' }]); lines.push('jump on, break: a plank, or clay'); }
-  if (cordsAbout(w) < DOING_RULES.cords) does.push(['twist a cord', { do: 'twist' }]);
-  if (has('blanket')) { does.push(['spread', { do: 'spread' }]); lines.push('spread: the blanket, over the stump, the big rock, a rock or a plank, or out on the ground'); }
-  if (bowls(b).some((r) => usable(b, r))) { does.push(['fill the bowl', { do: 'fill' }], ['pour water over', { do: 'pour' }]); lines.push('fill the bowl, and then: pour water over ("where" says over what)'); }
-  does.push(['splash about', { do: 'splash' }]);
-  lines.push(`${cordsAbout(w) < DOING_RULES.cords ? 'twist a cord, ' : ''}splash about in the pond`);
-  return { does, lines, makes };
+// what of these it can do as things are now, in plain words, for what the model is told (ask-plan.js)
+export function can(b) {
+  const w = b.world, known = knownTo(b), planks = known.filter((r) => r.kind === 'plank').length, clay = canDig(w) || known.some(soft);
+  return [clay && 'make a ball, a bowl, a flat cake or something tall out of clay', planks && 'lift one end of a plank onto something', planks > 1 && 'tie two planks together', w.joins.list.some((j) => j.how === 'tied') && 'untie them',
+    cordsAbout(w) < DOING_RULES.cords && 'twist a cord out of reeds', `jump on ${[planks && 'a plank', (clay || known.some((r) => r.kind === 'clay')) && 'clay'].filter(Boolean).join(' or on ') || 'something'}`,
+    known.some((r) => r.kind === 'blanket') && 'spread the blanket over something', bowls(b).some((r) => usable(b, r)) && 'fill the clay bowl with water and pour it over something', 'splash about in the pond'].filter(Boolean);
+}
+const knownTo = (b) => [...b.world.things.values()].filter((r) => ['loose', 'held'].includes(r.state) && b.seen[r.id] && !b.seen[r.id].missing);
+// the cords and blankets there are: ["two cords", "a blanket"]
+export const cloths = (b) => ['cord', 'blanket'].flatMap((kind) => { const all = knownTo(b).filter((r) => r.kind === kind); return all.length > 1 ? [`${all.length === 2 ? 'two' : 'three'} ${several(nameOf(all[0]))}`] : all.map((r) => nameOf(r)); });
+// and what people might say about it, as ask-plan.js shows it to the model: what they say, what they'd like, how far he can do
+// that, and what he does then
+export function examples(b) {
+  const w = b.world, known = knownTo(b), planks = known.filter((r) => r.kind === 'plank').map((r) => nameOf(r));
+  return [
+    (canDig(w) || known.some(soft)) && ['make a cup and put some fruit in it', 'a clay bowl with an apple in it', 0, 'make a clay bowl', 'put an apple in it'],
+    planks.length > 0 && ['a ramp for the stones, up that huge rock', 'a plank up against the big rock, and a pebble on it', 0, `lift one end of ${planks[0]} onto the big rock`, 'roll a pebble at it'],
+    planks.length > 1 && ['build a raft and sail away', 'planks tied together, on the water', 1, `tie ${planks[0]} to ${planks[1]}`, 'push them into the pond'],
+  ].filter(Boolean);
 }
 
 // a cord or a blanket, for the steps in plans.js: carried, put somewhere, looked at. A blanket goes over things. s may become

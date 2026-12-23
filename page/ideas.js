@@ -10,7 +10,7 @@ export function cameOf({ state, said, what, means }, it = 'it') {
   switch (state) {
     case 'heard': return `He heard ${it}, and he is thinking it over.${as}`;
     case 'doing': return `He likes ${it}, and he is on it.${as}${thought}`;
-    case 'later': return `Not now, but he keeps ${it} in mind.${thought}`;
+    case 'later': return `Not ${what ? 'yet' : 'now'}, but he keeps ${it} in mind${what ? `: ${what}` : ''}.${thought}`;
     case 'done': return `That was ${it}: he ${what}.`;
     case 'no': return `Not this time.${what ? ` He would rather ${what}.` : ''}${thought}`;
     case 'thought': return what ? `He thought about ${it}, but it can't be done: ${what}.${thought}` : said ? `He thought about ${it}.${thought}` : `He heard ${it}, and it made him think.`;
