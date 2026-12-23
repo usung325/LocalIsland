@@ -2,6 +2,19 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The storyline, and the plan for the whole game (2026-12-24)
+
+**Why:** Yoo Sung wrote down the story and every interaction in it, and asked for a plan to finish the game.
+
+- **The two files are in the repository, as sent:** `trials/nameless-town/specs/nameless-town-storyline-v6.md` and `nameless-town-interactions.md`. Checked: 39 lines of scenes, 43 interactions, 142 options, as the file says, and every line in the storyline is in the interactions word for word.
+- **`PLAN.md` goes to the end of the game now:** the story in 22 rounds (4.0 to 4.8), her own life with the AI (step 5), and getting it ready to live with (step 6). Nothing of it is built yet.
+- **Changed by the storyline:** the ridge is part of it again, each of the five residents has a way to come home from, the ornament is found in the decaying house, and in the story one picks what Brim does instead of typing.
+- **Compared with what's built:** the closed ways really make one spiral in the layout, turning like the houses. The ridge and the wasteland edge can already be walked once their ways are open. A few things don't fit: from the lookout three of the seven ways are out of sight, the gate has no gap for Brim, and the gate on the bridge and the passage in the gallery are at the wrong end. What to do about each is in `PLAN.md`, section 4, and eight questions are in section 5.
+- **Brought up to date:** `CAST.md`, `AREAS.md` (how long the ways home are, and what the lookout sees), the list of sheets, and `CLAUDE.md`.
+- No code changed.
+
+**To undo it:** `git revert` this commit.
+
 ### Five residents who could come home: Oddle, Thatch, Pip, Tavi and Bram (2026-12-24)
 
 **Why:** Yoo Sung sent their sheets, and then asked for more interesting colours, like the ones the finished characters have.

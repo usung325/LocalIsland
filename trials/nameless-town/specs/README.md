@@ -4,6 +4,8 @@
 
 `player-damage-and-benches.md` came later the same day: health, being hit, and benches. What of it is built is in `PLAN.md`, step 2.
 
+**The story** came on 2026-12-24, in two files: `nameless-town-storyline-v6.md` is what happens and why, and `nameless-town-interactions.md` is everything one can do in it, with every reply. They are what should happen in the game. How it gets built, and the few places where they don't fit what's there, is in `PLAN.md`, sections 2, 4 and 5.
+
 `gameplay-loop-dungeons.md` is the first draft for the dungeons. The words marked as Yoo Sung's in there are decisions, the rest are suggestions.
 
 ---
@@ -13,6 +15,10 @@ Index of 3D spec sheets for the peaceful town world. 2026-12-23.
 Each asset is not from Hollow Knight. Every sheet says so once and otherwise describes the asset on its own.
 
 All sizes use **Hh**, Hornet's standing height from feet to horn tips.
+
+## The story (sent on 2026-12-24)
+- `nameless-town-storyline-v6.md`
+- `nameless-town-interactions.md`
 
 ## Player models (already written)
 - `hornet-player-model-brief.md`
@@ -25,7 +31,7 @@ All sizes use **Hh**, Hornet's standing height from feet to horn tips.
 - `creature-imoba-spec.md`, cave wildlife
 
 ## Residents who come home (sent on 2026-12-24)
-Their sizes and shapes count. Their colours don't: Yoo Sung asked for more interesting ones, like Candela's and Brim's. Their roles say "Not decided".
+Their sizes and shapes count. Their colours don't: Yoo Sung asked for more interesting ones, like Candela's and Brim's. Their roles say "Not decided", but Yoo Sung decided them later that day, with the storyline.
 - `npc-oddle-spec.md`, `npc-thatch-spec.md`, `npc-pip-spec.md`, `npc-tavi-spec.md`, `npc-bram-spec.md`
 
 ## Environments

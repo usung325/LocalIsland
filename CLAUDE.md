@@ -8,8 +8,9 @@ This repository has two things in it:
 1. This file: how to run things, the code map, the rules.
 2. **`PLAN.md`: the one plan.** Where we are, the next steps in order, what's decided, what's open, and where everything is. There are no plans anywhere else.
 3. `CHANGELOG.md`: what's been done, newest first. The top entry is enough to begin with.
-4. For the town, as needed: `trials/nameless-town/look/models/assets/GUIDE.md` (the models and how they go into the game), `trials/nameless-town/RESULTS.md` (what the trials measured), and Yoo Sung's sheets in `trials/nameless-town/specs/`.
-5. For the island's code, as needed: `archive/PLAN-island.md` (how v2 was meant, with its milestones). In v1's folder, `island.py` is v1's brain and `PROJECT.md` its record.
+4. **The story,** before building anything of it: `trials/nameless-town/specs/nameless-town-storyline-v6.md` (what happens) and `nameless-town-interactions.md` next to it (what one can do, and every reply, word for word). Both are Yoo Sung's: don't change them.
+5. For the town, as needed: `trials/nameless-town/look/models/assets/GUIDE.md` (the models and how they go into the game), `trials/nameless-town/RESULTS.md` (what the trials measured), and Yoo Sung's sheets in `trials/nameless-town/specs/`.
+6. For the island's code, as needed: `archive/PLAN-island.md` (how v2 was meant, with its milestones). In v1's folder, `island.py` is v1's brain and `PROJECT.md` its record.
 
 ## Where we are
 `PLAN.md` section 1 has it, and section 2 has the next step. Keep both current, there and not here.

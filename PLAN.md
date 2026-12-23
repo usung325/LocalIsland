@@ -1,13 +1,17 @@
 # The Nameless Town: the plan
 
-**This is the only plan.** What's decided, what's next, what's open and where things are is written here and nowhere else. Every other document describes something that exists (how a model is made, what a trial measured) and has no plans in it. If one of them disagrees with this file, this file counts.
+**This is the only plan.** What's decided, what's next, what's open and where things are is written here and nowhere else. Every other document describes something that exists (how a model is made, what a trial measured, what happens in the story) and has no plans in it. If one of them disagrees with this file, this file counts.
 
 **Keeping it that way:** when Yoo Sung decides something, change it here the same day, and say so in `CHANGELOG.md`. When a step is finished, move it to "Where we are". Everything here is marked **decided** (by Yoo Sung), **proposed** (Claude's picks, not answered yet) or **open**.
 
-Written on 2026-12-23. It takes the place of two older files, which are kept for their history only: `archive/PLAN-island.md` (the round island, v2) and `archive/NAMELESS-TOWN.md` (the first version of this plan).
+Written on 2026-12-23, and made into the plan for the whole game on 2026-12-24, after Yoo Sung's storyline. It takes the place of two older files, which are kept for their history only: `archive/PLAN-island.md` (the round island, v2) and `archive/NAMELESS-TOWN.md` (the first version of this plan).
 
 ## What it is
-Hornet's next world: a peaceful town of shell houses on floating land, drawn as pixel art. Candela lives there on her own and thinks with the local 9B. Most of the time it's her, chilling and going about her day, and Yoo Sung watches in god mode, as with Hornet in v2. When Yoo Sung feels like it, they join as Brim, a small, silent visitor, and play alongside her. Everything runs on the Mac mini.
+Hornet's next world: a peaceful town of shell houses on floating land, drawn as pixel art. Candela lives there on her own and thinks with the local 9B. Most of the time it's her, chilling and going about her day, and Yoo Sung watches in god mode, as with Hornet in v2. When Yoo Sung feels like it, they join as Brim, a small, silent visitor, and play alongside her.
+
+What they play is a story in seven ways. The people of the town went below long ago, closed every way behind them, and left one word of the town's name on each. Brim and Candela open the ways one after the other, five residents come home, and at the end the name can be read again. The story is in `trials/nameless-town/specs/nameless-town-storyline-v6.md`, and everything one can do in it, with every reply, in `nameless-town-interactions.md` next to it.
+
+Everything runs on the Mac mini.
 
 ## 1. Where we are
 | | State |
@@ -17,56 +21,131 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
-| Five residents who could come home | **Models done** (2026-12-24), from Yoo Sung's sheets: Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Not in the town yet, and their part in the story isn't decided. `trials/nameless-town/CAST.md` says who is who |
-| Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
-| Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Yoo Sung has played it up to the outside: running and jumping "feels great". **Round 2 is there to play** (2026-12-23): health, being hit, hard thorns to practise with, mending, losing, and what the bench does, from Yoo Sung's sheet |
-| Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. Yoo Sung: "looks fine" (2026-12-24). The other six aren't started |
-| Anything of the game | Not started |
+| The five residents who come home | **Models done** (2026-12-24): Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Not in the town yet. `trials/nameless-town/CAST.md` says who is who |
+| Step 1, one town to walk through | **Built** (2026-12-23). Brim walks, runs and jumps from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture took under 16.7 ms on the mini. Yoo Sung has walked it: the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
+| Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
+| Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
+| **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options. **Nothing of it is in the game yet** |
 
-**Waiting for Yoo Sung:** how the hollow opens and what's in it (step 4, way 3), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** a yes to the steps in section 2, and the eight questions in section 5. Each has a recommendation, so "all as recommended" is an answer. Then step 4.0 can begin.
 
-## 2. Next steps, in this order
-One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
+## 2. The steps to a finished game
+One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. Yoo Sung plays it and says what's off before the next one begins.
 
-Step 1, one town to walk through, is built (section 1).
+| Step | What's there after it | Rounds |
+|---|---|---|
+| 1, 2, 3 | The town and the cave to walk through (built). Light that moves (skipped) | |
+| **4. The story,** AI off | | |
+| 4.0 | **The arrival.** The first evening with Candela, and everything the later scenes need | 2 |
+| 4.1 | **Way 1, the slab.** The first word of the name | 2 |
+| 4.2 | **Way 2, the ridge.** Oddle comes home | 3 |
+| 4.3 | **Way 3, the hollow.** Thatch comes home | 3 |
+| 4.4 | **Way 4, under the town.** Umbel | 2 |
+| 4.5 | **Way 5, the deep gallery.** Pip comes home | 3 |
+| 4.6 | **Way 6, the far shelf.** Tavi comes home | 3 |
+| 4.7 | **Way 7, the wasteland edge.** Bram comes home, and the name | 3 |
+| 4.8 | **The whole story in one go,** from the first evening to the open road | 1 |
+| **5. Her own life,** with the AI | The town on v2's server, her day, her mind, god mode, joining and leaving, talking, her own dungeon runs | 7 |
+| **6. Ready to live with** | Speed, phones, the start page, out of `trials/`, and switched on | 3 |
 
-**Step 2. The cave, played from the side** (rounds 1 and 2 are built, and Yoo Sung went on from here on 2026-12-24. Feedback on them is still welcome)
-- The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
-- **Made from scratch, with the new models only** (Yoo Sung, 2026-12-23). Nothing from the look trial's side test (`/side`) goes into it, neither its stand-in nor how it moved.
-- **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. Yoo Sung gives the details of the layout when Claude asks.
-- **Brim's numbers are settled** (Yoo Sung, 2026-12-23: "feels great"): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. They're in `look/page/body.mjs`. Sliders on the page still change them while playing, and a button saves them for Claude (`look/numbers.jsonl`).
-- **No climbing walls and no dash for now** (Yoo Sung, 2026-12-23). Only running and jumping.
-- **Round 1** (built 2026-12-23): the way up. The shaft's jumps are the hardest: from standing, they only work from the last quarter of a ledge.
-- **Round 2** (built 2026-12-23): Yoo Sung's sheet about damage and benches (`specs/player-damage-and-benches.md`), as far as the cave has something for it. The numbers are in `look/page/life.mjs`.
-  - In: five whole shells of health, hits for 1 and 2, thrown back with 0.2 s without a say, spared for 1.3 s, thorns that don't care about that and bring one back to the last safe spot, falling for free, mending one for 33, losing, and waking on the bench with a third of the bar gone. The bench gives back all health and keeps where one wakes.
-  - Nothing in the cave hurts by itself, because its vines are soft. So there are practice hits on the page, and a switch for the same room with hard thorns.
-  - **Waits until there's something for it:** more health out of shards (4 for one, up to 9), charms and all they change, enemies and explosions, parrying, the downward slam and the shadow dash, swimming in acid, harder boss tiers, what's left behind where one lost (it needs a currency and fighting), enemies coming back after a rest, and the map with its quill.
-- **What's left:** how long the way is (section 5).
-- The vines are the soft ones.
-- **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
+**Why the story comes first:** it's fun with the AI off, which is a rule (section 6), and nearly all of it is new places and scenes that her own life needs too.
 
-**Step 3. Light in the caves: skipped for now** (Yoo Sung, 2026-12-24). Nothing was tried. The caves keep the light that's baked into them, so what's designed there can't count on a lamp that moves.
-- A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
-- It decides how dark the caves can be, so it comes before more caves are designed.
+**Four things could go wrong, and each is tried before anything depends on it:**
+| What | When | If it doesn't work |
+|---|---|---|
+| Can the words be read at the size of the game, where a pixel is 3.3 cm? | 4.1, first round | bigger letters, or the camera goes closer |
+| Is the hollow fast enough, with grass and mist everywhere? | 4.3, first round | less grass further away, or the technique in the backlog |
+| Do lamps that go on and off work without a light that moves? | 4.5, first round | each lamp's surroundings are baked twice, dark and lit, as with the houses. That should do |
+| Can several places, some below others, be one world? | 4.3, first round | a short fade between them |
 
-**Step 4. The map, one closed way after the other** ← start here, with way 3, the hollow
-- **The order now** (Yoo Sung, 2026-12-24): 3, the hollow, then 4, 5 and 6. **Way 2, the ridge, is skipped for now.** It stays bare land behind its gate.
-- Otherwise in the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
-- For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
-- **Way 1, the shortcut between the town and the bench** (decided by Yoo Sung and built, 2026-12-24. Claude's picks for it are in section 4):
-  - **The bench stays at the bottom,** in the first room. The shortcut is a second shaft of about 30 m.
-  - **What's in the bench cave:** the bench, its lamp and husks. Calm, and nearly empty.
-  - **It opens from the town side, after the long climb.** The slab lies on top of the hole, so it can't be opened from the bench below. It stays shut until the climb to the town is done. Then Brim strikes or pushes it from above, it breaks or slides aside, and the hole stays open for good. From then on one can drop down to the bench.
-  - **The slab keeps its height** (2026-12-24), although Brim can't be seen behind it from the lane.
-  - **Ledges** to climb up, like the shaft but easier. Going down is one free drop, since falling costs nothing.
-- **Way 3, the hollow** (being settled with Yoo Sung, 2026-12-24). Decided: it's **overgrown and misty**, with tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town. Open: how the rubble opens, and what and who is in it. Thatch's sheet proposes that Thatch, a gardener, is the one there (the model is done).
+### Steps 1 to 3
+**Step 1, one town to walk through,** is built (section 1).
 
-**Step 5. The game**
-- Only when Yoo Sung says so. It's the campaign, her memory and talking, her dungeon runs, and moving v2's server and brain into the new world (section 7).
-- The dungeons wait for the dungeon brief that Yoo Sung is having made (section 5).
+**Step 2, the cave from the side:** rounds 1 and 2 are built, and Yoo Sung went on from here on 2026-12-24. Feedback on them is still welcome.
+- **Made from scratch, with the new models only** (Yoo Sung, 2026-12-23). Nothing from the look trial's side test (`/side`) goes into it.
+- **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. That goes for everything in step 4, too.
+- **Brim's numbers are settled** (Yoo Sung, 2026-12-23: "feels great"): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. They're in `look/page/body.mjs`. Sliders on the page still change them.
+- **No climbing walls and no dash for now** (Yoo Sung, 2026-12-23).
+- **Health** follows Yoo Sung's sheet (`specs/player-damage-and-benches.md`), as far as the cave has something for it. The numbers are in `look/page/life.mjs`. Nothing in the cave hurts by itself, because its vines are soft.
+- **From that sheet, waits until there's something for it:** more health out of shards (4 for one, up to 9), charms and all they change, enemies and explosions, parrying, the downward slam and the shadow dash, swimming in acid, harder boss tiers, what's left behind where one lost (it needs a currency and fighting), enemies coming back after a rest, and the map with its quill. The story has none of these, so they belong to later dungeons.
+
+**Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
+
+### Step 4. The story, way by way ← start here, with 4.0
+The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
+
+**4.0 The arrival** (1 to 8)
+- **Round a, the first evening** (1, 2). Brim comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
+  - **Choosing what Brim does:** next to somebody or something, a small box shows the options. Arrows and Enter, a number, or a click.
+  - **What the others say,** in a box of its own, one line after the other.
+  - **Scenes:** who stands where, where the camera is, and the scene's own time of day.
+  - **A save on the mini,** with a log of what happened. Until now each browser keeps its own. Only the mini itself can write to it.
+  - **A test that knows the story:** it checks that every line and every option in Yoo Sung's file is in the game word for word, and plays the story from the beginning to the end without a page.
+  - To make: the garden with its frame and cloth, torn and mended. Moves for mending (Candela), and for picking up, carrying and putting down (Brim).
+  - All ten houses are dark at the start. Three have lit lamps now.
+- **Round b, the rest of the evening** (3 to 8). Her room to go into, with the shelf and the torn drawing. The decaying house, where Lilt sings and the ornament drops. Lilt to listen to, sit by and walk with. Skrills that stand still when one comes slowly. Imobas that drift toward a closed passage. The bench.
+  - To make: the drawing. The room, the shelf, the ornament and the pale shapes are there already, but the room isn't in the town yet.
+- **Done when** all 27 options work, and the shelf remembers the ornament.
+
+**4.1 Way 1, the shortcut** (9 to 11)
+- **Round a, the writing.** The six words as strokes of our own, dark, half lit and lit, on stone, on the ground and as light. First as a picture for Yoo Sung, because five more ways are made of them.
+- **Round b.** Candela comes along to the slab. Under it is the first mark. The stone with यावत् has fallen down to the bench, and Brim brings it up to the fire.
+- **Done when** the first stone stands by the fire and Candela has something to say about it.
+
+**4.2 Way 2, the ridge** (12 to 17)
+- **Round a, the place.** The path up is there and can be walked to the lookout already, but it's bare. To make: what grows and lies there, the lookout, the star that never moves while the others turn, and a gate with a gap that Brim fits under. The gate we have goes all the way to the ground.
+- **Round b, the gate from both sides.** कालं lies on the ground and runs through under the gate. Candela draws her half with the thread. Brim goes under and walks along the rest, and the light follows. The bar lifts by itself. **Walking a word** comes back in ways 4 and 7.
+- **Round c, the lookout and Oddle.** The camera rises until all seven ways are in view, each with a small light, and they make a curve. Then the first **coming home:** the lamp by the door, the stone by the fire, and Oddle living in the town.
+
+**4.3 Way 3, the hollow** (18 to 21)
+- **Round a, the place.** 73 x 60 m, 12 m below the town. Overgrown and misty (decided): tall grass, flowers higher than a door, in a curve, a row of slim palms, soft thorns in bloom, and mist that clears a little around Brim. Measured first.
+- **Round b, the rubble.** Scratched stones on the stairs. Candela lays her thread across, and the scratches it touches light up. Brim pushes the stones that rolled away back into the line. A wrong one rolls back, gently. No pulling. Then the rubble settles aside.
+- **Round c, Thatch.** The garden, the seed that can be planted, and coming home, with a garden patch by the door.
+
+**4.4 Way 4, under the town** (22 to 25)
+- **Round a, the place.** Old steps behind Candela's house, a room 12.5 m down, and the stone with the empty groove. Behind the stone the tunnel leads to the hollow and to the bench. The steps are new: the layout only has the two other ends.
+- **Round b, calling Umbel.** He comes only when Lilt's chime rings. (Now he comes for anybody.) He traces the groove with a root, Brim walks the part that the light hasn't reached, and the stone sinks. Nobody comes home. Brim carries up माधवी.
+- If there's to be sound (section 5), the chime is where it starts.
+
+**4.5 Way 5, the deep gallery** (26 to 30)
+- **Round a, the place, and Brim alone.** 20 x 9 m, seen from the side like the cave, with about six lamps along पुनः. Lit from the outside in, each stays. A wrong one goes out, and so do the ones before it.
+- **Round b, Candela's tries.** Brim leaves the map and the note. She tries, fails at the second lamp, knows more the next time, and gets further. Code keeps what she knows, with the AI off. The last lamp needs both of them.
+- **Round c, Pip.** Coming home, and from then on Pip lights the doors in the evening.
+- This is the first of the dungeon loop that Yoo Sung described (section 3): a solo run, what's shared, and her own runs. In step 5 the 9B takes over her side of it.
+
+**4.6 Way 6, the far shelf** (31 to 34)
+- **Round a, the place.** A bridge with a gap in the middle, a post on each side, and the far shelf, 69 x 41 m, with the stair that goes down into the cloud.
+- **Round b, the line.** Candela throws it, Brim balances across and ties it to the far post. Both draw their end around their post, the line bends into a curve, and आगच्छति is whole. The gate opens from the far side.
+- **Round c, Tavi.** The clasp, the stair, and coming home, with a pale mask by the door.
+
+**4.7 Way 7, the wasteland edge** (35 to 39)
+- **Round a, the place.** The land is there and can be walked, but it's bare. To make: the rubble with the whole name on it, faint, and the road down with its lamps.
+- **Round b, drawn together.** Candela and Brim try, and it's too much for two. Then everyone who came home draws their word. Brim fetches the centre stone from Bram, sets it, and the rubble opens like a flower.
+- **Round c, the name.** Lilt sings, each says a word, Umbel says his and leaves into the sky. The ornament lights up. The road down is open. Bram comes home, and the six stones are set in a spiral in the square.
+
+**4.8 The whole story in one go** (40 to 43)
+- What Candela, Oddle, Thatch, Pip, Tavi and Lilt say after each way comes with that way. Here are the last lines, and what stays different in the town.
+- **Done when** Yoo Sung has played it from the first evening to the open road on a fresh save, with the AI off, and what was off is put right.
+
+### Step 5. Her own life, with the AI
+What it takes is in section 7. Ask before each round, and before the real 9B is used.
+- **5.1 The town on v2's server.** One world that goes on without a page: the places and the ways between them, everyone who lives there, the clock, and a save of its own. The story's save moves in.
+- **5.2 Her day, AI off.** Mending, the garden, cooking, the spring, the fire, sleeping, and the ridge once it's open. The residents have small days of their own.
+- **5.3 Her mind.** The 9B decides what she does. Thoughts, hunches, memories, her diary and the night, from v2.
+- **5.4 God mode.** The camera, her mind, gifts and notes, whispers, changing the world, and several people watching with their keys.
+- **5.5 Joining and talking.** Enter as Brim and leave again. Outside of the story one can type, and she answers live. She remembers what happened in the story, and brings up what isn't finished.
+- **5.6 Her own runs.** She takes on the gallery with the 9B, as in the dungeon loop, with tips, the map and the note. More dungeons, charms and the journal come with the dungeon brief.
+- **5.7 A week of it.** The story and her everyday life in one save, over days, with everything written down, and then looked through together.
+
+### Step 6. Ready to live with
+- **6.1 Speed and screens.** Every place measured on the mini's own screen, and while the 9B answers. A real phone, for watching.
+- **6.2 The way in.** A start page, the keys explained, and starting the story anew. The old save goes into the archive, never away.
+- **6.3 Switched on.** Out of `trials/` into a folder of its own, into `main`, and running on the mini. Yoo Sung plays from the beginning to the end once more.
+
+**Not in this plan, for later:** the townsfolk who come up from below (they need models), and whatever comes with more dungeons. Clay, breaking planks, cords, blankets and water in a bowl stay set aside.
 
 **Small things that can go into any step**
-- Moves the two players don't have yet: picking up, sleeping, and for Candela swinging a sword and falling. Brim can do both, but the blow is only for the slab so far.
+- Moves the two players don't have yet: sleeping, and for Candela swinging a sword and falling. Brim can do both, but the blow is only for the slab so far.
 - Candela's lamps could get brighter while the AI is thinking.
 
 **Backlog,** from Yoo Sung's walk through the town (2026-12-23). None of it is started, and Yoo Sung says when:
@@ -78,6 +157,18 @@ Step 1, one town to walk through, is built (section 1).
 
 ## 3. Decided
 
+### The story
+Sent by Yoo Sung on 2026-12-24 as what should happen in the game. The two files are in `trials/nameless-town/specs/`, as sent. In short:
+- **The order is 1, 2, 3, 4, 5, 6, 7.** The ridge (2) is part of it. That's newer than "the ridge is skipped for now", from the same night.
+- **The town's name is यावत् कालं, तावत् माधवी पुनः आगच्छति,** however long it takes, the palm-wine gatherer comes back again. It's the name the town gets back inside the story. The game is still called Nameless Town. The line is made up in the style of Sanskrit, and the game never calls it Sanskrit.
+- **It's written along a spiral,** not in a straight line, the same curl as the tops of the houses.
+- **The townsfolk closed the ways themselves,** as a kindness, and left one word on each. No enemy did it. So opening one is a puzzle for two and never a fight, and a way opens when its word is drawn.
+- **Each opened way brings a lost resident home:** Oddle, Thatch, Pip, Tavi and Bram. Way 1 and way 4 bring nobody. Umbel doesn't move in, and Lilt visits. So in the end six houses are lived in.
+- **The ornament is found in the decaying house,** and Candela can put it on her shelf. It carries the whole name, too small to read until the end.
+- **The ending is the open road:** the way down is open and lit, and the townsfolk below can come up, however long it takes. They aren't shown, because they have no models. Yoo Sung marked this ending as a maybe.
+- **Brim never speaks.** The player chooses what Brim does from written options, and the replies are written, too. Some results are silent on purpose.
+- **Candela speaks in one or two short sentences,** formal, no contractions, no exclamation marks. She never says that Brim spoke.
+
 ### The world
 - The peaceful Nameless Town: shell houses with spiralling tops, dunes, mist, and a decaying house at the east edge.
 - Grass over most of the town, and some sun. A puddle fed by a little spring that drips even on sunny days.
@@ -86,19 +177,22 @@ Step 1, one town to walk through, is built (section 1).
 - No written details to find by looking closely, as v2 had them.
 - **The cave mouth is on the open strip west of the town,** as in the sheets (2026-12-23), and not on the lower shelf, as in the look trial's land.
 - **Thorns turn soft in the peaceful town. They don't disappear** (2026-12-23).
-- **The closed ways and their order are fine for now** (2026-12-23), and the details come as we go. Since 2026-12-24 the ridge (2) is skipped for now, and after the shortcut come 3, 4, 5 and 6:
+- **The hollow is overgrown and misty** (2026-12-24): tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town.
+- **The closed ways:**
 
-| | Opens the way to | Closed by |
-|---|---|---|
-| 1 | the shortcut from the town down to the bench cave | closed passage |
-| 2 | the ridge, with the lookout | gate |
-| 3 | the hollow | rubble on its stairs |
-| 4 | the tunnel under the town, where Umbel is | closed passage |
-| 5 | the deep gallery | closed passage |
-| 6 | the far shelf, over a bridge | gate |
-| 7 | the wasteland edge | rubble |
+| | Opens the way to | Closed by | Its word | How it opens | Who comes home |
+|---|---|---|---|---|---|
+| 1 | the shortcut from the town down to the bench cave | slab | यावत्, however | Brim breaks it from above, after the long climb | nobody |
+| 2 | the ridge, with the lookout | gate | कालं, long it takes | each draws one half, from both sides of the gate | Oddle |
+| 3 | the hollow | rubble on its stairs | तावत्, so long | Candela's thread, and Brim pushes the stones back into line | Thatch |
+| 4 | the tunnel under the town, where Umbel is | stone with an empty groove | माधवी, the palm-wine gatherer | Umbel lights part of it, and Brim walks the rest | nobody |
+| 5 | the deep gallery | closed passage | पुनः, again | lamps lit in the order of the writing | Pip |
+| 6 | the far shelf, over a bridge | gate | आगच्छति, comes back | a line tied on both sides of the gap | Tavi |
+| 7 | the wasteland edge | rubble | all six | everyone draws the word they kept, and Brim sets the centre stone | Bram |
 
 The town, the strip, the dunes and the decaying house are open from the start. Sizes, heights and walking times are in `AREAS.md`.
+
+- **The shortcut** (way 1, decided and built 2026-12-24): the bench stays at the bottom, in a calm and nearly empty room. The slab lies on top of the hole and only opens from the town side, after the long climb. The hole stays open for good. The slab keeps its height, although Brim can't be seen behind it from the lane. The way back up has easier ledges than the long shaft, and going down is one free drop.
 
 ### The look
 - **The dark outline stays on everything,** houses and rocks too (2026-12-23). **Lamps may be lit by day,** and **the gate, the rubble and the slab stay as they are** (2026-12-23).
@@ -115,15 +209,15 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Joining is a choice** (2026-12-23). From god mode, the player can enter as Brim and play alongside Candela, and leave again.
 - **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
 - **Set aside for now** (2026-12-23): clay, planks that break, cords, blankets, and water in a bowl. They aren't part of the new world, and nothing gets built for them. Their code stays where it is, so they can come back later if they're needed.
-- **The campaign and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
-- A game with cutscenes and story arcs while the campaign is played. A simulation, with her living on her own, when it isn't.
-- Dialogue is live, from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points in the campaign you can chat with her.
+- **The story and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
+- A game with cutscenes and story arcs while the story is played. A simulation, with her living on her own, when it isn't.
+- **Outside of the story, dialogue is live,** from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points one can chat with her. (Until 2026-12-24 this was meant for the story as well. The interactions are written now.)
 - **Health, damage and benches follow Yoo Sung's sheet** (2026-12-23), `specs/player-damage-and-benches.md`. Falling never costs anything. The town gets a bench, with a station for travelling near it.
-- She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the campaign she mentions what she found in the simulation.
-- You enter the world as the visitor, who can't speak: you type, and she senses what is meant.
+- She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the story she mentions what she found in the simulation.
+- You enter the world as the visitor, who can't speak: when you type, she senses what is meant.
 - One person plays, and there's one save. Several people can watch at the same time, but only one can be the visitor.
 - She starts with no memory of the first island.
-- The campaign is played on the Mac mini itself: "natively on the mac mini only for now". Other devices are for watching.
+- The story is played on the Mac mini itself: "natively on the mac mini only for now". Other devices are for watching.
 - No hunger, apples or fruit tree. Eating is something she enjoys, not a need.
 - No glowing thing across a gap. Dungeons and closed areas are the goals now.
 - She's reserved, formal and a little dry, with rare warmth, and she can worry or disagree. The rule that her thoughts are always content is gone. "Never make anyone feel guilty for being away" stays.
@@ -134,6 +228,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 ### The dungeons
 - The loop, in Yoo Sung's words: "u can run dungeons urself as hollow knight, but u also have to make hornet run dungeons and she has to do it autonomously, and it will learn after each run how to do it until it does it. you can give tips to hornet", and "i like mapping, charms and notches, and hunters journal. u can do solo run to gather this information".
 - So: a solo run as the visitor gathers a map, ideas for charms, and journal notes. Then come tips for her. Then her own runs, learning after each one, until she clears it.
+- **The deep gallery (way 5) is the first way that works like this** (2026-12-24), with a map and a note, and no fighting.
 - They're made of climbing, traps and physics puzzles, with a creature or two to outwit, "in close reference to the gameplay of the hollow knight".
 - At first she can't clear them because she doesn't know the place. She's as strong as ever.
 - You choose what to share with her: a typed tip, the map, a charm, or a journal note.
@@ -141,61 +236,99 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - When she clears one, the area behind it opens, in a scene that waits until you're there.
 
 ## 4. Proposed, not answered yet
+
+**Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
+- **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.
+- **Way 2, the lookout.** In the layout, ways 1, 2, 3 and 7 can be seen from up there. The tunnel, the gallery and the bridge can't, because the town lies in between or on top. So the camera rises, and each way gets a small light, the ones below as well.
+- **The curve is really there.** From the outside in, the ways lie 5, 6, 7, 2, 1, 4, 3, in one spiral that turns the same way as the houses. The words read in another order, so nobody in the game says that the ways lie in the order of the name.
+- **Way 5, the passage.** In the layout it closes the way into the gallery. In the story one walks in, and it's at the far end, with Pip behind it. So it moves there.
+- **Way 5, why Brim can't open it alone.** Lighting all the lamps would open it, and then Candela's tries would be for nothing. So the last lamp hangs too high for Brim, and it takes both. Pip's lamp, the one that never went out, is another one, behind the passage.
+- **Way 6, the gate.** In the layout it's on the near side of the bridge, and Candela couldn't get to the gap. The story opens it from the far side, so it stands there, and Brim fits under it, as on the ridge. (The storyline says once that it was shut from the town side. What happens in the way itself counts.)
+- **Way 6, getting across.** When the word is whole, the bridge closes its gap, so that Candela and Tavi can walk over it.
+- **Way 7, Bram.** Bram is behind the rubble, with the centre stone. Brim is small enough to slip through a gap in it and fetch the stone.
+- **Coming home.** On foot it takes from a minute and a half (Bram) to over three minutes (Oddle, Tavi) from where they're found to the square, because most of them can only walk. So Brim and they walk together through the opened way, and after a short fade they're at their door.
+- **The writing.** Its letters all hang from one line along the top. That line is the thread, and it's what curves. With the houses' curl, each word is the right way up for whoever looks from the south.
+- **Going from way to way.** The thread is Candela's, so a way can only be opened when she's there, and she goes to them in the story's order.
+- **Views:** everything is seen from above, like the town, except for the climb, the shortcut and the gallery, which are seen from the side.
+- **The save** can only be written from the mini itself, until there are keys (5.4).
+
+**For her dungeon runs and the AI**
 - **How she runs a dungeon:** the 9B takes a second or two to answer, so code moves her body (runs, jumps, dodges), and the 9B decides at the forks and obstacles: which way, how to take it, which charm, go on or turn back.
 - **How she learns:** each obstacle has a few true things to find out about it, and each one she knows makes it easier. She finds them out by failing, from a tip, from the map or from the journal. Code keeps what's true, and she says it in her own words.
-- **For the story:** each chapter opens one area and brings one lost resident home, so the town fills up as you play.
-- **For the talk** (from the trial): the campaign's story is written, and the 9B adds one live reaction to what was typed. Free talk is live, with one memory picked by code, checks, one second try, and a written line behind them. Nothing that counts, such as a promise or a clue, hangs on a live line alone.
+- **For the talk** (from the trial): free talk is live, with one memory picked by code, checks, one second try, and a written line behind them. Nothing that counts, such as a promise or a clue, hangs on a live line alone. The story stays written.
 - **For the look** (from the trial): build on Ink Studio's renderer, pinned to the version we have, with a thin layer of our own around it so that it can still be swapped.
-- **Dungeons are seen from the side,** and the town from above.
-- **Simple sword fights,** and no boss in the first dungeon.
-- **For the cave** (step 2), Claude's picks:
-  - One jumps up through ledges from below, and the down key drops through them. Floors and walls let nothing through.
-  - Brim always runs in front of everything, so that nothing hides it.
-  - It's 30 m from the bench to the top. In Claude's small model of the world the same way is 56 m (29 of climb, 27 of shaft), which is a guess too: Yoo Sung's sheets give no height for it.
-  - The bench is in the lowest room, and whoever falls out of the bottom is back at the bench.
-  - Three imobas drift in the shaft, and look at Brim when it comes near.
-  - Health is drawn as little shells, and what it mends with as a bar in three parts. The sheet calls them masks and doesn't say how they look, and nothing is copied from Team Cherry's games.
-  - The bar holds 99, so three mendings. Mending takes 0.9 s of standing still, and moving or being hit stops it.
-  - A hit throws Brim back at 4 m/s, about 0.9 m. There's a slider for it.
-  - What the bench keeps is in the browser until the game has its own save.
-- **For the shortcut** (step 4, way 1), Claude's picks:
-  - The slab breaks after three blows with the sword, on the X key. Yoo Sung left open whether it's struck or pushed. Before the climb is done, a blow does nothing to it.
-  - It breaks into six pieces that fall down the hole. Two ends of it stay, left and right.
-  - The second shaft is 14 m to the right of the bench, at the end of a level tunnel, so the bench cave itself stays small and calm.
-  - Its ledges are 1 m apart, and each jump works from nearly two thirds of the ledge. In the long shaft it's a fifth, at the hardest one.
-  - The soft vines were in the first room, which is the bench cave. Yoo Sung didn't pick vines for it, so they're in the second room now.
-  - What's climbed and open is kept in the browser until the game has its own save. So each browser has its own.
-- **For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
-  - Three of the ten houses have lit lamps, and her home. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
-  - Where the spring, the fire, the workbench and the stool are: around the square, near her home.
-  - The foot of the ridge is steep, and there's a narrow gap in the land east of the decaying house. Otherwise one could walk around the gate and the rubble.
-  - The ridge and the wasteland edge are only bare land to look at, behind the closed ways. The hollow, the far shelf and everything underground aren't there yet.
-  - Umbel is buried next to the cave mouth, and two imobas drift in its shaft, until their caves are built.
-  - The ornament is in the decaying house for now (open, section 5).
-  - The clouds have no outline.
+- **Simple sword fights** in later dungeons, and none in the story.
+
+**For the cave** (step 2), Claude's picks:
+- One jumps up through ledges from below, and the down key drops through them. Floors and walls let nothing through.
+- Brim always runs in front of everything, so that nothing hides it.
+- It's 30 m from the bench to the top. In Claude's small model of the world the same way is 56 m (29 of climb, 27 of shaft), which is a guess too: Yoo Sung's sheets give no height for it.
+- The bench is in the lowest room, and whoever falls out of the bottom is back at the bench.
+- Three imobas drift in the shaft, and look at Brim when it comes near.
+- Health is drawn as little shells, and what it mends with as a bar in three parts. The sheet calls them masks and doesn't say how they look, and nothing is copied from Team Cherry's games.
+- The bar holds 99, so three mendings. Mending takes 0.9 s of standing still, and moving or being hit stops it.
+- A hit throws Brim back at 4 m/s, about 0.9 m. There's a slider for it.
+
+**For the shortcut** (way 1), Claude's picks:
+- The slab breaks after three blows with the sword, on the X key. Before the climb is done, a blow does nothing to it.
+- It breaks into six pieces that fall down the hole. Two ends of it stay, left and right.
+- The second shaft is 14 m to the right of the bench, at the end of a level tunnel, so the bench cave itself stays small and calm.
+- Its ledges are 1 m apart, and each jump works from nearly two thirds of the ledge. In the long shaft it's a fifth, at the hardest one.
+- The soft vines were in the first room, which is the bench cave. Yoo Sung didn't pick vines for it, so they're in the second room now.
+
+**For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
+- Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough. Oddle gets a tall one, as the story says.
+- Where the spring, the fire, the workbench and the stool are: around the square, near her home.
+- The foot of the ridge is steep, and there's a narrow gap in the land east of the decaying house. Otherwise one could walk around the gate and the rubble.
+- Two imobas drift in the shaft of the cave mouth, until the caves are seen from the town.
+- The clouds have no outline.
 
 ## 5. Open
-**What the dungeon brief has to settle.** Yoo Sung is having it made. Wait for it before designing a dungeon.
-- Side view or not, and how much fighting (Claude's picks are above).
-- More moves for the visitor, and keyboard or controller. Running, jumping, health, benches and what losing costs are settled (section 3).
+
+**Eight questions for the story.** Each has a recommendation. Only 5 and 8 are needed for step 4.0, and the others before the way they belong to.
+
+| | Question | Recommended |
+|---|---|---|
+| 1 | **Who plays Candela in the puzzles?** Two options say "as Candela" (laying the thread on way 3, throwing the line on way 6), but the file also says that the player picks what Brim does | You're always Brim. Brim shows her the place, and she does it herself |
+| 2 | **Is the word in the gallery on the floor or on the wall?** The story says the floor. Seen from the side, nobody could read it there | On the back wall, with the lamps on ledges along it. Then lighting them in order is running and jumping along the writing |
+| 3 | **Where is Umbel called?** Interaction 22 says by the cave mouth, but the stone he lights is under the town, 40 to 50 m away, and it's one scene | Under the town, in front of the stone. His mushrooms move there from the cave mouth |
+| 4 | **Whose clasp is it?** Candela says "so this is whose it was", and Tavi says "one of them looked back" | It belongs to the one who looked back, who is still below. Tavi keeps it for them. No line has to change |
+| 5 | **Is typing gone?** The story has written options. Before, one typed and she sensed what was meant | Options in the story, typing outside of it (5.5) |
+| 6 | **Is there sound?** There's none so far, and the story has a chime, a hum and a song that matter | A few small sounds and one tune of our own, made in code, with nothing downloaded. From way 4 on |
+| 7 | **Does the gallery have to wait for the dungeon brief?** The plan said to wait for it before any dungeon | No, the story says enough for this one. Later dungeons wait |
+| 8 | **Brim's jump and speed in the town,** from the backlog: now, or later? | With 4.0, using the cave's numbers. The story has a lot of walking |
+
+**Small things in the texts.** Yoo Sung's words stay as they are until there's a yes:
+- Arrival: "They have been still for as long as I have lived here." In that scene nobody has named the caves, so "they" is unclear. Suggested: "The caves have been still for as long as I have lived here."
+- Interaction 40, after way 1: "One stone. One word." Nobody knows yet that it's a word, and in interaction 10 she doesn't either. Suggested: "One stone. I cannot read it."
+- Interaction 14: Oddle names four closed ways, and the gallery is missing. Suggested: "The stairs to the hollow. The tunnel. The gallery. The bridge. The edge. All shut."
+- Interaction 4: "Sing, if Lilt is there". Brim has no voice. Suggested for the option: "Let Lilt sing."
+- Interaction 5: "Follow him while he naps". Suggested for the option: "Go up to him while he naps."
+- Eight of Candela's 66 lines have three or four sentences, and her rule says one or two. They sound like her, so they'd stay.
+- माधवी is called a made-up word. It exists: it's a climbing plant, and a woman's name. Somebody who reads Hindi will see that first.
+- Nobody says why the townsfolk went below. The older text says they were "lured", which doesn't go with ways that were closed out of kindness. Suggested: "lured" goes, and the reason stays a mystery.
+
+**Asked in the interactions file itself**
+- Whether the lines one can hear again change every time, or only after each way. Built as written: after each way.
+- Whether Brim can talk to the townsfolk from below, once they have models. For later.
+
+**What the dungeon brief has to settle,** for the dungeons after the gallery. Yoo Sung is having it made.
+- How much fighting, and more moves for the visitor.
+- Keyboard or controller.
 - When she runs one: when you ask, by herself while nobody is there, or both.
-- The first dungeon, room by room, and what she can find out about each obstacle in it.
 
 **The cave's layout** (step 2), for Yoo Sung:
 - How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. The picture of the layout reference is in the brief's zip in Downloads, which stays closed (Yoo Sung, 2026-12-24).
-- What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from.
-- Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The sheet has thorns that hurt, and section 3 says they turn soft in the town.
+- What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from. The story never needs it.
+- Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The story has only soft ones.
 
 **The world**
-- What's in each closed area and how it opens (step 4).
-- How many houses are lived in.
-- Whether the ornament is on her shelf from the start, or only once it's found in the decaying house.
 - The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.
-- Where the town's bench and its station go, and what one travels with.
+- Where the town's bench and its station go, and what one travels with. The story doesn't mention them.
 - The camera in the town: it's still the trial's. It follows at a fixed tilt, turns in steps and pulls back.
 
 **The game**
-- How often the visitors come, and whether the visitor can live there.
+- How often Lilt and Umbel come once the story is over, and whether the visitor can live there.
 
 ## 6. Rules
 **From v1 and v2, and still true**
@@ -209,7 +342,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Our own code and art.** Studying how something works is fine, copying isn't.
 
 **Ask Yoo Sung first**
-- Anything of the game itself (step 5), and each closed area (step 4).
+- Every round of steps 4, 5 and 6, before it begins.
 - Using the real 9B for a test, or starting the real island.
 - Downloading or adding anything, reading outside the island folder, merging into `main`, and pushing.
 
@@ -230,6 +363,8 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Actions.** Of the first brief's 29, 12 exist, 9 exist in part, and 8 are new: sharpen, mend, sew, cut, cook, talk, emote and use.
 - **Only she gets a full mind.** The others speak in scenes, because the 9B answers one question at a time, and the mini's 16 GB has no room for a second model.
 - **A save of its own.** The new world gets a folder and a save of its own, and v2's stay as they are.
+- **What she knows about herself** (`talk/character.js`, from the trial) has to follow the story: the townsfolk weren't "lured" (section 5), she can't walk the ridge before way 2 is open, she isn't alone any more once somebody has come home, and how the story went is part of what she remembers.
+- **The residents** have written lines and small routines, not minds.
 
 ## 8. Numbers to keep to
 | | |
@@ -249,6 +384,8 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 | **The plan** | this file |
 | How to run things, the code map, the working rules | `CLAUDE.md` |
 | What was done, newest first | `CHANGELOG.md` |
+| **The story,** as sent: what happens, and why | `trials/nameless-town/specs/nameless-town-storyline-v6.md` |
+| **Every interaction,** as sent: what one can do, and every reply | `trials/nameless-town/specs/nameless-town-interactions.md` |
 | Yoo Sung's spec sheets, player briefs and dungeon notes, as sent | `trials/nameless-town/specs/` |
 | Pictures of what's built | `trials/nameless-town/pictures/` |
 | Who is who: the names in the sheets and ours | `trials/nameless-town/CAST.md` |
@@ -261,7 +398,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 | The round island's plan, and this plan's first version | `archive/` |
 
 **From the first brief, for step 5** (suggestions in it, not decisions)
-- **Her day,** loosely: she mends in the morning, walks the ridge, sits in the grass at midday, sews and gardens in the afternoon, watches the sun go down at the puddle, and rests at home at night. Moods decide, and events break the rhythm.
+- **Her day,** loosely: she mends in the morning, walks the ridge (once it's open), sits in the grass at midday, sews and gardens in the afternoon, watches the sun go down at the puddle, and rests at home at night. Moods decide, and events break the rhythm.
 - **Her actions:** go to, pick up, put down, sit, stand, lie, look at, use, talk to, wander, idle, emote, sharpen, mend, sew, cut, tie, gather, build, craft, cook, give and receive, arrange, rest, listen, patrol, throw, fill, watch the water.
 - **Gifts:** oil pleases her, cloth she mends with and may sew something back, a keepsake goes on her shelf, food she accepts politely, a flower gets quiet thanks, and something loud or messy makes her wary.
 - **The first meeting:** she's guarded, then respectful and quietly warm. She talks more than usual, because the visitor can't answer.
