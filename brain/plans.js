@@ -19,7 +19,7 @@ import { SMALL, BIG } from '../shared/island.js';
 import { nameOf, the } from '../server/places.js';
 
 export const LIMITS = { steps: 8, moves: 40, mins: 20, high: 6 };   // in one plan: steps, moves of its body, minutes, and things on top of each other
-const KEEP_BACK = 3;        // it only throws things over the gap while there are this many of them on its side: it can't get them back itself, and the wind takes hours
+const KEEP_BACK = 3;        // by itself it only throws things over the gap while there are this many of them on its side: it can't get them back, and the wind takes hours. (New apples grow. And when someone asks for it, it does)
 const FIXED = new Set(['tree', 'stump', 'lantern', 'bigrock']);
 const PLACES = new Set([...FIXED, 'pond', 'seed']);
 const TOPS = new Set(['stump', 'bigrock']);                      // places something can stand on
@@ -108,16 +108,24 @@ export const signature = (b, steps) => steps.map((s) => [s.do, ...[s.it, s.to].m
 // how many small things a step leaves behind: what "them" are after it. A tower has one more, at the bottom
 export const left = (s) => (s.n || 1) + (s.do === 'stack' && s.to?.[0] === '*' && s.to !== '*pile' && !s.as?.to ? 1 : 0);
 
+// how many apples some steps take, when any will do: in a pile of them, the one at the bottom too
+const applesFor = (steps = []) => steps.reduce((n, s) => n + (s.it === '*apple' && ['take', 'throw', 'roll', 'stack', 'pickup'].includes(s.do) && !BACK.test(s.as?.it) ? (s.n || 1) + (s.do === 'stack' && s.to === '*apple' && !BACK.test(s.as?.to) ? 1 : 0) : s.do === 'stack' && s.to === '*apple' && !BACK.test(s.as?.to) ? 1 : 0), 0);
+const BACK = /\b(?:it|them)$/;   // the words for the very ones the steps before used. Other words in "as" are only names
+
 // ---- can it be done? ----
 // puts a plan in order: { steps }, with what was missing or said another way, or { no: why it can't be done }. Nothing is
 // ever swapped for something else to do
+export const AWAY = "fell off the island, and isn't back yet";
+export const isAway = (b, id) => { const rec = b.world.things.get(id); return !!rec && (rec.state === 'away' || !!rec.returning); };
 export function check(b, list) {
   const steps = [], gone = new Set(), { world, hornet: h } = b;
   const here = (ref) => !ref || ref === '*pile' || PLACES.has(ref) || ref === 'grass' || SOMEWHERE.has(ref) || (ref[0] === '*' ? isHere(b, ref.slice(1)) : world.things.has(ref));
   for (const raw of list.slice(0, LIMITS.steps)) {
     const s = { do: raw.do, it: raw.it || null, to: raw.to || null, ...(raw.n > 1 ? { n: Math.min(Math.round(raw.n), LIMITS.high) } : {}), ...(raw.as ? { as: { ...raw.as } } : {}) };
+    if (s.as?.it && s.it?.[0] === '*' && !BACK.test(s.as.it)) delete s.as.it;   // any pebble isn't "the dark pebble"
     const small = isSmall(b, s.it), big = isBig(b, s.it), it = s.it && name(b, s.it), one = (ref) => (ref[0] === '*' ? `there is no ${ref.slice(1)} here` : 'one of the things in it is not here');
     if (!DOES.includes(s.do)) return { no: `"${s.do}" isn't something it can do` };
+    for (const ref of [s.it, s.to]) if (isAway(b, ref)) return { no: `${name(b, ref)} ${AWAY}`, away: ref };   // it will be back
     for (const ref of [s.it, s.to]) if (!here(ref)) return { no: one(ref) };
     if (s.to && s.to === s.it && s.to[0] !== '*') return { no: `${it} can't go on itself` };
     for (const ref of [s.it, s.to]) if (gone.has(ref)) return { no: `${name(b, ref)} is gone by then` };
@@ -178,7 +186,8 @@ export function check(b, list) {
     if (s.do === 'go' && (s.to === 'over' || FAR_OFF.has(s.to))) s.to = s.to === 'over' ? 'edge' : 'gap';   // as far as it can go
     if ((s.do === 'look' || s.do === 'touch') && !s.it) return { no: `there is nothing to ${s.do === 'look' ? 'look at' : 'touch'}` };
     if (s.do === 'topple' && s.it && (s.it[0] === '*' || s.it === 'grass' || !(TOPS.has(s.it) || big || small))) s.it = null;
-    if (['take', 'throw', 'roll', 'stack', 'pickup'].includes(s.do) && kindOf(b, s.it) === 'apple' && s.it[0] === '*' && !s.as?.it && !lying(b, 'apple').length && !steps.some((x) => x.do === 'shake')) steps.push({ do: 'shake', it: null, to: null });   // off the tree first
+    const apples = applesFor([s]) && applesFor(list.slice(list.indexOf(raw))), have = apples && mainland(b, 'apple');
+    if (apples && !steps.some((x) => x.do === 'shake') && (!have || (have < apples && world.ripeApples()))) steps.push({ do: 'shake', it: null, to: null });   // off the tree first
     if (s.it && s.it[0] !== '*' && (s.to === 'over' || FAR_OFF.has(s.to))) gone.add(s.it);
     const last = steps[steps.length - 1];
     if (last && s.do !== 'stack' && s.it?.[0] !== '*' && last.do === s.do && last.it === s.it && last.to === s.to) continue;   // the very same twice
@@ -194,8 +203,8 @@ export function check(b, list) {
       if (!s.as.it && !s.as.to) delete s.as;
       steps.pop();
     }
-    if (s.do === 'take' && s.as?.it && was?.do === 'take' && was.to === s.to && isSmall(b, was.it)) continue;   // that's where it just took them
-    const them = s.as?.it === 'them' && steps.findLast((x) => !x.as?.it && isSmall(b, x.it));
+    if (s.do === 'take' && BACK.test(s.as?.it) && was?.do === 'take' && was.to === s.to && isSmall(b, was.it)) continue;   // that's where it just took them
+    const them = s.as?.it === 'them' && steps.findLast((x) => !BACK.test(x.as?.it) && isSmall(b, x.it));
     if (them) Object.assign(s, { n: Math.max(1, left(them) - (s.do === 'stack' ? left({ ...s, n: 1 }) - 1 : 0)), as: { ...s.as, it: left(them) > 1 ? 'them' : 'it' } });   // all of them
     for (const k of ['it', 'to']) {   // one it has moved by then isn't "the pebble on the short plank" any more
       const again = s[k] && s[k][0] !== '*' && SMALL.has(kindOf(b, s[k])) && !s.as?.[k] && steps.some((x) => x.it === s[k] && !['look', 'touch', 'sit', 'go'].includes(x.do));
@@ -280,7 +289,7 @@ const used = (b, s) => [...new Set([...(s.t?.placed || []), ...(s.do === 'topple
 // what "it" or "them" is: what the last step before this one used, the highest first
 function before(b) {
   const p = b.thread?.plan, high = (id) => b.world.bodies.get(id)?.translation().y ?? -Infinity;
-  return (p?.steps.slice(0, p.i).reverse().filter((s) => !s.as?.it).map((s) => used(b, s)).find((x) => x.length) || []).sort((x, y) => high(y) - high(x));
+  return (p?.steps.slice(0, p.i).reverse().filter((s) => !BACK.test(s.as?.it)).map((s) => used(b, s)).find((x) => x.length) || []).sort((x, y) => high(y) - high(x));
 }
 // the piles there are, the ones this plan made first
 function pilesNow(b) {
@@ -293,7 +302,7 @@ function pilesNow(b) {
 function pick(b, s, t, now, not = [], near = null) {
   const h = b.hornet;
   if (s.it[0] !== '*') return there(b, s.it) && !not.includes(s.it) ? s.it : null;
-  if (s.as?.it) return (t.id = before(b).sort((x, y) => (y === h.holding) - (x === h.holding)).find((id) => there(b, id) && !not.includes(id) && (h.unreachable.get(id) || 0) <= now) || null);
+  if (BACK.test(s.as?.it)) return (t.id = before(b).sort((x, y) => (y === h.holding) - (x === h.holding)).find((id) => there(b, id) && !not.includes(id) && (h.unreachable.get(id) || 0) <= now) || null);
   const kind = s.it.slice(1);
   if (h.held()?.kind === kind && !not.includes(h.holding) && (s.to !== 'ashore' || t.id === h.holding)) return (t.id = h.holding);
   if (t.id && there(b, t.id) && !not.includes(t.id) && (h.unreachable.get(t.id) || 0) <= now) return t.id;
@@ -367,9 +376,9 @@ function toss(b, s, t, now) {   // thrown or rolled, at something or just for th
   if (s.to ? (t.hits || 0) >= n : (t.goes || 0) >= n) return { ok: '' };
   if ((t.goes || 0) >= n + (s.to ? 2 : 0)) return t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' };
   if (s.to && !at) return { fail: `there was no ${kindOf(b, s.to)} to aim at` };
-  const id = pick(b, s, t, now, [at, ...(t.in || [])]);
-  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: 'it missed' }) : { fail: lost(s, t) || `there was no ${kind} to ${s.do}` };
-  if (FAR_OFF.has(at) && mainland(b, kind) < KEEP_BACK) return t.hits ? { ok: '', some: true } : { fail: `there were only a few ${kind}s left` };
+  const one = pick(b, s, t, now, [at, ...(t.in || [])]), p = one && b.world.bodies.get(one)?.translation(), id = t.goes && p && h.holding !== one && I.landAt(p.x, p.z) !== I.MAIN ? null : one;   // that very one, when it missed and lies over there: he can't get it back
+  if (!id) return t.goes ? (t.hits ? { ok: '', some: true } : { fail: t.goes > 1 ? 'it missed every time' : 'it missed' }) : { fail: lost(s, t) || `there was no ${kind} to ${s.do}` };
+  if (FAR_OFF.has(at) && kind !== 'apple' && !b.thread?.idea && mainland(b, kind) < KEEP_BACK) return t.hits ? { ok: '', some: true } : { fail: `there were only a few ${kind}s left` };
   if (s.do === 'roll' && !s.to) return t.no?.roll ? { fail: t.why || 'there was no room' } : { move: 'roll', target: id };
   const move = s.do === 'roll' ? 'bowl' : 'throw';
   if (t.no?.[move]) return { fail: t.why || 'there was nowhere to do it from' };
@@ -390,7 +399,7 @@ function pileUp(b, s, t, now) {   // one on top of another. What rolls off is tr
   // on each other they have to be a tower: a heap beside it doesn't count. On the stump, all of them do
   const up = stillUp(b, t), top = up[up.length - 1] || t.base;
   t.high = !up.length ? 0 : tower ? tall(top) - tall(t.base) : up.length;
-  t.goal ||= t.all && !s.as?.it ? Math.max(n, t.high + 1) : n;   // a tower that's there already gets one higher, at least
+  t.goal ||= t.all && !BACK.test(s.as?.it) ? Math.max(n, t.high + 1) : n;   // a tower that's there already gets one higher, at least
   if (s.as?.it && s.it[0] === '*' && !t.placed && t.high >= n) return { ok: 'they were already' };
   if (t.high >= t.goal) return { ok: t.goal > n ? `it was ${many(t.high + 1)} high then` : '' };
   if (tower && t.fell > 1 && t.high > 1 && t.high + 1 >= n + 3 - t.fell) return { ok: t.tall > t.high + 1 ? `got ${many(t.tall)} high once, and left it at ${many(t.high + 1)}` : `got ${many(t.high + 1)} high, and left it at that`, some: true };   // the more often it fell, the sooner it's happy with it. Then it's still there to look at
@@ -430,7 +439,11 @@ const RUN = {
   wait: (b, s, t) => once('wait', { target: null, secs: secs(b, 8, 15) })(b, s, t),
   drink: (b, s, t) => once('drink', { target: 'pond' })(b, s, t),
   sleep: (b, s, t) => once('sleep', { target: null })(b, s, t),
-  shake: (b, s, t) => once('shake', { target: 'tree' })(b, s, t),
+  shake: (b, s, t, now) => {   // until there are as many apples as the next step takes, or no more come down
+    const p = b.thread?.plan, need = applesFor(p?.steps.slice(p.i + 1));
+    if (need && t.goes && t.saw !== t.goes) { t.saw = t.goes; return wait(3); }   // they fall a moment later
+    return t.goes && t.goes < 5 && mainland(b, 'apple') < need && b.world.ripeApples(now) ? { move: 'shake', target: 'tree' } : once('shake', { target: 'tree' })(b, s, t);
+  },
   wander: (b, s, t) => once('wander', { target: null })(b, s, t),
   eat: (b, s, t, now) => { if (t.ate) return { ok: '' }; const next = (t.meals = (t.meals || 0) + 1) < 7 && b.food(now)?.[0]; return next ? { target: null, ...next } : { fail: 'there was nothing to eat' }; },
 };

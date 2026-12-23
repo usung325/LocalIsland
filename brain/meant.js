@@ -37,17 +37,17 @@ const DO = [   // the first that fits
 ];
 const HANDS = new Set(['topple', 'tower', 'stack', 'fish', 'pickup', 'putdown', 'throw', 'drop', 'roll', 'push', 'pull', 'take', 'put', 'touch']);   // what these ask for, the usual things he does (threads.js) can't stand in for
 // what comes before what they want, and after it, and says nothing
-const BEFORE = /^(hey|hi|hello|ok|okay|so|well|hornet|please|pls|plz|maybe|perhaps|also|now|then|next|just|and|or|first|after that|why not|why don't (?:you|we)|how about|what about|what if you|let's|lets|you should|you could|you can|you might|could you|can you|would you|will you|won't you|do you want to|do you wanna|want to|wanna|would you like to|i want you to|i'd like you to|i would like you to|try to|try and|try|trying|go and|go ahead and|attempt to|see if you can|see if|if you can|it would be (?:nice|cool|fun) (?:if you|to)|(?:i )?(?:bet|dare|challenge) you (?:can't|cannot|can|couldn't|could|to|won't)(?: even)?|go(?= (?:touch|get|grab|pick|push|pull|throw|stack|roll|take|carry|knock|build|make|put|look|sit|drag|move|shake)\b))[,\s]+/;
-const AFTER = /[,\s]+(please|pls|plz|for me|now|again|a bit|a little|a little bit|if you can|if you want|if you like|if possible|for fun|lol|haha|today|sometime|instead|too|as well|hornet|with your hands|with both hands|for a while|for a bit|okay|ok|and see what happens|to see what happens|and see if it stays|or something|really hard|very hard|as hard as you can|hard|gently|carefully|slowly|quickly|all the way|as far as you can|that you can|you can|together|one by one|one at a time|one after another|one after the other)$/;
-const WHY = /[,\s]+(?:and|to|and then|so (?:that )?(?:i|we|you|it|they)(?: can| could)?|just to) (?:see|watch|find out|check|test|learn|hear|know) (?:if|what|how|whether|which|where|who|that)\b[^,;.]*?(?=$|[,;.]|\bthen\b)/g;
+const BEFORE = /^(hey|hi|hello|ok|okay|so|well|hornet|please|pls|plz|maybe|perhaps|also|now|then|next|just|and|or|first|after that|why not|why don't (?:you|we)|how about|what about|what if you|let's|lets|you should|you could|you can|you might|could you|can you|would you|will you|won't you|do you want to|do you wanna|want to|wanna|would you like to|i want you to|i'd like you to|i would like you to|try to|try and|try|trying|go and|go ahead and|attempt to|see (?:if|whether) (?:you|i) (?:can|could)|see if|if you can|it would be (?:nice|cool|fun) (?:if you|to)|(?:i )?(?:bet|dare|challenge) you (?:can't|cannot|can|couldn't|could|to|won't)(?: even)?|go(?= (?:touch|get|grab|pick|push|pull|throw|stack|roll|take|carry|knock|build|make|put|look|sit|drag|move|shake)\b))[,\s]+/;
+const AFTER = /[,\s]+(please|pls|plz|for me|now|again|(?:a bit |a little |even |much |some )?(?:further|farther|more)(?: away| along)?|a bit|a little|a little bit|if you can|if you want|if you like|if possible|for fun|lol|haha|today|sometime|instead|too|as well|first|hornet|with your hands|with both hands|for a while|for a bit|okay|ok|and see what happens|to see what happens|and see if it stays|or something|really hard|very hard|as hard as you can|hard|gently|carefully|slowly|quickly|all the way|as far as you can|that you can|you can|together|one by one|one at a time|one after another|one after the other)$/;
+const WHY = /[,\s]+(?:and|to|and then|then|so (?:that )?(?:i|we|you|it|they)(?: can| could)?|just to) (?:see|watch|find out|check|test|learn|hear|know) (?:if|what|how|whether|which|where|who|that|(?:it|them|they|the (?:pile|tower|stack)) (?=(?:all )?(?:stand|stay|fall|roll|go|mov|slid|float|sink|wobbl|tumbl|tip|bounc|fly|drop|sit|rest|balanc|happen|splash|land|spin|sway|lean|hold)\w*\b))\b[^,;.]*?(?=$|[,;.]|\bthen\b)/g;
 const FOR = /[,\s]+(?:(?:to|so (?:that )?(?:it|they|this)(?: can| could| will| would)?) (?:make|build|create|form|become|be|give|look|feel|act|serve)\b(?!.*\b(?:towers?|piles?|stacks?|cairns?|bridge)\b)|(?:as|like) (?:an?|my|the|some|if)\b)(?:(?!\b(?:to|on|onto|into|in|at|by|near|off|over|across|from|with)\b)[^,;.])*?(?=$|[,;.]|\bthen\b)/g;   // "to make a seat": what it's for
-const HOW = /\b(carefully|gently|slowly|quickly|really|very|right|straight|all the way|directly|just|also|maybe|together|actually)\b/g;
-const HIGH = /\b(as (?:high|tall) as (?:you can|possible|(?:the|a) (?:tree|moon|sky|lantern|mountain|house|stars?|clouds?))|so (?:high|tall|big) (?:that )?(?:it|they|you|we|i)\b[^,;.]*|(?:(?:all the way )?up )?to(?:uching)? the (?:moon|sky|stars|clouds)|really (?:high|tall)|super (?:high|tall)|higher and higher)\b/;
+const HOW = /\b(carefully|gently|slowly|quickly|really|very|right|straight|all the way|directly|just|also|maybe|together|actually|further|farther)\b/g;
+const HIGH = /\b(as (?:high|tall|big) as(?: (?:you can|possible|(?:the|a) (?:tree|moon|sky|lantern|mountain|house|stars?|clouds?))|$)|so (?:high|tall|big) (?:that )?(?:it|they|you|we|i)\b[^,;.]*|(?:(?:all the way )?up )?to(?:uching)? the (?:moon|sky|stars|clouds)|really (?:high|tall)|super (?:high|tall)|higher and higher)(?!\w)/;
 const NOT = /\b(don't|dont|not|never|stop|isn't|can't|won't|didn't|without)\b/, TALK = /\b(i|i'm|i'd|i'll|i've|me|my|we|she|he|they|was|were|did|had|yesterday|because|when|while|until|before|after|if|who|why|how|what|where|which|is|are|am|do|does|have you|think|dreamed|hope|love|like)\b/;
 
 const NUMBERS = { a: 1, an: 1, one: 1, another: 1, two: 2, both: 2, couple: 2, three: 3, few: 3, some: 3, several: 4, multiple: 4, four: 4, many: 5, lots: 5, bunch: 4, five: 5, all: 5, every: 5, each: 5, six: 6, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
 const DET = /^(a couple of|a few of|a few|a bunch of|lots of|all of|all the|one of|two of|three of|four of|both of|any of|each of|some of|one more|two more|a|an|the|that|this|those|these|some|any|your|its|another|more|each|every|all|both|one|two|three|four|five|six|several|multiple|many|few|[2-6])\b\s*/;
-const ADJ = /^(really|very|super|tall|taller|tallest|high|new|other|different|same|extra|single|whole|nice|good|old|flat|round|smooth|loose|wooden|nearest|closest|next|little|small|smaller|smallest|tiny|big|bigger|biggest|large|huge|heavy|giant|long|longest|medium|middle|short|shortest|glowing|glowy|shining|shiny|bright|light|dark|darker|darkest|pale|paler|palest|grey|gray|steady|wobbly|lonely|lone|nearby|fallen|(?!red\b)\w{2,}ed|apple|fruit|tree|stone|rock|pebble)\b\s*/;
+const ADJ = /^(really|very|super|top|topmost|upper|bottom|tall|taller|tallest|high|new|other|different|same|extra|single|whole|nice|good|old|flat|round|smooth|loose|wooden|nearest|closest|next|little|small|smaller|smallest|tiny|big|bigger|biggest|large|huge|heavy|giant|long|longest|medium|middle|short|shortest|glowing|glowy|shining|shiny|bright|light|dark|darker|darkest|pale|paler|palest|grey|gray|steady|wobbly|lonely|lone|nearby|fallen|(?!red\b)\w{2,}ed|apple|fruit|tree|stone|rock|pebble)\b\s*/;
 const NOUN = [
   ['seed', /^(glowing|glowy|shining|shiny|bright) (thing|things|light|object|orb|ball|seed|stuff|one|dot)\b\s*|^glow\b\s*/],
   ['bank', /^(side|edge|bank|shore|rim)( of)? (the )?(pond|water|lake)\b\s*/], 
@@ -65,7 +65,8 @@ const STRONG = new Set(['on top of', 'on to', 'onto', 'into', 'to', 'towards', '
 
 const MORE = /^(?:(another|one more|one|a second|a third|a fourth|a fifth|the other|the next|the last|the second|the third)(?: one)?|(two|three|four|five)(?: more)?)\b\s*(?=$|(?:on|onto|to|at|in|into|off|over|next|by|near|beside|under|up|down|against|behind|across)\b)/;   // "put another on top of it": of the same kind
 
-const SAME = /^(?:both|all|both of them|all of them|the (?:two|three|four|five)(?: of them)?)\b\s*(?=$|(?:on|onto|to|at|in|into|off|over|next|by|near|beside|under|up|down|against|behind|across)\b)/;   // "throw both into the pond"
+const OTHER = /^(?:the others?|the (?:first|other|next|last|old|same)(?: one| two| ones)?|the ones?(?: (?:that's|that is|that was|which is|that are|you (?:put|placed|stacked)))?(?: already| still)? (?:there|up there|on there|before|on top)|the rest(?: of them)?)\b\s*(?=$|(?:on|onto|to|at|in|into|off|over|next|by|near|beside|under|up|down|against|behind|across)\b)/;   // the one before this one: "stack it on top of the first one"
+const SAME = /^(?:both|all|both of them|all of them|(?:the|those|these) (?:two|three|four|five|six)(?: of them)?)\b\s*(?=$|(?:on|onto|to|at|in|into|off|over|next|by|near|beside|under|up|down|against|behind|across)\b)/;   // "throw both into the pond"
 
 // a thing in someone's words: { noun, n, plural, adj: [...] , rest }, or null
 function thing(text) {
@@ -74,6 +75,8 @@ function thing(text) {
   if (both) return { noun: 'each', n, adj, det, plural: false, rest: text.slice(both[0].length) };
   const same = text.match(SAME);
   if (same) return { noun: 'it', n, adj, det, plural: false, many: true, rest: text.slice(same[0].length) };
+  const other = text.match(OTHER);
+  if (other) return { noun: 'other', n, adj, det, plural: false, many: /others|ones|two|rest/.test(other[0]), rest: text.slice(other[0].length) };
   const more = text.match(MORE);
   if (more) return { noun: 'more', n: NUMBERS[more[2]] || 1, adj, det, plural: !!more[2], rest: text.slice(more[0].length) };
   while ((m = rest.match(DET)) && rest.length > m[0].length) {   // ("that" alone is a thing)
@@ -110,16 +113,42 @@ function parts(text) {
   return out;
 }
 
+// a part of a thing is that thing: the moss on the big rock, the foot of the tree, the lantern's arm, the rings on the stump
+const PARTS = [
+  [/\bmossy (?:top|side|part) of (?:the |that )?(?:big )?(?:rock|stone)\b/g, 'big rock'],
+  [/\b(planks?|logs?|boards?|stump|rock|tree|lantern|lamp)'s (?:\w+ )?(?:top|side|foot|base|roots?|trunk|edge|end|rings?|surface|bark|arm|roof|moss|leaves|branch|branches|shade|shadow|light|glow|flame)\b/g, '$1'],
+  [/\bthe (?:\w+ )?(?:top|side|foot|base|roots?|trunk|edge|end|rings?|surface|bark|arm|roof|moss|leaves|branch|branches|shade|shadow|light|glow|flame|circle)s? (?:of|on) (?=(?:the|a|an|that|this|your) (?:\w+ )?(?:planks?|logs?|boards?|stump|rock|tree|lantern|lamp)\b)/g, ''],
+  [/\bmossy (?=rock|stone|boulder)/g, 'big '], [/\b(?:the |that |some |its )?(?:\w+ )?moss(?:y top)?\b/g, 'the big rock'],
+  [/\b(?:in|among|behind) the reeds\b/g, 'by the pond'], [/\b(?:the|a|one of the) (?:lily ?pads?|reeds)\b/g, 'the pond'],
+  [/\bthe (?:trunk|branch|branches|roots|bark)\b/g, 'the tree'], [/\bthe flame\b/g, 'the lantern'], [/\bthe rings\b/g, 'the stump'],
+];
+
 // their words, in small letters, without what says nothing
 export function clean(text) {
   let x = text.toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/\bdo u\b/g, 'do you').replace(/\bu\b/g, 'you').replace(/\bur\b/g, 'your').replace(/\b(them|it|those|these) all\b/g, '$1').replace(/[^a-z0-9',;.!?\u00c0-\u024f]+/g, ' ').replace(/\s+([,;.!?])/g, '$1').replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '')
-    .replace(/\b(?:in|on|onto|at) the (?:middle|center|centre|top|end) of (?=(?:(?:the|a|an|that) )?(?:\w+ )?(?:planks?|logs?|boards?|stump|rock)\b)/g, 'on ').trim(), was;
+    .replace(/\b(?:in|on|onto|at) the (?:middle|center|centre|top|end) of (?=(?:(?:the|a|an|that) )?(?:\w+ )?(?:planks?|logs?|boards?|stump|rock|piles?|stacks?|towers?)\b)/g, 'on ').trim(), was;
+  for (const [re, whole] of PARTS) x = x.replace(re, whole);
   x = x.replace(/\bthe edge (?:that|which) faces the (?:ledge|gap)\b/g, 'the gap');
   if (/\b(float|sink|splash|swim)\w*/.test(x)) x = x.replace(/\b(?:up |down |over )?to (?=(?:the |a )?(?:pond|water|lake)\b)/g, 'into ');   // whether it floats, it only sees when it's in there
+  x = x.replace(/[,\s]+now (?:that )?(?:i|it|they|there|we|you|the)(?:'s|'ve|'re)? [^,;.]*?(?=$|[,;.]|\b(?:and|then)\b)/g, '')   // "now that I have space"
+    .replace(/\b(?:see|find out|test|check|know|try) (?:if|whether) ((?:the |a |that |this )?(?:\w+ )?(?:planks?|logs?|boards?)) (?:(?:will|would|can|could|might) )?(?:reach(?:es)?|gets? to|touch(?:es)?|fits? (?:by|next to|against)) /g, 'push $1 to ')
+    .replace(/\b((?:push|pull|drag|shov|haul|mov|tak|bring|slid)\w* (?:the |a |that |this )?(?:\w+ )?(?:plank|log|board)\b[^,;.]*?) with (?:the |its |an? |my |all the )?(?:\w+ )?(?:apple|pebble|stone|pile|stack|tower)s?(?: (?:still )?(?:on(?: top)?(?: of)?(?: it)?|there))?(?=$|[,;.]|\s)/g, '$1');   // what's on a plank comes along
   x = x.replace(/\b(?:see|find out|test|check|know|try) (?:if|whether|how well) (?!you )(.+?) (?:(?:will|would|can|could|might|still) )*(?:stays?|holds?|balances?|fits?|sits?|stands?)(?: up| steady| still| there)? (?=on\b)/g, 'put $1 ');
-  x = x.replace(/\b(?:see|find out|test|check|know|try) (?:if|whether|how well) (?!you )(.+?) (?:(?:will|would|can|could|might) )?(?:holds?|carry|carries|supports?|bears?|takes?) (?:up )?(.+?)(?=$|[,;.]|\b(?:and|then)\b)/g, 'put $2 on $1 ')
+  x = x.replace(/\b(?:see|find out|test|check|know|try) (?:if|whether|how well) (?!you )(.+?) (?:(?:will|would|can|could|might) )?(?:holds?|carry|carries|supports?|bears?|takes?) (?:up )?((?:an?|the|some|any|more|another|one|two|three|four|five|six|both|all|it|them|this|that|those|these|my|pebbles?|stones?|apples?|shells?)\b(?:(?! together\b)[^,;.])*?)(?: (?:too|as well|better|steady|steadier|still|up|well|in place|for me))*(?=$|[,;.]|\b(?:and|then)\b)/g, (m, by, what) => (/^(?:they|we|you|i|he|she)$/.test(by) || /^(?:it|them)$/.test(by) && /^(?:it|them)$/.test(what) ? m : `put ${what} on ${by} `))
     .replace(/\b(?:see|find out|count|check|test|try) how many (\w+) (?:(?:will|would|can|could|you) )*(?:fits?|stays?|stacks?|balances?|puts?|piles?|holds?|sits?)(?: up)? (?=on\b)/g, 'stack all the $1 ');
-  x = x.replace(/\b(planks|logs|boards) together\b/g, '$1 next to each other');
+  x = x.replace(/\b(?:back |up |right |straight |all the way )*(?:closer|nearer|close|near)(?: up)? to\b/g, 'next to').replace(/\b(?:back|right) (?=(?:to|up to|over to|down to|under|onto|on|into|in|by|near|next to|against|towards?|beside|across|at)\b)/g, '')
+    .replace(/[,\s]+(?:to|so (?:that )?(?:it|they)(?: can| could| will)?|until (?:it|they)) (?:leans?|rests?|tips?|points?|faces?) (?:on|against|over|towards?|to|at)\b/g, ' next to').replace(/[,\s]+(?:up )?(?:from|off) the (?:grass|ground|floor)\b/g, '').replace(/\b(the glow\w+ (?:thing|light|one)|the light) (?:across|over|on the other side of|on|at|beyond) the (?:gap|ledge|other side)\b/g, '$1')
+    .replace(/\b(shak\w* the (?:apple |fruit )?tree\b.*?\b(?:apples?|fruits?|one))\b from (?:it|there|the tree)\b/g, '$1').replace(/\b(on(?: top)?(?: of [^,;.]*?)?) to (?:make|build|get|form) (?:an? |the |your |my )?(?:\w+ )?(?:tower|pile|stack|cairn)s?\b/g, '$1').replace(/\b(push\w* (?:the|a|that|this) (?:\w+ )?(?:plank|log|board)) over(?=\s*(?:[,;.]|and\b|then\b))/g, '$1')
+    .replace(/\b(?:too|as well) (?=on\b)/g, '');
+  x = x.replace(/\b(planks|logs|boards) together\b/g, '$1 next to each other').replace(/\bas (?:many|much) (?:of (?:the |those )?)?(\w+) as (?:you can|possible|there are|you like|you want)\b/g, 'all the $1');
+  x = x.replace(/\blet (?!go\b)((?:(?!\b(?:and|then)\b)[^,;.])+?) (fall|drop|land|roll|slide)\b(?: down)?/g, (m, what, how) => `${/roll|slide/.test(how) ? 'roll' : 'drop'} ${what}`)
+    .replace(/\b((?:push|pull|drag|roll|shove|slid|mov|haul|tug|nudg)\w*\b[^,;.]*?) until (?:it|they|you|we|i|(?:its|the|one|either) (?:\w+ )?(?:end|side|tip|edge|top|front|corner)s?(?: of it)?) ([^,;.]*?)(?=$|[,;.]|\b(?:and|then)\b)/g, (m, all, to) => {   // "until it reaches the tree" is to the tree
+      const at = to.match(/^(?:reach(?:es)?|touch(?:es)?|gets? to|hits?|bumps? into|meets?|arrives? at|leans? (?:on|against|over)|rests? (?:on|against)|is (?:at|by|near|next to|against)|are (?:at|by|near|next to|against)) (.*)$/);
+      return `${all}${at ? ` to ${at[1]}` : /^(?:falls?|drops?|goes|go|slides?|tips?|rolls?) (?:off|down|over the edge|into (?:space|the void))/.test(to) || (/^(?:falls?|drops?|tips? over)$/.test(to) && /\b(?:planks?|logs?|boards?|it|them)\b/.test(all) && !/\b(?:on|to|into|off|onto|over|by|at|toward)\b/.test(all)) ? ' off the island' : /^(?:falls?|drops?|goes|go|slides?|tips?|rolls?|is|are) in(?:to|side)? (?:it|the (?:pond|water))/.test(to) ? ' into the pond' : ''} `;
+    });
+  x = x.replace(/[,\s]+(?:so (?:that )?(?:i|you|we)(?: can| could|'ll| will)?|in order to)(?: then| also)?(?: try(?: to)?)? (?=(?:stack|pil|put|throw|roll|drop|knock|push|pull|drag|carry|balanc|plac|bring|set|build|toss|sit|lean)\w*\b)/g, ', then ')
+    .replace(/[,\s]+(?:and |then |and then )?(?:try|do|have a go) (?:it |that )?(?:all )?(?:again|once more|one more time)\b/g, '')
+    .replace(/\b(?:try |start |go on |keep )?(?:stacking|piling)(?: (?:some|more|a few))?(?: (?:again|there|once more|one more time))+(?=\s*(?:$|[,;.]|and\b|then\b))/g, 'stack on it');
   x = x.replace(WHY, '').replace(FOR, '').replace(/\b(?:(?:(?:that|which)(?:'s| is| are) )?(?:already |still |now )?(?:standing|sitting|lying|resting|leaning|waiting|balanced|placed)|(?:that|which)(?:'s| is| are)(?: already| still| now)?) (?=(?:on|by|in|near|at|under|next|against|beside)\b)/g, '')
     .replace(/\b(?:what's|what is|whatever is|whatever's|everything|everything that's|the things|the stuff) (?=on\b)/g, 'the pile ').replace(/\bwhere (?=(?:the|that|those|an?|your|some) )(.+?) (?:is|are|lies?|sits?|stands?)\b/g, '$1');   // "to where the apples are" is to the apples
   do { was = x; x = x.replace(BEFORE, '').replace(AFTER, ''); } while (x !== was);
@@ -140,18 +169,21 @@ export const FOREIGN = /[^\u0000-\u024f\u2010-\u2027\u{1f000}-\u{1faff}\u2600-\u
 export function parse(b, said, after = []) {
   if (FOREIGN.test(said)) return null;
   let text = clean(said);
+  const once = after.at(-1);
+  if (AGAIN.test(text) && once?.do) return Plans.check(b, [{ do: once.do, it: once.it, to: once.to, ...(once.n ? { n: once.n } : {}) }]);
   const high = HIGH.test(text);
   text = text.replace(HIGH, ' ').replace(/\s+/g, ' ').trim();
   if (!text || NOT.test(text) || TALK.test(text.replace(/\b(what's|like that|(?:to|towards?|near|by) me)\b/g, ' '))) return null;
-  const steps = [], ctx = { b, last: null, used: [], tops: new Set(), ...spokeOf(b, after) };
+  const steps = [], ctx = { b, last: null, used: [], tops: new Set(), ...spokeOf(b, after), again: after.length > 0 && /\b(?:again|once more|one more time)\b/i.test(said) };
   for (const part of parts(text)) {
     const got = clause(ctx, part.replace(HOW, ' ').replace(/\s+/g, ' ').trim(), high);
-    if (!got) return ctx.no ? { no: ctx.no } : null;
+    if (!got) return ctx.no ? { no: ctx.no, ...(ctx.away ? { away: ctx.away } : {}) } : null;
     steps.push(...got);
   }
   const got = steps.length ? Plans.check(b, steps.filter((s, i) => !(s.start && steps[i + 1]?.it === s.it && steps[i + 1].to))) : null;
-  return got?.steps && REASON.test(said) && leftOut(b, said, got.steps) ? null : got;   // "to see if it floats in the pond": there's more in why than why
+  return got?.steps && REASON.test(said) && leftOut(b, said, got.steps, true) ? null : got;   // "to see if it floats in the pond": there's more in why than why
 }
+const AGAIN = /^(?:(?:try|do|have a go at|give) )?(?:it |that |this )?(?:all |another try )?(?:again|once more|one more time|another go|another try)$/;
 const REASON = /\b(?:see|watch|find|check|test|learn|hear|know|make|build|create|form|become|like|as|so)\b/i;
 
 // what "it" is after some steps, or "them"
@@ -168,9 +200,11 @@ function refer(ctx, x, verb, to = null, where = null) {
   if (x.id) return x.id;
   const { b } = ctx, { noun, adj } = x, size = adj.find((a) => /^(long|longest|medium|middle|short|shortest|big|bigger|biggest|large|huge|heavy|giant|little|small|smaller|smallest|tiny)$/.test(a));
   const bySize = (kind) => ({ long: 'plank-long', longest: 'plank-long', biggest: 'plank-long', medium: 'plank-medium', middle: 'plank-medium', short: 'plank-short', shortest: 'plank-short', smallest: 'plank-short' }[size] && kind === 'plank' ? { long: 'plank-long', longest: 'plank-long', biggest: 'plank-long', medium: 'plank-medium', middle: 'plank-medium', short: 'plank-short', shortest: 'plank-short', smallest: 'plank-short' }[size] : null);
+  const end = adj.find((a) => /^(top|topmost|upper|bottom)$/.test(a)), pile = end && ['one', 'pebble', 'rocks', 'apple', 'shell', 'ball', 'any'].includes(noun) && Plans.piles(b).map(({ base, up }) => [base, ...up].filter((id) => SMALL.has(Plans.kindOf(b, id)))).filter((all) => all.length && (noun === 'one' || noun === 'any' || Plans.kindOf(b, all[end === 'bottom' ? 0 : all.length - 1]) === (noun === 'rocks' ? 'pebble' : noun))).sort((x, y) => y.length - x.length)[0];
+  if (pile) return pile[end === 'bottom' ? 0 : pile.length - 1];
   switch (noun) {
     case 'it': return ctx.last;
-    case 'more': return ctx.kind ? `*${ctx.kind}` : null;
+    case 'more': case 'other': return ctx.kind ? `*${ctx.kind}` : null;
     case 'one': if (shade(x)) return isLying(ctx, shade(x)) ? shade(x) : null;
       if (ctx.word === 'plank') return bySize('plank');   // "the long one", after a plank
       return size && /^(big|large|huge|heavy|giant|bigger|biggest)$/.test(size) ? null : ctx.last?.[0] === '*' ? ctx.last : ctx.kind ? `*${ctx.kind}` : null;
@@ -181,7 +215,12 @@ function refer(ctx, x, verb, to = null, where = null) {
       return light ? which(ctx, 'pebble', where) : big(ctx, 'rock', to);
     }
     case 'plank': return bySize('plank') || (!where && !x.plural && Plans.kindOf(b, ctx.big) === 'plank' && x.det.some((d) => /^(the|that|this)$/.test(d)) && !adj.some((a) => /^(other|different|next)$/.test(a)) ? ctx.big : big(ctx, 'plank', to, where));   // ("the log", after "the long log", is that very one)
-    case 'pebble': if (shade(x)) return isLying(ctx, shade(x)) ? shade(x) : null;   // falls through
+    case 'pebble': if (shade(x)) {
+      if (isLying(ctx, shade(x))) return shade(x);
+      const away = Plans.isAway(b, shade(x));
+      Object.assign(ctx, { no: away ? `${shadeName(x)} ${Plans.AWAY}` : `there is no ${shadeName(x).slice(4)} here just now`, away: away ? shade(x) : null });
+      return null;
+    }   // falls through
     case 'apple': case 'shell': case 'ball': return which(ctx, noun, where);
     case 'bigrock': case 'stump': case 'tree': case 'lantern': case 'pond': case 'seed': return noun;
     case 'pile': return '*pile';
@@ -226,13 +265,19 @@ function place(ctx, prep, x, isBig, verb) {
     case 'edge': case 'world': if (x.det.includes('its')) return null;   // of the plank, say
       return off || (x.noun === 'edge' && prep === 'from') ? { to: 'over' } : x.noun === 'edge' ? { to: 'edge' } : null;
     case 'ledge': return off && prep !== 'over' ? { to: 'over' } : beside ? { to: 'gap' } : { to: isBig ? 'across' : 'ledge' };   // (off "the ledge": there's only the island's edge to throw it off)
-    case 'gap': return /^(over|across|past)$/.test(prep) ? { to: isBig ? 'across' : 'ledge' } : /^(in|into|down|to|at)$/.test(prep) && verb !== 'go' ? { to: 'over' } : { to: 'gap' };
+    case 'gap': return /^(over|across|past)$/.test(prep) ? { to: isBig ? 'across' : 'ledge' } : /^(in|into|down)$/.test(prep) || (/^(to|at)$/.test(prep) && ['throw', 'roll', 'drop'].includes(verb)) ? { to: 'over' } : { to: 'gap' };   // "to the gap" is up to it
     case 'void': return { to: 'over' };
     case 'middle': return { to: 'middle' };
     case 'ground': case 'grass': return /^(on|onto|on to|in|to)$/.test(prep) ? { to: 'here' } : null;
     case 'bank': return { to: 'bank' };
     case 'pond': return beside || (/^((over|up|down|out|back) )?(to|towards?)$/.test(prep) && verb !== 'throw' && verb !== 'roll') ? { to: 'bank' } : { to: 'pond' };   // "to the pond" is up to it, "into the pond" is in it
     case 'each': return ctx.kind ? { to: `*${ctx.kind}` } : null;
+    case 'other': {   // the one before this one, or any other
+      if (ctx.self && ctx.was && ctx.kind === ctx.was) return { to: '*pile', on: /^on/.test(prep) };   // on what it was stacking before this
+      if (!ctx.self && ctx.piled && ctx.n > 1 && x.many) return { to: '*pile', on: /^on/.test(prep) };
+      const one = ctx.self ? ctx.prev : ctx.last, was = one && SMALL.has(Plans.kindOf(ctx.b, one)) ? one : null, on = /^(on top of|on to|onto|on)$/.test(prep);
+      return was ? { to: was, as: was[0] === '*' ? 'it' : null, on } : ctx.kind ? { to: `*${ctx.kind}`, on } : null;
+    }
     default: {
       const pile = x.noun === 'it' && ctx.piled && /^(throw|roll|stack|put|take|drop)$/.test(verb), to = pile ? '*pile' : refer(ctx, { ...x, asTarget: true }, verb, null, x.where || null);
       return to ? { to, as: x.noun === 'it' && to[0] === '*' && !(pile && ctx.n > 1) ? (x.many ? 'them' : 'it') : shadeName(x), on: /^(on top of|on to|onto|on)$/.test(prep), off: /^(off|off of|from)$/.test(prep) } : null;
@@ -272,14 +317,18 @@ function clause(ctx, part, high, only = null) {
     rest = of ? made.rest : rest.slice(all.length);
     if (of && made.plural) made.n ||= null;
   }
-  let obj = made || (PREP.test(rest) ? null : thing(rest));
+  let obj = made || (PREP.test(rest) ? (verb === 'stack' && /^on\b/.test(rest) ? { ...thing(`${ctx.kind || 'pebble'}s`), rest } : null) : thing(rest));
   if (obj && !made) rest = obj.rest;
+  ctx.self = obj?.noun === 'it';
   if (obj?.noun === 'it' && !obj.many && ['push', 'pull'].includes(verb) && ctx.big && !Plans.isBig(b, ctx.last)) obj = { ...obj, noun: Plans.kindOf(b, ctx.big) === 'plank' ? 'plank' : 'rocks', id: ctx.big };
   if (obj?.noun === 'pile' && verb === 'stack') { if (obj.adj.some((a) => /^(tall|high|big)/.test(a))) high = true; obj = made = { ...thing('pebbles'), rest }; }
-  if (rest === 'on top') rest = 'on top of it';
+  if (/^on(?: the)? top$/.test(rest)) rest = ctx.self ? 'on top of the others' : ctx.last ? 'on top of it' : Plans.piles(b).length ? 'on top of the pile' : rest;
+  if (rest === 'over' && ['across', 'gap', 'ledge'].includes(ctx.place) && ['throw', 'take', 'roll'].includes(verb)) rest = 'over the gap';
   if (verb === 'roll' && /^(down|away|off)$/.test(rest)) rest = '';
   if (rest === 'across') rest = 'across the gap';
-  if (plank0(b, ctx, obj) && ['take', 'pull'].includes(verb) && /^(over|back|here|over here|closer|nearer)$/.test(rest)) rest = '';
+  if (plank0(b, ctx, obj) && ['take', 'pull', 'push'].includes(verb) && /^(back|here|over here|closer|nearer)$/.test(rest)) rest = '';
+  if (obj && ['take', 'pull'].includes(verb) && rest === 'over') rest = '';
+  if (/^(off|out)$/.test(rest) && ['take', 'pickup', 'pull'].includes(verb) && obj?.adj.some((a) => /^(top|topmost|upper|bottom)$/.test(a))) { rest = ''; verb = 'pickup'; }   // of a pile
   if (obj && ['push', 'pull', 'take', 'roll'].includes(verb)) rest = rest.replace(/\s*\b(?:(?:closer |back |over |up )?(?:to|towards?|near|by|next to) (?:me|us|you|yourself)|closer|nearer)$/, '');   // here, wherever that is
   if (obj && /^(around|about)$/.test(rest)) rest = '';
   if (obj && ['push', 'pull', 'take'].includes(verb) && ['plank', 'rocks', 'bigrock'].includes(plank0(b, ctx, obj) ? 'plank' : obj.noun) && /^(?:(?:out of|off) (?:the|my|our|your|this) (?:way|path)|aside|away|to (?:the|one) side|somewhere(?: else)?|elsewhere|away from (?:the path|here|there))$/.test(rest)) { rest = ''; verb = 'push'; }
@@ -377,11 +426,12 @@ function clause(ctx, part, high, only = null) {
   if (!it && near && SMALL.has(obj.noun)) ctx.no = `there is no ${obj.noun} ${near.to === 'water' ? 'in the pond' : `${/^on/.test(which1?.prep) ? 'on' : 'by'} ${Plans.name(b, near.to)}`}`;
   if (!it || it === '*pile') return null;
   const kind = Plans.kindOf(b, it), n = allOf(ctx, obj, kind) || obj.n || (obj.many ? ctx.n || 1 : obj.plural ? 2 : 1), smallOne = SMALL.has(kind), as = pronoun(ctx, obj, at);
-  if (kind && it[0] === '*') ctx.kind = kind;
+  if (kind && (it[0] === '*' || smallOne)) ctx.kind = kind;
   switch (verb) {
     case 'pickup': return at ? (verb === 'pickup' && smallOne ? done(ctx, [{ do: 'take', it, to: at.to, ...as }]) : null) : done(ctx, [{ do: 'pickup', it, to: null, start: !smallOne, ...as }]);
     case 'putdown': return done(ctx, [{ do: 'putdown', it: null, to: null }]);
-    case 'throw': case 'roll': return at?.off ? null : done(ctx, [{ do: verb, it, to: at?.to || null, n: it[0] === '*' ? n : 1, ...as }]);
+    case 'throw': case 'roll': if (verb === 'roll' && at?.on && /^(stump|bigrock)$/.test(at.to) && smallOne) return stack(ctx, obj, [to], high, false, near?.to);   // up there it doesn't roll
+      return at?.off ? null : done(ctx, [{ do: verb, it, to: at?.to || (ctx.again && ctx.place) || null, n: it[0] === '*' ? n : 1, ...as }]);
     case 'push': case 'pull':
       if (at?.off) return smallOne ? topple(ctx, { ...obj, where: at.to }) : null;
       return done(ctx, [{ do: verb, it, to: at?.to || null, ...as }]);
@@ -395,6 +445,7 @@ function clause(ctx, part, high, only = null) {
     default: return null;
   }
 }
+const BACK = /\b(?:it|them)$/;
 const plank0 = (b, ctx, obj) => obj && (obj.noun === 'plank' || (obj.noun === 'it' && Plans.kindOf(b, ctx.last) === 'plank'));
 // "all the pebbles", "each pebble", "the pebbles": as many as he knows of. 0: that isn't what they say
 const allOf = ({ b }, obj, kind) => (SMALL.has(kind) && obj.noun !== 'it' && (obj.det.some((d) => /^(each|every|all)\b/.test(d)) || (obj.plural && !obj.n && obj.det.includes('the'))) ? Plans.howMany(b, kind) : 0);
@@ -406,6 +457,7 @@ const done = (ctx, steps) => {
   if (s.do === 'stack') ctx.tops.add(s.to);
   if (s.it) {
     if (!s.as?.it) ctx.n = Plans.left(s);   // how many "them" are
+    if (s.it !== ctx.last && !BACK.test(s.as?.it)) { ctx.prev = ctx.last; ctx.was = ctx.piled && ctx.n > 1 ? Plans.kindOf(ctx.b, ctx.last) : null; }   // was: what was in the pile before this
     Object.assign(ctx, { last: s.it, piled: s.do === 'stack', wet: s.to === 'pond', place: s.to });
     if (s.it[0] !== '*') ctx.used.push(s.it);
   }
@@ -477,22 +529,23 @@ function topple(ctx, obj) {
 }
 
 // what they named, for checking a plan the model wrote: every one of these has to be in it. Returns the first that isn't, in
-// words, or null
-export function leftOut(b, said, steps) {
+// words, or null. places: only where things go ("to see if the apple stays" doesn't ask for anything with the apple)
+export function leftOut(b, said, steps, places = false) {
   const text = said.toLowerCase().replace(/[\u2018\u2019`]/g, "'"), kinds = steps.flatMap((s) => [s.it, s.to]).filter(Boolean), has = (...k) => kinds.some((r) => k.includes(r) || k.includes(Plans.kindOf(b, r)));
   const near = ['edge', 'over', 'gap', 'across', 'ledge', 'seed'];
   for (const [re, words, ...k] of [
     [/\b(glowing|glowy|shining|shiny) \w+/, 'the glowing thing', 'seed', 'ledge', 'across'], [/\b(big|biggest|huge|giant) (rock|stone)\b|\bboulder\b/, 'the big rock', 'bigrock', 'rock'],
     [/\blong (plank|log|board)/, 'the long plank', 'plank-long'], [/\bmedium (plank|log|board)/, 'the medium plank', 'plank-medium'], [/\bshort (plank|log|board)/, 'the short plank', 'plank-short'],
+    [/\bdark(?:er|est)? (?:\w+ )?(?:pebble|stone|rock|one)\b/, 'the dark pebble', ONLY['pebble.dark']], [/\bpale(?:r|st)? (?:\w+ )?(?:pebble|stone|rock|one)\b/, 'the pale pebble', ONLY['pebble.pale']],
     [/\b(planks?|logs?|boards?|wood)\b/, 'a plank', 'plank'], [/\b(pebbles?|stones?)\b/, 'a pebble', 'pebble', 'rock', 'bigrock'], [/\brocks?\b/, 'a rock', 'rock', 'pebble', 'bigrock'], [/\bapples?\b(?! tree)/, 'an apple', 'apple'],
     [/\b(sea)?shells?\b/, 'the shell', 'shell'], [/\bballs?\b/, 'the ball', 'ball', 'seed'], [/\bstump\b/, 'the stump', 'stump'], [/(?<!apple |fruit )\btree\b(?! stump)|\b(apple|fruit) tree\b/, 'the tree', 'tree'], [/\b(lantern|lamp)\b/, 'the lantern', 'lantern'],
     [/\b(pond|lake)\b/, 'the pond', 'pond', 'bank'], [/\b(edge|cliff|rim)\b/, 'the edge', ...near], [/\bledge\b/, 'the ledge', ...near], [/\bgap\b/, 'the gap', ...near],
-  ]) if (re.test(text) && !has(...k) && !(words === 'the tree' && steps.some((s) => s.do === 'shake')) && !(words === 'an apple' && steps.some((s) => s.do === 'eat' || s.do === 'shake')) && !(words === 'the pond' && steps.some((s) => s.do === 'drink'))) return words;
+  ]) if (re.test(text) && !has(...k) && !(places && /plank|pebble|apple|shell|ball|a rock/.test(words)) && !(words === 'the tree' && steps.some((s) => s.do === 'shake')) && !(words === 'an apple' && steps.some((s) => s.do === 'eat' || s.do === 'shake')) && !(words === 'the pond' && steps.some((s) => s.do === 'drink'))) return words;
   const two = /\b(pebbles?|stones?|rocks?)\b.*\b(on|onto|at|to) (top of )?(another|other|that|the other|each other|one another|a|an)?\s*(small |little )?(pebbles?|stones?|each other|one another|ones?)\b/;
   if (two.test(text) && !steps.some((s) => s.to && Plans.kindOf(b, s.it) === 'pebble' && (Plans.kindOf(b, s.to) === 'pebble' || s.n > 1))) return 'the second pebble';
   if (/\b(get|go|climb|jump|cross|reach|fly|travel|swim)\b.*\b(ledge|gap|glowing|shining|shiny|other side)\b/.test(text) && steps.every((s) => ['look', 'sit', 'wait'].includes(s.do))) return 'getting there';
   if (/\b(throw|toss|chuck|fling)/.test(text) && !steps.some((s) => s.do === 'throw' || (s.do === 'push' && s.to) || s.do === 'roll')) return 'the throwing';
-  if (/\b(stack|pile up|tower)/.test(text) && !steps.some((s) => s.do === 'stack' || s.do === 'topple')) return 'the stacking';
+  if (/\b(stack|pile up|tower)/.test(text.replace(/\b(?:the|this|that|these|your|its|my|his) (?:\w+ )?(?:stack|pile|tower)s?\b/g, ' ')) && !steps.some((s) => s.do === 'stack' || s.do === 'topple')) return 'the stacking';
   return null;
 }
 

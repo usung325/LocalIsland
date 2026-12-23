@@ -21,12 +21,12 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 4. Hornet's brain, part 1 | done (2026-12-22): checked with a stand-in model, then with the real 9B on a scratch copy (`CHANGELOG.md` 0.4.2) |
 | 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. It went to the real island together with 6, because Yoo Sung wanted to try it, before its day on a scratch copy with the real 9B (`test/real-day.js`, ask Yoo Sung first). So look at how it does in `hornet/chat-log.txt` |
 | 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
-| Between 6 and 7: plans, and ideas of his own (0.6.1) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Checked with the stand-in model. **Not tried on the real 9B yet:** ask Yoo Sung first, then `test/real-day.js` |
+| Between 6 and 7: plans, and ideas of his own (0.6.1, 0.6.2) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Tried on the real 9B for half an hour on a scratch copy, and it works there (`CHANGELOG.md` 0.6.2). What was changed after that half hour is only checked with the stand-in model: look at how it does in `hornet/chat-log.txt` |
 | 7 and 8 | not started |
 
 Keep this table current: update it at the end of every session.
 
-**Half built, not merged:** joining, breaking, shaping and soft things, on the branch `soft-things` (made from 0.6.0). When it comes in, `brain/hunches.js`, `server/edits.js`, `server/hornet.js` and `server/world.js` need care, because 0.6.1 changed them too:
+**Half built, not merged:** joining, breaking, shaping and soft things, on the branch `soft-things` (made from 0.6.0). When it comes in, `brain/hunches.js`, `server/edits.js`, `server/hornet.js` and `server/world.js` need care, because 0.6.1 changed them too (0.6.2 didn't touch them):
 - `putToRest()` and `RULES.stillFor` are gone from `server/world.js`, and should stay gone. Nothing is put to sleep by hand: things sank into the ground and popped up because of it. Rapier does it by itself, now that it looks only 0.5 mm ahead for contacts.
 - What sleeps is skipped in `forces()` and `after()`. `touching(id, true)` says what holds a thing up; which middle is higher doesn't.
 - Its twelve moves can become something he plans with, and people suggest: see `brain/plans.js` in the code map.
@@ -67,10 +67,10 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `server/world.js` | The world: Rapier physics for what moves, and the world's rules (wind, fruit, the pond's drops, lost things coming back). `RULES` at the top has every number |
 | `server/hornet.js` | Hornet's body: its needs and wants, every move (real and faked), and the autopilot (v1's) that chooses when its mind has nothing for it. `BODY_RULES` and `MOVES` at the top have the numbers |
 | `brain/brain.js` | Hornet's mind (v1's): attention, its record, threads and their steps, forks, the model's picks, thoughts, the facts sheet. The body asks it what to do whenever it's free |
-| `brain/plans.js` | Plans: everything a step can be (`VERB`), whether it can be done (`check`), what each step takes next until it's done (`RUN`), and how it went. A new move becomes something he can plan with here, and in the list in `brain/ask-plan.js` |
-| `brain/meant.js` | What someone's idea means, read word by word. What code isn't sure of, the model reads. It's never swapped for something else |
-| `brain/ask-plan.js` | How the model writes a plan: the words it gets, the shape of its answer, and reading it back |
-| `brain/own.js` | Ideas of his own, and one thing leading to another |
+| `brain/plans.js` | Plans: everything a step can be (`VERB`), whether it can be done (`check`), what each step takes next until it's done (`RUN`), and how it went. A new move becomes something he can plan with here, in the words for it in `brain/meant.js` (`DO`), and in what the model is told he can do in `brain/ask-plan.js` (`teach`) |
+| `brain/meant.js` | Reads sentences: anyone's idea, and what the model says. Every word that says something has to end up in the plan. What code isn't sure of, the model says again in plainer words. It's never swapped for something else |
+| `brain/ask-plan.js` | How the model says a plan: in short plain sentences, which `meant.js` reads. The examples it gets (`SHOW`), and what happens when one can't be read or done |
+| `brain/own.js` | Ideas of his own ("What if I..."), and one thing leading to another ("I want to...") |
 | `brain/threads.js` | What it could set out to do from where it is (13 kinds), scored v1's way, the menu of 3, and each thread's steps |
 | `brain/finds.js` | What Hornet finds out by looking closely and by trying things: the written details, what the world changed since its last look, how its trials went, what it wonders about |
 | `brain/hunches.js` | Its hunches: a guess about each thing, asked for when it finds something out, with the ones before it |
@@ -130,7 +130,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/point.js` | What's under the mouse, from every side, the open sky included: `../tools/node/bin/node test/point.js` |
 | `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in half a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
 | `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for all of them |
-| `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute |
+| `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute. An `ideas.txt` in its folder has the ideas people whisper, one on each line |
 
 ## Rules
 - **Work in `v2/` only.** Never change v1's files, and never touch `../memory.json`, `../chat-log.txt` or `../open.pid`: Sprout's island is running live.

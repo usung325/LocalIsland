@@ -46,7 +46,7 @@ const FILLER = new Set(('hey hi hello hornet please pls you u your yourself can 
 function leftOver(text, kind) {
   let rest = text.toLowerCase();
   for (const m of MEANS) if (m.kind === kind) rest = rest.replace(new RegExp(m.words.source, 'gi'), ' ');
-  for (const name of [...W.named(rest), 'ball']) rest = rest.replace(new RegExp(`\\b${name}(?:s|es)?\\b`, 'g'), ' ');
+  for (const name of [...W.named(rest).filter((x) => W.HERE.includes(x)), 'ball']) rest = rest.replace(new RegExp(`\\b${name}(?:s|es)?\\b`, 'g'), ' ');
   return (rest.match(/[a-z']+/g) || []).filter((w) => !FILLER.has(w)).length;
 }
 const WHYNOT = /\bwhy not\b|\bwhy (don't|dont|won't) (you|we|u)\b|\b(can't|couldn't|won't|wouldn't) you\b|\bdon't you (want to|wanna|think you could)\b/gi;   // a "not" that means "do"
@@ -168,22 +168,26 @@ export class People {
 
   // once a second: when he's awake and not in the middle of choosing, the next idea reaches him
   hear(now) {
-    const b = this.brain, idea = this.ideas.find((x) => x.state === 'waiting');
-    for (const x of this.ideas) if ((x.state === 'later' || x.state === 'heard') && now - x.at > FADES) this.settle(x, 'lost');
+    const b = this.brain;
+    for (const x of this.ideas) {
+      if (x.away) { if (!Plans.isAway(b, x.away)) { Object.assign(x, { back: Plans.name(b, x.away), since: now, matched: false, no: '', what: '' }); delete x.away; this.settle(x, 'waiting'); } }   // what it needs is back: he thinks of it again
+      else if ((x.state === 'later' || x.state === 'heard') && now - (x.since || x.at) > FADES) this.settle(x, 'lost');
+    }
+    const idea = this.ideas.find((x) => x.state === 'waiting');
     if (!idea || idea.matching || b.picking || b.fork || b.hornet.doing.act === 'sleep' || b.hornet.isNight(now)) return;
     if (this.ideas.some((x) => x.state === 'heard')) return;   // one at a time
     if (!idea.kind && !idea.matched) return this.match(idea, now);
-    const c = this.intent(idea, now), th = b.thread, said = `heard a whisper on the wind, from ${idea.from}: "${idea.text}"`;
+    const c = this.intent(idea, now), th = b.thread, said = idea.back ? `thought of what ${idea.from} whispered on the wind, now that ${idea.back} is back: "${idea.text}"` : `heard a whisper on the wind, from ${idea.from}: "${idea.text}"`;
     b.remember(said, 1.2, now);
-    this.happened(`${idea.from} whispered to you on the wind: "${cut(idea.text, 100)}"`, now);
-    b.log('island', `${W.NAME} heard ${idea.from}'s idea.${c && idea.own ? ` It sounds like: ${c.line}` : idea.no ? ` It can't be done: ${idea.no}` : ''}`);
+    if (!idea.back) this.happened(`${idea.from} whispered to you on the wind: "${cut(idea.text, 100)}"`, now);
+    b.log('island', `${W.NAME} ${idea.back ? `thought of ${idea.from}'s idea again, now that ${idea.back} is back` : `heard ${idea.from}'s idea`}.${c && idea.own ? ` It sounds like: ${c.line}` : idea.no ? ` It can't be done${idea.away ? ' yet' : ''}: ${idea.no}` : ''}`);
     if (c && th && !th.paused && th.kind === c.kind && (c.plan ? Plans.signature(b, th.plan.steps) === Plans.signature(b, c.plan) : (th.thing || null) === (c.thing || null))) {   // he was doing just that
       th.idea = idea.n;
       b.attend('small', `you just ${said}`, now);
       return this.settle(idea, 'doing');
     }
     if (c && idea.own) idea.means = c.line;   // for the page: what it takes it to mean
-    this.settle(idea, c ? 'heard' : 'thought');
+    this.settle(idea, c ? 'heard' : idea.away ? 'later' : 'thought');
     if (c) {
       b.attend('friend', `you just ${said}`, now, { thing: c.thing, idea: idea.n });
       return;
@@ -191,7 +195,7 @@ export class People {
     // nothing he could do about it: he only thinks about it
     if (idea.no) idea.what = idea.no;
     b.attend('small', `you just ${said}`, now);
-    b.think(`You just ${said}.${idea.no ? ` But that can't be done: ${idea.no}.` : ''} Think one short private thought about it: one sentence under 15 words. What you make of it, a feeling, or something you wonder. Keep it gentle and content, never sad or lonely.`,
+    b.think(`You just ${said}.${idea.no ? ` But that can't be done${idea.away ? ' yet' : ''}: ${idea.no}.` : ''} Think one short private thought about it: one sentence under 15 words. What you make of it, a feeling, or something you wonder. Keep it gentle and content, never sad or lonely.`,
       'I heard something on the wind.', now, '', (text) => { idea.said = text; this.changed(); });
   }
 
@@ -200,15 +204,15 @@ export class People {
   // reads those, and checks that everything they named is in them. Never something else instead: then he only thinks about it
   match(idea, now) {
     const b = this.brain, text = idea.text.replace(/[\u2018\u2019]/g, "'").replace(WHYNOT, ' ');   // (phones write don’t)
-    const take = (c, no = '') => { idea.matching = false; idea.matched = true; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.plan ? { plan: c.plan } : {}) }); else if (no) idea.no = no; };
+    const take = (c, no = '', away = null) => { idea.matching = false; idea.matched = true; if (!c && away) idea.away = away; if (c) Object.assign(idea, { kind: c.kind, thing: c.thing, ...(c.plan ? { plan: c.plan } : {}) }); else if (no) idea.no = no; };
     const plan = Meant.parse(b, idea.text);
-    if (plan) return take(plan.steps ? this.does(plan.steps, now) : null, plan.no);
+    if (plan) return take(plan.steps ? this.does(plan.steps, now) : null, plan.no, plan.away);
     const topics = topicsIn(text), hands = Meant.isHandy(idea.text), plain = !TELLS.test(text);
     const all = T.intentions(b, now, { all: true }).sort((x, y) => y.score - x.score);
     const like = hands || NOT.test(text) ? null : this.inWords(text, topics, all) || (plain ? this.unseen(topics, all, now) : null), more = like && leftOver(text, like.kind), said = more > 1 && !HIS_OWN.has(like.kind) ? null : like;
     if (!b.jobs.model || FORBIDS.test(text) || (said && plain && !more)) return take(said);
     idea.matching = true;
-    b.jobs.start('what someone meant', (ai) => Ask.plan(ai, b, idea.text), (got) => take(got?.steps ? this.does(got.steps, b.world.now()) : got && !HIS_OWN.has(said?.kind) ? null : said, got?.no), true);
+    b.jobs.start('what someone meant', (ai) => Ask.plan(ai, b, idea.text), (got) => take(got?.steps ? this.does(got.steps, b.world.now()) : got && !HIS_OWN.has(said?.kind) ? null : said, got?.no, got?.away), true);
   }
 
   // steps they asked for, as something he could set out to do: a plan, or one of the usual things he does. What they name, he
@@ -246,7 +250,7 @@ export class People {
 
   // the idea that gets a place on his next menu, as something he could do: { ...the intention, say, idea }, or null
   onMenu(now) {
-    const idea = this.ideas.find((x) => x.state === 'heard' || x.state === 'later'), c = idea && this.intent(idea, now);
+    const idea = this.ideas.find((x) => (x.state === 'heard' || x.state === 'later') && !x.away), c = idea && this.intent(idea, now);
     if (idea && !c) this.settle(idea, 'lost');   // what it was about is gone
     return c ? this.item(idea, c) : null;
   }
@@ -261,7 +265,7 @@ export class People {
     const on = d.menu.find((x) => x.idea), idea = on && this.find(on.idea);
     if (!idea) return;
     if (c.idea === idea.n) { if (this.brain.thread) Object.assign(this.brain.thread, { idea: idea.n, from: idea.from }); this.settle(idea, 'doing', thought); }   // (from: for the page)
-    else if (d.kind === 'fork' && c.act === 'keep' && idea.state === 'heard') this.settle(idea, 'later', thought);   // he finishes this first, then thinks again
+    else if (idea.state === 'heard' && (c.own || (d.kind === 'fork' && c.act === 'keep'))) this.settle(idea, 'later', thought);   // he finishes this first, or tries his own idea first, and then thinks again
     else { idea.what = c.act === 'keep' ? `keep ${this.brain.thread?.doing}` : c.act === 'stop' ? '' : c.line; this.settle(idea, 'no', thought); }   // what he'd rather do, if anything
   }
 

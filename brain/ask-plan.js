@@ -7,6 +7,7 @@ import * as Plans from './plans.js';
 import * as Meant from './meant.js';
 import * as W from './words.js';
 import { SMALL } from '../shared/island.js';
+import { ONLY } from '../shared/details.js';
 import { nameOf } from '../server/places.js';
 
 const CAN = ['just so', 'something like it', 'no way', 'only talk'];
@@ -35,9 +36,9 @@ const EXAMPLES = SHOW.map(([text, wish, can, ...steps]) => `${whisper(text)}\n${
 
 // the small things here, in words: "six pebbles, an apple"
 export function small(b) {
-  const count = {};
-  for (const id of Object.keys(b.seen)) { const rec = b.world.things.get(id); if (rec && !b.seen[id].missing && ['loose', 'held'].includes(rec.state) && SMALL.has(rec.kind)) (count[rec.kind] ||= []).push(nameOf(rec)); }
-  return Object.entries(count).map(([kind, all]) => (all.length > 1 ? `${Plans.many(all.length)} ${kind}s` : all[0])).join(', ') || 'none';
+  const count = {}, named = [['pebble.dark', 'the dark pebble'], ['pebble.pale', 'the pale pebble']].filter(([k]) => { const id = ONLY[k], rec = b.world.things.get(id); return rec && b.seen[id] && !b.seen[id].missing && ['loose', 'held'].includes(rec.state); }).map(([k, words]) => [ONLY[k], words]);
+  for (const id of Object.keys(b.seen)) { if (named.some(([x]) => x === id)) continue; const rec = b.world.things.get(id); if (rec && !b.seen[id].missing && ['loose', 'held'].includes(rec.state) && SMALL.has(rec.kind)) (count[rec.kind] ||= []).push(nameOf(rec)); }
+  return [...Object.entries(count).map(([kind, all]) => (all.length > 1 ? `${Plans.many(all.length)} ${kind}s` : all[0])), ...named.map(([, words]) => words)].join(', ') || 'none';
 }
 // what he can do with his hands, for when he thinks of something himself
 export const hands = (b) => `You can drag or push a plank, carry, throw, roll or stack small things (${small(b)}), and knock a pile down. The lantern, the stump and the rocks never move, and the planks are too heavy to lift.`;
@@ -64,9 +65,10 @@ export function read(b, list, after = []) {
   const good = [];
   for (const x of all) {
     const part = bad && /\b(it|its|them|those|these|that|one|another|both)\b/i.test(x) ? null : Meant.parse(b, [...good, x].join(', then '), after);
-    if (part?.steps) { good.push(x); some = part.steps; } else bad ||= { no: part?.no || '', at: x };
+    if (part?.steps) { good.push(x); some = part.steps; } else bad ||= { no: part?.no || '', at: x, away: part?.away };
   }
-  return { no: bad?.no || whole?.no || '', at: bad?.at || all.at(-1), some };
+  const away = bad?.away || whole?.away;
+  return { no: bad?.no || whole?.no || '', at: bad?.at || all.at(-1), some, ...(away ? { away } : {}) };
 }
 
 // why it can't be done is only told when it's about what they said, and not about how the model put it
@@ -96,9 +98,10 @@ export async function plan(ai, b, text, { own = false, after = [] } = {}) {
       can = [CAN[1]];
       continue;
     }
-    const p = fit(read(b, got.can === CAN[1] ? list.map((x) => x.replace(SHAPED, '')) : list, after)), out = !own && p.steps && Meant.leftOut(b, said, p.steps), extra = !own && p.steps && !out && Meant.added(b, said, p.steps);
+    const all = read(b, got.can === CAN[1] ? list.map((x) => x.replace(SHAPED, '')) : list, after), p = fit(all), out = p.steps && !(own && k) && Meant.leftOut(b, said, all.steps), extra = !own && p.steps && !out && Meant.added(b, said, p.steps);
+    if (p.away && !own) return { no: p.no, away: p.away };   // he can do it when it's back
     if (p.steps && !out && !(extra && !k)) return p;
-    if (extra) more = p;   // they didn't speak of that place. When it can't say it without, it stays
+    if (extra || (own && p.steps)) more = p;   // a place they didn't speak of: when it can't say it without, it stays. And of his own ideas, a part is good too
     const some = p.some && (own || (k && !Meant.leftOut(b, said, p.some) && !Meant.added(b, said, p.some))) ? fit({ steps: p.some }).steps : null;   // what can be done of it will do, for someone's words when all they named is in that
     last = { no: p.steps || (!own && !fair(p.no, said)) ? '' : p.no, ...(some ? { steps: some } : {}) };
     asked += `\n${JSON.stringify({ wish: got.wish, can: got.can, steps: list })}\n\nThat won't do: ${out ? `you left out ${out}` : extra ? `they didn't say anything about ${extra}` : p.no || `the creature has no way to "${p.at}"`}. Say it another way.\n\n${whisper(said)}`;

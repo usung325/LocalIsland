@@ -28,6 +28,7 @@ const LONGEST = 20;           // minutes: after that, a thread is over
 const WAITS = 40;             // seconds it looks at what it did, waiting for the model
 const MOODS = ['something tall', 'something that falls down', 'moving something a long way', 'a big splash', 'putting things together', 'something that needs careful hands', 'something with a lot of pebbles', 'throwing something', 'making a place to sit',
   'something at the very edge', 'trying what your hands can do', 'something you can look at afterwards', 'something a bit daring', 'giving something a new place', 'something for the glowing thing to see'];   // what an idea of its own starts from, one at random
+const ABOUT = ['how it went', 'what it looks like now', 'how your hands feel now', 'what you like about it', 'what surprised you', 'what could happen to it next'];   // what it thinks about after something it did, one at random: always asked how it went, it said the same again and again
 const MORE = { type: 'object', properties: { thought: { type: 'string' }, next: { type: 'string' } }, required: ['thought', 'next'] };
 const NEXT = `It's the next thing you think, after what you were just thinking: never repeat it or reword it. Keep it gentle and content, never sad or lonely.`;
 
@@ -157,7 +158,7 @@ export class Own {
     const b = this.brain, sheet = b.sheet(now, th.line), real = b.real(sheet), names = b.names(real);
     delete sheet["what you're doing now"]?.['so far'];   // it's told below, as how it went
     const facts = JSON.stringify(sheet, null, 1), how = th.steps.slice(-8).map((x) => `- ${[x.did, ...(x.also || [])].join('; ')}`).join('\n');
-    const text = `Everything that is true for you right now:\n${facts}\n\nYou set out to ${th.line}, and you did. How it went:\n${how}\n\nWhat do you make of it? First a short thought about how it went ("thought"), in one sentence `
+    const text = `Everything that is true for you right now:\n${facts}\n\nYou set out to ${th.line}, and you did. How it went:\n${how}\n\nWhat do you make of it? First a short thought about ${this.draw(ABOUT)} ("thought"), in one sentence `
       + `under 15 words. ${NEXT}${b.notAgain()} Then what more you do with it, now that it's like this ("next"): one plain sentence under 20 words that starts with "I want to", about one or two things to do with your hands. `
       + `Try it another way if it didn't work, go one further, or see what else happens. ${Ask.hands(b)} ${th.more ? `You've been at it for ${Math.max(1, Math.round(mins))} minutes. ` : ''}When you've had enough of it, only say "nothing" there.`;
     const work = async (ai) => {
@@ -182,6 +183,8 @@ export class Own {
         if (!kept) b.log(`${W.NAME} [dropped: repeats itself]`, thought);
         thought = kept;
       }
+      const was = th.plan?.steps.at(-1), first = got?.steps?.[0];
+      if (got?.steps?.length > 1 && was?.out?.ok && ['push', 'pull', 'take', 'look', 'touch', 'sit', 'go'].includes(first.do) && first.do === was.do && first.it === was.it && first.to === was.to) got.steps.shift();   // it just did that: only what comes after it
       const again = got?.steps && th.plan?.steps.length >= got.steps.length && th.plan.steps.slice(-got.steps.length).every((s, i) => JSON.stringify([s.do, s.it, s.to]) === JSON.stringify([got.steps[i].do, got.steps[i].it, got.steps[i].to]) && s.out?.ok);   // the very same again, that worked
       const other = got?.wanted && !got.steps && !b.fork ? this.follows(th) : null;   // it wanted to go on, but not in a way that can be done: code finds one
       if (got?.steps && !again && !b.fork) this.goes(th, got.steps, thought, 'ai', secs, at);

@@ -103,6 +103,25 @@ const SAID = {
   'put three stones on the long log and shove the log off the edge': 'stack three pebbles on top of the long plank, then push the long plank off the island', 'take a log, put it by the tree, stack two stones on it and sit next to it': 'drag the short plank over to the tree, then stack two pebbles on top of the short plank, then sit by it',
   'push a plank into the pond and push the other plank off the island': 'push the short plank into the pond, then push the medium plank off the island', 'build a bridge with a long log and cross over': 'push the long plank across the gap, then go to the edge that faces the ledge',
   'put the dark pebble on the medium plank, then roll the apple towards me': 'put the dark pebble on top of the medium plank, then shake the tree, then roll an apple', 'pull the short plank closer to me': 'pull the short plank',
+  'stack the two dark pebbles together by the big rock to see if they stand tall': 'take two pebbles over to the big rock, then stack them on top of each other', 'stack two dark pebbles on the stump': 'stack two pebbles on top of the stump',
+  // what he says himself, on the real 9B
+  'push the long plank close to the big rock so I can try stacking the dark pebble on its moss': 'push the long plank over to the big rock, then put the dark pebble on top of the big rock', 'pull the short plank over to the stump again to see if the apple stays': 'drag the short plank over to the stump',
+  'push the medium plank back and try stacking on it again': 'push the medium plank, then stack three pebbles on top of the medium plank', 'pull the short plank up to the stump, then let an apple fall from the tree onto it': 'drag the short plank over to the stump, then shake the tree, then put an apple on top of the short plank',
+  'push the short plank until it reaches the tree': 'push the short plank over to the tree', 'push the log until it falls off': 'push the short plank off the island', 'stack two pebbles on the stump, then add the dark pebble on top of the others': 'stack two pebbles on top of the stump, then put the dark pebble on top of the pile',
+  'put a pebble on the stump, then take the dark pebble and stack it on top of the first one': 'put a pebble on top of the stump, then put the dark pebble on top of it', 'put a pebble on the stump, then stack another on top of the one already there': 'put a pebble on top of the stump, then put a pebble on top of it',
+  'stack pebbles on each other as high as you can': 'stack six pebbles on top of each other', 'pile up as many pebbles as you can': 'stack six pebbles on top of each other',
+  'push the medium plank until its far end leans against the dark pebble': 'push the medium plank over to the dark pebble', 'drag the short plank to lean against the dark pebble': 'drag the short plank over to the dark pebble',
+  'push the medium plank closer to the gap and see if the apples can reach': 'push the medium plank to the edge that faces the ledge', 'push the log to the gap': 'push the short plank to the edge that faces the ledge', 'push the log into the gap': 'push the short plank off the island',
+  'push the medium plank over and see if it can hold a pebble too': 'push the medium plank, then put a pebble on top of the medium plank', 'drag the short plank back and try stacking again': 'pull the short plank, then stack three pebbles on top of the short plank',
+  'push the long plank back over to the big rock and try stacking again': 'push the long plank over to the big rock, then stack three pebbles on top of the long plank', 'put another apple on top of the stump to make a tall pile': 'shake the tree, then put an apple on top of the stump',
+  'push the long plank across the gap and then throw a pebble over': 'push the long plank across the gap, then throw a pebble over to the ledge', 'put a pebble on top of the fallen pile and watch it stand': 'put a pebble on top of the pile',
+  'carry the dark pebble over and place it beside the glowing thing across the gap': 'throw the dark pebble at the glowing thing', 'push the long plank closer to the stump': 'push the long plank over to the stump',
+  'push the long plank over to the big rock now that I have space': 'push the long plank over to the big rock', 'see if the long plank can reach the lantern now': 'push the long plank over to the lantern',
+  'push the long plank over to the lantern with the apple on top': 'push the long plank over to the lantern', 'push the long plank with the apple over to the lantern and see if it stays there': 'push the long plank over to the lantern',
+  'drag the short plank to the stump with both hands': 'drag the short plank over to the stump',
+  // a part of a thing is that thing
+  'roll another pebble onto the soft moss': 'put a pebble on top of the big rock', "throw a pebble at the lantern's arm": 'throw a pebble at the lantern', 'put a pebble at the foot of the tree': 'take a pebble over to the tree', 'count the rings on the stump': 'look at the stump', 'put a pebble on the edge of the stump': 'put a pebble on top of the stump',
+  'drag the short plank to the edge of the pond': 'drag the short plank to the side of the pond',
   'throw an apple to see if it floats in the pond': null, 'drag the log like a sled to the tree': null,
 };
 
@@ -435,6 +454,36 @@ async function came() {
   await run(y, 3);
   y.brain.endThread(clock, 'stopped');
   check(/^dragged the long plank over to the stump, then was stacking three pebbles/.test(idea.what), `and so is what he did of it when he's stopped in the middle ("${idea.what}")`);
+
+  // what they name has fallen off the island: he keeps the idea until it's back
+  for (const [text, id, line, ai] of [['put a pebble on the short plank', 'plank-short', 'put a pebble on top of the short plank'], ['throw the dark pebble into the pond', 'pebble-6', 'throw the dark pebble into the pond'], ['a hat for the short plank', 'plank-short', 'put a pebble on top of the short plank', ['put a pebble on the short plank']]]) {
+    let asked = 0;
+    const z = await island(41, { model: ai ? { name: 'script', ask: async (q) => ({ secs: 1, answer: q.shape?.properties?.can ? (asked++, { wish: '', can: 'just so', steps: ai }) : null }) } : null });
+    const rests = () => { idle(z); return false; };
+    idle(z);
+    await run(z, 4);
+    z.brain.seen = z.brain.home();
+    z.world.lose(z.world.things.get(id), clock);
+    const kept = z.brain.people.find(z.brain.people.suggest('Tester', { text }, clock).idea);
+    await run(z, 90, () => rests() || kept.state !== 'waiting');
+    await run(z, 5, rests);
+    const first = `${kept.state}: ${kept.what}`, then = z.brain.people.onMenu(clock);
+    await run(z, 26 * MIN, rests);
+    const still = kept.state;
+    await run(z, 12 * MIN, () => rests() || kept.state === 'heard');
+    const now = z.brain.people.onMenu(clock)?.line, odd = z.lines.filter((l) => !SHAPES.some((re) => re.test(l)));
+    check(/^later: the (short plank|dark pebble) fell off the island, and isn't back yet$/.test(first) && !then && still === 'later' && now === line && z.lines.some((l) => /thought of Tester's idea again, now that .* is back\. It sounds like/.test(l)) && !odd.length && (!ai || asked === 2),
+      `what isn't back on the island yet he waits for, and then he thinks of it again ("${text}", ${first}; then ${now})${odd.length ? ` ${odd[0]}` : ''}`);
+  }
+  // and an idea of his own that he tries first isn't a no
+  const w = await island(42);
+  idle(w);
+  await run(w, 4);
+  w.brain.seen = w.brain.home();
+  const his = w.brain.people.find(w.brain.people.suggest('Tester', { text: 'throw a pebble into the pond' }, clock).idea);
+  await run(w, 90, () => his.state === 'heard');
+  const pass = (c) => { w.brain.people.chose({ kind: 'menu', menu: [w.brain.people.onMenu(clock), c] }, c, ''); return his.state; }, mine = pass({ own: true, line: 'x' });
+  check(mine === 'later' && pass({ line: 'sit by the pond for a while' }) === 'no', 'when he tries an idea of his own first, theirs is still there afterwards');
 }
 
 // ---- the island stops in the middle of it ----
