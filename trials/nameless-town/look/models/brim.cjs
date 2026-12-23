@@ -12,10 +12,10 @@ const PALETTE = [   // the same list as in candela.cjs, so that the two of them 
   0x22362f,                                 // 16 their shadow on the ground: a darker tone of what they stand on
 ];
 const GLOWS = [14, 15];   // the colours that stay bright at night
-const DARK = { r: [0, 1, 2] }, STEEL = { r: [3, 4, 5] }, COPPER = { r: [10, 11, 12, 13] }, HORNY = { r: [10, 10, 11, 12] }, GRIP = { r: [6, 7, 8] }, EYE = { r: [15], em: true }, RING = { r: [14], em: true }, SHADE = { r: [16] };
+const DARK = { r: [0, 1, 2] }, LEG = { r: [1, 2, 2], b: 0.12 }, STEEL = { r: [3, 4, 5] }, COPPER = { r: [10, 11, 12, 13] }, HORNY = { r: [10, 10, 11, 12] }, GRIP = { r: [6, 7, 8] }, EYE = { r: [15], em: true }, RING = { r: [14], em: true }, SHADE = { r: [16] };
 
 // what can be changed without touching the shapes: 1 is as drawn, and all is how tall it is next to Candela (she is 1.0 m)
-const SIZES = { all: 0.65, head: 1, horn: 1, poncho: 1, hem: 1, legs: 1, sword: 1 };
+const SIZES = { all: 0.6, head: 1, horn: 1, poncho: 1, hem: 1, legs: 1, sword: 1 };
 const SLIDERS = { all: ['how tall', 0.4, 1], head: ['head', 0.7, 1.4], horn: ['horn', 0.5, 1.5], poncho: ['poncho, how long', 0.6, 1.4], hem: ['poncho, how wide', 0.7, 1.4], legs: ['legs, how long', 0.6, 2.2], sword: ['sword, how long', 0.6, 1.5] };
 
 // ---- how it moves. Turns are in degrees: a leg goes forward below 0, a knee bends above 0. Places are for a height of 1 ----
@@ -27,7 +27,7 @@ const stride = (k, t, every, swing, knee, lean, rock) => {   // short legs and a
   const on = (late) => Math.max(0, -Math.cos((t / every + late) * Math.PI * 2)) * knee, step = Math.abs(wave(t, every, 1)), up = step * swing * 0.0017 * k;
   return {
     body: { pos: [0, up, 0], rot: [lean, 0, wave(t, every, rock, 0.25)] }, head: { rot: [-lean * 0.7 + wave(t, every / 2, 2, 0.2), 0, -wave(t, every, rock * 0.6, 0.18)] }, ...eyes(k, shut(t, 2.1)),
-    legL: { pos: [0, up * 0.6, -wave(t, every, 0.045 * k)], rot: [wave(t, every, swing), 0, 0] }, legR: { pos: [0, up * 0.6, wave(t, every, 0.045 * k)], rot: [-wave(t, every, swing), 0, 0] }, shinL: { rot: [on(0), 0, 0] }, shinR: { rot: [on(0.5), 0, 0] },
+    legL: { pos: [0, up * 0.6, -wave(t, every, 0.1 * k)], rot: [wave(t, every, swing), 0, 0] }, legR: { pos: [0, up * 0.6, wave(t, every, 0.1 * k)], rot: [-wave(t, every, swing), 0, 0] }, shinL: { rot: [on(0), 0, 0] }, shinR: { rot: [on(0.5), 0, 0] },
     held: { rot: [wave(t, every / 2, 3, 0.3), 0, 0] }, sheath: { rot: [wave(t, every / 2, 3, 0.3), 0, 0] }, ...cloth(1 + step * swing * swing * 0.0052, 4 + lean * 0.8 + step * swing * 0.2, 4 + wave(t, every, 4, 0.2)),
   };
 };
@@ -43,7 +43,7 @@ const moves = (k) => ({
     const leg = -30 * bend - 30 * tuck, shin = 55 * bend + 62 * tuck;
     return { body: { pos: [0, high - 0.055 * k * bend, 0], rot: [14 * bend - 6 * tuck, 0, 0] }, head: { rot: [6 * bend - 9 * tuck + 14 * fall, 0, 0], pos: [0, -0.02 * k * bend + 0.015 * k * tuck, 0] }, ...eyes(k, u > 0.86 && u < 1.0 ? 1 : 0, 0, 12 * fall - 10 * tuck), legL: { pos: [0, high - 0.03 * k * bend, 0], rot: [leg, 0, 0] }, legR: { pos: [0, high - 0.03 * k * bend, 0], rot: [leg * 0.5, 0, 0] }, shinL: { rot: [shin, 0, 0] }, shinR: { rot: [shin, 0, 0] }, held: { rot: [-8 * tuck, 0, 0] }, sheath: { rot: [-8 * tuck, 0, 0] }, ...cloth(3 + 30 * fall, 5 + 34 * fall, 4 + 40 * fall) };
   },
-  sit: (t, leg) => ({ body: { pos: [0, 0.05 * k - leg + wave(t, 3, 0.004 * k), 0], rot: [-6, 0, 0] }, head: { rot: [8 + wave(t, 3, 1.8), 0, wave(t, 6.4, 2.5)] }, ...eyes(k, shut(t, 1.6, 1.9, 4.8)), legL: { pos: [0, 0.05 * k - leg, 0.06 * k], rot: [-78, 14, 0] }, legR: { pos: [0, 0.05 * k - leg, 0.06 * k], rot: [-78, -14, 0] }, shinL: { rot: [8, 0, 0] }, shinR: { rot: [8, 0, 0] }, held: { pos: [0, 0.07 * k, 0] }, sheath: { pos: [0, 0.07 * k, 0] }, ...cloth(24, 8, 14) }),
+  sit: (t, leg) => ({ body: { pos: [0, 0.02 + 0.05 * k - leg + wave(t, 3, 0.004 * k), 0], rot: [-6, 0, 0] }, head: { rot: [8 + wave(t, 3, 1.8), 0, wave(t, 6.4, 2.5)] }, ...eyes(k, shut(t, 1.6, 1.9, 4.8)), legL: { pos: [0, 0.02 + 0.05 * k - leg, 0.06 * k], rot: [-78, 14, 0] }, legR: { pos: [0, 0.02 + 0.05 * k - leg, 0.06 * k], rot: [-78, -14, 0] }, shinL: { rot: [8, 0, 0] }, shinR: { rot: [8, 0, 0] }, held: { pos: [0, 0.07 * k, 0] }, sheath: { pos: [0, 0.07 * k, 0] }, ...cloth(24, 8, 14) }),
   look: (t) => {   // up at what's tall, to the sides, and the head tilted at what it doesn't understand. The eyes get there first
     const spots = [[0, 0, 0], [40, -6, 0], [40, -20, -6], [-34, -4, 0], [-34, 6, 14], [0, -24, 0]], u = (t / 1.05) % spots.length, i = Math.floor(u), a = spots[(i + spots.length - 1) % spots.length], b = spots[i], to = (from, till) => { const j = rise(from, till, u - i); return a.map((v, n) => v + (b[n] - v) * j); }, at = to(0.1, 0.3), first = to(0, 0.08), ahead = (n, most) => Math.max(-most, Math.min(most, (first[n] - at[n]) * 0.8 + first[n] * 0.12));
     return { body: { pos: [0, wave(t, 2.6, 0.005 * k), 0], rot: [0, at[0] * 0.3, 0] }, head: { rot: [at[1], at[0] * 0.8, at[2]] }, ...eyes(k, u - i > 0.05 && u - i < 0.13 && i % 2 ? 1 : 0, ahead(0, 17), ahead(1, 12)), ...cloth(2, 2, 3) };
@@ -59,9 +59,9 @@ function sized(S, k) {
 function model(sizes = {}) {
   const z = { ...SIZES, ...sizes }, k = z.all;
   // from the ground up, as parts of the whole height. The numbers are the sheet's: legs that only show at the bottom, chin at 0.38,
-  // face 0.33 high and 0.41 wide, 0.29 for what's on the head, 0.55 at the widest, poncho 0.37 wide. The sheet's 0.41 for the length of
-  // the cloak is more than there is between chin and ground, so it's 0.29 here
-  const HEM = 0.09 * z.legs, CHIN = HEM + 0.29 * z.poncho, HEAD = 0.33 * z.head, TOP = CHIN + HEAD, HORN = 0.29 * z.horn, HALF = 0.185 * z.hem, TALL = CHIN - HEM, HIP = HEM + 0.06, KNEE = HIP * 0.5, w = z.head;
+  // face 0.33 high and 0.41 wide, 0.29 for what's on the head, 0.55 at the widest, poncho 0.37 wide and 0.32 long (Yoo Sung's number)
+  // his soles are on top of his shadow, or a small figure's feet would be gone in it
+  const SOLE = 0.02 / k, HEM = SOLE + 0.068 * z.legs, CHIN = HEM + 0.32 * z.poncho, HEAD = 0.33 * z.head, TOP = CHIN + HEAD, HORN = 0.282 * z.horn, HALF = 0.185 * z.hem, TALL = CHIN - HEM, HIP = HEM + 0.09, KNEE = (SOLE + HIP) * 0.5, w = z.head;
 
   const PARTS = {
     root: { pivot: [0, 0, 0] }, body: { pivot: [0, HIP, 0], parent: 'root' }, head: { pivot: [0, CHIN + 0.02, 0], parent: 'body' }, headTop: { pivot: [0, TOP - 0.03, 0.05], parent: 'head' }, eyes: { pivot: [0, CHIN + HEAD * 0.42, 0], parent: 'head' },
@@ -111,8 +111,8 @@ function model(sizes = {}) {
 
     // ---- short legs with knees, and arms that stay under the poncho until they're needed ----
     for (const [L, s] of [['L', 1], ['R', -1]]) {
-      S.tube([[s * 0.07, HIP, 0], [s * 0.07, KNEE, 0]], 0.036, 0.034, DARK, part(`leg${L}`, 0.8));
-      S.tube([[s * 0.07, KNEE, 0], [s * 0.07, 0.03, 0]], 0.034, 0.03, DARK, part(`shin${L}`, 0.8)); S.ball([s * 0.07, 0.024, 0.03], [0.04, 0.024, 0.065], DARK, part(`shin${L}`, 0.8));
+      S.tube([[s * 0.07, HIP, 0], [s * 0.07, KNEE, 0]], 0.036, 0.034, LEG, part(`leg${L}`, 0.8));
+      S.tube([[s * 0.07, KNEE, 0], [s * 0.07, SOLE + 0.03, 0]], 0.034, 0.03, LEG, part(`shin${L}`, 0.8)); S.ball([s * 0.07, SOLE + 0.024, 0.03], [0.042, 0.026, 0.068], LEG, part(`shin${L}`, 0.8));
       S.tube([[s * 0.09, CHIN - 0.09, 0.03], [s * 0.115, CHIN - 0.17, 0.06]], 0.028, 0.026, DARK, part(`arm${L}`, 0.8));
       S.tube([[s * 0.115, CHIN - 0.17, 0.06], [s * 0.06, CHIN - 0.2, 0.09]], 0.026, 0.025, DARK, part(`fore${L}`, 0.8));
     }
