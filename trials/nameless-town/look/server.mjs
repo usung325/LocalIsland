@@ -14,7 +14,7 @@ const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[a
 
 // what can be fetched, and from where. Nothing else can be reached
 const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/baked/', path.join(HERE, 'baked')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
-const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
+const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/side': path.join(HERE, 'page', 'side.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream', '.json': 'application/json; charset=utf-8' };
 
 function find(url) {

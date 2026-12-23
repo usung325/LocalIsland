@@ -146,7 +146,7 @@ export function show() {
       row('land', ...Object.entries(SIZES).map(([k, s]) => [s.name, () => app.size === Number(k), () => { app.size = Number(k); rebuild(); }])),
       row('pixels', ...[3, 4, 6].map((p) => [String(p), () => (app.pixel ?? TAKES[app.take].pixel) === p, () => { app.pixel = p; }]), ['outline', () => app.outline ?? TAKES[app.take].outline, () => { app.outline = !(app.outline ?? TAKES[app.take].outline); }], ['mist', () => app.mist, () => { app.mist = !app.mist; }], ['see through', () => app.through, () => { app.through = !app.through; }]),
       row('try', ...app.try.buttons()),
-      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]),
+      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]), row('a test', ['seen from the side', not, () => { location.href = '/side'; }]),
     ] : []),
     row('look', ...Object.keys(TAKES).map((k) => [k, () => app.take === k, () => { app.take = k; app.pixel = app.outline = null; }]), ['afternoon', () => app.toDay === 1, () => { app.toDay = 1; }], ['night', () => app.toDay === 0, () => { app.toDay = 0; }]),
     row('go to', ...Object.keys(PLACES).map((k) => [k, not, () => { walker.visit(k); app.toDist = Math.min(app.toDist, 24); }])),
