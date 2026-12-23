@@ -33,7 +33,8 @@ function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, res
       for (const name of f.names) { if (name !== 'root') f.shown[name] = { pos: mix(f.from[name]?.pos, to[name]?.pos, k), rot: mix(f.from[name]?.rot, to[name]?.rot, k) }; puppet.pose[`${f.n}.${name}`] = name === 'root' ? { pos: at, rot: [0, turn, 0] } : f.shown[name]; }
     }
   } });
-  return { world, ids, counts: list.map((_, n) => from[n + 1] - from[n]) };
+  // afresh(): forgets the pose before, for pictures that don't follow each other
+  return { world, ids, counts: list.map((_, n) => from[n + 1] - from[n]), afresh() { for (const f of figures) { f.last = null; f.shown = {}; } } };
 }
 
 // how high and how wide each part of a model is, from the splats themselves: [[lowest, highest] of x, of y, of z] for each tag
@@ -45,9 +46,13 @@ function measure(kit, model, { res = 0.008 } = {}) {
 
 // ---- late afternoon and night, by the same rules as the town's (page/sky.mjs in the look trial), so they look here as they will there ----
 const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => v / 255), hex = (v) => v.reduce((n, x) => n * 256 + Math.round(Math.max(0, Math.min(1, x)) * 255), 0), blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const late = (c) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, u = Math.max(0, Math.min(1, (l - 0.1) / 0.42)), by = blend([0.8, 0.94, 1.22], [1.22, 1.03, 0.74], u * u * (3 - 2 * u)); return c.map((v, i) => Math.pow(v, 0.7) * by[i] * 1.04 + [0.012, 0.018, 0.04][i]); };
+const late = (c) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, u = Math.max(0, Math.min(1, (l - 0.1) / 0.42)), by = blend([0.8, 0.94, 1.22], [1.19, 1.03, 0.78], u * u * (3 - 2 * u)); return c.map((v, i) => Math.pow(v, 0.7) * by[i] * 1.04 + [0.012, 0.018, 0.04][i]); };
 const moon = (c) => c.map((v, i) => Math.pow(v, 1.1) * [0.66, 0.76, 0.98][i]);
-// what each colour is drawn as. day: 0 is night, 1 is late afternoon. figure(i): one of the figures' colours. glows(i): stays bright at night
-const light = (palette, day, { figure = () => false, glows = () => false, fixed = {} } = {}) => ({ rules: palette.map((c, i) => { const c0 = rgb(c), night = glows(i) ? c0 : figure(i) ? blend(moon(c0), c0, 0.5) : moon(c0), to = fixed[i] ? blend(rgb(fixed[i][0]), rgb(fixed[i][1]), day) : blend(night, late(c0), day); return { from: i, to: hex(to) }; }) });
+// what each colour is drawn as. day: 0 is night, 1 is late afternoon. figure(i): one of the figures' colours, which keep about half of
+// their own. glows(i): stays bright at night. fixed: { number of a colour: [at night, by day] }
+const light = (palette, day, { figure = () => false, glows = () => false, fixed = {} } = {}) => ({ rules: palette.map((c, i) => {
+  const own = rgb(c), night = glows(i) ? own : figure(i) ? blend(moon(own), own, 0.5) : moon(own), up = figure(i) ? blend(late(own), own, 0.45) : late(own);
+  return { from: i, to: hex(fixed[i] ? blend(rgb(fixed[i][0]), rgb(fixed[i][1]), day) : blend(night, up, day)) };
+}) });
 
 module.exports = { build, measure, light, own };

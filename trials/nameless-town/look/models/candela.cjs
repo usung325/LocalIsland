@@ -9,8 +9,10 @@ const PALETTE = [   // the same list as in brim.cjs, so that the two of them sha
   0x2c1a3f, 0x553274, 0x8a58a8, 0xc08fd0,   // 6-9 plum
   0x4f1f17, 0x9a3f1e, 0xd9702c, 0xffb066,   // 10-13 copper
   0xc8812a, 0xffdc8c,                       // 14-15 lamplight: her globes, and the eyes of both
+  0x22362f,                                 // 16 their shadow on the ground: a darker tone of what they stand on
 ];
-const DARK = { r: [0, 1, 2] }, STEEL = { r: [3, 4, 5] }, PALE = { r: [3, 4, 5, 5] }, COPPER = { r: [10, 11, 12, 13] }, GRIP = { r: [6, 7, 8] }, GLOW = { r: [14, 15], em: true }, SHADE = { r: [0], a: 0.42 };
+const GLOWS = [14, 15];   // the colours that stay bright at night
+const DARK = { r: [0, 1, 2] }, PALE = { r: [3, 4, 5, 5] }, COPPER = { r: [10, 11, 12, 13] }, GRIP = { r: [6, 7, 8] }, EYE = { r: [15], em: true }, LAMP = { r: [14, 15, 15], b: 0.12 }, SHADE = { r: [16] };
 
 // what can be changed without touching the shapes: 1 is as drawn. The page has a slider for each: its name, from, to
 const SIZES = { all: 1, head: 1, crown: 1, robe: 1, hem: 1, legs: 1, sword: 1, thin: 1 };
@@ -18,18 +20,18 @@ const SLIDERS = { all: ['how tall', 0.7, 1.3], head: ['head', 0.7, 1.5], crown: 
 
 // ---- how she moves. Turns are in degrees: a leg goes forward below 0, a knee bends above 0, the sword's point goes back below 0 ----
 const wave = (t, every, by, late = 0) => Math.sin((t / every + late) * Math.PI * 2) * by, rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const robe = (front, back, side) => ({ clothF: { rot: [-front, 0, 0] }, clothB: { rot: [back, 0, 0] }, clothL: { rot: [0, 0, side] }, clothR: { rot: [0, 0, -side] } });
+const robe = (front, back, side) => { const along = (back - front) * 0.45; return { clothF: { rot: [-front, 0, 0] }, clothB: { rot: [back, 0, 0] }, clothL: { rot: [along, 0, side] }, clothR: { rot: [along, 0, -side] } }; };
 const stride = (t, every, swing, knee, lean, sword) => {   // the legs swing, the knee bends on the way forward, and what's loose comes along late
   const on = (late) => Math.max(0, -Math.cos((t / every + late) * Math.PI * 2)) * knee, step = Math.abs(wave(t, every, 1)), up = step * swing * 0.0006;
   return {
     body: { pos: [0, up, 0], rot: [lean, wave(t, every, swing * 0.1), 0] }, head: { rot: [-lean * 0.85, -wave(t, every, swing * 0.08), 0] }, headTop: { rot: [-lean * 0.35 + wave(t, every / 2, 3.5, 0.3), 0, wave(t, every, 2, 0.2)] },
     legL: { pos: [0, up * 0.5, 0], rot: [wave(t, every, swing), 0, 0] }, legR: { pos: [0, up * 0.5, 0], rot: [-wave(t, every, swing), 0, 0] }, shinL: { rot: [on(0), 0, 0] }, shinR: { rot: [on(0.5), 0, 0] },
     armL: { rot: [-wave(t, every, swing * 0.6), 0, 0] }, foreL: { rot: [-16 - lean, 0, 0] }, armR: { rot: [wave(t, every, swing * 0.15), 0, 0] }, held: { rot: [sword + wave(t, every / 2, 1.5), 0, 5] },
-    ...robe(3 + step * swing * 0.3, 5 + lean * 1.3 + step * swing * 0.35, 3 + wave(t, every, 3, 0.2)),
+    ...robe(3 + step * swing * 0.25, 5 + lean * 0.95 + step * swing * 0.22, 3 + wave(t, every, 3, 0.2)),
   };
 };
 const MOVES = {
-  stand: (t) => ({ body: { pos: [0, wave(t, 3.4, 0.0035), 0] }, head: { rot: [2 + wave(t, 3.4, 1.4), 0, 0] }, headTop: { rot: [wave(t, 3.4, 1.2, 0.2), 0, wave(t, 5.1, 1.4)] }, foreL: { rot: [-10, 0, 0] }, held: { rot: [-5, 0, 3] }, ...robe(2 + wave(t, 3.4, 1.5), 2 + wave(t, 3.4, 1.5, 0.3), 3) }),
+  stand: (t) => ({ body: { pos: [0, wave(t, 3.4, 0.0035), 0] }, head: { rot: [2 + wave(t, 3.4, 1.4), 0, 0] }, headTop: { rot: [wave(t, 3.4, 1.2, 0.2), 0, wave(t, 5.1, 1.4)] }, armL: { rot: [0, 0, -9] }, foreL: { rot: [-10, 0, 0] }, held: { rot: [-20, 0, 3] }, ...robe(2 + wave(t, 3.4, 1.5), 2 + wave(t, 3.4, 1.5, 0.3), 3) }),
   walk: (t) => stride(t, 0.8, 30, 40, 3, -38),
   run: (t) => stride(t, 0.46, 50, 78, 19, -118),
   jump: (t) => {   // down, up, and down again with the robe open like the wings it is, and the landing
@@ -39,11 +41,11 @@ const MOVES = {
   },
   sit: (t, leg) => {   // on the ground, legs out in front, the sword leaning on the shoulder
     const down = 0.075 * (leg / 0.255) - leg;
-    return { body: { pos: [0, down + wave(t, 3.8, 0.003), 0], rot: [-5, 0, 0] }, head: { rot: [9 + wave(t, 3.8, 1.6), 0, 0] }, headTop: { rot: [wave(t, 3.8, 1.4, 0.2), 0, 0] }, legL: { pos: [0, down, 0.03], rot: [-80, 0, 0] }, legR: { pos: [0, down, 0.03], rot: [-86, 0, 0] }, shinL: { rot: [26, 0, 0] }, shinR: { rot: [6, 0, 0] }, armL: { rot: [10, 0, 0] }, foreL: { rot: [-24, 0, 0] }, held: { rot: [-13, 0, 4] }, ...robe(56, 16, 30) };
+    return { body: { pos: [0, down + wave(t, 3.8, 0.003), 0], rot: [-5, 0, 0] }, head: { rot: [9 + wave(t, 3.8, 1.6), 0, 0] }, headTop: { rot: [wave(t, 3.8, 1.4, 0.2), 0, 0] }, legL: { pos: [0, down, 0.03], rot: [-80, 0, 0] }, legR: { pos: [0, down, 0.03], rot: [-86, 0, 0] }, shinL: { rot: [26, 0, 0] }, shinR: { rot: [6, 0, 0] }, armL: { rot: [10, 0, 0] }, foreL: { rot: [-24, 0, 0] }, held: { rot: [-13, 0, 4] }, ...robe(27, 9, 15) };
   },
   look: (t) => {   // quickly to one side, and a while there. A bug doesn't glide its head around
     const spots = [[0, 0, 0], [-46, 4, 0], [-46, -9, 5], [30, 2, 0], [52, 8, -4], [0, -12, 0]], u = (t / 1.15) % spots.length, i = Math.floor(u), k = rise(0, 0.16, u - i), a = spots[(i + spots.length - 1) % spots.length], b = spots[i], at = a.map((v, n) => v + (b[n] - v) * k);
-    return { body: { pos: [0, wave(t, 3.4, 0.003), 0], rot: [0, at[0] * 0.22, 0] }, head: { rot: [at[1], at[0], at[2]] }, headTop: { rot: [0, 0, (a[0] - b[0]) * 0.09 * k * (1 - rise(0.16, 0.6, u - i))] }, foreL: { rot: [-10, 0, 0] }, held: { rot: [-5, 0, 3] }, ...robe(2, 2, 3) };
+    return { body: { pos: [0, wave(t, 3.4, 0.003), 0], rot: [0, at[0] * 0.22, 0] }, head: { rot: [at[1], at[0], at[2]] }, headTop: { rot: [0, 0, (a[0] - b[0]) * 0.09 * k * (1 - rise(0.16, 0.6, u - i))] }, armL: { rot: [0, 0, -9] }, foreL: { rot: [-10, 0, 0] }, held: { rot: [-20, 0, 3] }, ...robe(2, 2, 3) };
   },
 };
 
@@ -61,7 +63,7 @@ function model(sizes = {}) {
   const WIDE = 0.145 * z.head, ROBE = 0.2 * z.hem, TALL = NECK - HEM, HIP = HEM + 0.035, KNEE = HIP * 0.52, LEG = 0.0185 * z.thin, LONG = 0.95 * z.sword, SHOULDER = NECK - 0.055, ELBOW = NECK - 0.15, HAND = NECK - 0.19;
 
   const PARTS = {
-    root: { pivot: [0, 0, 0] }, body: { pivot: [0, HIP, 0], parent: 'root' }, head: { pivot: [0, CHIN + 0.01, 0], parent: 'body' }, headTop: { pivot: [0, TOP - 0.02, -0.01], parent: 'head' },
+    root: { pivot: [0, 0, 0] }, body: { pivot: [0, HIP, 0], parent: 'root' }, head: { pivot: [0, CHIN + 0.01, 0], parent: 'body' }, headTop: { pivot: [0, TOP - 0.02, -0.01], parent: 'head' }, eyes: { pivot: [0, CHIN + HEAD * 0.5, 0], parent: 'head' },
     armL: { pivot: [0.055, SHOULDER, 0.03], parent: 'body' }, armR: { pivot: [-0.055, SHOULDER, 0.03], parent: 'body' }, foreL: { pivot: [0.15, ELBOW, 0.09], parent: 'armL' }, foreR: { pivot: [-0.15, ELBOW, 0.09], parent: 'armR' }, held: { pivot: [-0.21, HAND, 0.15], parent: 'foreR' },
     legL: { pivot: [0.05, HIP, 0], parent: 'root' }, legR: { pivot: [-0.05, HIP, 0], parent: 'root' }, shinL: { pivot: [0.05, KNEE, 0], parent: 'legL' }, shinR: { pivot: [-0.05, KNEE, 0], parent: 'legR' },
     clothF: { pivot: [0, NECK - 0.02, 0.04], parent: 'body' }, clothB: { pivot: [0, NECK - 0.02, -0.04], parent: 'body' }, clothL: { pivot: [0.04, NECK - 0.02, 0], parent: 'body' }, clothR: { pivot: [-0.04, NECK - 0.02, 0], parent: 'body' },
@@ -71,17 +73,20 @@ function model(sizes = {}) {
   function sculpt(S0, { res = 0.016 } = {}) {
     const S = sized(S0, k), part = (tag, fine = 1) => ({ tag, res: res * fine }), held = { hold: true, r: 0 }, sun = S0.sun, D = Math.SQRT1_2;
     S0.sun = [-0.33, 0.88, 0.34];   // light from high up: it's baked in and turns with her, and light from one side would turn too
-    S.ball([0, 0.006, 0], [0.16 * z.hem, 0.005, 0.15 * z.hem], SHADE, { ...part('root'), target: { castsShadow: false } });   // her shadow on the ground
+    S0.lathe([0, -0.004, 0], 0.024, 0.17 * z.hem * k, SHADE, { ...part('root', 0.7), target: { castsShadow: false } });   // her shadow on the ground
 
     // ---- the head: broad and dark, with a heavy brow over the eyes ----
     const y = (up) => CHIN + HEAD * up, w = z.head;
     S.ball([0, y(0.52), 0.005], [WIDE, HEAD * 0.5, 0.112 * w], DARK, part('head'));
     S.ball([0, y(0.26), 0.055 * w], [0.07 * w, HEAD * 0.27, 0.062 * w], DARK, part('head'));                  // the muzzle
     S.ball([0, y(0.74), 0.04 * w], [0.13 * w, HEAD * 0.15, 0.094 * w], { r: [1, 2, 2, 3] }, part('head'));    // the brow
-    for (const s of [1, -1]) S.ball([s * 0.066 * w, y(0.5), 0.103 * w], [0.038 * w, 0.021 * w, 0.017 * w], GLOW, { ...part('head', 0.6), ax: [[0.985, -s * 0.17, 0], [s * 0.17, 0.985, 0], [0, 0, 1]] });
+    for (const s of [1, -1]) {   // half closed: the upper half of each eye is cut off, a little lower at the outer end
+      const tilt = [[0.985, -s * 0.17, 0], [s * 0.17, 0.985, 0], [0, 0, 1]], eye = [s * 0.066 * w, y(0.52), 0.101 * w];
+      S.join('cut', S.ball(eye, [0.042 * w, 0.034 * w, 0.019 * w], EYE, held), S.box([eye[0], eye[1] + 0.049 * w, eye[2]], [0.07 * w, 0.05 * w, 0.05 * w], EYE, { ...held, ax: tilt }), { ...part('eyes', 0.6), r: 0 });
+    }
 
     // ---- what a treehopper has on its head: a stalk, four arms, and a globe at the end of each ----
-    const c = (x, up, d) => [x * z.crown, TOP - 0.02 + (CROWN + 0.02) * up, d * z.crown - 0.01], globe = (at, r) => S.ball(at, r * z.crown, GLOW, part('headTop', 0.7)), arm = (...pts) => S.tube(pts, 0.018 * z.crown, 0.0145 * z.crown, COPPER, part('headTop', 0.8));
+    const c = (x, up, d) => [x * z.crown, TOP - 0.02 + (CROWN + 0.02) * up, d * z.crown - 0.01], globe = (at, r) => S.ball(at, r * z.crown, LAMP, part('headTop', 0.7)), arm = (...pts) => S.tube(pts, 0.018 * z.crown, 0.0145 * z.crown, COPPER, part('headTop', 0.8));
     S.tube([c(0, 0, 0), c(0, 0.4, 0), c(0, 0.75, 0)], 0.024 * z.crown, 0.017 * z.crown, COPPER, part('headTop', 0.8)); globe(c(0, 0.865, 0), 0.041);
     for (const s of [1, -1]) { arm(c(0, 0.36, 0), c(s * 0.075, 0.33, 0), c(s * 0.13, 0.42, 0), c(s * 0.142, 0.53, 0)); globe(c(s * 0.143, 0.62, 0), 0.034); }
     arm(c(0, 0.3, 0), c(0, 0.25, 0.07), c(0, 0.33, 0.12), c(0, 0.42, 0.128)); globe(c(0, 0.5, 0.129), 0.03);
@@ -111,12 +116,13 @@ function model(sizes = {}) {
       S.tube([[s * 0.15, ELBOW, 0.09], [s * 0.21, HAND, 0.15]], 0.017, 0.016, DARK, part(`fore${L}`, 0.8)); S.ball([s * 0.21, HAND, 0.15], 0.024, DARK, part(`fore${L}`, 0.8));
     }
 
-    // ---- the sword: long, straight and thin, for thrusting. Pommel, grip, a round guard, and a blade down to its point ----
-    const X = -0.21, Z = 0.15, low = HAND - 0.06, guard = low + 0.12, tip = low - 0.019 + LONG, iron = { ...part('held', 0.75), target: { castsShadow: false } };
+    // ---- the sword: long, straight and thin, for thrusting. Pommel, grip, a round guard, and a blade down to its point. The blade has a
+    // light and a dark side and no outline: at game size it's one pixel wide, and an outline would break it up into dots ----
+    const X = -0.21, Z = 0.15, low = HAND - 0.06, guard = low + 0.12, tip = low - 0.019 + LONG, blade = { r: [4, 5], line: false, mod: (x, up, d) => (x - X + (d - Z) * 0.6 > 0 ? -1 : 1) }, iron = { ...part('held', 0.75), target: { castsShadow: false } };
     S.ball([X, low, Z], 0.019, COPPER, iron); S.tube([[X, low, Z], [X, guard, Z]], 0.0125, 0.0125, GRIP, iron); S.lathe([X, guard, Z], 0.016, 0.046, COPPER, iron);
-    S.tube([[X, guard + 0.01, Z], [X, (guard + tip) / 2, Z], [X, tip - 0.09, Z], [X, tip, Z]], (t) => (t < 0.87 ? 0.0185 - 0.006 * t : 0.0133 * Math.max(0.3, (1 - t) / 0.13)) * z.thin, 0, STEEL, iron);
-    S0.sun = sun;
+    S.tube([[X, guard + 0.01, Z], [X, (guard + tip) / 2, Z], [X, tip - 0.09, Z], [X, tip, Z]], (t) => (t < 0.87 ? 0.0185 - 0.006 * t : 0.0133 * Math.max(0.3, (1 - t) / 0.13)) * z.thin, 0, blade, iron);
+    S0.bake(); S0.sun = sun;   // the light is worked out in the bake, so it has to come before the sun goes back
   }
-  return { slot: 'character', name: 'Candela', PALETTE, SIZES: z, SLIDERS, PARTS, MOVES, sculpt };
+  return { slot: 'character', name: 'Candela', PALETTE, GLOWS, SIZES: z, SLIDERS, PARTS, MOVES, sculpt };
 }
 module.exports = { ...model(), model };

@@ -16,18 +16,27 @@ const SHEETS = {
 };
 const rows = SHEETS[what] || JSON.parse(fs.readFileSync(what, 'utf8'));
 
-// the ground they stand on: the town's own grass colours (models/town.cjs)
-const GROUND = [0x0a1022, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], VIEWS = { town: [0.55, 0], side: [0.06, 0] };
+// the sky, and the ground they stand on: the town's own grass (models/town.cjs). The sky is a colour that nothing else comes near, as in
+// the town: where two things blend, the colour in between becomes the nearest one there is
+const GROUND = [0x0000ff, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], VIEWS = { town: [0.55, 0], side: [0.06, 0] };
+const made = new Map();   // what's the same in several cells is only built once
+function scene(c, outline) {
+  const key = JSON.stringify([c.figures.map((f) => [f.who, f.sizes]), outline, !!c.pixel, c.ground, c.rad, c.res]);
+  if (!made.has(key)) {
+    const models = c.figures.map((f) => { const m = load(f.who); return f.sizes ? m.model(f.sizes) : m; }), doing = [], palette = [...GROUND, ...models[0].PALETTE];
+    const ground = (S) => S.ground({ r: [1, 2, 3], mod: (x, y, z) => Math.sin(x * 9 + Math.sin(z * 7) * 2) * 0.05 + 0.02 }, { rad: c.rad || 1.3, res: 0.045 });
+    const look = outline === 'own' ? { look: { pixel: true, outline: true } } : outline === 'dark' ? { outline: { c: 1, edge: 0.05 } } : c.pixel ? { look: { pixel: true } } : {};
+    const built = F.build(kit, models.map((model, i) => ({ model, by: GROUND.length, now: () => doing[i] })), { palette, before: c.ground === false ? undefined : ground, res: c.res || 0.012, pixel: outline === 'own' || !!c.pixel, finish: { radius: 3, ...look } });
+    made.set(key, { ...built, models, palette, doing });
+  }
+  return made.get(key);
+}
 function cell(c) {
-  const [pitch, yaw] = Array.isArray(c.view) ? c.view : VIEWS[c.view || 'town'], models = c.figures.map((f) => { const m = load(f.who); return f.sizes ? m.model(f.sizes) : m; }), outline = c.outline === undefined ? 'own' : c.outline, day = c.day ?? 1, metre = c.metre || 100;
-  const list = c.figures.map((f, i) => ({ model: models[i], by: GROUND.length, now: () => ({ move: f.move || 'stand', at: [f.x || 0, 0, f.z || 0], turn: f.turn || 0 }) })), palette = [...GROUND, ...models[0].PALETTE];
-  const ground = (S) => { const o = c.ground === false ? null : { rad: c.rad || 1.3, res: 0.045 }; if (o) S.ground({ r: [1, 2, 3], mod: (x, y, z) => Math.sin(x * 9 + Math.sin(z * 7) * 2) * 0.05 + 0.02 }, o); };
-  const dist = 6, fov = 2 * Math.atan((c.h / metre) / 2 / dist);
-  const { world, counts } = F.build(kit, list, { palette, before: c.ground === false ? undefined : ground, res: c.res || 0.012, pixel: outline === 'own' || !!c.pixel, finish: { cam: { target: [0, c.up ?? 0.5, 0], dist, pitch, yaw, fov }, radius: 3, ...(outline === 'own' ? { look: { pixel: true, outline: true } } : outline === 'dark' ? { outline: { c: 0, edge: 0.05 } } : c.pixel ? { look: { pixel: true } } : {}) } });
-  const t = Math.max(...c.figures.map((f) => f.t || 0)); world.anim.update(0, 0); for (let i = 1; i <= Math.round(t * 60); i++) world.anim.update(1 / 60, i / 60);
-  const posed = { ...world, data: kit.KIT.bones.posed({ ...world, posedBuf: undefined }), rest: undefined, anim: undefined };
-  const own = (i) => i >= GROUND.length, glows = (i) => own(i) && i - GROUND.length >= 14;
-  const got = studio.render(posed, { w: c.w, h: c.h, px: 1, t: 0, dither: 0.2, paletteRemap: F.light(palette, day, { figure: own, glows, fixed: { 0: [0x0a1022, 0x8898b0] } }), camera: { target: [0, c.up ?? 0.5, 0], dist, pitch, yaw, fov, ortho: true } });
+  const [pitch, yaw] = Array.isArray(c.view) ? c.view : VIEWS[c.view || 'town'], outline = c.outline === undefined ? 'own' : c.outline, metre = c.metre || 100, { world, counts, afresh, models, palette, doing } = scene(c, outline);
+  c.figures.forEach((f, i) => { doing[i] = { move: f.move || 'stand', at: [f.x || 0, 0, f.z || 0], turn: f.turn || 0 }; });
+  const t = Math.max(...c.figures.map((f) => f.t || 0)); afresh(); world.anim.update(0, 0); for (let i = 1; i <= Math.round(t * 60); i++) world.anim.update(1 / 60, i / 60);
+  const posed = { ...world, data: kit.KIT.bones.posed({ ...world, posedBuf: undefined }), rest: undefined, anim: undefined }, own = (i) => i >= GROUND.length, glows = (i) => own(i) && (models[0].GLOWS || [14, 15]).includes(i - GROUND.length), dist = 6;
+  const got = studio.render(posed, { w: c.w, h: c.h, px: 1, t: 0, dither: 0.2, paletteRemap: F.light(palette, c.day ?? 1, { figure: own, glows, fixed: { 0: [0x0a1022, 0x8898b0] } }), camera: { target: [0, c.up ?? 0.5, 0], dist, pitch, yaw, fov: 2 * Math.atan((c.h / metre) / 2 / dist), ortho: true } });
   return { ...got, px: c.px || 4, counts };
 }
 
