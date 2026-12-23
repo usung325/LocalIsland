@@ -2,6 +2,10 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The ridge is skipped for now (2026-12-24)
+
+**Decided by Yoo Sung:** after the shortcut come the hollow (3), the tunnel under the town (4), the deep gallery (5) and the far shelf (6). The ridge (2) stays bare land behind its gate. Only `PLAN.md` changed.
+
 ### The first closed way opens: the shortcut between the town and the bench (2026-12-24)
 
 **Why:** step 4 of the plan. Yoo Sung skipped step 3, the light in the caves, and said how this way looks and opens.

@@ -22,7 +22,7 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. Yoo Sung: "looks fine" (2026-12-24). The other six aren't started |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung:** how the ridge looks and opens (step 4, way 2), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** how the hollow looks and opens (step 4, way 3), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
@@ -48,8 +48,9 @@ Step 1, one town to walk through, is built (section 1).
 - A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
 - It decides how dark the caves can be, so it comes before more caves are designed.
 
-**Step 4. The map, one closed way after the other** ← start here, with way 2, the ridge
-- In the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
+**Step 4. The map, one closed way after the other** ← start here, with way 3, the hollow
+- **The order now** (Yoo Sung, 2026-12-24): 3, the hollow, then 4, 5 and 6. **Way 2, the ridge, is skipped for now.** It stays bare land behind its gate.
+- Otherwise in the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
 - For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
 - **Way 1, the shortcut between the town and the bench** (decided by Yoo Sung and built, 2026-12-24. Claude's picks for it are in section 4):
   - **The bench stays at the bottom,** in the first room. The shortcut is a second shaft of about 30 m.
@@ -83,7 +84,7 @@ Step 1, one town to walk through, is built (section 1).
 - No written details to find by looking closely, as v2 had them.
 - **The cave mouth is on the open strip west of the town,** as in the sheets (2026-12-23), and not on the lower shelf, as in the look trial's land.
 - **Thorns turn soft in the peaceful town. They don't disappear** (2026-12-23).
-- **The closed ways and their order are fine for now** (2026-12-23), and the details come as we go:
+- **The closed ways and their order are fine for now** (2026-12-23), and the details come as we go. Since 2026-12-24 the ridge (2) is skipped for now, and after the shortcut come 3, 4, 5 and 6:
 
 | | Opens the way to | Closed by |
 |---|---|---|
