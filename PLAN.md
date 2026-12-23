@@ -26,6 +26,7 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.1, way 1** | **There to play** (2026-12-24, tag `way-1`). Candela comes along to the slab, the first mark is under it, and Brim carries the stone with यावत् from the bench up to the fire |
 | **Step 4.0, the arrival** | **Both rounds are there to play** (2026-12-24). Round a: Brim comes out of the cave mouth, and Candela mends her cloth. Round b: her room with the shelf and the drawing, the decaying house with the ornament, Lilt, the skrills, the imoba that leads to the slab, and the bench. The game is saved on the mini |
 
 **Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
@@ -75,7 +76,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.1
+### Step 4. The story, way by way ← start here, with 4.2
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -95,7 +96,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 
 **4.1 Way 1, the shortcut** (9 to 11)
 - **Round a, the writing.** **Built** (2026-12-24, `pictures/writing.png`). The six words as strokes of our own, dark, half lit and lit, on stone, on the ground and as light. First as a picture for Yoo Sung, because five more ways are made of them.
-- **Round b.** Candela comes along to the slab. Under it is the first mark. The stone with यावत् has fallen down to the bench, and Brim brings it up to the fire.
+- **Round b.** **Built, and there to play** (2026-12-24). Candela comes along to the slab. Under it is the first mark. The stone with यावत् has fallen down to the bench, and Brim brings it up to the fire.
 - **Done when** the first stone stands by the fire and Candela has something to say about it.
 
 **4.2 Way 2, the ridge** (12 to 17)
@@ -269,6 +270,14 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **What isn't picked from a list** happens by how Brim moves, and is remembered the same way: dust in the decaying house, the skrills, the imobas and the bench.
 - **The imoba by the bench** sets off when Brim has stood still next to it for three seconds. It leads through the tunnel to the slab, in about 55 seconds, and waits when Brim falls behind.
 - **Looking up at the slab:** stand still at the bottom of the shaft, or keep the up key held after a jump.
+
+**Way 1, as it's built.** Claude's picks:
+- **Candela waits by the slab** as soon as the cave is climbed and Brim is near. Once Brim has found the stone she waits by the fire.
+- **Enter strikes the slab too,** not only X.
+- **What she calls from above** ("Careful...") is heard after Brim has landed, down in the cave.
+- **The stones stand in a ring around the fire,** each at its own place, and can be walked around. Brim carries a smaller copy of the same stone, because the real one is wider than Brim is tall.
+- **With a stone in its arms** Brim can't pick up or strike anything else. A line at the top says where it goes.
+- **Looking at the stones** makes Candela come over and say how many there are, if she's within 9 m.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

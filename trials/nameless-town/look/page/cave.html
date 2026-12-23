@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The cave</title>
+<link rel="stylesheet" href="/page/boxes.css">
 <style>
   html, body { margin: 0; height: 100%; background: #030406; color: #d9dce1; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { position: fixed; image-rendering: pixelated; }
   #dark { position: fixed; inset: 0; background: #030406; opacity: 0; pointer-events: none; }
   #life { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; image-rendering: pixelated; }
-  #say { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 62px); left: 8px; max-width: 300px; background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
+  #info { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 62px); left: 8px; max-width: 300px; background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
   #tune { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; width: 232px; max-height: calc(100vh - 16px); box-sizing: border-box; overflow: auto; background: #08080ce0; padding: 8px 10px; display: grid; gap: 5px; }
   label { display: grid; grid-template-columns: 1fr auto; }
   output { color: #ffdc8c; }
@@ -20,14 +21,18 @@
   button:focus-visible, input:focus-visible { outline: 2px solid #ffdc8c; outline-offset: 1px; }
   .shut { width: auto !important; }
   .shut > :not(#fold) { display: none; }
-  .bare #say, .bare #tune { display: none; }
+  .bare #info, .bare #tune, .scene #info, .scene #tune, .bare #tell, .scene #tell { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="dark"></div>
 <canvas id="life" role="img"></canvas>
-<div id="say">making the cave...</div>
+<div id="info">making the cave...</div>
+<div id="tell" class="box" hidden></div>
+<button id="near" class="box" type="button" hidden></button>
+<div id="say" class="box" role="status" hidden></div>
+<div id="choose" class="box" role="menu" hidden></div>
 <div id="tune"><button id="fold">hide the sliders</button><div id="sliders"></div><div id="far"></div><div class="row" id="buttons"></div><div>to practise with</div><div class="row" id="practice"></div></div>
 <script src="/ink/dist/ink-studio.bake.js"></script>
 <script type="module" src="/page/cave.mjs"></script>

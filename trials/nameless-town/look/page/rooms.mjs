@@ -6,7 +6,9 @@ import caves from '../models/assets/caves.cjs';
 
 // each way of baking a piece. What's baked is called room_<name>
 export const ROOMS = { scene: { piece: 'cave_scene_soft' }, thorny: { piece: 'cave_scene' }, climb: { piece: 'cave_climb_soft' }, shaft: { piece: 'cave_shaft' }, mouth: { piece: 'cave_mouth' }, strip: { piece: 'cave_strip' }, strip_8: { piece: 'cave_strip', with: { long: 8 } }, backing: { piece: 'cave_backing' },
-  tunnel: { piece: 'cave_tunnel' }, foot: { piece: 'cave_shortcut', with: { foot: true } }, short: { piece: 'cave_shortcut' }, hatch: { piece: 'cave_hatch' }, hatch_open: { piece: 'cave_hatch', with: { open: true } }, lid: { piece: 'cave_lid' }, lid_open: { piece: 'cave_lid', with: { open: true } } };
+  tunnel: { piece: 'cave_tunnel' }, foot: { piece: 'cave_shortcut', with: { foot: true } }, short: { piece: 'cave_shortcut' }, hatch: { piece: 'cave_hatch' }, hatch_open: { piece: 'cave_hatch', with: { open: true } }, lid: { piece: 'cave_lid' }, lid_open: { piece: 'cave_lid', with: { open: true } },
+  mark: { piece: 'mark_yavat', with: { wall: false } }, small_yavat: { piece: 'small_yavat' }, small_madhavi: { piece: 'small_madhavi' }, small_punah: { piece: 'small_punah' } };
+export const STONES = { 'stone yavat': 'small_yavat', 'stone madhavi': 'small_madhavi', 'stone punah': 'small_punah' };   // what Brim can carry through the caves
 const SHAFT = -1.45, TOP = 28, OUT = TOP + 2.55, SHORT = 14;   // where the two shafts are, and how high the ground is
 export const STACK = [
   // wide: from where to where it goes, from its middle. slab: only while the slab is on the shortcut, or only without it

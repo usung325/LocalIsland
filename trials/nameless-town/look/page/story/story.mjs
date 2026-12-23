@@ -3,14 +3,14 @@
 // the page has one (stage.mjs), and the test has one that only writes down what happens (story-test.mjs). No page is needed for this file.
 //
 // A part of the story (arrival.mjs, evening.mjs) is { notice(s), scenes: [{ id, when(s), play(s) }], people: [{ id, name, near, when(s), and either
-// talks: [numbers of interactions] or play(s) }], asks: { '1.3': (s) => {} }, does: { '1.1': (s, option) => {} } }. people are places and things, too
+// talks: [numbers of interactions] or play(s) }], where: { candela: (s) => a place or null }, labels: { '11.1': 'words' }, asks: { '1.3': (s) => {} }, does: { '1.1': (s, option) => {} } }. people are places and things, too
 import { SCENES, TALKS } from './words.mjs';
 import { makeSeen } from './seen.mjs';
 
 const capital = (words) => words[0].toUpperCase() + words.slice(1);   // where a condition stood in front, the rest begins with a small letter
 
 export function makeStory({ save, stage, parts }) {
-  const scenes = parts.flatMap((p) => p.scenes), people = parts.flatMap((p) => p.people), does = Object.assign({}, ...parts.map((p) => p.does)), asks = Object.assign({}, ...parts.map((p) => p.asks));
+  const scenes = parts.flatMap((p) => p.scenes), people = parts.flatMap((p) => p.people), does = Object.assign({}, ...parts.map((p) => p.does)), asks = Object.assign({}, ...parts.map((p) => p.asks)), labels = Object.assign({}, ...parts.map((p) => p.labels)), where = parts.map((p) => p.where).filter(Boolean);
   const state = () => save.state.story, flag = (name) => !!state().flags[name], raise = (name, on = true) => { if (flag(name) !== on) { save.set({ story: { flags: { [name]: on } } }); if (on) save.note('flag', { name }); } }, times = (key) => state().picked[key] || 0;
   let busy = null, last = ''; const { saw } = makeSeen(save);
 
@@ -21,13 +21,14 @@ export function makeStory({ save, stage, parts }) {
     line: (scene, n, more) => { const l = SCENES[scene][n]; return stage.say(l.who, l.say, more); },
     async replies(option, more) { for (const r of option.replies) await stage.say(r.who, r.say, more); },
     menu: (ids, more) => menu(ids, more), pick: (key) => pick(key),
+    async tells(key) { const [n, i] = key.split('.'); for (const r of TALKS[n].options[i - 1].replies) await stage.say(r.who, r.say); },   // what's said for an option that was picked somewhere else
   };
 
   // ---- the options of one or more interactions, as they are now ----
   function options(ids) {
     return ids.flatMap((n) => TALKS[n].options.map((o, i) => {
       const key = `${n}.${i + 1}`, ask = asks[key]?.(s) ?? true;   // true, false (it isn't there), or a few words that say what's missing
-      return { key, text: capital(o.label ?? o.do), off: typeof ask === 'string' ? ask : null, there: o.pick !== false && ask !== false && (TALKS[n].repeat || !times(key)) };
+      return { key, text: labels[key] ?? capital(o.label ?? o.do), off: typeof ask === 'string' ? ask : null, there: o.pick !== false && ask !== false && (TALKS[n].repeat || !times(key)) };
     })).filter((o) => o.there);
   }
   async function pick(key) {
@@ -47,10 +48,11 @@ export function makeStory({ save, stage, parts }) {
   // who's near enough to do something with, the nearest first: { id, name, at }
   const near = () => (busy ? null : people.filter((p) => (p.when?.(s) ?? true)).map((p) => ({ ...p, far: stage.far(p.id), last: stage.along?.(p.id) ? 1 : 0 })).filter((p) => p.far < (p.near ?? 1.3) && (p.play || options(p.talks).some((o) => !o.off))).sort((a, b) => a.last - b.last || a.far - b.far)[0] ?? null);   // whoever walks along is always near, and comes after what one walks up to
   return {
+    where: (name) => { for (let i = where.length - 1; i >= 0; i--) { const at = where[i][name]?.(s); if (at) return at; } return null; },   // where the story wants somebody while nothing goes on. The later parts come first
     s, near, options, pick: (key) => (busy ? null : run(`option ${key}`, () => pick(key))), get busy() { return busy; }, get last() { return last; },
     begin(id) { const scene = scenes.find((x) => x.id === id); return busy || !scene ? null : run(`scene: ${id}`, () => scene.play(s)); },
     // Brim goes up to somebody or something: the usual camera, no scene, unless what it does there asks for one. Only people look back
-    talk(id) { const p = people.find((x) => x.id === id); if (busy || !p) return null; return run(`talk: ${id}`, async () => { if (p.play) return p.play(s); await stage.meet(id); await menu(p.talks, { often: stage.stays?.(id) === false ? 1 : 9, title: p.name }); }); },
+    talk(id) { const p = people.find((x) => x.id === id && (x.when?.(s) ?? true)); if (busy || !p) return null; return run(`talk: ${id}`, async () => { if (p.play) return p.play(s); await stage.meet(id); await menu(p.talks, { often: stage.stays?.(id) === false ? 1 : 9, title: p.name }); }); },
     // looks whether a scene begins now. Scenes come once
     update() { if (busy) return; for (const p of parts) p.notice?.(s); const next = scenes.find((x) => !flag(`scene: ${x.id}`) && x.when(s)); if (next) this.begin(next.id); },
   };

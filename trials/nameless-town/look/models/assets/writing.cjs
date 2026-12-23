@@ -44,16 +44,25 @@ function name(S, { R = 3.3, gap = 1.5, size = 0.72, lit = 0, thick = size * 0.06
 const START = -1.35;   // where the first word begins: to the left of the top, in radians
 // a stone that carries a word, leaning back so that it can be read from above. Its face is at 45 degrees
 const word_stone = (key) => (S, { size = 0.42, lit = 0, res = 0.024 } = {}) => {
-  const w = lay(key).w * size, hx = w / 2 + 0.16, hz = size * 0.5 + 0.24, lean = 0.72, c = cos(lean), s = sin(lean), up = hz * s + 0.06, ax = [[1, 0, 0], [0, c, s], [0, -s, c]];
+  const w = lay(key).w * size, hx = w / 2 + size * 0.38, hz = size * 1.07, lean = 0.72, c = cos(lean), s = sin(lean), up = hz * s + 0.06, ax = [[1, 0, 0], [0, c, s], [0, -s, c]];
   const n = (x, z) => Math.pow(Math.pow(Math.abs(x) / hx, 5) + Math.pow(Math.abs(z) / hz, 5), 0.2) - 1 + 0.035 * sin(x * 9 + z * 5) + 0.03 * sin(z * 13 - x * 4);
-  plate(S, [0, up, 0], [hx * 1.06, 0.1, hz * 1.06], (x, z) => n(x, z) * hz, { ...STONE, mod: (x, y, z) => 0.05 * sin(x * 7 + z * 11) + 0.04 * sin(y * 23) }, { res, edge: 0.04, ax });
+  const deep = Math.min(0.1, size * 0.24); plate(S, [0, up, 0], [hx * 1.06, deep, hz * 1.06], (x, z) => n(x, z) * hz, { ...STONE, mod: (x, y, z) => 0.05 * sin(x * 7 + z * 11) + 0.04 * sin(y * 23) }, { res, edge: 0.04, ax });
   S.bake();
-  const thick = size * 0.062, on = (u, v) => { const z = -v - size * 0.56, y = 0.1 - thick * 0.45; return [u, up + y * c - z * s, y * s + z * c]; };
+  const thick = size * 0.062, on = (u, v) => { const z = -v - size * 0.56, y = deep - thick * 0.45; return [u, up + y * c - z * s, y * s + z * c]; };
   write(S, key, { size, lit, thick, map: arc(lay(key).w, size, size * 7), on });
 };
 
 const pieces = Object.fromEntries(WORDS.flatMap(({ key, means }) => [
   [`word_${key}`, { name: `The word for "${means}", on the ground`, sheet: SHEET, ground: 'stone', sculpt: ground(key) }],
+  [`small_${key}`, { name: `The same stone, as Brim carries it`, sheet: SHEET, ground: 'stone', sculpt: (S, o) => word_stone(key)(S, { size: 0.2, res: 0.015, ...o }) }],
   [`stone_${key}`, { name: `The stone with "${means}"`, sheet: SHEET, ground: 'stone', sculpt: word_stone(key) }]]));
-module.exports = { ...pieces, name_spiral: { name: 'The whole name, winding in', sheet: SHEET, ground: 'stone', sculpt: name } };
+// the first mark, scratched into the wall of the hole under the slab, and on its own on the cave's back wall. It faces south
+const mark = (S, { size = 0.5, res, wall = true } = {}) => {
+  if (wall) {   // a face of worn stone behind it, because the land's own rock is too coarse to be seen from this close
+    const lump = (x, y) => 0.05 * sin(x * 3.1 + y * 2.3) + 0.03 * sin(x * 7.3 - y * 5.9);
+    S.box([0, -0.45, -0.14], [1.68, 0.86, 0.11], { r: RAMP.stone.slice(0, 3), g: LIT, mod: (x, y) => lump(x, y) * 1.6 - 0.12 + (Math.abs(sin(y * 4.6 + sin(x * 1.7) * 0.8)) < 0.09 ? -0.2 : 0) }, { res: 0.03, rd: 0.07, bump: [0.03, 5] }); S.bake();
+  }
+  write(S, 'yavat', { size, map: arc(lay('yavat').w, size, size * 4), on: (u, v) => [u, v, 0], thick: size * 0.06, dark: { r: [7, 8, 36] }, ...(res && { res }) });
+};
+module.exports = { ...pieces, mark_yavat: { name: 'The first mark', sheet: SHEET, ground: false, sculpt: mark }, name_spiral: { name: 'The whole name, winding in', sheet: SHEET, ground: 'stone', sculpt: name } };
 Object.defineProperty(module.exports, 'KIT', { enumerable: false, value: { arc, winding, drawn, write, flat, lay, WORDS } });   // for other pieces with writing on them, and for the page

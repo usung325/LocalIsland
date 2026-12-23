@@ -10,8 +10,9 @@ import closed from '../models/assets/closed.cjs';
 import spring from '../models/assets/spring.cjs';
 import props from '../models/assets/props.cjs';
 import garden from '../models/assets/garden.cjs';
+import writing from '../models/assets/writing.cjs';
 
-export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
+export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden, ...writing }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
 export const LOOKS = { near: {}, mid: { res: 0.15 }, far: { res: 0.4 }, cut: { below: 0.95 } };   // from close by, from further back, from far away, and cut off low when it's in the way
 const CAM = { cam: { target: [0, 2, 0], dist: 24, pitch: 0.4, yaw: 0 }, detail: 14, radius: 7 };
 

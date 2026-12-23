@@ -21,6 +21,7 @@ import { makeStage } from '/page/stage.mjs';
 import { makeStory } from '/page/story/story.mjs';
 import arrival from '/page/story/arrival.mjs';
 import evening_ from '/page/story/evening.mjs';
+import way1 from '/page/story/way1.mjs';
 import { makeSeen } from '/page/story/seen.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), EIGHTH = Math.PI / 4, PIXEL = 4;
@@ -57,8 +58,9 @@ const ORNAMENT = { wide: 0.17, middle: 0.075 };   // metres: how wide it is, and
 
 // ---- what there is ----
 let walker = null, story = null, stage = null, sure = false, fresh = true, there = new Set();   // there: which ways of drawing a thing are among the copies
+const heldId = (what) => `held_${what.replace(' ', '_')}`;   // the renderer takes no names with a space in them
 export function regroup() {   // a new set of copies. It takes a moment, so it's only done when models have arrived
-  if (models[`${G.HELD[0]}.near`]) app.things.set('held', { prototype: `${G.HELD[0]}.near`, position: [0, -9, 0], visible: false });
+  for (const [what, name] of Object.entries(G.HELD)) if (models[`${name}.near`]) app.things.set(heldId(what), { prototype: `${name}.near`, position: [0, -9, 0], visible: false });
   G.SHARDS.forEach((name, i) => { if (models[`${name}.near`]) app.things.set(`shard_${i}`, { prototype: `${name}.near`, position: [0, -9, 0], visible: false }); }); crumbled = false;
   app.list = everything(); const made = copies(app.list, [...app.things].map(([id, x]) => ({ id, ...x })), app.extra); app.group = made.group; there = made.ids; held.fill(null); fresh = true;
 }
@@ -72,7 +74,7 @@ for (let i = 0; i < PATCHES; i++) app.things.set(`mist_${i}`, { prototype: `mist
 const CHIPS = 28, DUST = 3; let crumbled = false; app.extra.chip = one((S) => S.ball([0, 0, 0], [0.075, 0.05, 0.06], { r: W.RAMP.stone.slice(0, 3) }, { res: 0.03 })); app.extra.dust = patch(4, W.COLOURS[W.RAMP.stone[2]]);
 for (let i = 0; i < CHIPS; i++) app.things.set(`chip_${i}`, { prototype: 'chip', position: [0, -9, 0], visible: false });
 for (let i = 0; i < DUST; i++) app.things.set(`dust_${i}`, { prototype: 'dust', position: [0, -9, 0], visible: false, opacity: 0.99 });
-const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door'])]); };
+const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door']), ...G.WORDS.filter((w) => !flags[`stone ${w} by the fire`]).map((w) => `stone_${w}`), ...(slab.broken() ? [] : ['mark'])]); };
 function crumble(t) {
   const { state } = slab, still = slab.broken() && t - state.broke > 3 && !state.chips.length; if (still && crumbled) return; crumbled = still || (slab.whole() && !state.chips.length);   // nothing moves, so nothing has to be told
   slab.shards(t).forEach((s, i) => { if (app.things.has(`shard_${i}`)) app.group.update(`shard_${i}`, { visible: s.there, position: s.at, rotation: s.turn }); });
@@ -110,7 +112,7 @@ const onGround = () => { const { at: [x, y, z] } = walker[app.whom]; return { at
 // shows what's in view, in the way that fits how far away the camera is
 function dress(cam) {
   let n = app.moving; const grass = new Map();
-  for (const [t, look] of choose(app.list, there, cam, size(), app.shot ? { at: [app.target[0], app.target[1] - 0.6, app.target[2]] } : onGround(), { open: app.through, gone: missing() })) {
+  for (const [t, look] of choose(app.list, there, cam, size(), app.shot ? { at: [app.target[0], Math.max(app.target[1] - 0.6, G.surface(app.target[0], app.target[2])), app.target[2]] } : onGround(), { open: app.through, gone: missing() })) {
     if (look === 'sway') { const m = models[`${t.model}.sway`]; grass.set(`${t.model}.sway`, Math.hypot((t.i + 0.5) * 8 - cam.target[0], (t.j + 0.5) * 8 - cam.target[2])); n += m.count; } else if (look) n += models[`${t.model}.${look}`].count;
     if (t.was === look) continue;
     if (t.was && t.was !== 'sway') app.group.update(`${t.id}.${t.was}`, { visible: false });
@@ -175,11 +177,15 @@ app.look = (shot, cut = false) => { if (!app.shot && !app.back) lens.cut(app); i
 
 // ---- what somebody has in their hands: in Brim's, in Candela's after it has given it to her, or on the ground where it put it down ----
 function inHands() {
-  if (!app.things.has('held')) return; const { holds, laid } = save.state.story, giver = stage.giver, w = giver ? walker[giver] : walker.brim, HOLD = (giver ? candela : brim).HOLD, moves = giver ? ['take', 'holding'] : ['pick', 'carry', 'carry_walk', 'carry_run', 'put', 'give'];
-  if (holds !== 'flower' && !(giver && moves.includes(w.move))) { app.group.update('held', laid ? { visible: true, position: [laid[0], G.surface(laid[0], laid[1]) + 0.05, laid[1]], rotation: [1, 0, 0, 0, 0.2, 0.98, 0, -0.98, 0.2] } : { visible: false }); return; }
-  const at = inHand(w, HOLD, moves); if (!at) { app.group.update('held', { visible: false }); return; }
-  const a = w.turn * G.DEG, c = Math.cos(a), s = Math.sin(a); app.group.update('held', { visible: true, position: at, rotation: [c, 0, s, 0, 1, 0, -s, 0, c] });
+  const { holds, laid } = save.state.story, giver = stage.giver, w = giver ? walker[giver] : walker.brim, HOLD = (giver ? candela : brim).HOLD, moves = giver ? ['take', 'holding'] : ['pick', 'carry', 'carry_walk', 'carry_run', 'put', 'give'];
+  for (const what of Object.keys(G.HELD)) {   // the ornament isn't one of them: it moves by itself (ornament, above)
+    if (!app.things.has(heldId(what))) continue; const put = (more) => app.group.update(heldId(what), more), flower = what === 'flower';
+    if (holds !== what && !(flower && giver && moves.includes(w.move))) { put(flower && laid ? { visible: true, position: [laid[0], G.surface(laid[0], laid[1]) + 0.05, laid[1]], rotation: [1, 0, 0, 0, 0.2, 0.98, 0, -0.98, 0.2] } : { visible: false }); continue; }
+    const at = inHand(w, HOLD, moves, flower ? undefined : STONE.wide); if (!at) { put({ visible: false }); continue; }
+    const a = w.turn * G.DEG, c = Math.cos(a), s = Math.sin(a); put({ visible: true, position: flower ? at : [at[0], at[1] - STONE.middle, at[2]], rotation: [c, 0, s, 0, 1, 0, -s, 0, c] });
+  }
 }
+const STONE = { wide: 0.3, middle: 0.17 };   // a small stone: how far it comes out in front, and where its middle is
 // where the hands are, or null where a move has none
 function inHand(w, HOLD, moves, wide) {
   const spot = HOLD.at(moves.includes(w.move) ? w.move : moves[1], app.clock - (w.since ?? 0), wide); if (!spot) return null;
@@ -206,10 +212,11 @@ function tell() {
   if (app.busy) return;
   const sorted = [...frames].sort((a, b) => b - a), mean = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), s = size();
   window.trial = { fps: 1000 / mean(frames), slowest: sorted[0], working: mean(working), splats: app.splats(), first: app.first, ready: app.ready, error: app.error, art: [s.width, s.height], brim: walker.brim };
-  const near = !slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 3, hint = near && (ways.climbed ? 'X: strike the slab' : walker.brim.struck === 'shut' ? "Not a scratch. It only gives way once you've climbed up here from the bench" : 'A slab lies over a hole. It opens after the long climb up from the bench');
+  const near = !slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 3, hint = near && (ways.climbed ? 'X or Enter: strike the slab. It takes three blows' : walker.brim.struck === 'shut' ? "Not a scratch. It only gives way once you've climbed up here from the bench" : 'A slab lies over a hole. It opens after the long climb up from the bench');
   const up = ways.climbed && !slab.broken() && Math.hypot(walker.brim.at[0] - G.MOUTH.x, walker.brim.at[2] - G.MOUTH.z) < 7 && "You're up. The slab at the closed passage gives way now", down = slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 1 && 'Walk in to drop down to the bench';
   const played = story.s.flag('scene: the torn cloth'); const keep = save.state.story.holds === 'ornament' && !within() && 'Candela keeps such things on the shelf in her house';
-  talk.tell(story.busy ? '' : app.trouble || hint || keep || (played && up) || down || (played ? '' : HOW));
+  const stone = /^stone /.test(save.state.story.holds) && 'The stone can stand by the fire, in the middle of the town';
+  talk.tell(story.busy ? '' : app.trouble || hint || keep || stone || (played && up) || down || (played ? '' : HOW));
   say(!open ? '' : [frames.length ? `${(1000 / mean(frames)).toFixed(0)} pictures a second, the slowest took ${(sorted[0] || 0).toFixed(0)} ms. ${(app.splats() / 1000).toFixed(0)}k splats, ${s.width} x ${s.height} pixels` : 'waiting for this page to be in front', app.left ? `${app.left} fine models still to come` : '', app.error, app.measure.text()].filter(Boolean).join('\n'));
   const { at: [x, , z], turn } = walker.brim, was = save.state.at; if (!story.busy && !walker.brim.falls && !within() && (!was || Math.hypot(was[0] - x, was[1] - z) > 1)) save.set({ at: [+x.toFixed(2), +z.toFixed(2), Math.round(turn)] });   // so that one comes back to where one was
 }
@@ -223,7 +230,7 @@ function offer() {
 function nearby() {
   const { brim: b } = walker, { holds, taken = {}, laid } = save.state.story, far = (x, z) => Math.hypot(x - b.at[0], z - b.at[2]); if (b.lift > 0.02 || b.falls) return null;
   const who = story.near(); if (who) return { name: who.name, at: stage.tip(who.id), act: () => story.talk(who.id) };
-  if (holds && holds !== 'flower') return null;   // the ornament stays in its hands until it has a place
+  if (holds && holds !== 'flower') return null;   // the ornament and the stones stay in its hands until it has a place
   if (holds) return b.move === 'carry' ? { name: 'Put it down', at: [b.at[0], b.at[1] + 0.8, b.at[2]], act: () => walker.act('put', { secs: brim.HOLD.over.put, at: [[brim.HOLD.lets, () => { const a = b.turn * G.DEG; save.set({ story: { holds: null, laid: [b.at[0] + Math.sin(a) * 0.3, b.at[2] + Math.cos(a) * 0.3] } }); }]] }) } : null;
   const pick = (x, z, more) => ({ name: 'Pick it up', at: [x, G.surface(x, z) + 0.8, z], act: () => { walker.look('brim', [x, 0, z]); walker.act('pick', { secs: brim.HOLD.over.pick, at: [[brim.HOLD.takes, () => save.set({ story: { holds: 'flower', ...more } })]] }); } });
   if (laid && far(...laid) < 0.8) return pick(...laid, { laid: null }); const f = G.FLOWERS.find((f) => !taken[f.id] && far(f.x, f.z) < 0.8); return f ? { ...pick(f.x, f.z, { taken: { [f.id]: true } }), name: 'Pick the flower' } : null;
@@ -259,7 +266,7 @@ async function begin() {
   const inTown = (name) => { const m = /^(land|grass)_(-?\d+)_(-?\d+)\./.exec(name), T = m?.[1] === 'grass' ? 8 : G.TILE; return !m || Math.hypot((+m[2] + 0.5) * T, (+m[3] + 0.5) * T) < 40; };
   for (;;) { try { await fetchModels(/\.far$|^grass_.*\.mid$/, (n) => say(`fetching the land: ${n} pieces to go`)); break; } catch { say('the land is being baked, a moment'); await new Promise((r) => setTimeout(r, 1200)); } }
   walker = app.walker = makeWalker(makeGround(index.solids), slab); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
-  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what) }); story = app.story = makeStory({ save, stage, parts: [arrival, evening_] }); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
+  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => id.startsWith('stone_') && !save.state.story.flags[`stone ${id.slice(6)} by the fire`]; story = app.story = makeStory({ save, stage, parts: [arrival, evening_, way1] }); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
   regroup(); const from = asked.get('at'); if (PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
   try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; app.ready = performance.now(); }

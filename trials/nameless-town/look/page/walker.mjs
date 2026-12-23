@@ -20,9 +20,9 @@ const KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], Arrow
 export function makeGround(solids) {
   const masks = Object.fromEntries(Object.entries(solids).map(([k, m]) => [k, { ...m, on: Uint8Array.from(atob(m.on), (c) => c.charCodeAt(0)) }]));
   const things = [...G.STUFF, ...G.OPENED].filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG), out: s.lean ? s.r * 0.75 : s.r * 1.6 + 1.5 }));
-  let opened = false;   // is the hole of the shortcut free?
+  let opened = false, gone = () => false;   // is the hole of the shortcut free? And what isn't there right now (the page knows)
   const blocked = (x, z) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
-    if (s.id === (opened ? 'closed_1' : 'open_1')) return false; const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || Math.hypot(a, b) >= s.out) return false; return s.lean || covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
+    if (s.id === (opened ? 'closed_1' : 'open_1') || gone(s.id)) return false; const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || Math.hypot(a, b) >= s.out) return false; return s.lean || covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
   });
   const DOORSTEP = G.ROOM.z + 2.45;   // Candela's room ends in its doorway. What's beyond that is only the outside of the model
   const free = (x, z) => !(z > DOORSTEP && G.indoors(x)) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z);   // nobody steps into a hole by themselves
@@ -37,7 +37,7 @@ export function makeGround(solids) {
     for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z) && also(X, Z)) return [X, Z]; }
     return null;
   }
-  return { free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; } };
+  return { free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; }, set gone(f) { gone = f; } };
 }
 
 // ---- the rounds. A stop: where, how to get there, what to do there and for how many seconds, and which way to look ----
@@ -272,6 +272,8 @@ export function makeWalker(ground, slab = null) {
       who.at = [x, G.surface(x, z), z]; if (turn !== undefined) who.turn = turn; if (who === brim) calm(); else who.m = null;
     },
     strike() { if (brim.falls || posed || quiet || brim.holds || acts.length || jobs.get(brim)?.told.done === false || brim.move === 'strike' || b.up !== null) return; drop(brim); const { far, dx, dz } = beside(brim.at[0], brim.at[2]); if (!slab?.broken() && far > 0 && far < 1.4) brim.turn = degrees(dx, dz); b.vx = b.vz = 0; brim.move = 'strike'; brim.since = now; brim.hit = false; brim.struck = null; idle = 0; },   // it turns to the slab by itself when that's near
+    // down into the hole, from its edge
+    drop() { const [x, y, z] = brim.at, dx = G.SHORT.x - x, dz = G.SHORT.z - z, l = Math.hypot(dx, dz) || 1; drop(brim); acts.length = 0; brim.falls = { since: now, from: [x, y, z], dx: (dx / l) * 2.2, dz: (dz / l) * 2.2, v: -2.4 }; brim.ease = 0.1; go(brim, 'fall', now); calm(); },
     visit(name) { const [x, z, turn] = name === 'shortcut' ? [G.SHORT.x, G.SHORT.z - 1.6, 180] : PLACES[name]; brim.falls = null; drop(brim); this.put(brim, x, z, turn); idle = 0; posed = false; go(brim, 'stand', now); },
     pose(move) { posed = true; calm(); go(brim, move, now); },   // stays like this, for pictures and for the speed tests
     skip(n) { const s = ROUND[n]; drop(candela); walks.delete(candela); this.put(candela, s.x, s.z); candela.i = n; candela.until = 0; },

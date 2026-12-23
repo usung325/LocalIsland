@@ -125,14 +125,20 @@ for (let i = 0; i < 120; i++) {
 // flowers that Brim can pick, along the way from the cave mouth to the garden. The one by her door is there once she has got it
 export const FLOWERS = [[-52.4, 5.2], [-44.2, 3.6], [-37, 2.9], [-29.4, 5.6], [-19.6, 5.7], [-13.4, 5]].map(([x, z], i) => ({ id: `flower_${i}`, model: 'flower--0', piece: 'flower', x, z, way: i * 67, r: 0.2, tall: 0.35, small: true, flower: true }));
 STUFF.push(...FLOWERS); { const [x, z] = turned([-0.78, 4.12], home.way); STUFF.push({ id: 'flower_door', model: 'flower--0', piece: 'flower', x: home.x + x, z: home.z + z, way: 100, r: 0.2, tall: 0.35, small: true }); }
-export const HELD = ['flower_picked--0'];   // what somebody can have in their hands
+export const WORDS = ['yavat', 'kalam', 'tavat', 'madhavi', 'punah', 'agacchati'];   // the name, word by word. Each is on a stone that Brim brings home
+export const HELD = { flower: 'flower_picked--0', ...Object.fromEntries(WORDS.map((w) => [`stone ${w}`, `small_${w}--0`])) };   // what somebody can have in their hands, by the name the save has for it
+// where the stones stand around the fire: along a curve that winds in, each so that it can be read from where play begins (0.62 from the south)
+const FIRE_AT = { x: 3, z: -2.6 }; export const STONES = WORDS.map((w, i) => { const [deg, r] = [[202, 3.5], [156, 3.3], [110, 3.1], [64, 3], [-50, 2.9], [-104, 2.6]][i], a = deg * DEG, c = Math.cos(0.62), s = Math.sin(0.62), u = Math.cos(a) * r, v = Math.sin(a) * r; return { id: `stone_${w}`, model: `stone_${w}--36`, piece: `stone_${w}`, x: FIRE_AT.x + u * c - v * s, z: FIRE_AT.z - u * s - v * c, way: 36, r: 0.8, tall: 0.75, solid: true, open: true }; });
+STUFF.push(...STONES);
+// the first mark, on the north wall of the hole under the slab
+export const MARK = { id: 'mark', model: 'mark_yavat--0', piece: 'mark_yavat', x: SHORT.x, y: -0.34, z: SHORT.z - 1.17, way: 0, r: 0.9, tall: 0.1, solid: false }; STUFF.push(MARK);
 // what a closed way looks like once it's open. It stands where the closed one stood, and only one of the two is ever there (page/slab.mjs)
 // The decaying house is there twice as well: with the ornament's light on its walls, and without, once the ornament is gone
 export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })),
   ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
 STUFF.push(ROOM);
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
-export const FIRE = { x: 3, z: -2.6 }, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
+export const FIRE = FIRE_AT, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 
 // where lamplight and firelight fall on the ground: [x, z, how far, how strong]
 const LANTERN = turned([0.95, 5.2], 36);

@@ -1,0 +1,35 @@
+// The pretend stage the story is tested on, for story-test.mjs and ways-test.mjs: it only writes down what it's asked. No page is needed.
+import { makeStory } from './page/story/story.mjs';
+import { TALKS } from './page/story/words.mjs';
+import arrival from './page/story/arrival.mjs';
+import evening from './page/story/evening.mjs';
+import way1 from './page/story/way1.mjs';
+export const TOWN = [arrival, evening, way1];   // the parts the town's page has
+
+export const merge = (a, b) => { for (const [k, v] of Object.entries(b)) if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') merge(a[k], v); else a[k] = v; return a; };
+export const settle = async () => { for (let i = 0; i < 400; i++) await null; };
+
+// a stage that only writes down what it's asked. picks: what's chosen one after the other, each a key, or null for leaving
+export function play({ parts = TOWN, state = {}, picks = [], far = {}, room = false, lilt = 'singing', at = {}, cave = false } = {}) {   // at: who's at which place. cave: Brim has just come down the hole
+  const did = [], said = [], offered = [], places = { garden: 30, puddle: 30, candela: 30, ...far }, save = { state: merge({ story: { step: 'arrival', flags: {}, picked: {}, holds: null }, ways: {} }, state), set(p) { merge(save.state, p); }, note() {} }; let scene = false, over = 0, wrong = null, along = false; const inside = new Set();
+  const stage = {
+    far: (id) => places[id] ?? 99, wait: async () => {}, scene: () => scene, bars(on) { scene = on; did.push('bars'); }, over() { scene = false; over++; }, trouble(err) { wrong = err; },
+    async say(who, words) { said.push({ who, words, scene }); }, async choose(list, { leave }) { offered.push({ list, leave }); return picks.length ? picks.shift() : list.find((o) => !o.off && !leave)?.key ?? null; },
+    async meet(id) { did.push(`meet ${id}`); }, stays: (id) => ['candela', 'lilt'].includes(id), place: () => (room ? 'room' : 'town'), side: () => 0, lilt: () => lilt, with: (id) => (places[id] ?? 99) < 7, along(id, on) { if (on !== undefined) along = on; return along && id === 'lilt'; }, within(w, on) { if (on === undefined) return inside.has(w); on ? inside.add(w) : inside.delete(w); },
+    async enter() { room = true; did.push('enter'); }, async leave() { room = false; did.push('leave'); }, async hop(high, then) { did.push('hop'); then(); }, async drop() { did.push('drop'); story.s.raise('ornament fell'); }, async take(w) { did.push(`take ${w}`); story.s.hold_(w); story.s.raise(`${w} found`); }, shot(shot) { if (!scene) did.push('A SHOT OUTSIDE OF A SCENE'); else did.push(shot ? `shot ${shot.on || shot.place}` : 'shot back'); },
+    way: (w) => !!save.state.ways[w], is: (who, place) => at[who] === place, strike() { did.push('strike'); }, fall() { did.push('fall'); }, dropped: () => cave, landed: () => cave, async put(w) { did.push(`put ${w}`); story.s.hold_(null); story.s.raise(`${w} by the fire`); },
+  };
+  for (const k of ['go', 'act', 'look', 'day', 'black', 'light', 'give', 'mend', 'dust', 'shapes']) stage[k] = (...a) => { did.push([k, ...a.filter((v) => typeof v === 'string')].join(' ')); return Promise.resolve(); };
+  const story = makeStory({ save, stage, parts });
+  return { story, save, did, said, offered, places, get along() { return along; }, get room() { return room; }, set lilt(v) { lilt = v; }, get over() { return over; }, get wrong() { return wrong; }, async go(times = 3) { for (let i = 0; i < times; i++) { story.update(); await settle(); } } };
+}
+
+export function picker(check) {
+  // goes up to somebody or something, picks one, and checks that what's said is what the file says, word for word
+  const met = (more = {}) => ({ ways: more.ways ?? {}, story: { flags: { 'scene: coming out': true, 'scene: the torn cloth': true, 'cloth mended': true, ...more.flags }, holds: more.holds ?? null, picked: more.picked ?? {} } }), worked = new Set();
+  async function pick(key, id, how) {
+    const [n, i] = key.split('.').map(Number), o = TALKS[n].options[i - 1], q = play({ picks: [key, null], ...how, far: { [id]: 0.5, ...how.far } }); q.near = q.story.near(); await q.story.talk(id); await settle(); const there = q.offered[0]?.list.find((x) => x.key === key);
+    const ok = there && !there.off && !q.wrong && !q.did.includes('A SHOT OUTSIDE OF A SCENE') && q.said.length === o.replies.length && o.replies.every((l, m) => q.said[m].who === l.who && q.said[m].words === l.say) && q.save.state.story.picked[key] === 1 && q.over === 1; if (ok) worked.add(key); else check(`${key} ${o.do}`, false, q.wrong?.stack || JSON.stringify([q.offered[0]?.list, q.said, q.did])); return q;
+  }
+  return { met, pick, worked };
+}

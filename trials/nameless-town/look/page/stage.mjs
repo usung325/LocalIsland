@@ -24,7 +24,15 @@ export const PLACES = {
   shapes: { at: inRuin([0.6, 1, 0.5]), tip: 1.6 }, ornament: { at: inRuin([RUIN.ornament[0], RUIN.ornament[1] + 0.1, RUIN.ornament[2]]), from: -20 }, 'out of the ruin': { at: inRuin([RUIN.ornament[0] + 0.4, 0.3, RUIN.ornament[2] + 5]) }, thread: { at: inRuin([RUIN.ornament[0], 1.25, RUIN.ornament[2]]) }, 'by the ornament': { at: inRuin([RUIN.ornament[0] + 0.1, 0, RUIN.ornament[2] + 0.36]), turn: 195 + G.RUIN.way },
 };
 
-export function makeStage(app, talk, { flag, raise, hold }) {
+Object.assign(PLACES, {
+  // way 1. The hole is behind the slab's middle, and she stands on the side of the lane
+  slab: { at: [G.SHORT.x, 0.4, G.SHORT.z], tip: 1.4 }, 'by the slab': { at: [G.SHORT.x + 1, 0, G.SHORT.z - 3.6], turn: 200 }, strike: { at: [G.SHORT.x - 0.7, 0, G.SHORT.z - G.SLAB - 0.62], turn: 0 }, 'at the edge': { at: [G.SHORT.x - 0.7, 0, G.SHORT.z - 1.75], turn: 0 }, mark: { at: [G.MARK.x, G.MARK.y - 0.2, G.MARK.z] },
+  // the fire, and the stones around it. spot: where Brim stands to set one down
+  fire: { at: [G.FIRE.x, 0.4, G.FIRE.z], tip: 1.3 }, 'by the fire': { at: [G.FIRE.x - 0.25, 0, G.FIRE.z + 2.0], turn: 315 }, 'by the stones': { at: [G.STONES[0].x - 1.35, 0, G.STONES[0].z + 0.9], turn: 120 }, stones: { at: [G.STONES[0].x, 0.4, G.STONES[0].z], tip: 1.1 },
+  ...Object.fromEntries(G.STONES.flatMap((s, i) => [[`stone ${G.WORDS[i]}`, { at: [s.x, 0.4, s.z], tip: 1.1 }], [`spot ${G.WORDS[i]}`, { at: [s.x + 0.45, 0, s.z + 0.64], turn: 216 }]])),
+});
+
+export function makeStage(app, talk, { flag, raise, hold, where = () => null }) {
   const { walker } = app, waiting = []; let clock = 0, scene = false, giver = null, since = 0;
   const who = (name) => ({ at: walker[name].at, turn: walker[name].turn, tall: TALL[name] }), spot = (name) => (walker[name] && TALL[name] ? who(name) : { ...PLACES[name], tall: 0 });
   const moved = { shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
@@ -32,8 +40,15 @@ export function makeStage(app, talk, { flag, raise, hold }) {
   const until = (ready, most = 60) => new Promise((done) => waiting.push({ ready, done, since: clock, most })), wait = (secs) => { const end = clock + secs; return until(() => clock >= end, secs + 1); };
 
   // what they do when nobody needs them. Candela mends until the cloth is whole, and then goes on her round. In her room she's at her desk
+  let errand = null, asked = 0;   // where the story wants Candela
+  // she goes there on foot, unless that's far off and nobody sees where she comes from: then she's most of the way there already
+  function send(place) {
+    const { at, turn } = PLACES[place], c = walker.candela.at, d = Math.hypot(at[0] - c[0], at[2] - c[2]);
+    if (d > 9 && stage.far('candela') > 9) { const k = 1 - 8 / d; let spot = null; for (let i = 0; i < 12 && !spot; i++) { const x = c[0] + (at[0] - c[0]) * Math.min(1, k + i * 0.03), z = c[2] + (at[2] - c[2]) * Math.min(1, k + i * 0.03); if (Math.hypot(x - walker.brim.at[0], z - walker.brim.at[2]) > 7.5 && walker.ground.stand(x, z)) spot = [x, z]; } if (!spot && stage.far(place) > 9) spot = [at[0], at[2]]; if (spot) walker.put(walker.candela, ...spot); }
+    walker.direct('candela', { to: [at[0], at[2]], turn, how: 'run' });
+  }
   function usual() {
-    if (indoors('candela')) walker.direct('candela', { to: [PLACES.desk.at[0], PLACES.desk.at[2]], turn: PLACES.desk.turn }); else if (!flag('cloth mended')) stage.mend(); else walker.release('candela');
+    if (errand && !indoors('candela')) send(errand); else if (indoors('candela')) walker.direct('candela', { to: [PLACES.desk.at[0], PLACES.desk.at[2]], turn: PLACES.desk.turn }); else if (!flag('cloth mended')) stage.mend(); else walker.release('candela');
     if (!company) walker.release('lilt'); else if (indoors('brim')) walker.direct('lilt', { move: 'stand' }); else walker.along('lilt', 'brim');   // he waits outside of her house
   }
 
@@ -51,6 +66,7 @@ export function makeStage(app, talk, { flag, raise, hold }) {
     stays: (id) => !!walker[id],   // next to somebody one can go on talking. Next to a thing one does what one does, and that's it
     tick(t) {
       clock = t; if (indoors('candela') && !indoors('brim') && (scene || stage.far('her door') > 1.5)) { walker.put(walker.candela, HX, HZ, 36); usual(); }   // she comes out after it, once there's room at the door
+      if (!scene && !walker.held && clock - asked > 0.5) { asked = clock; const now = where('candela'); if (now !== errand) { errand = now; usual(); } }
       if (company && clock - since > TOGETHER && !scene && !walker.held) { company = false; usual(); }
       for (const w of [...waiting]) if (w.ready() || clock - w.since > w.most) { waiting.splice(waiting.indexOf(w), 1); w.done(); }
     },
@@ -86,6 +102,11 @@ export function makeStage(app, talk, { flag, raise, hold }) {
       walker.look('brim', PLACES['top board'].at); await wait(0.3); const UP = 0.34, from = clock; walker.act('rise', { secs: UP }); walker.act('fall', { secs: UP * 0.8 }); walker.act('land', { secs: 0.2 }); let did = false;
       await until(() => { const t = (clock - from) / UP, h = t < 1 ? 1 - (1 - t) ** 2 : 1 - ((t - 1) / 0.8) ** 2; walker.brim.lift = Math.max(0, h * high); if (t >= 0.96 && !did) { did = true; then(); } return h <= 0 && t > 1; }, 2); walker.brim.lift = 0;
     },
+
+    // ---- the slab, the hole under it, and the stones ----
+    way: (name) => !!app.ways[name], is: (name, place) => errand === place && name === 'candela', fall: () => walker.drop(),
+    async strike() { await stage.go('brim', 'strike'); walker.look('brim', PLACES.slab.at); await wait(0.1); walker.strike(); await wait(0.6); },
+    async put(what) { let set = false; walker.act('put', { secs: brim.HOLD.over.put, at: [[brim.HOLD.lets, () => { set = true; hold(null); raise(`${what} by the fire`); }]] }); await until(() => set, 3); await wait(0.4); },
 
     // ---- Lilt ----
     lilt: () => walker.lilts, with: (name) => stage.far(name) < 7,

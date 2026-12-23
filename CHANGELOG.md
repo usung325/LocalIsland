@@ -2,6 +2,19 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 1, the slab (step 4.1, round b, 2026-12-24, tag `way-1`)
+
+**There to play:** interactions 9, 10 and 11, the first of 40, and the scene at the slab.
+
+- **Candela comes along** to the slab once the cave is climbed, and says how long it has been there. When it breaks, both step up to the hole.
+- **The first mark,** यावत्, is scratched into the wall of the hole right under the slab.
+- **The stone** lies at the bottom, by the bench. Brim carries it up the shaft and through the town, and sets it by the fire. It stays there.
+- **The cave has the story's boxes now,** the same as the town, and Candela can be heard down there.
+- **Fixed:** in a close picture of a place, the ground could be missing. And with the hole open, going up to it would have struck the slab again.
+- **Tests:** `ways-test.mjs` is new and plays every way without a page. It also checks that every line of every scene is said somewhere.
+
+**To undo it:** `git revert` the commit with the tag `way-1`.
+
 ### The town's writing (step 4.1, round a, 2026-12-24)
 - The six words of the name as strokes of our own (`look/models/letters.cjs`), hanging from one line that curves. No font is in the game.
 - As marks on the ground, on a stone each, and as the whole name winding in (`look/models/assets/writing.cjs`). Each can be dark, lit, or lit as far as it has been drawn. The light is a pale, warm one.
