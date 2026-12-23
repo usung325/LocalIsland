@@ -122,7 +122,7 @@ const DOME = { r: [32, 32, 9, 9, 10, 63], g: LIT }, SWIRL = { r: [62, 41, 41, 42
 const around = (y) => (y < 0.055 ? 0.081 - 0.1 * y : 0.0755 * Math.sqrt(max(0, 1 - Math.pow((y - 0.055) / 0.075, 2.3))));   // how wide it is at a height
 
 module.exports = {
-  decaying_house: { name: 'The decaying house', sheet: '1a237914-env-decaying-house-spec.md', SPOTS, sculpt(S, { res = 0.088, glow = true } = {}) {
+  decaying_house: { name: 'The decaying house', beside: [1, 0, 6.6], sheet: '1a237914-env-decaying-house-spec.md', SPOTS, sculpt(S, { res = 0.088, glow = true } = {}) {
     hollow(S, winding(BIG), { reach: 9, thick: WALL, cut: gone, coarse: 2.1, res, outside: WALLS, inside: ROOM, edge: BROKEN });
     // lumps of shell that still hang on along the broken edge
     const big = winding(BIG), lumps = []; big.over(0.16, WALL * 0.45, (x, y, z) => { if (y > 0.25 && abs(gone(x, y, z)) < 0.05 && abs(big.out(x, y, z) + WALL * 0.45) < 0.08 && lumps.every((l) => hypot(l[0] - x, l[1] - y, l[2] - z) > 0.75)) lumps.push([x, y, z]); });

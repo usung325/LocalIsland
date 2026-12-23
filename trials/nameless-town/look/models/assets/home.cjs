@@ -257,9 +257,9 @@ const furnished = (S, o) => indoors(S, () => { inside(S, o); for (const [key, x,
 const piece = (name, make, more) => ({ name, ...more, sheet: 'env-hornet-home-spec.md', ground: 'earth', sculpt: (S, { indoors: by, ...o } = {}) => { if (!by) return make(S, o); indoors(S, () => { S.mask = () => 0; S.lights.push({ p: [0.4, 2.0, 1.0], r: 4, s: 0.9 }); make(S, o); }); } });
 
 module.exports = {
-  home_outside: { name: 'Her home', sheet: 'env-hornet-home-spec.md', sculpt: outside },
-  home_inside: { name: 'Her room, empty', sheet: 'env-hornet-home-spec.md', ground: false, sculpt: (S, o) => indoors(S, () => inside(S, o)) },
-  home_furnished: { PLACES, HANG, name: 'Her room, with everything', sheet: 'env-hornet-home-spec.md', ground: false, sculpt: furnished },
+  home_outside: { name: 'Her home', beside: [0.95, 0, 5.3], sheet: 'env-hornet-home-spec.md', sculpt: outside },
+  home_inside: { name: 'Her room, empty', beside: [0.1, 0, 0.75], sheet: 'env-hornet-home-spec.md', ground: false, sculpt: (S, o) => indoors(S, () => inside(S, o)) },
+  home_furnished: { PLACES, HANG, beside: [0.1, 0, 0.75], name: 'Her room, with everything', sheet: 'env-hornet-home-spec.md', ground: false, sculpt: furnished },
   bed: piece('Bed', bed), keepsake_shelf: piece('Keepsake shelf', shelf, { SPOTS: { ornament: [0, SHELF.ys[2] + 0.046, 0.13] } }), desk: piece('Desk and stool', desk), hanging_light: piece('Hanging light', hanging), gramophone: piece('Gramophone', gramophone),
   robe_stand: piece('Stand for a robe and a sword', robeStand), woven_mat: piece('Woven mat', mat),
 };

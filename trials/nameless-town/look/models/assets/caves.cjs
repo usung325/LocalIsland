@@ -216,10 +216,10 @@ function scene(S, { res = 0.07 } = {}) {
 
 const deep = { sheet: 'env-caves-spec.md', deep: 1, ground: false };
 module.exports = {
-  cave_climb: { ...deep, name: 'Cave: the climb', sculpt: climb },
-  cave_shaft: { ...deep, name: 'Cave: the shaft', sculpt: shaft },
-  cave_mouth: { ...deep, deep: 0, name: 'Cave: the mouth', sculpt: mouth },
-  cave_scene: { ...deep, name: 'Cave: the climb, lived in', sculpt: scene },
+  cave_climb: { ...deep, beside: [0.6, 0.3, 0], name: 'Cave: the climb', sculpt: climb },
+  cave_shaft: { ...deep, beside: [-1.0, 6.65, 0], name: 'Cave: the shaft', sculpt: shaft },
+  cave_mouth: { ...deep, deep: 0, beside: [2.2, 2.55, 0], name: 'Cave: the mouth', sculpt: mouth },
+  cave_scene: { ...deep, beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene },
   shell_wall: { ...deep, name: 'Shells in a wall', sculpt: (S, { res = 0.05 } = {}) => lit(S, RAKE, () => relief(S, { z: 0, res, mat: { r: [32, 13, 10, 10, 11, 11], g: SOFT }, fans: [[-0.75, 0.45, 0.5], [0.1, 0.36, 0.44], [0.86, 0.5, 0.46], [0.8, 1.3, 0.52], [0.5, 2.0, 0.46], [-0.95, 1.95, 0.36], [0.4, 0.86, 0.42]], coils: [[-0.32, 1.38, 0.74]] })) },
   cave_bench: { ...deep, name: 'Cave: the bench', sculpt: (S, o) => resting(S, [0, 0, 0], o) },
   thorns_a: { ...deep, name: 'Thorns, up a wall', sculpt: (S, o) => thorns(S, 'a', [0, 0, 0], o) },
