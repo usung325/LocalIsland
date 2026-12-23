@@ -2,6 +2,8 @@
 
 **These are measurements for the models,** and they are here as Yoo Sung sent them on 2026-12-23. Only this index has something added: this first part, and the paths of the two player briefs. Don't change the sheets. What was decided after them is in `PLAN.md`, at the top of the repository, and it counts more where the two differ (the look is pixel art, small things are twice as big, thorns turn soft). Who is who is in `../CAST.md`.
 
+`player-damage-and-benches.md` came later the same day: health, being hit, and benches. What of it is built is in `PLAN.md`, step 2.
+
 `gameplay-loop-dungeons.md` is the first draft for the dungeons. The words marked as Yoo Sung's in there are decisions, the rest are suggestions.
 
 ---

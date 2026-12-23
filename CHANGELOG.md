@@ -2,6 +2,21 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The cave, round 2: health, being hurt, and what the bench does (2026-12-23)
+
+**Why:** Yoo Sung played round 1 ("feels great") and sent a sheet about damage, hit reactions and benches.
+
+- **Brim has five shells of health.** A hit costs one, a heavy one two. It's thrown back, can't do anything for 0.2 s, and nothing else can hit it for 1.3 s.
+- **Thorns cost one, always,** and bring Brim back to where it last stood safely. Falling costs nothing, from any height.
+- **Holding H mends one shell,** for a third of the bar.
+- **Losing all five** wakes Brim on the bench, with a third of the bar gone. **Sitting on the bench** gives back all health.
+- **To practise:** keys 1 and 2, or the buttons next to the sliders. A switch there turns the soft vines of the first room into hard thorns. Without it, nothing in the cave hurts, as decided.
+- **Brim has two new moves:** being hit, and mending.
+- **Decided by Yoo Sung:** the numbers for running and jumping, no climbing walls and no dash for now, and the sheet's rules (`specs/player-damage-and-benches.md`). What's in it that needs enemies, charms, a currency or a map waits, and `PLAN.md` has the list.
+- **Put right:** the plan called 29 m of climb and 27 m of shaft "the layout". Those were Claude's own guess, in the small model of the world. Yoo Sung's sheets give no length.
+
+**To undo it:** `git revert` this commit. Round 1 stays as it was.
+
 ### The cave from the side, round 1, and Yoo Sung's notes on the town (2026-12-23)
 
 **Why:** step 2 of the plan. Yoo Sung wants the cave made from scratch with the new models, and settled by playing it.

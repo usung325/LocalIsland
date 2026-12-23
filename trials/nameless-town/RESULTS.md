@@ -218,13 +218,16 @@ Measured in the same way, at 1920 x 1080. Standing at six places on the way up, 
 - **Edges that lie before nothing leave a line of grey specks,** because the two dark colours blend into a third. So the rock behind the cave goes further than the picture.
 - **A long plate has gaps along its rim,** and something dark right under a plate shows through it. Short plates next to each other, and 12 cm in between, are clean.
 
+**Round 2, with health and hard thorns,** measured the same way: 4.9 to 5.0 ms usual, the slowest 11.6, and none of 1,200 pictures over 16.7. The test also climbs the room with hard thorns without touching one. One jump there is tight (2.1 to 2.95 m).
+
 ## Files
 | | |
 |---|---|
 | `start.command` | starts and stops the page |
 | `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
 | `look/walk-test.mjs`, `look/cave-test.mjs` | check without a page who can walk where in the town, and whether the cave can be climbed |
-| `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of and what's solid, and how Brim moves, with every number |
+| `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of, what's solid and what pricks, and how Brim moves, with every number |
+| `look/page/life.mjs`, `shells.mjs` | Brim's health: its rules, with every number, and how it's drawn |
 | `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
 | `look/models/` | our own models, and `rig.cjs`, which moves any of them |
 | `look/shot.cjs` | draws a model without a browser |

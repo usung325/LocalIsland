@@ -196,7 +196,8 @@ const THORNS = {
   a: [[[-0.1, 0, 0], [-0.22, 0.36, 0.1], [0.06, 0.68, 0.14], [0.26, 1.02, 0.12], [-0.02, 1.36, 0.1], [-0.3, 1.64, 0.12], [-0.22, 1.98, 0.14], [0.08, 2.08, 0.16]], [[0.2, 0.92, 0.1], [0.52, 1.1, 0.08], [0.6, 1.46, 0.1]]],
   b: [[[-0.95, -0.03, 0], [-0.78, 0.34, 0.06], [-0.36, 0.46, 0.1], [-0.04, 0.12, 0.1], [0.32, 0.14, 0.08], [0.5, 0.52, 0.06], [0.86, 0.52, 0.06], [0.92, 0.22, 0.08]]],
 };
-const thorns = (S, which, [x, y, z] = [0, 0, 0], { res = 0.026, mirror = false, tilt = 0, size = 1, soft = false } = {}) => lit(S, DOWN, () => THORNS[which].forEach((pts, i) => vine(S, pts.map(([a, b, c]) => { const q = (mirror ? -a : a) * size, h = b * size; return [x + q * Math.cos(tilt) - h * Math.sin(tilt), y + q * Math.sin(tilt) + h * Math.cos(tilt), z + c]; }), { seed: i + 1, res, soft, r: i ? 0.055 : 0.066 })));
+const vineLines = (which, [x, y, z] = [0, 0, 0], { mirror = false, tilt = 0, size = 1 } = {}) => THORNS[which].map((pts) => pts.map(([a, b, c]) => { const q = (mirror ? -a : a) * size, h = b * size; return [x + q * Math.cos(tilt) - h * Math.sin(tilt), y + q * Math.sin(tilt) + h * Math.cos(tilt), z + c]; }));   // the line of each vine
+const thorns = (S, which, at, { res = 0.026, soft = false, ...how } = {}) => lit(S, DOWN, () => vineLines(which, at, how).forEach((pts, i) => vine(S, pts, { seed: i + 1, res, soft, r: i ? 0.055 : 0.066 })));
 
 // ---- husks: shells that somebody left behind ----
 function huskCoil(S, [x, y, z] = [0, 0, 0], { res = 0.022 } = {}) {   // a coil, lying against the wall, open at its wide end
@@ -214,11 +215,12 @@ function huskLong(S, [x, y, z] = [0, 0, 0], { res = 0.022 } = {}) {   // a long 
 }
 
 // ---- the climb as somebody finds it: with the bench in it, two husks beside that, and thorns on the way up ----
+const ON_THE_WAY = [['a', [-2.8, 2.75, -0.9]], ['b', [2.5, 3.4, -0.1], { size: 0.72 }], ['a', [-1.5, 3.7, -1.1], { mirror: true, tilt: -0.35, size: 0.8 }]];
 function scene(S, { res = 0.07, soft = false } = {}) {
   const seat = [1.5, FLOOR, -0.72]; S.bake(); benchLight(S, seat);
   climb(S, { res, dim: (x, y, z) => 1 - 0.85 * Math.max(0, Math.min(1, (2.5 - Math.hypot(x - seat[0], y - 1.1, z)) / 1.2)) }); S.lights.length -= 2;
   resting(S, seat, { floor: false }); huskLong(S, [-0.8, FLOOR, -0.5]); huskCoil(S, [2.86, FLOOR, 0.35]);
-  thorns(S, 'a', [-2.8, 2.75, -0.9], { soft }); thorns(S, 'b', [2.5, 3.4, -0.1], { size: 0.72, soft }); thorns(S, 'a', [-1.5, 3.7, -1.1], { mirror: true, tilt: -0.35, size: 0.8, soft });
+  for (const [which, at, how] of ON_THE_WAY) thorns(S, which, at, { ...how, soft });
 }
 
 // ---- the open strip above, from the side: bare ground with bits of shell on it, and rock below, for both sides of the mouth ----
@@ -251,7 +253,7 @@ module.exports = {
   cave_mouth: { ...deep, deep: 0, SOLID: mouthSolid, beside: [2.2, 2.55, 0], name: 'Cave: the mouth', sculpt: mouth },
   cave_strip: { ...deep, deep: 0, ground: false, beside: [4, 0, 0], name: 'Above the cave, from the side', sculpt: strip, SOLID: () => ({ ledges: [], blocks: [[0, LONG, -DEEP, 0]] }) },
   cave_backing: { ...deep, name: 'Rock behind the shaft', sculpt: backing, SOLID: () => ({ ledges: [], blocks: [] }) },
-  cave_scene: { ...deep, SOLID: climbSolid, SEAT: [1.5, FLOOR + 0.6, -0.6], beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene },
+  cave_scene: { ...deep, SOLID: climbSolid, SEAT: [1.5, FLOOR + 0.6, -0.6], beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene, THORNS: () => ON_THE_WAY.flatMap((one) => vineLines(...one)) },
   cave_scene_soft: { ...deep, SOLID: climbSolid, SEAT: [1.5, FLOOR + 0.6, -0.6], beside: [1.6, 3.4, 0], name: 'Cave: the climb, in peace', sculpt: (S, o) => scene(S, { ...o, soft: true }) },
   shell_wall: { ...deep, name: 'Shells in a wall', sculpt: (S, { res = 0.05 } = {}) => lit(S, RAKE, () => relief(S, { z: 0, res, mat: { r: [32, 13, 10, 10, 11, 11], g: SOFT }, fans: [[-0.75, 0.45, 0.5], [0.1, 0.36, 0.44], [0.86, 0.5, 0.46], [0.8, 1.3, 0.52], [0.5, 2.0, 0.46], [-0.95, 1.95, 0.36], [0.4, 0.86, 0.42]], coils: [[-0.32, 1.38, 0.74]] })) },
   cave_bench: { ...deep, name: 'Cave: the bench', sculpt: (S, o) => resting(S, [0, 0, 0], o) },

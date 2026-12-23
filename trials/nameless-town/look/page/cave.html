@@ -7,7 +7,9 @@
 <style>
   html, body { margin: 0; height: 100%; background: #030406; color: #d9dce1; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { position: fixed; image-rendering: pixelated; }
-  #say { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: 300px; background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
+  #dark { position: fixed; inset: 0; background: #030406; opacity: 0; pointer-events: none; }
+  #life { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; image-rendering: pixelated; }
+  #say { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 62px); left: 8px; max-width: 300px; background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
   #tune { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; width: 232px; max-height: calc(100vh - 16px); box-sizing: border-box; overflow: auto; background: #08080ce0; padding: 8px 10px; display: grid; gap: 5px; }
   label { display: grid; grid-template-columns: 1fr auto; }
   output { color: #ffdc8c; }
@@ -23,8 +25,10 @@
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
+<div id="dark"></div>
+<canvas id="life" role="img"></canvas>
 <div id="say">making the cave...</div>
-<div id="tune"><button id="fold">hide the sliders</button><div id="sliders"></div><div id="far"></div><div class="row" id="buttons"></div></div>
+<div id="tune"><button id="fold">hide the sliders</button><div id="sliders"></div><div id="far"></div><div class="row" id="buttons"></div><div>to practise with</div><div class="row" id="practice"></div></div>
 <script src="/ink/dist/ink-studio.bake.js"></script>
 <script type="module" src="/page/cave.mjs"></script>
 </body>

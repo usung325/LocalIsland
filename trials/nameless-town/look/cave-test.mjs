@@ -2,6 +2,7 @@
 // numbers: node cave-test.mjs run=3 high=1.3
 import { START, makeBody } from './page/body.mjs';
 import * as R from './page/rooms.mjs';
+import { RULES, makeLife } from './page/life.mjs';
 
 const n = { ...START, ...Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.split('='); return [k, Number(v)]; })) }, DT = 1 / 60; let bad = 0;
 for (const [k, v] of Object.entries(n)) if (!(k in START) || !Number.isFinite(v)) { console.error(`${k}=${v} isn't one of the numbers in page/body.mjs`); process.exit(2); }
@@ -59,5 +60,24 @@ const lonely = floors.filter((k) => k !== START_FLOOR && !floors.concat(START_FL
       if ((b.y > 12.1 ? Math.abs(b.x - R.MIDDLE(b.y)) > 1.7 : Math.abs(b.x) > 3.1) && b.y < R.GROUND - 0.1 && b.y > 0) { if (!out++) where = `at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`; } } }
   say(!out && !stuck, `20 minutes of wild running and jumping: never in a wall, never out of the cave${out || stuck ? ` (out ${out}, in a wall ${stuck}, first ${where})` : ''}`);
   const b = fresh(-2.2, 2.1); b.step(DT); const on = !!b.on; b.drop(); for (let i = 0; i < 60; i++) b.step(DT); say(on && b.y < 1.9, 'the down key lets go of a ledge');
+}
+// ---- being hurt (page/life.mjs), by the numbers in Yoo Sung's sheet ----
+{
+  const l = makeLife(), pass = (s) => { for (let i = 0; i < Math.round(s * 60); i++) l.step(DT); };
+  say(l.has === 5 && l.hit() && l.has === 4, 'a hit costs one of five'); say(!l.hit() && l.has === 4, 'the next one right after it costs nothing'); pass(1.25); say(!l.hit(), 'nor does one 1.25 s later'); pass(0.1); say(l.hit(2) && l.has === 2, 'but one after 1.35 s does, and a heavy one costs two');
+  say(l.prick() && l.has === 1, "thorns cost one, and being spared doesn't help"); say(l.gauge === 99, 'being hurt takes nothing from the bar');
+  let s = 0; while (l.has < 2 && s < 9) { l.mend(DT, true); s += DT; } say(Math.abs(s - RULES.mending) < 0.02 && l.gauge === 66, `mending one takes ${s.toFixed(2)} s and 33 of the bar`); for (let i = 0; i < 40; i++) l.mend(DT, true); l.mend(DT, false); say(l.has === 2 && l.gauge === 66 && !l.mending, "letting go too early mends nothing and costs nothing");
+  for (let i = 0; i < 600; i++) l.mend(DT, true); say(l.has === 4 && l.gauge === 0, 'an empty bar mends nothing more'); pass(2); l.hit(2); pass(2); l.hit(2); say(l.has === 0 && !l.hit() && !l.prick(), 'at none it has lost, and nothing more happens to it');
+  l.wake(); say(l.has === 5 && l.room === 66 && l.gauge === 0, 'it wakes with all five, and a third of the bar gone'); const full = makeLife(); for (let i = 0; i < 200; i++) full.mend(DT, true); say(full.gauge === 99, 'with nothing to mend, the bar stays full');
+}
+{
+  const open = makeBody({ ledges: [{ x0: -99, x1: 99, y: 0 }], blocks: [] }, { ...n }); open.put(0, 0); open.knock(-1, RULES.lock); let t = 0; for (; t < RULES.lock - 1e-6; t += DT) { open.press(); open.step(DT, { x: 1, jump: true }); } const at = open.x; say(at < -0.5 && open.y === 0, `a hit throws it ${(-at).toFixed(2)} m back, and no key does anything for ${RULES.lock} s`); for (let i = 0; i < 12; i++) open.step(DT, { x: 1 }); say(open.x > at && open.vx > 0, 'after that it runs again'); open.press(); open.step(DT, { jump: true }); say(open.y > 0, 'and jumps');
+  let inside = 0; for (const f of floors) for (let x = f.x0 + 0.15; x < f.x1; x += 0.15) for (const way of [-1, 1]) { const b = fresh(x, top(f)); if (!b.on || b.inside(b.x, b.y)) continue; b.knock(way, RULES.lock); for (let i = 0; i < 60; i++) b.step(DT); if (b.inside(b.x, b.y)) inside++; } say(!inside, 'nobody is ever thrown into a wall');
+}
+// with the hard thorns: from every floor, all that can be reached without touching one, until it's out of that room
+{
+  const ways = [], clean = (from, to) => { let good = 0; for (let x = from.x0 + 0.1; x < from.x1; x += 0.06) for (const hold of [99, 0.24, 0.2, 0.17, 0.15, 0.13, 0.11, 0.09]) for (const wait of [0, 0.1, 0.2, 0.3]) { const b = fresh(x, top(from)); if (!b.on || b.inside(x, top(from)) || R.pricked(x, top(from))) continue; b.press(); for (let i = 0; i < 90; i++) { const mid = Math.max(to.x0 + 0.12, Math.min(to.x1 - 0.12, b.x)), d = mid - b.x; b.step(DT, { jump: i * DT < hold, x: i * DT < wait || Math.abs(d) < 0.03 ? 0 : Math.sign(d) }); if (R.pricked(b.x, b.y)) break; if (b.on === to) { good++; break; } if (b.on) break; } } if (good) ways.push(`${name(from)} to ${name(to)}: ${good}`); return good > 0; };
+  const low = [START_FLOOR, ...floors.filter((k) => top(k) < 6.5)], got = new Set([START_FLOOR]); for (let more = true; more;) { more = false; for (const f of got) for (const k of low) if (!got.has(k) && top(k) < top(f) + n.high + 0.05 && clean(f, k)) { got.add(k); more = true; } }
+  const lost = low.filter((k) => !got.has(k)); say(low.some((k) => top(k) > 6 && got.has(k)), `the room with hard thorns can be climbed without touching one${lost.length ? ` (not reached: ${lost.map(name).join(', ')})` : ', and every ledge in it reached'}`); console.log(`    jumps that work, of all that were tried: ${ways.join('; ')}`);
 }
 console.log(bad ? `${bad} things are wrong.` : 'All of it holds.'); process.exit(bad ? 1 : 0);

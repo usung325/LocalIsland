@@ -18,10 +18,10 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
 | Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
-| Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Brim runs, jumps, drops through ledges and sits on the bench, with sliders for the numbers. Yoo Sung hasn't played it yet |
+| Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Yoo Sung has played it up to the outside: running and jumping "feels great". **Round 2 is there to play** (2026-12-23): health, being hit, hard thorns to practise with, mending, losing, and what the bench does, from Yoo Sung's sheet |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung:** round 1 of the cave, to play and to say what's off, the questions about its layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** round 2 of the cave, to play and to say what's off, the questions about its layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
@@ -32,8 +32,14 @@ Step 1, one town to walk through, is built (section 1).
 - The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
 - **Made from scratch, with the new models only** (Yoo Sung, 2026-12-23). Nothing from the look trial's side test (`/side`) goes into it, neither its stand-in nor how it moved.
 - **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. Yoo Sung gives the details of the layout when Claude asks.
-- Settle Brim's numbers: running speed, how high and far a jump goes. Sliders on the page change them while playing, and a button saves them for Claude (`look/numbers.jsonl`). They start in `look/page/body.mjs`.
-- **Round 1** (built 2026-12-23): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. At the town's 1.78 m/s the shaft can't be climbed. The shaft's jumps are the hardest: from standing, they only work from the last quarter of a ledge.
+- **Brim's numbers are settled** (Yoo Sung, 2026-12-23: "feels great"): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. They're in `look/page/body.mjs`. Sliders on the page still change them while playing, and a button saves them for Claude (`look/numbers.jsonl`).
+- **No climbing walls and no dash for now** (Yoo Sung, 2026-12-23). Only running and jumping.
+- **Round 1** (built 2026-12-23): the way up. The shaft's jumps are the hardest: from standing, they only work from the last quarter of a ledge.
+- **Round 2** (built 2026-12-23): Yoo Sung's sheet about damage and benches (`specs/player-damage-and-benches.md`), as far as the cave has something for it. The numbers are in `look/page/life.mjs`.
+  - In: five whole shells of health, hits for 1 and 2, thrown back with 0.2 s without a say, spared for 1.3 s, thorns that don't care about that and bring one back to the last safe spot, falling for free, mending one for 33, losing, and waking on the bench with a third of the bar gone. The bench gives back all health and keeps where one wakes.
+  - Nothing in the cave hurts by itself, because its vines are soft. So there are practice hits on the page, and a switch for the same room with hard thorns.
+  - **Waits until there's something for it:** more health out of shards (4 for one, up to 9), charms and all they change, enemies and explosions, parrying, the downward slam and the shadow dash, swimming in acid, harder boss tiers, what's left behind where one lost (it needs a currency and fighting), enemies coming back after a rest, and the map with its quill.
+- **What's left:** how long the way is, and the bench's place (section 5).
 - The vines are the soft ones.
 - **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
 
@@ -55,7 +61,7 @@ Step 1, one town to walk through, is built (section 1).
 
 **Backlog,** from Yoo Sung's walk through the town (2026-12-23). None of it is started, and Yoo Sung says when:
 - **The jump answers too slowly.** Brim crouches for 0.22 s before leaving the ground. It should leave the ground at once, as in the cave.
-- **Brim is a little slow.** Sliders for walking and running speed, and a test run to try them on. What gets settled in the cave (step 2) is the place to start from.
+- **Brim is a little slow.** Sliders for walking and running speed, and a test run to try them on. The cave's numbers feel great to Yoo Sung (3.0 m/s, and a jump that leaves the ground at once), so start from those.
 - **The ground's texture is too coarse next to the models.** Fine if that's what the speed needs, so first measure what a finer ground costs.
 - **The ground looks higher than where the feet touch it.** Find out whether it's the ground's dots, the grass or the shadow, and fix that.
 - **Grass:** try the technique in https://threejsresources.com/guides/grass for speed. In short: one blade, drawn thousands of times in one go, bent by the wind on the graphics chip with a wave that runs through the field, in tiles, and fewer blades further away. It's written for triangles in three.js, and Ink Studio draws dots, so it needs either a pass of its own next to Ink Studio's or the same idea with dots. The town has the tiles, the wind and the fewer blades already, but not the one blade drawn many times.
@@ -101,6 +107,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The campaign and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
 - A game with cutscenes and story arcs while the campaign is played. A simulation, with her living on her own, when it isn't.
 - Dialogue is live, from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points in the campaign you can chat with her.
+- **Health, damage and benches follow Yoo Sung's sheet** (2026-12-23), `specs/player-damage-and-benches.md`. Falling never costs anything. The town gets a bench, with a station for travelling near it.
 - She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the campaign she mentions what she found in the simulation.
 - You enter the world as the visitor, who can't speak: you type, and she senses what is meant.
 - One person plays, and there's one save. Several people can watch at the same time, but only one can be the visitor.
@@ -130,12 +137,16 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **For the look** (from the trial): build on Ink Studio's renderer, pinned to the version we have, with a thin layer of our own around it so that it can still be swapped.
 - **Dungeons are seen from the side,** and the town from above.
 - **Simple sword fights,** and no boss in the first dungeon.
-- **For the cave** (step 2), Claude's picks for round 1:
+- **For the cave** (step 2), Claude's picks:
   - One jumps up through ledges from below, and the down key drops through them. Floors and walls let nothing through.
   - Brim always runs in front of everything, so that nothing hides it.
-  - It's shorter than in the layout: 30 m from the bench to the top, where the layout has 56.
+  - It's 30 m from the bench to the top. In Claude's small model of the world the same way is 56 m (29 of climb, 27 of shaft), which is a guess too: Yoo Sung's sheets give no height for it.
   - The bench is in the lowest room, and whoever falls out of the bottom is back at the bench.
   - Three imobas drift in the shaft, and look at Brim when it comes near.
+  - Health is drawn as little shells, and what it mends with as a bar in three parts. The sheet calls them masks and doesn't say how they look, and nothing is copied from Team Cherry's games.
+  - The bar holds 99, so three mendings. Mending takes 0.9 s of standing still, and moving or being hit stops it.
+  - A hit throws Brim back at 4 m/s, about 0.9 m. There's a slider for it.
+  - What the bench keeps is in the browser until the game has its own save.
 - **For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
   - Three of the ten houses have lit lamps, and her home. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
   - Where the spring, the fire, the workbench and the stool are: around the square, near her home.
@@ -148,21 +159,22 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 ## 5. Open
 **What the dungeon brief has to settle.** Yoo Sung is having it made. Wait for it before designing a dungeon.
 - Side view or not, and how much fighting (Claude's picks are above).
-- The visitor's moves with their numbers, health, benches, what failing costs, and keyboard or controller.
+- More moves for the visitor, and keyboard or controller. Running, jumping, health, benches and what losing costs are settled (section 3).
 - When she runs one: when you ask, by herself while nobody is there, or both.
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
 
 **The cave's layout** (step 2), for Yoo Sung:
-- How long is the way? The layout has 29 m of climb and 27 m of shaft. Round 1 has 12 and 16.
-- Where is the bench: at the start, as in round 1, or halfway up, next to the shaft, as in the layout? There it's a cave of its own, 18 m wide and 8 m high, and its shortcut goes up to the town. What's in that cave?
-- Does Brim get more moves here, such as climbing walls or a dash, or only running and jumping?
-- What does falling cost: nothing, as now, or something?
+- How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. Yoo Sung wants to see the layout reference first ("whole wood by day"). Its picture is in the brief's zip in Downloads, and not in this folder.
+- Where is the bench: at the start, as now, or halfway up, next to the shaft, as in Claude's small model of the world? There it's a cave of its own, 18 m wide and 8 m high, with the shortcut to the town. What's in that cave?
+- What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from.
+- Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The sheet has thorns that hurt, and section 3 says they turn soft in the town.
 
 **The world**
 - What's in each closed area and how it opens (step 4).
 - How many houses are lived in.
 - Whether the ornament is on her shelf from the start, or only once it's found in the decaying house.
 - The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.
+- Where the town's bench and its station go, and what one travels with.
 - The camera in the town: it's still the trial's. It follows at a fixed tilt, turns in steps and pulls back.
 
 **The game**

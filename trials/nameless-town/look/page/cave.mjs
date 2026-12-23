@@ -11,34 +11,37 @@ import creatures from '/models/assets/creatures.cjs';
 import { models, fetchModels } from '/page/town.mjs';
 import * as R from '/page/rooms.mjs';
 import { START, makeBody } from '/page/body.mjs';
+import { RULES, makeLife } from '/page/life.mjs';
+import { makeShells } from '/page/shells.mjs';
 
-const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), PITCH = 0.1, FOV = (38 * Math.PI) / 180, DIST = 11;
-const FRONT = 0.78;   // how far in front Brim runs: right before the ledges, so that nothing ever hides it
+const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const LOOK = { near: 38 };   // how many of the picture's pixels a metre is
 const rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 
 // ---- the numbers, and what's kept of them in this browser ----
-const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m', 0.8, 2.6, 0.05], up: ['jump, seconds to the top', 0.2, 0.6, 0.01], fall: ['falling, how much harder', 1, 2.4, 0.05], cut: ['tap, how much is left of it', 0, 1, 0.05], grip: ['getting to full speed, s', 0.01, 0.3, 0.01], air: ['the same in the air, s', 0.01, 0.5, 0.01], near: ['how close, pixels a metre', 24, 60, 1] };
+const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m', 0.8, 2.6, 0.05], up: ['jump, seconds to the top', 0.2, 0.6, 0.01], fall: ['falling, how much harder', 1, 2.4, 0.05], cut: ['tap, how much is left of it', 0, 1, 0.05], grip: ['getting to full speed, s', 0.01, 0.3, 0.01], air: ['the same in the air, s', 0.01, 0.5, 0.01], push: ['thrown back by a hit, m/s', 0, 9, 0.25], near: ['how close, pixels a metre', 24, 60, 1] };
 const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers', numbers = { ...FIRST };
 try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
 export const app = { clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
 window.app = app;
-const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers); app.body = body; app.renderer = renderer; app.gl = canvas.getContext('webgl2');
+const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')); app.body = body; app.life = life; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
 // ---- what Brim does, as the model shows it ----
 const him = { move: 'stand', since: 0, turn: 70, stride: 0, idle: 0, sits: false, air: 0 };
 function act(t, dt) {
   const go = (move) => { if (him.move !== move) { him.move = move; him.since = t; } }, fast = Math.abs(body.vx);
+  if ((him.trip && !him.trip.moved) || body.lock) { him.idle = 0; go('hurt'); return; }
   if (him.sits) { go('sit'); him.turn = ease(him.turn, 0, dt * 14); return; }
   him.turn = ease(him.turn, body.side * 70, dt * 26);
   if (!body.on) { him.idle = 0; him.air += dt; if (him.air > 0.03 || body.vy > 0) go(body.vy > 0 ? 'rise' : 'fall'); return; }
-  him.air = 0;
+  him.air = 0; if (life.mending) { him.idle = 0; go('mend'); return; }
   if (fast > 0.25) { him.idle = 0; go('run'); him.stride += (fast * dt * 0.36) / 0.86; return; }   // its legs go as far as it goes: 0.86 m for a left and a right step
   him.idle += dt; if (body.landed < 0.2 && body.fell > 2.5) go('land'); else if (him.move !== 'land' || t - him.since > 0.2) go(him.idle > 7 ? 'look' : 'stand');
 }
 const AWAY = -60, shown = () => {   // its shadow stays on whatever is below it
   if (him.sits) return { move: 'sit', at: [R.SEAT.x, R.SEAT.y, R.SEAT.z], turn: him.turn, since: him.since };
+  if (life.spared && !him.trip && !body.lock && app.clock % 0.16 > 0.1) return { move: him.move, at: [body.x, AWAY, FRONT], turn: him.turn, since: him.since };   // it flickers while nothing can hit it
   const floor = body.under(body.x, body.y + 0.02) ?? AWAY;
   return { move: him.move, at: [body.x, floor, FRONT], lift: body.y - floor, turn: him.turn, since: him.move === 'run' ? app.clock - him.stride : him.since, ease: body.on ? 0.1 : 0.06 };
 };
@@ -51,15 +54,35 @@ function drift(m, t, dt) {
 }
 
 // ---- the keys ----
-const down = new Set(), KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', z: 'jump', k: 'jump', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', r: 'again' };
-function again() { him.sits = false; body.put(R.START.x, R.START.y); Object.assign(app.run, { on: false, time: 0, falls: 0 }); body.jumps = 0; }
+const down = new Set(), KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', z: 'jump', k: 'jump', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', h: 'mend', r: 'again', 1: 'hit', 2: 'heavy' };
+function home() { him.sits = false; him.trip = null; body.put(R.START.x, R.START.y); him.safe = { ...R.START }; Object.assign(app.run, { on: false, time: 0, falls: 0, high: 0, done: false }); body.jumps = 0; }
+function again() { life.afresh(); home(); }   // everything as at first
+// ---- the bench: it gives back all health and is where Brim wakes after losing. What's kept is in this browser until the game has a save ----
+const BENCH = 'cave bench';
+function rest() { him.sits = true; body.vx = 0; life.rest(); try { localStorage.setItem(BENCH, JSON.stringify({ at: 'cave', gauge: life.gauge, room: life.room })); } catch { /* not kept, then */ } }
+function back() { try { const kept = JSON.parse(localStorage.getItem(BENCH) || 'null'); if (kept && [kept.gauge, kept.room].every((v) => Number.isFinite(v) && v >= 0 && v <= RULES.gauge)) { life.room = kept.room; life.gauge = Math.min(kept.gauge, kept.room); } } catch { /* nothing kept */ } }
+// ---- being hurt ----
+const trip = (why) => { him.trip = { why, t: 0, moved: false }; };
+// a hit by somebody or something. from: the side it comes from, -1 or 1. Brim is thrown the other way
+function hit(cost = RULES.hit, from = body.side) { if (him.trip) return false; if (him.sits) { him.sits = false; body.put(R.SEAT.x, R.SEAT.floor); } if (!life.hit(cost)) return false; body.knock(-from, RULES.lock); if (!life.has) trip('lost'); return true; }
+const WAYS = { thorns: { dark: [0.12, 0.26], move: 0.28, light: [0.3, 0.46] }, lost: { dark: [0.5, 0.9], move: 1.1, light: [1.2, 1.6] } };   // seconds: hurt, the dark comes, it's moved, and it's light again
+function goOn(dt) {
+  const { trip: now } = him, way = WAYS[now.why]; now.t += dt; if (now.why === 'lost' && !now.moved) body.step(dt);
+  if (!now.moved && now.t >= way.move) { now.moved = true; if (now.why === 'thorns') body.put(him.safe.x, him.safe.y); else { life.wake(); home(); him.trip = now; body.put(R.SEAT.x, R.SEAT.floor); rest(); app.settle(); } }
+  $('dark').style.opacity = Math.round(rise(...way.dark, now.t) * (1 - rise(...way.light, now.t)) * 5) / 5; if (now.t >= way.light[1]) { him.trip = null; $('dark').style.opacity = 0; }
+}
+// thorns take what they cost and bring Brim back to where it last stood safely. Being spared doesn't help against them
+function look() {
+  if (app.thorns && R.pricked(body.x, body.y)) { if (life.prick()) trip(life.has ? 'thorns' : 'lost'); return; }
+  const { on } = body; if (on && !body.lock && body.x > on.x0 + 0.1 && body.x < on.x1 - 0.1 && !(app.thorns && R.pricked(body.x, body.y, 0.27))) him.safe = { x: body.x, y: body.y };
+}
 export function key(name, on) {
   const what = KEY[name.length === 1 ? name.toLowerCase() : name]; if (!what) return false;
   if (!on) { down.delete(what); return true; } if (down.has(what)) return true; down.add(what);
-  if (what === 'again') again();
+  if (what === 'again') { again(); $('dark').style.opacity = 0; } if (what === 'hit' || what === 'heavy') { hit(RULES[what]); return true; } if (him.trip || what === 'mend') return true;
   const bench = body.on && Math.abs(body.x - R.SEAT.x) < 0.8 && Math.abs(body.y - R.SEAT.floor) < 0.05;
   if (him.sits) { him.sits = false; body.put(R.SEAT.x, R.SEAT.floor); if (what === 'jump') body.press(); return true; }
-  if (what === 'up' && bench) him.sits = true; else if (what === 'jump' || what === 'up') body.press(); else if (what === 'down') body.drop();
+  if (what === 'up' && bench) rest(); else if (what === 'jump' || what === 'up') body.press(); else if (what === 'down') body.drop();
   return true;
 }
 app.key = key;
@@ -79,7 +102,7 @@ let group = null, base = null, fresh = true, colours = null, coloursFor = '';
 const parts = R.STACK.map((s, i) => ({ ...s, id: `part_${i}`, on: false }));
 export function paint(t) {
   const cam = camera(), s = size(), half = (s.height * cam.px) / 2 / CP + 0.4; fit(s); let n = base.counts.reduce((a, b) => a + b, 0);
-  for (const p of parts) { const on = p.y - (p.low || 0) < cam.target[1] + half && p.y + p.tall > cam.target[1] - half; if (on !== p.on) { p.on = on; group.update(p.id, { visible: on }); } if (on) n += models[`room_${p.room}.near`].count; } app.count = n;
+  for (const p of parts) { const on = (p.thorns ?? app.thorns) === app.thorns && p.y - (p.low || 0) < cam.target[1] + half && p.y + p.tall > cam.target[1] - half; if (on !== p.on) { p.on = on; group.update(p.id, { visible: on }); } if (on) n += models[`room_${p.room}.near`].count; } app.count = n;
   const deep = 1 - rise(R.GROUND - 6, R.GROUND + 0.4, cam.target[1]), key = deep.toFixed(2); if (key !== coloursFor) { coloursFor = key; colours = W.light(DAY, Number(key)); }   // from the dark up into the daylight
   renderer.render(base.world, { width: s.width, height: s.height, time: t, instances: group, ...(!fresh && { changedRows: [] }), paletteRemap: colours, outline: true, dither: 0.2, damp: false, colored: false, camera: cam }); fresh = false;
 }
@@ -90,16 +113,20 @@ app.paint = paint; app.stale = () => { fresh = true; };
 const aim = () => { const s = size(); return [ease(R.MIDDLE(body.y), body.x, 0.45), Math.max(body.y + 0.75, s.height / numbers.near / 2 - 1.1)]; };
 export function step(t, dt) {
   app.clock = t;
-  if (!him.sits) body.step(dt, { x: (down.has('right') ? 1 : 0) - (down.has('left') ? 1 : 0), jump: down.has('jump') || down.has('up') });
+  life.step(dt);
+  if (him.trip) goOn(dt); else if (!him.sits) {
+    const mends = life.mend(dt, down.has('mend') && body.on && !body.lock && Math.abs(body.vx) < 0.3);
+    body.step(dt, mends ? {} : { x: (down.has('right') ? 1 : 0) - (down.has('left') ? 1 : 0), jump: down.has('jump') || down.has('up') }); look();
+  }
   const { run } = app; if (!run.on && body.y > 1 && body.on) { if (!run.done) run.on = true; } if (body.y <= 0.31 && !run.on) run.done = false;
   if (run.on) run.time += dt; if (run.on && body.on && body.y > R.GROUND - 0.05) { run.on = false; run.done = true; run.last = { time: run.time, jumps: body.jumps, falls: run.falls }; run.best = Math.min(run.best ?? 1e9, run.time); }
   if (body.on && run.on) { if (body.y < (run.high ?? 0) - 1.6) { run.falls++; run.high = body.y; } run.high = Math.max(run.high ?? 0, body.y); } if (!run.on) run.high = 0;
-  if (body.y < R.LOWEST) { again(); app.shade = 0; }   // out through the bottom, where visitors will come from: back to the bench
+  if (body.y < R.LOWEST && !him.trip) home();   // out through the bottom, where visitors will come from: back to the bench. Falling costs nothing
   if (body.x > R.EXIT && !app.gone) { app.gone = true; if (!app.stay) location.href = `/?at=cave+mouth&day=${DAY}`; }
-  act(t, dt); for (const m of drifters) drift(m, t, dt); base.world.anim.update(dt, t);
+  act(t, dt); for (const m of drifters) drift(m, t, dt); base.world.anim.update(dt, t); shells(life, RULES, dt);
   const [x, y] = aim(); app.at = [ease(app.at[0], x, dt * 7), ease(app.at[1], y, dt * (Math.abs(y - app.at[1]) > 1.6 ? 12 : 7)), 0]; if (Math.abs(y - app.at[1]) > 6) app.at = [x, y, 0];
 }
-Object.assign(app, { step, camera, him, again, settle() { app.at = [...aim(), 0]; } });
+Object.assign(app, { step, camera, him, again, hit, rest, settle() { app.at = [...aim(), 0]; } });
 
 const frames = []; let before = 0; app.frames = frames;
 function draw(ms) {
@@ -112,7 +139,7 @@ function draw(ms) {
 const secs = (v) => `${v.toFixed(1)} s`;
 function tell() {
   const { run } = app, mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1);
-  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, R to start again`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
+  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
 }
 const round = (v, by) => v.toFixed(by < 0.1 ? 2 : by < 1 ? 1 : 0), shows = {};
 function told() { const { run, high, up, fall } = numbers, down = Math.sqrt((high * up * up) / high / fall), air = up + down; $('far').textContent = `a full jump: ${air.toFixed(2)} s in the air, ${(run * air).toFixed(1)} m far`; for (const [k, [, , , by]] of Object.entries(SLIDERS)) { shows[k].input.value = numbers[k]; shows[k].output.textContent = round(numbers[k], by); } }
@@ -126,6 +153,8 @@ const tuning = (on) => { $('tune').classList.toggle('shut', !on); $('fold').text
 $('fold').onclick = () => { tuning($('tune').classList.contains('shut')); canvas.focus(); }; tuning(innerWidth > 1300);   // there's room beside the cave on a big screen only
 button('start again', again); button('numbers as at first', () => { Object.assign(numbers, FIRST); keep(); });
 button('save these for Claude', async (b) => { const table = [Object.fromEntries(Object.keys(SLIDERS).map((k) => [k, numbers[k]]))], got = await fetch('/numbers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what: 'cave', table, run: app.run.last }) }).catch(() => null); b.textContent = got?.ok ? 'saved' : "that didn't work"; setTimeout(() => { b.textContent = 'save these for Claude'; }, 1500); });
+const practise = (label, act) => { const b = Object.assign(document.createElement('button'), { textContent: label() }); b.onclick = () => { act(); b.textContent = label(); canvas.focus(); }; $('practice').append(b); };
+practise(() => 'a hit', () => hit(RULES.hit)); practise(() => 'a heavy hit', () => hit(RULES.heavy)); practise(() => `hard thorns: ${app.thorns ? 'on' : 'off'}`, () => { app.thorns = !app.thorns; }); practise(() => 'fill the bar', () => { life.gauge = life.room; });
 button('to the town', () => { location.href = `/?at=cave+mouth&day=${DAY}`; });
 if (asked.has('bare')) document.body.classList.add('bare');
 
@@ -134,6 +163,6 @@ async function begin() {
   const who = (f) => ({ now: f });
   base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, ...drifters.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
   group = createSplatInstances(Object.fromEntries(Object.keys(R.ROOMS).map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; })), parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false }))); app.group = group;
-  again(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
+  again(); back(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();
