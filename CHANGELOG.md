@@ -2,6 +2,22 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Five residents who could come home: Oddle, Thatch, Pip, Tavi and Bram (2026-12-24)
+
+**Why:** Yoo Sung sent their sheets, and then asked for more interesting colours, like the ones the finished characters have.
+
+- **Five new models** in `look/models/assets/`: `oddle.cjs`, `thatch.cjs`, `pip.cjs`, `tavi.cjs` and `bram.cjs`. Their heights and widths are within about 5% of the sheets.
+- **Colours:** Oddle blue and crimson, Thatch teal and gold, Pip teal and copper with a lit lamp, Tavi bright blue and peach, Bram copper and plum. All from the shared 64.
+- **Moves:** all of them stand, walk, sit, look and talk, and each has some of their own: Oddle watches the horizon and greets, Thatch tends a seedling, Pip mines and lights lamps, Tavi thinks and bows, Bram boasts, startles and cheers.
+- **Our own:** faces, headgear, markings, and how the props are made.
+- **For later, in the game:** in Pip's move `light` a spark arrives at the door's lamp after 2.2 s, so that lamp should go on then. Thatch brings a seedling for `tend` (the part `sprout`), to hide if the game has a plant there.
+- **Not good yet:** Oddle's hand covers an eye in `watch` from some angles, Thatch's smaller curls are hard to read at game size, and Pip's shell looks more blue than teal from behind.
+- They aren't in the town yet, and their part in the story isn't decided.
+
+**To see them:** `node trials/nameless-town/look/figures-server.mjs`, then `/assets` on port 7181. All together: `trials/nameless-town/pictures/residents.png`.
+
+**To undo it:** delete the five files. Nothing else uses them.
+
 ### The ridge is skipped for now (2026-12-24)
 
 **Decided by Yoo Sung:** after the shortcut come the hollow (3), the tunnel under the town (4), the deep gallery (5) and the far shelf (6). The ridge (2) stays bare land behind its gate. Only `PLAN.md` changed.

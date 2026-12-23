@@ -13,6 +13,15 @@ shapes and lines of our own. The real models are in the town now, so the columns
 | **Skrills**, shy animals on the surface | skrill: `creatures.cjs` | not there yet | "a family of shy little crawlers" under her doorstep, in one memory |
 | **Imobas**, which drift in the caves | imoba: `creatures.cjs` | not there yet | not there yet |
 
+**The five who could come home** (2026-12-24, picture in `pictures/residents.png`). Their models are finished. Their part in the story is a proposal in their sheets, not decided.
+| Who | Model | From the sheet | Where they would come home from |
+|---|---|---|---|
+| **Oddle**, the old watcher | `oddle.cjs` | `npc-oddle-spec.md` | way 2, the ridge (skipped for now) |
+| **Thatch**, the gardener | `thatch.cjs` | `npc-thatch-spec.md` | way 3, the hollow |
+| **Pip**, the lamp keeper | `pip.cjs` | `npc-pip-spec.md` | way 5, the deep gallery |
+| **Tavi**, the bridge keeper | `tavi.cjs` | `npc-tavi-spec.md` | way 6, the far shelf |
+| **Bram**, who went to the edge | `bram.cjs` | `npc-bram-spec.md` | way 7, the wasteland edge |
+
 Files without a folder are in `look/models/assets/`. The places and things there are listed by `look/asset-sheet.cjs --list`.
 
 Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.

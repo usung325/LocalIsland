@@ -17,6 +17,7 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
+| Five residents who could come home | **Models done** (2026-12-24), from Yoo Sung's sheets: Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Not in the town yet, and their part in the story isn't decided. `trials/nameless-town/CAST.md` says who is who |
 | Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Yoo Sung has played it up to the outside: running and jumping "feels great". **Round 2 is there to play** (2026-12-23): health, being hit, hard thorns to practise with, mending, losing, and what the bench does, from Yoo Sung's sheet |
 | Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. Yoo Sung: "looks fine" (2026-12-24). The other six aren't started |
@@ -58,7 +59,7 @@ Step 1, one town to walk through, is built (section 1).
   - **It opens from the town side, after the long climb.** The slab lies on top of the hole, so it can't be opened from the bench below. It stays shut until the climb to the town is done. Then Brim strikes or pushes it from above, it breaks or slides aside, and the hole stays open for good. From then on one can drop down to the bench.
   - **The slab keeps its height** (2026-12-24), although Brim can't be seen behind it from the lane.
   - **Ledges** to climb up, like the shaft but easier. Going down is one free drop, since falling costs nothing.
-- **Way 3, the hollow** (being settled with Yoo Sung, 2026-12-24). Decided: it's **overgrown and misty**, with tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town. Open: how the rubble opens, and what and who is in it.
+- **Way 3, the hollow** (being settled with Yoo Sung, 2026-12-24). Decided: it's **overgrown and misty**, with tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town. Open: how the rubble opens, and what and who is in it. Thatch's sheet proposes that Thatch, a gardener, is the one there (the model is done).
 
 **Step 5. The game**
 - Only when Yoo Sung says so. It's the campaign, her memory and talking, her dungeon runs, and moving v2's server and brain into the new world (section 7).
@@ -105,6 +106,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The sheets are measurements.** Models keep their proportions, so that testing with them is right. A model never drifts into another object. Yoo Sung sees each piece as it's made.
 - Faces, headgear, markings and names are our own. Nothing is copied from Team Cherry's games: no designs, no pictures, no lines of dialogue.
 - **The players:** Candela, the resident, 1.0 m tall. Brim, the visitor, 0.6 m. Both are finished (2026-12-23).
+- **New characters get strong colours, like the two players** (2026-12-24): one main colour, one warm accent and one light, out of the shared 64. That's newer than the colours in the five residents' sheets. Sizes and shapes stay as in the sheets.
 - **Small things to pick up are twice as big as in the sheets** (2026-12-23).
 
 ### The game

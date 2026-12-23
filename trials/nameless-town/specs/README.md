@@ -24,6 +24,10 @@ All sizes use **Hh**, Hornet's standing height from feet to horn tips.
 - `creature-skrill-spec.md`, surface wildlife
 - `creature-imoba-spec.md`, cave wildlife
 
+## Residents who come home (sent on 2026-12-24)
+Their sizes and shapes count. Their colours don't: Yoo Sung asked for more interesting ones, like Candela's and Brim's. Their roles say "Not decided".
+- `npc-oddle-spec.md`, `npc-thatch-spec.md`, `npc-pip-spec.md`, `npc-tavi-spec.md`, `npc-bram-spec.md`
+
 ## Environments
 - `env-world-layout-spec.md`, size, layers, connections, locked areas
 - `env-nameless-town-spec.md`, the starting town
