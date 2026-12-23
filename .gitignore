@@ -1,0 +1,16 @@
+# Private, or written by the live island
+memory*.json
+talk-archive.json
+chat-log*.txt
+*.log
+open.pid
+books/
+
+# Node, downloaded from nodejs.org (see PROJECT.md, section 5)
+tools/
+
+# v2 has its own Git repository (branch main in the same GitHub repo)
+v2/
+
+.claude/
+.DS_Store

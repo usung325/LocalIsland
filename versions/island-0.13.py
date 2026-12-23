@@ -1,0 +1,1827 @@
+#!/usr/bin/env python3
+"""A tiny island in your terminal.
+
+  python3 island.py          opens Sprout's island
+  python3 island.py Mochi    opens (or creates) a separate island for Mochi
+
+Plain code decides what Sprout does. A local AI (Ollama) only writes what it says.
+The AI gets text and gives back text. It has no tools, no files and no internet.
+Each island only uses its own small files: character.txt (personality), memory.json,
+chat-log.txt (everything said, word for word), and a "Start" file you can double-click.
+"""
+import codecs, collections, fcntl, json, math, os, random, re, select, shlex, shutil, signal, subprocess, sys, termios, threading, time, tty, unicodedata
+import datetime, urllib.request
+
+# ---- things you can change -------------------------------------------------
+NAME = " ".join(re.sub(r"[^\w -]", "", " ".join(sys.argv[1:])).split()).strip("-")[:20].strip() or "Sprout"
+MODEL = "qwen3.5:4b"                  # any model you have in Ollama
+SHOW_AI = True                        # show the AI panel under the island (/ai turns it on and off)
+MODEL_GB = 6                          # the model's memory grows with use. Above this, it's unloaded and reloads fresh
+START = {"tree": 9, "door": 47, "rock": 35}
+
+# three islands in a row, joined by little bridges. It lives on all of them and walks between them
+ORDER = ["library", "home", "forest", "falls"]
+ISLE_NAME = {"library": "Library", "home": "Home", "forest": "Fruit forest", "falls": "Waterfall"}
+ISLE_TO = {"library": "the library", "home": "home", "forest": "the fruit forest", "falls": "the waterfall"}
+ISLE_ABOUT = {"falls": "a waterfall pours down from somewhere high above into a pond, and the water spills over the edge "
+                       "into the deep below. Nobody knows where the water comes from"}
+LANDMARKS = {"library": {"bookshelf": 17, "armchair": 38}, "forest": {"appletree": 13, "stump": 29, "berrybush": 44},
+             "falls": {"pond": 40}}
+FIXED = {"bookshelf", "armchair", "appletree", "stump", "berrybush", "pond"}   # part of the island: can't be taken or dropped
+MYSTERIES = {"door", "pond"}          # questions it never finds the answer to. The AI writes the other wonders
+FRESH_FOR = 30 * 60                   # how long a drink from the pond keeps it feeling good
+STAY = 8 * 60                         # after it arrives on an island, it stays at least this long (unless hungry or planned)
+PICK_EVERY = 90                       # how often the AI picks what to do next from code's shortlist (and on arriving somewhere)
+LABEL = {"appletree": "apple tree", "berrybush": "berry bush"}
+FRUIT = {"appletree": (3, 2400, "an apple"), "berrybush": (5, 1500, "some berries")}   # most it holds, seconds to grow one, what it picks
+FOOD = {"apple": "apple", "pear": "pear", "berries": "handful of berries"}             # what /feed can leave
+FULL_FOR = 6 * 3600                   # how long a full tummy lasts
+BOOKS = ["Small Stones", "The Quiet Cloud", "How Moss Waits", "Night Lights", "The Little Lamp", "A Map of Nowhere", "Rain on Leaves"]
+AWAY_AFTER = 600                      # no key pressed for this long and you count as away
+AWAY_MIN = 300                        # a "while you were away" page only after this long
+# hobbies: points are given once a night to what it spent the day with (3, 2, 1). They never go down
+TIERS = [(30, "Mastered"), (10, "Nearly a hobby"), (1, "Interest")]
+HOBBY = {"tree": "trees", "door": "the door", "rock": "rocks", "flower": "flowers", "lamp": "lamps", "cushion": "cushions",
+         "shell": "shells", "box": "boxes", "bookshelf": "reading", "armchair": "the armchair", "stump": "the old stump",
+         "appletree": "fruit", "berrybush": "fruit", "apple": "fruit", "pear": "fruit", "berries": "fruit", "pond": "the waterfall"}
+TOPICS = sorted(set(HOBBY.values())) + ["the sky", "my friend", "nothing in particular"]   # what a note can be about
+
+# how tempting each move is:  base + needs + what it's thinking about
+def is_night(hour):
+    return hour >= 23 or hour < 7                            # its bedtime: it sleeps a lot, and writes its diary
+
+def tempting(s, hour, now):
+    night, here = is_night(hour), s.get("isle", "home")
+    wonders = {w["kind"] for w in s.get("wonders", [])}
+    planned = {p["thing"] for p in s.get("plans", []) if due(s, p, now)}
+    appetite = max(0.0, 0.7 - s.get("full", 0.8)) * 3        # nothing when full, strong when its tummy is low
+    settled = now - s.get("arrived", 0) < STAY              # just got here: it stays a while before going anywhere else
+    yield "wander", None, 0.5 + s["energy"] * 0.3
+    yield "wait", None, 0.3 + 0.15 * len(wonders)            # waiting is where it thinks
+    yield "sleep", None, s["tired"] * 1.9 - 0.9 + (0.7 if night else 0)
+    for isle in ORDER:                                       # a trip to another island, just to be there
+        if isle != here and not settled:
+            new = 0.5 if isle not in s.get("been", []) else 0
+            yield "go", isle, 0.1 + s["curious"] * 0.3 + new - 0.15 * hops(here, isle)
+    for t in s["things"]:
+        if not t.get("spotted", True):                      # it can't want what it hasn't noticed yet
+            continue
+        far = 0.35 * hops(here, t.get("isle", "home"))       # things on other islands are a walk away
+        new = 0 if t["seen"] else 1
+        plan = 0.6 if t["id"] in planned else 0              # it means to keep its plans
+        if far and settled and not plan and not (appetite > 0.6 and (t["kind"] in FOOD or t.get("fruit"))):
+            continue
+        hob = 0.08 * tier(s, HOBBY.get(t["kind"], t["kind"]))   # its hobbies pull a little
+        if t["kind"] in FOOD:                                # something to eat that you left
+            yield "eat", t["id"], appetite + 0.4 - far
+            continue
+        if t.get("fruit") and appetite > 0:                 # it only picks fruit when it's peckish
+            yield "eat", t["id"], appetite + 0.05 - far + hob
+        if t["kind"] == "pond" and s.get("fresh_until", 0) <= now:   # it doesn't need to drink, but it feels so good
+            yield "drink", t["id"], 0.25 + s["tired"] * 0.4 + max(0, 0.55 - s["mood"]) + t["fond"] * 0.4 + hob - far
+        if t["kind"] == "bookshelf":
+            yield "read", t["id"], s["curious"] * 0.7 + t["fond"] * 0.4 + hob + plan - far
+        yield "look", t["id"], s["curious"] * (0.5 + new * 1.4) + t["fond"] * 0.5 + (0.3 if t["kind"] in wonders else 0) + plan + hob - far
+        if t["kind"] != "gift":                              # a gift gets opened, not sat by
+            yield "sit", t["id"], s["tired"] * 0.6 + t["fond"] * 0.45 + plan + hob - far
+
+# what it can wonder about. The door's answer is never found.
+WONDER = {"door": "what is behind the door?", "tree": "how did the tree get so tall?", "rock": "where did the rock come from?",
+          "lamp": "why does the lamp glow?", "shell": "where did the shell come from?", "flower": "who planted the flower?",
+          "cushion": "who made the cushion?", "box": "what used to be in the box?", "bookshelf": "who wrote all the books?",
+          "appletree": "how do the apples grow back?", "pond": "where does the waterfall come from?",
+          "armchair": "who sat in the armchair first?", "stump": "how old is the stump?", "berrybush": "why are the berries so small?"}
+WONDERING = {"tree": "how the tree got so tall", "rock": "where the rock came from", "lamp": "why the lamp glows",
+             "shell": "where the shell came from", "appletree": "how the apples grow back", "pond": "where the waterfall comes from"}   # as "wondering ...". The rest read the same
+
+# what each move does:   seconds, tired, curious, mood
+MOVES = {
+    "wander": (2, +0.01, -0.04, 0.01),
+    "wait":   (4, -0.01, +0.03, 0.00),
+    "look":   (6, +0.01, -0.30, 0.06),
+    "sit":    (10, -0.03, +0.04, 0.03),
+    "sleep":  (45, -0.60, +0.15, 0.03),
+    "read":   (12, +0.01, -0.35, 0.05),
+    "eat":    (5, -0.01, 0.00, 0.05),
+    "go":     (3, +0.02, -0.10, 0.02),
+    "drink":  (6, -0.10, +0.02, 0.20),
+}
+# -----------------------------------------------------------------------------
+
+HOME = os.path.dirname(os.path.abspath(__file__))
+HERE = HOME if NAME == "Sprout" else os.path.join(HOME, NAME)      # every extra island gets its own folder
+SAVE, SELF = os.path.join(HERE, "memory.json"), os.path.join(HERE, "character.txt")
+LOG = os.path.join(HERE, "chat-log.txt")
+BOOKS_DIR = os.path.join(HERE, "books")   # .txt files put here show up on the library shelf. Code reads them, a page at a time
+PAGE = 500                                # about this many characters a page
+PID = os.path.join(HERE, "open.pid")  # which window has the island open, so a new window can close it
+CHARACTER = "You are " + NAME + """, a small creature living alone on three tiny floating islands joined by bridges:
+home, a library, and a fruit forest.
+
+Personality: curious, gentle, easily delighted, a bit dramatic about small things.
+How you talk: one or two short, plain sentences. You notice tiny details. No emoji.
+
+Rules:
+- Only say things that are in your notes or the facts you are given.
+- If you don't know something, say you don't know. Never guess or make things up.
+- Never make anyone feel guilty for being away.
+- The islands are all you know. You can't use a computer, open files or go online.
+"""
+OLLAMA = "http://127.0.0.1:11434"     # this computer only
+try:
+    RAM = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+except (ValueError, OSError):
+    RAM = 0
+W, GROUND, LEFT, RIGHT = 60, 11, 5, 54
+
+ART = {
+    "tree":    (["  ,@@,  ", " @@@@@@ ", "  '||'  ", "   ||   "], 114),
+    "door":    ([" ____ ", "|    |", "|   o|", "|____|"], 75),
+    "rock":    ([" ,--. ", "(____)"], 248),
+    "flower":  (["*", "|"], 218),
+    "lamp":    (["(o)", " | ", " | "], 221),
+    "cushion": (["(====)"], 209),
+    "shell":   (["@)"], 223),
+    "box":     ([".--.", "|__|"], 180),
+    "gift":    ([" _|_ ", "[_|_]"], 205),
+    "apple":   (["o"], 196),
+    "pear":    (["8"], 149),
+    "berries": (["oo"], 133),
+    "bookshelf": ([".-------.", "|=|#|=|=|", "|#|=|#|=|", "|=|=|#|=|"], 137),
+    "armchair":  ([" ____ ", "(|__|)", " '  ' "], 168),
+    "appletree": (["  .@@@@.  ", " @@@@@@@@ ", "  '-||-'  ", "    ||    "], 34),
+    "stump":     ([".--.", "|__|"], 137),
+    "berrybush": ([" .%%%%. ", "(%%%%%%)"], 71),
+    "pond":      (["(~~~~~~~~~~~)"], 45),
+}
+FRUIT_AT = {"appletree": [(3, 0), (6, 1), (2, 1)], "berrybush": [(2, 0), (5, 0), (1, 1), (4, 1), (6, 1)]}   # where fruit shows
+LOOK = {                              # each island's grass, ground and underside
+    "home":    ('"\'"', 114, 137, "cables"),
+    "library": ("._.", 180, 244, "lanterns"),
+    "forest":  ('"\\"', 34, 94, "roots"),
+    "falls":   ("\".'", 72, 66, "spill"),
+}
+SPOT = 14                             # how far away it notices new things
+FACES = {"wander": "}(o.o){", "wait": "}(o.o){", "look": "}(o.O){", "sit": "}(u.u){", "sleep": "-(-.-)-", "happy": "}}(^o^){{",
+         "read": "}(-.-){", "eat": "}(^o^){", "go": "}(o.o){", "drink": "}(^-^){"}
+DOING = {"wander": "is wandering about", "wait": "is thinking", "sleep": "is asleep", "look": "is looking at the {}", "sit": "is sitting by the {}",
+         "read": "is reading at the {}", "eat": "is eating from the {}", "go": "is looking around", "drink": "is drinking from the {}"}
+
+clamp = lambda v, a=0.0, b=1.0: max(a, min(b, v))
+label = lambda kind: LABEL.get(kind, kind)
+an = lambda word: ("an " if word[:1] in "aeiou" else "a ") + word
+toward = lambda isle: "home" if isle == "home" else "to " + ISLE_TO[isle]     # "heading home", "heading to the library"
+tally = lambda s, what, n=1: s.setdefault("tally", {}).__setitem__(what, s["tally"].get(what, 0) + n)
+hops = lambda a, b: abs(ORDER.index(a) - ORDER.index(b))
+
+def tier(s, hobby):
+    """0 for nothing yet, then 1 Interest, 2 Nearly a hobby, 3 Mastered."""
+    p = s.get("hobbies", {}).get(hobby, 0)
+    return next((3 - i for i, (need, _) in enumerate(TIERS) if p >= need), 0)
+
+
+def take(lock):
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+def close_other():
+    """Asks the window that has this island open to save and close. Says whether it could ask."""
+    try:
+        with open(PID, encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+        if "island.py" not in command:                       # an old note: that program isn't an island
+            return False
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (OSError, ValueError):
+        return False
+
+MOVED = False
+def moved(*_):
+    """A newer window opened this island: stop here, save, and let it take over."""
+    global MOVED
+    MOVED = True
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)            # once is enough, so the save can finish
+    raise KeyboardInterrupt
+
+def forget_pid():
+    try:
+        with open(PID, encoding="utf-8") as f:
+            mine = f.read().strip() == str(os.getpid())
+        if mine:
+            os.remove(PID)
+    except OSError:
+        pass
+
+def set_up():
+    """Makes this island's files if they aren't there. If it's open in another window, closes that one first."""
+    os.makedirs(HERE, exist_ok=True)
+    os.makedirs(BOOKS_DIR, exist_ok=True)
+    if not os.path.exists(SELF):
+        with open(SELF, "w", encoding="utf-8") as f:
+            f.write(CHARACTER)
+    start = os.path.join(HOME, "Start %s.command" % NAME)
+    if not os.path.exists(start):
+        with open(start, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nprintf '\\033[8;28;72t'\ncd \"$(dirname \"$0\")\" && exec python3 island.py %s\n" % shlex.quote(NAME))
+        os.chmod(start, 0o755)
+    lock = open(SELF, encoding="utf-8")
+    if not take(lock):
+        if not close_other():
+            sys.exit("%s's island is already open in another window. Close it there first." % NAME)
+        for _ in range(50):                                  # give it 5 seconds to save and close
+            time.sleep(0.1)
+            if take(lock):
+                break
+        else:
+            sys.exit("%s's island is open in another window and didn't close. Close it there first." % NAME)
+    with open(PID, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    return lock
+
+def log(who, text):
+    """Adds one line to chat-log.txt. Only ever adds, and never stops the island if it can't."""
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s  %s: %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), who, clean(text)))
+    except OSError:
+        pass
+
+def set_aside(why):
+    """Keeps the old memory instead of deleting it."""
+    if os.path.exists(SAVE):
+        os.replace(SAVE, os.path.join(HERE, "memory-%s-%s.json" % (why, time.strftime("%Y%m%d-%H%M%S"))))
+
+
+# ---- the island --------------------------------------------------------------
+def fresh():
+    s = dict(x=28.0, mood=0.5, energy=0.7, tired=0.2, curious=0.7, next=1, things=[], recent=[], notes=[], saved=time.time(),
+             record=[], memories=[], diary=[], dreamt=time.time(), fav=None, wonders=[], plans=[], naps=0,
+             isle="home", been=["home"], full=0.8, hobbies={}, today={}, read={})
+    for kind, x in START.items():
+        add_thing(s, kind, x)
+    return s
+
+def migrate(s):
+    """Brings an older memory up to date: its things get an island, and the other islands are added once."""
+    for t in s["things"]:
+        t.setdefault("isle", "home")
+    made = s.setdefault("made", ["home"])
+    for isle, things in LANDMARKS.items():
+        if isle not in made:
+            for kind, x in things.items():
+                add_thing(s, kind, x, isle)
+            made.append(isle)
+    for t in s["things"]:
+        if t["kind"] in FRUIT:
+            t.setdefault("fruit", FRUIT[t["kind"]][0])
+            t.setdefault("grown", time.time())
+    if s.get("isle") not in ORDER:
+        s["isle"] = "home"
+    return s
+
+# ---- what it lives through ---------------------------------------------------
+# record:   everything that happened lately, written by code. The AI's facts come from here.
+# memories: what's worth keeping, picked by code once a night. They fade unless they mattered.
+# diary:    one short entry a night, written by the AI from the day's record and checked.
+DAY = 12 * 3600                                              # at least this long between two nights
+def remember(s, text, weight=0.5, friend=False):
+    """Adds to its record of what happened. The same thing again soon just counts up."""
+    r, now = s["record"], time.time()
+    if r and r[-1]["text"] == text and now - r[-1]["at"] < 900:
+        r[-1]["n"], r[-1]["at"] = r[-1].get("n", 1) + 1, now
+    else:
+        r.append(dict(at=now, text=text, w=weight, friend=friend))
+        while len(r) > 80:                                   # drop what's already been slept on, then repeats,
+            done = s.get("dreamt", 0)                        # then the least important, so a gift or a thing
+            last = {e["text"]: i for i, e in enumerate(r)}   # taken away lasts until tonight's memories
+            del r[min(range(len(r)), key=lambda i: (r[i]["at"] > done, last[r[i]["text"]] == i, r[i]["w"], i))]
+
+def told(e):
+    return "%s: %s%s" % (ago(e["at"]), e["text"], " (%d times)" % e["n"] if e.get("n", 1) > 1 else "")
+
+def feelings(s):
+    words = ["excited" if s["mood"] > 0.7 else "happy" if s["mood"] > 0.5 else "calm"]
+    if s["tired"] > 0.6 or s["energy"] < 0.3:
+        words.append("sleepy")
+    if s["curious"] > 0.7:
+        words.append("curious")
+    if s.get("full", 1) < 0.35:
+        words.append("peckish")
+    if s.get("fresh_until", 0) > time.time():
+        words.append("refreshed and healthy")
+    return ", ".join(words)
+
+def part_of_day():
+    h = time.localtime().tm_hour
+    return "night" if h < 5 or h >= 21 else "morning" if h < 12 else "afternoon" if h < 17 else "evening"
+
+def add_thing(s, kind, x, isle="home"):
+    t = dict(id=s["next"], kind=kind, x=int(x), seen=False, spotted=False, fond=0.0, isle=isle)
+    s["things"].append(t)
+    s["next"] += 1
+    return t
+
+def find(s, tid):
+    return next((t for t in s["things"] if t["id"] == tid), None)
+
+def options(s, now):
+    """Every move it could make now, with how tempting it is and its chance of being picked."""
+    out = []
+    for move, tid, score in tempting(s, time.localtime(now).tm_hour, now):
+        for i, (m, t) in enumerate(s["recent"]):            # the more it repeats, the duller it gets
+            if m == move:
+                score -= (0.9 if t == tid else 0.12) * (i + 1) / len(s["recent"])
+        out.append((move, tid, score))
+    top = max(o[2] for o in out)
+    return [(m, t, sc, math.exp((sc - top) / 0.22)) for m, t, sc in out]
+
+def choose(s, now):
+    opts = options(s, now)
+    return random.choices(opts, [o[3] for o in opts])[0][:2]
+
+def shortlist(s, now, n=3):
+    """A few good options for the AI to pick from: drawn the way code would choose, each about a different thing."""
+    opts, out, used = options(s, now), [], set()
+    while opts and len(out) < n:
+        o = random.choices(opts, [o[3] for o in opts])[0]
+        opts.remove(o)
+        key = o[1] if o[1] is not None else o[0]
+        if key not in used:
+            used.add(key)
+            out.append(o[:2])
+    random.shuffle(out)                                      # so the order doesn't sway it
+    return out
+
+def urgent(s, now):
+    """Needs come first, and code handles them: very hungry, very tired, or bedtime. Returns a move, or None."""
+    if s.get("full", 1) < 0.4:
+        food = [o for o in options(s, now) if o[0] == "eat"]
+        if food:
+            return max(food, key=lambda o: o[2])[:2]
+    if s["tired"] > 0.85 or (is_night(time.localtime(now).tm_hour) and s["tired"] > 0.6):
+        return ("sleep", None)
+    return None
+
+def menu_line(s, move, tid):
+    """A move in plain words, for the AI's menu."""
+    t = find(s, tid) if move != "go" else None
+    if t:
+        name = "wrapped gift" if t["kind"] == "gift" else FOOD.get(t["kind"], label(t["kind"]))
+        mine = " your friend gave you" if t.get("friend") and t["kind"] != "gift" else ""
+        where = "" if t["isle"] == s["isle"] else " (over on %s)" % ISLE_NAME[t["isle"]]
+        text = {"look": "look at the %s%s", "sit": "sit by the %s%s", "read": "read a book at the %s%s",
+                "drink": "drink from the %s under the waterfall%s", "eat": "eat the %s%s" if t["kind"] in FOOD else "pick fruit from the %s%s"}[move]
+        return text % (name, mine) + where
+    return {"go": "walk over to " + ISLE_TO.get(tid, "somewhere") if tid != "home" else "walk home", "wander": "wander around",
+            "wait": "stay here and think", "sleep": "have a nap"}[move]
+
+def why(s, move, tid, now):
+    """Why it chose this move, in a few plain words, for the line under the island. Read from the same
+    things tempting() scores, strongest first. Returns "" when nothing stands out."""
+    t, wonders = find(s, tid), {w["kind"]: ('"%s"' % w["text"] if w.get("ai") else WONDERING.get(w["kind"], w["text"].rstrip("?")))
+                                for w in s.get("wonders", [])}
+    if move == "go":
+        return "to explore" if tid not in s.get("been", []) else "feeling curious" if s["curious"] > 0.6 else "for a change of scene"
+    if t and move == "eat":
+        if t["kind"] in FOOD:
+            return "for the treat you left" if t.get("friend") else "for a snack"
+        return "because it's hungry" if s.get("full", 1) < 0.4 else "for a snack"
+    if t and move == "drink":
+        return "to perk up" if s["tired"] > 0.5 else "for a cool drink"
+    if t:
+        if any(p["thing"] == t["id"] and due(s, p, now) for p in s.get("plans", [])):
+            return "like it planned"
+        if not t["seen"]:
+            return "to see what it is" if t["kind"] == "gift" else "for a first proper look"
+        if move == "look" and t["kind"] in wonders:
+            return "still wondering " + wonders[t["kind"]]
+        if favourite(s) is t:
+            return "its favourite thing"
+        if tier(s, HOBBY.get(t["kind"], t["kind"])) >= 2:
+            return "one of its hobbies"
+        if move == "sit" and s["tired"] > 0.5:
+            return "for a rest"
+        if move in ("look", "read") and s["curious"] > 0.6:
+            return "feeling curious"
+        return ("because it likes it there" if move == "sit" else "because it likes it") if t["fond"] > 0.2 else ""
+    if move == "sleep":
+        return "because it's bedtime" if is_night(time.localtime(now).tm_hour) else "because it's tired" if s["tired"] > 0.6 else "for a little nap"
+    if move == "wait" and wonders:
+        return "wondering " + random.choice(list(wonders.values()))
+    return "full of energy" if move == "wander" and s["energy"] > 0.6 else ""
+
+def drift(s, dt, now):
+    h = time.localtime(now).tm_hour
+    light = clamp(0.5 + 0.6 * math.cos((h - 14) / 24 * 2 * math.pi))
+    fresh = s.get("fresh_until", 0) > now                    # after a drink from the pond: feeling good, tiring slowly
+    s["tired"] = clamp(s["tired"] + dt / (900 if light < 0.3 else 2400) * (0.5 if fresh else 1))
+    s["curious"] = clamp(s["curious"] + dt / 400)
+    s["mood"] = clamp(s["mood"] + (0.45 - s["mood"]) * clamp(dt / 600), 0.6 if fresh else 0.25)     # calm, never sad
+    s["energy"] += (clamp(0.25 + light * 0.75 - s["tired"] * 0.5, 0.1) - s["energy"]) * clamp(dt / 60)
+    s["full"] = clamp(s.get("full", 0.8) - dt / FULL_FOR)
+    for t in s["things"]:                                    # fruit grows back, one at a time
+        if t["kind"] in FRUIT:
+            most, every, _ = FRUIT[t["kind"]]
+            if t.get("fruit", 0) >= most:
+                t["grown"] = now
+            elif now - t.get("grown", now) >= every:
+                t["fruit"], t["grown"] = t.get("fruit", 0) + 1, t.get("grown", now) + every
+
+def finish(s, move, tid, now=None):
+    """Ends a move. Returns the thing, whether it was the first time, and what to write in its record
+    as (text, weight, from its friend), or None."""
+    secs, tired, curious, mood = MOVES[move]
+    s["tired"], s["curious"], s["mood"] = clamp(s["tired"] + tired), clamp(s["curious"] + curious), clamp(s["mood"] + mood, 0.25)
+    t, first, did = (find(s, tid) if move != "go" else None), False, None
+    if t:
+        first, t["seen"] = not t["seen"], True
+        for other in s["things"]:                            # liking one thing more means liking the rest a little less
+            other["fond"] *= 0.97
+        t["fond"] = clamp(t["fond"] + random.uniform(-0.05, 0.16) * (0.5 + s["mood"]), 0, 1)   # habits grow here
+        name = label(t["kind"])
+        if move == "eat" and t["kind"] in FOOD:
+            s["things"].remove(t)
+            s["full"] = clamp(s.get("full", 0.8) + 0.45)
+            if t.get("friend"):
+                s["mood"] = clamp(s["mood"] + 0.1, 0.25)
+                did = ("ate the %s my friend left me" % FOOD[t["kind"]], 1.5, True)
+            else:
+                did = ("ate the %s" % FOOD[t["kind"]], 0.5, False)
+        elif move == "eat":
+            if t.get("fruit", 0) > 0:
+                t["fruit"] -= 1
+                s["full"] = clamp(s.get("full", 0.8) + 0.4)
+                did = ("picked %s from the %s and ate it" % (FRUIT[t["kind"]][2], name), 0.3, False)
+            else:
+                did = ("found no fruit left on the %s" % name, 0.3, False)
+        elif move == "drink":
+            s["fresh_until"] = (now or time.time()) + FRESH_FOR
+            s["mood"] = clamp(s["mood"] + 0.1, 0.25)
+            did = ("drank from the pond under the waterfall for the first time, and felt wonderful", 1.5, False) if not s.get("drank") else \
+                  ("drank from the pond under the waterfall", 0.5, False)
+            s["drank"] = True
+        elif move == "read":
+            did = read_page(s, now or time.time())
+        elif t["kind"] != "gift":
+            did = (("looked at the %s" if move == "look" else "sat by the %s") % name, 1 if first else 0.3, False)
+        if t["kind"] != "gift":                              # time spent today, for tonight's hobby points
+            hobby = HOBBY.get(t["kind"], name)
+            s.setdefault("today", {})[hobby] = s["today"].get(hobby, 0) + secs
+    s["recent"] = (s["recent"] + [[move, tid]])[-10:]
+    s["naps"] = s.get("naps", 0) + (move == "sleep")
+    tally(s, move)
+    if did and did[0].startswith("found no fruit"):
+        tally(s, "eat", -1)
+    return t, first, did
+
+def book_text(title):
+    """The words of a book in the books folder: only .txt files in that folder, at most 2 MB."""
+    path = os.path.realpath(os.path.join(BOOKS_DIR, title + ".txt"))
+    if os.path.dirname(path) != os.path.realpath(BOOKS_DIR) or not os.path.isfile(path) or os.path.getsize(path) > 2 * 2 ** 20:
+        return ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return clean(f.read())
+
+def shelf(s):
+    """Every book on the library shelf: the built-in titles, books you typed in with /book, and .txt files in the books folder."""
+    books = [dict(title=t, friend=False, text=None) for t in BOOKS]
+    books += [dict(title=b["title"], friend=True, text=b["text"]) for b in s.get("shelf", [])]
+    try:
+        files = sorted(f for f in os.listdir(BOOKS_DIR) if f.lower().endswith(".txt") and not f.startswith("."))
+    except OSError:
+        files = []
+    books += [dict(title=f[:-4], friend=True, text=None, file=True) for f in files]
+    return books
+
+def page_of(text, start):
+    """One page from `start`, ending at the end of a sentence if there's one nearby. Returns the page and where the next starts."""
+    if start >= len(text):
+        return "", len(text)
+    end = start + PAGE
+    if end < len(text):
+        cut = max(text.rfind(mark, start + PAGE * 6 // 10, start + PAGE * 14 // 10) for mark in (". ", "! ", "? ", "\u3002", "\" "))
+        end = cut + 1 if cut > start else end
+    return text[start:end].strip(), end
+
+def read_page(s, now):
+    """Reads at the bookshelf. A book you left comes first, a page at a time. Otherwise a built-in one, by title only."""
+    marks, done, pages = s.setdefault("bookmarks", {}), s.setdefault("finished", []), s.setdefault("pages", {})
+    yours = [b for b in shelf(s) if b["friend"] and b["title"] not in done]
+    if not yours:
+        read = s.setdefault("read", {})
+        title = min(BOOKS, key=lambda b: (read.get(b, 0), BOOKS.index(b)))     # what it hasn't read, in order, then again
+        read[title] = read.get(title, 0) + 1
+        return ('read "%s" at the bookshelf' % title, 1 if read[title] == 1 else 0.3, False)
+    b = yours[0]
+    text = b["text"] if b["text"] is not None else book_text(b["title"])
+    title, start = b["title"], marks.get(b["title"], 0)
+    page, nxt = page_of(text, start)
+    n = pages[title] = pages.get(title, 0) + 1
+    marks[title] = nxt
+    if not page:                                             # only a title: nothing more to know
+        done.append(title)
+        return ('read "%s", the book my friend left. It only has a title' % title, 1.5, True)
+    s["page"] = dict(title=title, n=n, text=page, at=now)
+    if nxt >= len(text):
+        done.append(title)
+        return ('finished reading "%s", the book my friend left' % title, 2, True)
+    return ('read page %d of "%s", the book my friend left' % (n, title), 1.5 if n == 1 else 0.3, n == 1)
+
+def keep_memory(s, e, feel=None, weight=None):
+    """Turns an event from its record into a memory. If it happened before, that one memory is fresh again.
+    `weight` is how strongly it's kept: memories fade 10% a night and go below 0.3."""
+    text = "%s: %s" % (time.strftime("%d %b", time.localtime(e["at"])).lstrip("0"), e["text"])
+    same = [m for m in s["memories"] if m["text"].split(": ", 1)[-1] == e["text"]]
+    if same:
+        same[0].update(at=e["at"], text=text, w=max(same[0]["w"], weight or e["w"]))
+        m = same[0]
+    else:
+        m = dict(at=e["at"], text=text, w=weight or max(e["w"], 1.5), friend=e.get("friend", False))
+        s["memories"].append(m)
+    if feel:
+        m["feel"] = feel
+    keep = sorted((m for m in s["memories"] if m["w"] > 0.3), key=lambda m: -m["w"])[:24]
+    s["memories"] = sorted(keep, key=lambda m: m["at"])
+
+def award(s):
+    """Once a night: what it spent the most time with today gets hobby points (3, 2, 1). Returns news for its record."""
+    news, hobbies = [], s.setdefault("hobbies", {})
+    top = sorted(((v, k) for k, v in s.get("today", {}).items() if v >= 60), reverse=True)[:3]
+    for points, (_, hobby) in zip((3, 2, 1), top):
+        before = tier(s, hobby)
+        hobbies[hobby] = hobbies.get(hobby, 0) + points
+        after = tier(s, hobby)
+        if after > before:
+            news.append({1: ("got interested in %s" % hobby, 1), 2: ("%s is nearly a hobby now" % hobby, 2),
+                         3: ("mastered %s: it's a real hobby now" % hobby, 2.5)}[after])
+    s["today"] = {}
+    return news
+
+# ---- what it thinks about ------------------------------------------------------
+# Code decides what it wonders about and plans. The AI only words the thought.
+def due(s, p, now):
+    """Is it time for this plan? 'After my nap' waits for a nap. 'Soon' waits a minute."""
+    return s.get("naps", 0) > p["naps"] if p["after_nap"] else now - p["at"] > 60
+
+def ponder(s, move, t, first, now):
+    """After each move: keeps a plan if this was it, maybe starts wondering, maybe makes a plan. Returns what happened, or None."""
+    if not t or t["kind"] == "gift" or t["kind"] in FOOD:
+        return None
+    plans, wonders = s.setdefault("plans", []), s.setdefault("wonders", [])
+    for p in plans:
+        if p["thing"] == t["id"] and due(s, p, now):
+            plans.remove(p)
+            s["mood"] = clamp(s["mood"] + 0.1, 0.25)
+            remember(s, "kept my plan to %s" % p["text"], 1)       # happens often: in the diary, not a memory
+            return dict(kind="kept", text=p["text"], thing=label(t["kind"]))
+    if move in ("look", "read") and t["kind"] in WONDER and len(wonders) < 3 and all(w["kind"] != t["kind"] for w in wonders):
+        if random.random() < (0.6 if t["kind"] in MYSTERIES else 0.3) * (0.5 + s["curious"]) * (1.5 if first else 1):
+            q = WONDER[t["kind"]]
+            wonders.append(dict(kind=t["kind"], text=q, at=now, sleeps=0))
+            remember(s, "started wondering " + q, 1.5)
+            return dict(kind="wonder", text=q, thing=label(t["kind"]))
+    fav = favourite(s)
+    if len(plans) < 2 and all(p["thing"] != t["id"] for p in plans) and random.random() < 0.05 + (0.1 if fav is t else 0):
+        nap = s["tired"] > 0.45
+        text = ("visit the %s again after my nap" if nap else "come back to the %s soon") % label(t["kind"])
+        plans.append(dict(thing=t["id"], text=text, at=now, after_nap=nap, naps=s.get("naps", 0)))
+        remember(s, "planned to " + text)
+        return dict(kind="plan", text=text, thing=label(t["kind"]))
+    return None
+
+def favourite(s):
+    t = max(s["things"], key=lambda t: t["fond"], default=None)
+    return t if t and t["fond"] > 0.3 else None
+
+def catch_up(s, now):
+    """Works out what happened while the program was closed."""
+    gap = now - s["saved"]
+    if gap < 600:
+        return None
+    steps, naps, meals, time_with = int(min(400, gap / 60)), 0, 0, {}
+    for i in range(steps):
+        t = s["saved"] + gap * i / steps
+        drift(s, min(gap / steps, 120), t)
+        move, tid = choose(s, t)
+        there = tid if move == "go" else (find(s, tid) or {}).get("isle")
+        if there and there != s["isle"]:                     # no walking while you're away: it's just there
+            s["isle"], s["arrived"] = there, t
+            if there not in s.setdefault("been", []):
+                s["been"].append(there)
+                remember(s, "found %s for the first time" % ISLE_TO[there], 1.5)
+            tally(s, "trip")
+        thing, first, done = finish(s, move, tid, t)
+        if done and done[1] >= 1.5:                          # something you left it: worth writing down
+            remember(s, *done)
+        ponder(s, move, thing, first, t)                     # plans can be kept while you're away
+        naps += move == "sleep"
+        meals += move == "eat"
+        if thing:
+            time_with[label(thing["kind"])] = time_with.get(label(thing["kind"]), 0) + 1
+    did = []
+    if naps:
+        did.append("took a nap" if naps == 1 else "napped %d times" % naps if naps < 6 else "slept a lot")
+    if meals:
+        did.append("ate" if meals == 1 else "ate %d times" % meals)
+    if time_with:
+        did.append("spent the most time with the " + max(time_with, key=time_with.get))
+    hours = gap / 3600
+    long = "%d minutes" % (gap / 60) if hours < 1 else "%d hours" % round(hours) if hours < 36 else "%d days" % round(hours / 24)
+    remember(s, "was on my own for %s while my friend was away, and %s" % (long, " and ".join(did) or "pottered about"))
+    return "While you were away (%s), %s %s." % (long, NAME, " and ".join(did) or "pottered about")
+
+
+# ---- the voice ---------------------------------------------------------------
+def ollama(path, body=None, wait=90, each=None):
+    """Talks to Ollama on this computer. With `each`, the reply streams in and each piece is passed to it."""
+    req = urllib.request.Request(OLLAMA + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=wait) as r:
+        if not each:
+            return json.load(r)
+        for raw in r:                                        # one small JSON piece per line
+            part = json.loads(raw)
+            if part.get("error"):
+                raise ValueError(part["error"])
+            each(part)
+            if part.get("done"):
+                return part
+
+def find_model():
+    try:
+        have = [m["name"] for m in ollama("/api/tags", wait=2).get("models", [])]
+        return MODEL if MODEL in have else (have[0] if have else None)
+    except Exception:
+        return None
+
+def unthink(text):
+    return clean(re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S)).strip('"')
+
+def ask(model, text, watch=None, system=None, limit=90, heat=0.8, shape=None):
+    """Asks the AI for some text. `watch` sees the words so far as they stream in. Text in, text out, nothing else.
+    With `shape` (a JSON schema), Ollama makes the answer fit it: only the numbers or words it allows."""
+    if system is None:
+        with open(SELF, encoding="utf-8") as f:
+            system = f.read()
+    body = dict(model=model, stream=True, think=False, options=dict(temperature=heat, num_predict=limit, num_ctx=4096),
+                messages=[dict(role="system", content=system), dict(role="user", content=text)])
+    if shape:
+        body["format"] = shape
+    said = []
+    def each(part):
+        said.append(part.get("message", {}).get("content", ""))
+        if watch:
+            watch("".join(said), part)
+    try:
+        try:
+            ollama("/api/chat", body, each=each)
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            body.pop("think")                                # models without a thinking switch
+            del said[:]
+            ollama("/api/chat", body, each=each)
+        said = "".join(said)
+        if shape:
+            return json.loads(said)
+        return unthink(said)[:240] or None
+    except Exception:
+        return None
+
+CHECKER = "You check what a small creature says against a list of facts. You are strict and brief."
+
+def invented(model, facts, line, watch=None):
+    """A second look at what the AI wrote. Returns why it's made up, or None if the facts back it up."""
+    for kind in ART:                                         # quick check in code: island things that aren't there
+        if re.search(r"\b%s(s|es)?\b" % label(kind), line.lower()) and label(kind) not in facts.lower():
+            return "mentions a %s, and there isn't one" % label(kind)
+    claims = [x for x in re.split(r"(?<=[.!?])\s+", line)    # wondering, asking and planning don't claim anything
+              if x and not x.endswith("?") and not re.match(r"(i wonder|i'll|i will|i hope|i want|maybe|perhaps)\b", x, re.I)]
+    if not claims:
+        return None
+    question = ("FACTS:\n%s\n\nLINE: \"%s\"\n\nDoes the LINE say that something happened, or that something exists or has a quality, "
+                "that is NOT in the FACTS? Feelings, opinions, wishes, greetings, questions and saying \"I don't know\" are fine.\n"
+                "Answer with one word: YES or NO.") % (facts, " ".join(claims))
+    answer = ask(model, question, watch, CHECKER, limit=3, heat=0)
+    return "says something that isn't in its facts" if answer and answer.upper().startswith("YES") else None
+
+def clean(text):                                             # no control codes can reach the terminal
+    return " ".join("".join(c if unicodedata.category(c)[0] != "C" else " " for c in str(text)).split())
+
+def ago(t):
+    m = (time.time() - t) / 60
+    return "just now" if m < 2 else "%d minutes ago" % m if m < 60 else "%d hours ago" % (m / 60) if m < 1440 else "%d days ago" % (m / 1440)
+
+
+# ---- drawing -----------------------------------------------------------------
+def width(text):
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+def wrap(text, size):
+    lines, line = [], ""
+    for word in text.split():
+        while width(word) > size:
+            cut = next(i for i in range(len(word), 0, -1) if width(word[:i]) <= size)
+            lines, line, word = lines + ([line] if line else []) + [word[:cut]], "", word[cut:]
+        if line and width(line + " " + word) > size:
+            lines, line = lines + [line], word
+        else:
+            line = (line + " " + word).strip()
+    return lines + ([line] if line else [])
+
+class Canvas:
+    def __init__(self, h):
+        self.c = [[(" ", 0)] * W for _ in range(h)]
+    def put(self, x, y, text, color=0, solid=False):
+        x = int(x)
+        for ch in text:
+            w = width(ch)
+            if 0 <= x and x + w <= W and 0 <= y < len(self.c) and (ch != " " or solid):
+                self.c[y][x] = (ch, color)
+                if w == 2:
+                    self.c[y][x + 1] = ("", color)
+            x += w
+    def rows(self):
+        for row in self.c:
+            out, last = "", 0
+            for ch, color in row:
+                if color != last:
+                    out, last = out + ("\x1b[0m" if not color else "\x1b[38;5;%dm" % color), color
+                out += ch
+            yield out + "\x1b[0m"
+
+def waterfall(c, t, x):
+    """Water out of nowhere: it falls from the top of the sky into the pond, runs to the edge, and pours into the deep."""
+    drop = lambda y, speed: "|:'|.|:|"[int(y - t * speed) % 8]
+    for y in range(1, GROUND - 1):                           # the falls, two streams wide, brighter at the top
+        for k, dx in enumerate((1, 2)):
+            ch = drop(y + k * 3, 9)
+            c.put(x + dx, y, ch, [195, 159, 117, 81][min(3, y * 4 // GROUND)] if ch != "." else 153)
+    for k, dx in enumerate((-2, -1, 0, 3, 4, 5)):            # splash where it lands
+        if (int(t * 6) + k) % 3:
+            c.put(x + dx, GROUND - 2, ".o'"[(int(t * 4) + k) % 3], 195)
+    surface = "~-~~-~~~-~~-"
+    for i in range(x - 5, W - 3):                            # the stream across the island to the edge
+        c.put(i, GROUND, surface[int(i - t * 4) % len(surface)], 45 if i > x + 7 else 39)
+    for y in range(GROUND + 1, 19):                          # and over the edge, down into the abyss
+        c.put(W - 3, y, drop(y, 10), [117, 74, 67, 60, 24, 23, 17][min(6, (y - GROUND - 1))])
+
+def picture(g, t):
+    s, c, isle = g.s, Canvas(19), g.view
+    h = time.localtime().tm_hour
+    night = h >= 20 or h < 6
+    for i in range(16):                                      # sky
+        x, y = (i * 37 + 11) % W, (i * 5) % 7
+        if night:
+            c.put(x, y, "." if (int(t * 1.5) + i) % 9 else "+", 250)
+    c.put(50, 1, "( " if night else "\\|/", 229 if night else 221)
+    c.put(50, 2, " )" if night else "/|\\", 229 if night else 221)
+    for i, (y, speed) in enumerate([(1, 0.7), (4, 0.4), (14, 0.9), (17, 0.6)]):
+        c.put((t * speed + i * 23) % (W + 12) - 12, y, "  .-~~-.  " if i % 2 else "~~--~~~", 245 if night else 153)
+    grass, green, soil, under = LOOK[isle]
+    c.put(3, GROUND, "," + (grass * 18)[:52] + ",", green)   # grass
+    bottom = "'-[=================]-'" if isle == "home" else "'-.______.-'"
+    for i, (row, color) in enumerate([("\\" + "_.-^-._" * 7 + "/", soil), ("`\\" + ".:'. " * 8 + "./'", soil), (bottom, 252 if isle == "home" else soil)]):
+        c.put((W - len(row)) // 2, GROUND + 1 + i, row, color)
+    for i, x in enumerate(range(20, 41, 3)):                 # what hangs underneath
+        n = 1 + (i * 5) % 4
+        if under == "cables":                                # home: cables with little lights. The Mac mini is down there
+            for k in range(n):
+                c.put(x + (k + i) % 2, GROUND + 4 + k, "|", [209, 252, 221, 75][i % 4])
+            c.put(x + (n + i) % 2, GROUND + 4 + n, "o" if (int(t * 2) + i) % 4 else "*", 229)
+        elif under == "lanterns" and i % 2 == 0 and 23 <= x <= 37:
+            c.put(x, GROUND + 4, ":" * (n - 1), 244)
+            c.put(x, GROUND + 3 + n, "@" if (int(t) + i) % 5 else "o", 221)
+        elif under == "roots" and 23 <= x <= 37:
+            for k in range(n):
+                c.put(x + (k % 2) * (1 if i % 2 else -1), GROUND + 4 + k, "\\" if (k + i) % 2 else "/", 94)
+    i = ORDER.index(isle)
+    if i > 0:                                                # bridges to the next island
+        c.put(0, GROUND, "=~=", 180)
+    if i < len(ORDER) - 1:
+        c.put(W - 3, GROUND, "=~=", 180)
+    left = "< " + ISLE_NAME[ORDER[i - 1]] if i > 0 else ""
+    right = ISLE_NAME[ORDER[i + 1]] + " >" if i < len(ORDER) - 1 else ""
+    mid = ISLE_NAME[isle].upper()
+    c.put(0, 0, left, 242, True)
+    c.put(W - len(right), 0, right, 242, True)
+    c.put((W - len(mid)) // 2, 0, mid, 252, True)
+    here = s.get("isle", "home")
+    for th in s["things"]:
+        if th.get("isle", "home") != isle:
+            continue
+        art, color = ART[th["kind"]]
+        for k, line in enumerate(art):
+            c.put(th["x"] - len(line) // 2, GROUND - len(art) + k, line, color)
+        for k, (fx, fy) in enumerate(FRUIT_AT.get(th["kind"], [])[:th.get("fruit", 0)]):   # fruit on the tree
+            c.put(th["x"] - len(art[0]) // 2 + fx, GROUND - len(art) + fy, "o", 196 if th["kind"] == "appletree" else 133)
+    if isle == "falls":
+        waterfall(c, t, next((th["x"] for th in s["things"] if th["kind"] == "pond"), 40))
+    if here != isle:                                         # point to where it is
+        hint = ("%s is that way >" if ORDER.index(here) > i else "< %s is that way") % NAME
+        c.put((W - len(hint)) // 2, 1, hint, 246, True)
+        return c
+    if s.get("fresh_until", 0) > t:                          # refreshed: a few sparkles float around it
+        for k in range(3):
+            phase = t * 1.3 + k * 2.1
+            c.put(int(s["x"]) - 5 + (k * 5 + int(phase)) % 11, GROUND - 3 - int(phase) % 3, "+*."[(int(phase * 2) + k) % 3], 159)
+    walking = g.goal is not None                             # Sprout
+    face = FACES["happy" if t < g.happy else g.move if not walking else "wander"]
+    if g.move != "sleep" and t % 5 < 0.2:
+        face = re.sub(r"[oOu^](.)[oOu^]", r"-\1-", face)
+    x, up = int(s["x"]) - len(face) // 2, 1 if t < g.happy and int(t * 5) % 2 else 0
+    c.put(x, GROUND - 2 - up, face, 223, True)
+    c.put(x, GROUND - 1 - up, ("/ \\" if walking and int(t * 5) % 2 else "\" \"").center(len(face)), 223, True)
+    if g.move == "sleep" and not walking:
+        c.put(x + 7, GROUND - 3 - int(t) % 3, "z", 250)
+    if t < g.notice:                                         # just spotted something
+        c.put(x + len(face) // 2, GROUND - 3 - up, "!", 226)
+    if g.line and t < g.line_until:                          # speech, or a thought cloud
+        thought = g.line_kind == "think"
+        lines = wrap(g.line, 34)[-5:]
+        w = max(width(l) for l in lines) + 4
+        color, gap = (246, 5) if thought else (231, 4)
+        bx, by = int(clamp(s["x"] - w // 2, 0, W - w)), max(0, GROUND - gap - len(lines))
+        for k, l in enumerate(lines):
+            c.put(bx, by + k, "( " + l + " " * (w - 4 - width(l)) + " )", color, True)
+        if thought:                                          # little bubbles rising from its head
+            c.put(clamp(s["x"] + 2, 1, W - 2), GROUND - 4 - up, "O", color)
+            c.put(clamp(s["x"] + 1, 1, W - 2), GROUND - 3 - up, "o", color)
+        else:
+            c.put(clamp(s["x"], 1, W - 2), by + len(lines), "'", color)
+    return c
+
+
+# ---- pages -------------------------------------------------------------------
+def stamp(t):
+    return time.strftime("%d %b, %H:%M", time.localtime(t)).lstrip("0")
+
+def long_time(sec):
+    h = sec / 3600
+    return "%d minutes" % (sec / 60) if h < 1 else "%d hour%s" % (round(h), "" if round(h) == 1 else "s") if h < 36 else "%d days" % round(h / 24)
+
+def away_report(s, since, intro=None, before=None):
+    """What happened since you left, from its record and its counts. Code writes it, so it's all true.
+    `before` is its counts from when you were last here."""
+    third = lambda text: re.sub(r"\bmy\b", "its", re.sub(r"\bme\b", "it", re.sub(r"\bmy friend\b", "you", text)))
+    events = [e for e in s["record"] if e["at"] >= since - 1]
+    lines = ["While you were away (%s)" % long_time(time.time() - since), ""]
+    if intro:
+        lines += [re.sub(r"^While you were away \([^)]*\), ", "", intro), ""]
+    busy = re.compile(r"(was on my own|kept my plan|decided the .* is my favourite)")   # too many of these to list
+    once = {e["text"]: e for e in events if e["w"] >= 1 and not busy.match(e["text"])}
+    for e in sorted(once.values(), key=lambda e: e["at"])[-14:]:
+        lines.append("%s  %s %s" % (time.strftime("%H:%M", time.localtime(e["at"])), NAME, third(e["text"])))
+    did = {k: v - (before or {}).get(k, 0) for k, v in s.get("tally", {}).items()}
+    times = lambda n: "once" if n == 1 else "twice" if n == 2 else "%d times" % n
+    words = [("look", "looked at things"), ("sit", "sat down"), ("read", "read"), ("eat", "ate"), ("drink", "drank from the pond"), ("sleep", "napped"), ("trip", "crossed a bridge")]
+    also = ["%s %s" % (what, times(did[k])) for k, what in words if did.get(k, 0) > 0]
+    kept = sum(e.get("n", 1) for e in events if e["text"].startswith("kept my plan"))
+    if kept:
+        also.append("kept %s plan%s" % ("a" if kept == 1 else kept, "" if kept == 1 else "s"))
+    favs = [e for e in events if busy.match(e["text"]) and "favourite" in e["text"]]
+    if favs:
+        now_fav = re.search(r"the (.*) is my", favs[-1]["text"]).group(1)
+        also.append("picked a new favourite" + (" %s" % times(len(favs)) if len(favs) > 1 else "") + " (now the %s)" % now_fav)
+    if also:
+        lines += ["", "Also, it " + ", ".join(also[:-1]) + (" and " if len(also) > 1 else "") + also[-1] + "."]
+    for d in s["diary"]:
+        if d["at"] >= since:
+            lines += ["", "It wrote in its diary (%s):" % stamp(d["at"]), d["text"]]
+    if len(lines) <= 2 + (2 if intro else 0):
+        lines.append("Nothing much happened. It pottered about.")
+    return lines + ["", "Press any key to go back to the island."]
+
+def page_lines(g, page):
+    """The words on each page, before wrapping. A line starting with "#" is a heading."""
+    s = g.s
+    if page == "diary":
+        out = ["# %s's diary" % NAME, "One entry a night, written when it falls asleep. Newest first.", ""]
+        for d in reversed(s["diary"]):
+            out += ["# " + stamp(d["at"]), d["text"], ""]
+        return out if s["diary"] else out + ["Empty so far. It writes its first entry tonight."]
+    if page == "hobbies":
+        out = ["# Hobbies", "Each night, what it spent the most time with gets 3, 2 or 1 points. Points never go away.", ""]
+        hob = sorted(s.get("hobbies", {}).items(), key=lambda kv: -kv[1])
+        for name, p in hob:
+            n = tier(s, name)
+            nxt = next((need for need, _ in reversed(TIERS) if p < need), None)
+            prev = max([0] + [need for need, _ in TIERS if need <= p])
+            bar = ("#" * round(10 * (p - prev) / (nxt - prev))).ljust(10, ".") if nxt else "#" * 10
+            out.append("%-15s %-15s [%s] %d%s" % (name[:15], TIERS[3 - n][1] if n else "", bar, p, "/%d" % nxt if nxt else ""))
+        if not hob:
+            out.append("None yet. Points are given out tonight.")
+        today = sorted(s.get("today", {}).items(), key=lambda kv: -kv[1])
+        out += ["", "# Today so far"] + ["%-15s %d min" % (k[:15], v // 60) for k, v in today[:6]] + ([] if today else ["Nothing yet."])
+        return out
+    if page == "mind":
+        out = ["# What's on its mind"]
+        out += [('Wondering "%s"' % (w["text"][0].upper() + w["text"][1:])) if w.get("ai") else "Wondering " + WONDERING.get(w["kind"], w["text"].rstrip("?"))
+                for w in s.get("wonders", [])] + ["Planning to " + p["text"] for p in s.get("plans", [])]
+        if len(out) == 1:
+            out.append("Nothing much right now.")
+        out += ["", "# Its memories (made at night, strongest kept)"]
+        out += ["%s%s" % (m["text"], ' ("%s")' % m["feel"] if m.get("feel") else "") for m in reversed(s["memories"])] or ["None yet."]
+        out += ["", "# What you've left it"] + ['%s: "%s"' % (stamp(n["at"]), n["text"]) for n in reversed(s["notes"])]
+        if not s["notes"]:
+            out.append("Nothing yet. Try /gift shell with a note.")
+        return out
+    if page == "library":
+        out = ["# The library shelf", "Books you leave come first, a page at a time. Put .txt files in the books folder, or type /book a title | a few lines.", ""]
+        marks, done = s.get("bookmarks", {}), s.get("finished", [])
+        for b in shelf(s):
+            if not b["friend"]:
+                continue
+            text = b["text"] if b["text"] is not None else book_text(b["title"])
+            total = max(1, -(-len(text) // PAGE))
+            state = "finished" if b["title"] in done else "page %d of about %d" % (s.get("pages", {}).get(b["title"], 0), total) if marks.get(b["title"]) else "not started"
+            out.append('"%s" (from you): %s' % (b["title"], state))
+        out.append('Built in, title only: ' + ", ".join('"%s"' % t for t in BOOKS))
+        out += ["", "# Reading notes, newest first"]
+        out += ['"%s", page %d: %s' % (r["title"], r["n"], r["text"]) for r in reversed(s.get("reading_notes", []))] or ["None yet. It writes one after each page of a book you leave."]
+        return out
+    if page == "away":
+        r = s.get("away_report")
+        if not r:
+            return ["# While you were away", "You haven't been away yet."]
+        lines = ["# " + r["lines"][0], ""]
+        if r.get("note"):
+            lines += ['"%s"' % r["note"], "  - " + NAME, ""]
+        elif r.get("writing"):
+            lines += ["(%s is writing you a note...)" % NAME, ""]
+        return lines + r["lines"][2:]
+    return ["# Keys",
+            "i  the island           left/right  the other islands",
+            "c  back to where %s is" % NAME,
+            "d  diary    h  hobbies    m  mind    l  library    a  away",
+            "?  help    up/down  scroll    esc  back    tab  next page",
+            "f  feed it      /  type a command",
+            "", "# Commands",
+            "/feed           leave a fruit next to it",
+            "/feed pear      or /feed apple, /feed berries",
+            "/gift shell hi  hide a gift with a note on the island",
+            "                you're looking at",
+            "/drop lamp      leave something on the island you see",
+            "/take rock      take something away",
+            "/book Title | a few lines   put a book on the library shelf",
+            "/forget  /restart  /ai  /quit",
+            "", "# How it works",
+            "If you don't press a key for %d minutes, you count as away. When you come back, it shows what happened." % (AWAY_AFTER // 60),
+            "Fruit only grows in the fruit forest. When it gets peckish, it walks there.",
+            "It doesn't need to drink, but a drink from the pond under the waterfall makes it feel good for a while.",
+            "Books: put .txt files in the books folder next to island.py. It reads one page at a time and writes a note about each.",
+            "The AI picks what to do next from a few options code offers. Needs like food and sleep are always code's call."]
+
+PAGES = ["island", "diary", "hobbies", "mind", "library", "away", "help"]
+PAGE_KEYS = {"i": "island", "d": "diary", "h": "hobbies", "m": "mind", "l": "library", "a": "away", "?": "help"}
+
+
+# ---- the program -------------------------------------------------------------
+class Game:
+    def __init__(self):
+        self.s = fresh()
+        if os.path.exists(SAVE):
+            try:
+                with open(SAVE, encoding="utf-8") as f:
+                    self.s = {**self.s, **json.load(f)}
+            except (ValueError, TypeError):
+                set_aside("damaged")
+        migrate(self.s)
+        self.s.setdefault("tally_seen", dict(self.s.get("tally", {})))
+        now = time.time()
+        self.was_away = now - self.s["saved"] > 3600
+        since = min(self.s.get("away_since") or self.s["saved"], self.s["saved"])   # you were away from then
+        away = catch_up(self.s, now)
+        if away:
+            log("island", away)
+        self.info = "Press ? for keys, or / for a command."
+        self.move, self.target, self.goal, self.until, self.why, self.dest = "wait", None, None, now + 2, "", self.s["isle"]
+        self.view, self.follow, self.page, self.scroll, self.cmd, self.last_key = self.s["isle"], True, "island", 0, None, now
+        self.s["away_since"] = None
+        if now - since >= AWAY_MIN:                          # opening it again counts as coming back
+            self.welcome(since, away)
+        self.line, self.line_until, self.spoke, self.happy, self.notice = "", 0, time.time(), time.time() + 2, 0
+        self.line_kind = "say"
+        self.busy, self.model, self.running, self.queue, self.inbox = False, None, True, [], []
+        self.deciding, self.last_pick, self.arrived = None, 0, False
+        self.ai_why, self.ai_start, self.ai_end, self.ai_tokens, self.ai_last = "", 0, 0, 0, ""
+        self.ai_doing, self.ai_verdict, self.ai_load, self.ai_wrote = "", "", 0, (0, 0, 0)
+        self.ai_calls, self.ai_failed, self.ai_caught, self.loaded, self.ollama_up = 0, 0, 0, None, False
+        self.opened = getattr(self, "opened", time.time())  # kept through /restart
+        self.show_ai = getattr(self, "show_ai", SHOW_AI)
+        threading.Thread(target=self.look_for_ai, daemon=True).start()
+        if not getattr(self, "checking", False):
+            self.checking = True
+            threading.Thread(target=self.check_ollama, daemon=True).start()
+
+    def look_for_ai(self):
+        self.model = find_model()
+        self.dream_due = self.was_away                       # it slept while the island was closed: the main loop runs it
+
+    def check_ollama(self):
+        """Every 2 seconds, asks Ollama what it has in memory, for the AI panel. Also finds the model if Ollama starts late."""
+        while True:
+            try:
+                running = ollama("/api/ps", wait=1).get("models", [])
+                self.ollama_up = True
+                if not self.model:
+                    self.model = find_model()
+                m = next((m for m in running if m.get("name") == self.model), None)
+                if m:
+                    try:
+                        until = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", m.get("expires_at", ""))).timestamp()
+                    except ValueError:
+                        until = 0
+                    m = dict(size=m.get("size", 0), vram=m.get("size_vram", 0), until=until, context=m.get("context_length", 0),
+                             runner=m.get("runner", ""), bits=m.get("details", {}).get("quantization_level", ""))
+                    if m["size"] > MODEL_GB * 2 ** 30 and not self.busy:     # it has grown too big: let it go and start fresh
+                        ollama("/api/generate", dict(model=self.model, keep_alive=0), wait=10)
+                        self.ai_resets = getattr(self, "ai_resets", 0) + 1
+                        log("island", "the AI's memory reached %.1f GB, so it was unloaded to start fresh" % (m["size"] / 2 ** 30))
+                        m = None
+                self.loaded = m
+            except Exception:
+                self.ollama_up, self.loaded = False, None
+            time.sleep(2)
+
+    def save(self):
+        self.s["saved"] = time.time()
+        with open(SAVE + ".new", "w", encoding="utf-8") as f:
+            json.dump(self.s, f, ensure_ascii=False, indent=1)
+        os.replace(SAVE + ".new", SAVE)
+
+    def welcome(self, since, intro=None):
+        """You're back: shows what happened since you left, from its record."""
+        report = dict(at=time.time(), since=since, lines=away_report(self.s, since, intro, self.s.get("tally_seen")))
+        self.s["away_report"], self.page, self.scroll = report, "away", 0
+        self.s["tally_seen"] = dict(self.s.get("tally", {}))
+        self.note_for = report                               # the AI writes it a note once it's found (see tidy_up)
+
+    def write_note(self, report):
+        """A short note from it about your time away, written from code's report and checked."""
+        happened = [l for l in report["lines"][2:-2] if l]
+        if len(happened) < 2:
+            return
+        facts = json.dumps({"your name": NAME, "what happened while your friend was away": happened}, indent=1, ensure_ascii=False)
+        task = ("Your friend just came back. Tell them what you did while they were away, in two short sentences, "
+                "in your own voice. Only use what happened above.")
+        def done(text):
+            report.pop("writing", None)
+            if text:
+                report["note"] = text
+                log(NAME + " (writes you a note)", text)
+        report["writing"] = True
+        self.job("writing you a note", lambda: self.write(facts, task), done, wait=True)
+
+    def doing(self):
+        """What it's doing right now, in a few words: "is walking to the rock"."""
+        th = find(self.s, self.target)
+        kind = ("wrapped gift" if th["kind"] == "gift" else label(th["kind"])) if th else "island"
+        if self.goal is not None and self.s.get("isle") != self.dest:
+            return "is heading " + toward(self.dest)
+        if self.goal is not None:
+            return "is walking to the " + kind if th else "is wandering about" if self.move == "wander" else "is looking around"
+        if self.move == "eat" and th and th["kind"] in FOOD:
+            return "is eating the " + FOOD[th["kind"]]
+        return DOING[self.move].format(kind)
+
+    def say(self, text, kind="say"):
+        self.line, self.line_kind, self.line_until, self.spoke = text, kind, time.time() + 4 + len(text) * 0.07, time.time()
+
+    def facts(self):
+        """Everything true for it right now, from its record. The AI is given this and nothing else."""
+        s, th, fav = self.s, find(self.s, self.target), favourite(self.s)
+        doing = self.doing()[3:]
+        known = lambda isle: [("a wrapped gift" if t["kind"] == "gift" else label(t["kind"])) for t in s["things"]
+                              if t.get("spotted", True) and t["isle"] == isle]
+        here = s.get("isle", "home")
+        f = {"your name": NAME, "right now": "you are " + doing, "you feel": feelings(s), "time of day": part_of_day(),
+             "where you are": "%s, one of %d small floating islands joined by bridges" % (ISLE_NAME[here], len(ORDER))
+                              + (": " + ISLE_ABOUT[here] if here in ISLE_ABOUT else ""),
+             "things here": known(here) or ["nothing"],
+             "your favourite thing": label(fav["kind"]) if fav else "none yet",
+             "what happened lately, oldest first": [told(e) for e in s["record"][-12:]] or ["nothing yet"]}
+        if s["memories"]:
+            best = sorted(sorted(s["memories"], key=lambda m: -m["w"])[:8], key=lambda m: m["at"])
+            f["your memories"] = [m["text"] for m in best]
+        for isle in s.get("been", []):
+            if isle != here:
+                f["things on %s" % ISLE_NAME[isle]] = known(isle) or ["nothing"]
+        if s.get("page"):
+            f["the last page you read"] = {"book": s["page"]["title"], "page": s["page"]["n"], "what was on it": s["page"]["text"][:400]}
+        if s.get("reading_notes"):
+            f["your reading notes"] = ['"%s", page %d: %s' % (r["title"], r["n"], r["text"]) for r in s["reading_notes"][-3:]]
+        hob = [(h, tier(s, h)) for h in s.get("hobbies", {})]
+        if hob:
+            f["your hobbies"] = ["%s (%s)" % (h, TIERS[3 - n][1].lower()) for h, n in sorted(hob, key=lambda x: -x[1]) if n]
+        if s["diary"]:
+            f["your last diary entry"] = s["diary"][-1]["text"]
+        if s.get("wonders"):
+            f["things you wonder about (you don't know the answers)"] = [w["text"] for w in s["wonders"]]
+        if s.get("plans"):
+            f["your plans"] = [p["text"] for p in s["plans"]]
+        if s["notes"]:
+            f["what your friend told you before"] = ['%s: "%s"%s' % (ago(n["at"]), n["text"], " (about %s)" % n["topic"] if n.get("topic") else "")
+                                                     for n in s["notes"][-8:]]
+        return json.dumps(f, indent=1, ensure_ascii=False)
+
+    def write(self, facts, task):
+        """The AI writes from the facts, then a second look checks it made nothing up. Two tries, then None."""
+        prompt = "Everything that is true for you right now:\n%s\n\n%s" % (facts, task)
+        for attempt in range(2):
+            self.ai_doing = "writing"
+            line = ask(self.model, prompt, self.watch)
+            if not line:
+                self.ai_verdict = "no answer"
+                return None
+            self.ai_doing = "checking"
+            why = invented(self.model, facts, line, self.watch)
+            if not why:
+                self.ai_verdict = "check ok" if attempt == 0 else "caught 1, 2nd try ok"
+                return line
+            self.ai_caught += 1
+            log(NAME + " [caught by the checker: %s]" % why, line)
+            prompt += "\n\nYour last try said things that aren't in the facts. Say something simpler, using only the facts."
+        self.ai_verdict = "caught twice"
+        return None
+
+    def job(self, why, work, done, wait=False):
+        """One AI job in the background. `work()` only talks to the AI and returns what it said: it never changes the island.
+        `done(result)` then runs in the main loop, the only place that changes the island (result is None without the AI).
+        With wait=True the job queues if the AI is busy. Without it, a busy AI means no. Returns whether it was taken."""
+        if not self.model:
+            self.inbox.append(lambda: done(None))
+            return True
+        if self.busy or self.queue:
+            if not wait:
+                return False
+            self.queue.append((why, work, done))
+            return True
+        self.busy = True
+        def run():
+            self.ai_why = why
+            try:
+                result = self.use_ai(work)
+            except Exception:
+                result = None
+            self.inbox.append(lambda: done(result))
+            self.busy = False
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
+    def tidy_up(self):
+        """Main loop: applies what the AI jobs came back with, then starts the next queued job."""
+        while self.inbox:
+            self.inbox.pop(0)()
+        if getattr(self, "note_for", None) and self.model:
+            report, self.note_for = self.note_for, None
+            self.write_note(report)
+        if self.queue and not self.busy:
+            why, work, done = self.queue.pop(0)
+            self.job(why, work, done)
+
+    def think(self, task, fallback, wait_dots=False, kind="say", wait=False):
+        """Says (or thinks) something: the AI writes it from the facts, or a built-in line is used."""
+        facts = self.facts()
+        def done(answer):
+            if answer and kind == "think":                   # thoughts are short: two sentences at most
+                answer = " ".join(re.split(r"(?<=[.!?])\s+", answer)[:2])
+            took = " [%.1fs]" % (self.ai_end - self.ai_start) if answer else ""
+            log(NAME + (" (thinks)" if kind == "think" else "") + ("" if answer else " [built-in line]") + took, answer or fallback)
+            self.say(answer or fallback, kind)
+        return self.job("a thought" if kind == "think" else "speaking", lambda: self.write(facts, task), done, wait)
+
+    def use_ai(self, job):
+        """Runs one AI job and keeps its numbers for the panel."""
+        if not self.model:
+            return None
+        self.ai_start, self.ai_end, self.ai_tokens, self.ai_load, self.ai_wrote = time.time(), 0, 0, 0, (0, 0, 0)
+        answer = job()
+        self.ai_end, self.ai_calls = time.time(), self.ai_calls + 1
+        self.ai_failed += self.ai_verdict == "no answer"
+        read, wrote, rate = self.ai_wrote
+        self.ai_last = "%.1fs: read %d, wrote %d (%.0f/s), %s" % (self.ai_end - self.ai_start, read, wrote, rate, self.ai_verdict)
+        if self.ai_load > 0.5:
+            self.ai_last += ", load %.1fs" % self.ai_load
+        return answer
+
+    def watch(self, so_far, part):
+        """Counts the pieces as they stream in, and keeps Ollama's timings when it's done. The words themselves aren't shown."""
+        if part.get("message", {}).get("content"):
+            self.ai_tokens += 1
+        if part.get("done"):
+            self.ai_load += part.get("load_duration", 0) / 1e9
+            if self.ai_doing == "writing":
+                n, gen = part.get("eval_count", 0), part.get("eval_duration", 0) / 1e9
+                self.ai_wrote = (part.get("prompt_eval_count", 0), n, n / gen if gen else 0)
+
+    def dream(self, away=False):
+        """The sleep job, once a day: the first time it falls asleep at night, or when you come back
+        after it slept with the island closed. Code picks which of the day's events become memories,
+        and old ones fade. Then the AI writes a diary entry from the day, and the checker reads it."""
+        s, now = self.s, time.time()
+        gap = now - s["dreamt"]
+        if gap < DAY or (gap < 2 * DAY and not away and not is_night(time.localtime(now).tm_hour)):
+            return False                                     # naps in the day don't count. After 24h, any sleep does
+        old = s["dreamt"]
+        new = [e for e in s["record"] if e["at"] > old]
+        if len(new) < 3:
+            return False
+        spent = [k for k, _ in sorted(s.get("today", {}).items(), key=lambda kv: -kv[1])[:3]]   # where its day went, counted by code
+        for text, w in award(s):                             # tonight's hobby points
+            remember(s, text, w)
+            log("island", "%s: %s" % (NAME, text))
+        new = [e for e in s["record"] if e["at"] > old]
+        s["dreamt"] = now
+        for m in s["memories"]:
+            m["w"] *= 0.9                                    # fades a little every night: a gift lasts about 3 weeks
+        once = {e["text"]: e for e in new}                   # each thing once
+        must = [e for e in once.values() if e.get("friend") or e["w"] >= 2.5]      # what you gave it, and big moments: always kept
+        maybe = sorted((e for e in once.values() if e not in must and e["w"] >= 1), key=lambda e: -e["w"])[:10]
+        for e in must:
+            keep_memory(s, e)
+        for w in s.setdefault("wonders", []):                # wonders settle after 3 nights. The door's never does
+            w["sleeps"] += 1
+        s["wonders"] = [w for w in s["wonders"] if w["kind"] in MYSTERIES or w["sleeps"] < 3]
+        s["plans"] = [p for p in s.setdefault("plans", []) if find(s, p["thing"]) and time.time() - p["at"] < 7200]
+        random.shuffle(maybe)                                # so the order doesn't sway it
+        if len(maybe) > 2:                                   # the AI picks 2 more to keep, and says how it feels about them
+            prompt = ("Today:\n%s\n\nYou're falling asleep. Which 2 of these do you want to remember for a long time? "
+                      "For each, say how you feel about it in a few words.") % "\n".join("%d. %s" % (i + 1, e["text"]) for i, e in enumerate(maybe))
+            item = {"type": "object", "properties": {"n": {"type": "integer", "enum": list(range(1, len(maybe) + 1))}, "feel": {"type": "string"}},
+                    "required": ["n", "feel"]}
+            shape = {"type": "object", "properties": {"keep": {"type": "array", "items": item, "minItems": 2, "maxItems": 2}}, "required": ["keep"]}
+            def work():
+                self.ai_doing = "picking memories"
+                got = ask(self.model, prompt, self.watch, shape=shape, limit=80, heat=0.5)
+                picks = [(k["n"], clean(k.get("feel", ""))[:60]) for k in (got or {}).get("keep", []) if k.get("n") in range(1, len(maybe) + 1)]
+                self.ai_verdict = "picked" if picks else "no answer"
+                return picks or None
+            def done(picks):
+                if not picks:                                # without the AI: code keeps the bigger ones
+                    picks = [(i + 1, None) for i, e in enumerate(maybe) if e["w"] >= 1.5]
+                for n, feel in picks:                        # what it chose to keep lasts like a big moment: about 20 nights
+                    keep_memory(s, maybe[n - 1], feel, 2.5 if feel else None)
+                if picks and picks[0][1]:
+                    log(NAME + " (keeps memories)", " / ".join('%s ("%s")' % (maybe[n - 1]["text"], feel) for n, feel in picks))
+            self.job("dreaming: memories", work, done, wait=True)
+        else:
+            for e in maybe:
+                keep_memory(s, e)
+        day = [told(e) for e in sorted(sorted(once.values(), key=lambda e: -e["w"])[:10], key=lambda e: e["at"])]
+        facts = json.dumps({"your name": NAME, "you feel": feelings(s),
+                            "the main things that happened today, oldest first": day,
+                            "what you spent your day with, most first": spent or ["pottering about"]},
+                           indent=1, ensure_ascii=False)
+        task = "You're falling asleep. Write tonight's diary entry: two short sentences about your day, in your own voice, under 30 words. Only use what happened above."
+        def done(entry):
+            ok = bool(entry)
+            if not entry:                                    # no AI, or it kept making things up
+                top = list({e["text"]: e for e in sorted(new, key=lambda e: e["w"])}.values())[-3:]
+                entry = "Today I " + ", and ".join(e["text"] for e in sorted(top, key=lambda e: e["at"])) + "."
+            s["diary"] = (s["diary"] + [dict(at=time.time(), text=entry)])[-30:]
+            log(NAME + "'s diary" + ("" if ok else " [built-in]"), entry)
+            self.info = '%s wrote in its diary: "%s"' % (NAME, entry)
+        self.job("dreaming: its diary", lambda: self.write(facts, task), done, wait=True)
+        return True
+
+    def ai_panel(self, t):
+        """Three lines about the AI: is it in memory and how big, what it's doing now, and running totals."""
+        gb = lambda b: "%.1f GB" % (b / 2 ** 30)
+        clock = lambda sec: "%d:%02d:%02d" % (sec // 3600, sec // 60 % 60, sec % 60) if sec >= 3600 else "%d:%02d" % (sec // 60, sec % 60)
+        m = self.loaded
+        if not self.ollama_up:
+            top = "ollama: not running on this computer"
+        elif not self.model:
+            top = "ollama: running, but has no models"
+        elif m:
+            kind = ", ".join(x for x in (m["runner"], m["bits"]) if x)
+            top = "%s%s: %s of %s RAM, %d%% GPU" % (self.model, " (%s)" % kind if kind else "", gb(m["size"]), gb(RAM), 100 * m["vram"] // max(m["size"], 1))
+        else:
+            top = "%s: asleep, not in memory. Next reply loads it" % self.model
+        if self.busy and self.model and not self.ai_end:
+            now = "now: %s, %s, %.1fs, %d tokens" % (self.ai_why, self.ai_doing, t - self.ai_start, self.ai_tokens)
+        elif self.ai_last:
+            now = "last " + self.ai_last
+        else:
+            now = "no replies yet" if self.model else "using built-in lines"
+        bits = ["%d repl%s" % (self.ai_calls, "y" if self.ai_calls == 1 else "ies"), "%d caught" % self.ai_caught, "%d failed" % self.ai_failed]
+        if getattr(self, "ai_resets", 0):
+            bits.append("%d reset" % self.ai_resets)
+        if m:
+            if m["until"] > t:
+                bits.append("unloads " + clock(int(m["until"] - t)))
+        right = "open " + clock(int(t - self.opened))
+        foot = ", ".join(bits)[:W - len(right) - 2]
+        lines = [top, now, foot + " " * (W - len(foot) - len(right)) + right]
+        return ["\x1b[38;5;%dm%s\x1b[0m" % (c, l[:W]) for c, l in zip((109, 245, 245), lines)]
+
+    def go(self, move, tid, now, reason=""):
+        self.move, self.target, self.goal, self.why, self.deciding = move, tid, None, reason, None
+        t = find(self.s, tid) if move != "go" else None
+        self.dest = tid if move == "go" else t["isle"] if t else self.s["isle"]
+        self.aim(now)
+        if move == "sleep":
+            self.dream()
+
+    def aim(self, now):
+        """Where to walk next: the bridge toward another island, the thing, or a spot here."""
+        s, t = self.s, (find(self.s, self.target) if self.move != "go" else None)
+        if s["isle"] != self.dest:
+            self.goal = W - 2 if ORDER.index(self.dest) > ORDER.index(s["isle"]) else 1
+        elif t:
+            side = random.choice([-6, 6])
+            self.goal = clamp(t["x"] + (side if LEFT <= t["x"] + side <= RIGHT else -side), LEFT + 2, RIGHT - 2)
+        elif self.move in ("wander", "go"):
+            self.goal = random.uniform(LEFT + 2, RIGHT - 2)
+        else:                                                # wait and sleep happen right here
+            self.goal, self.until = None, now + MOVES[self.move][0] * random.uniform(0.7, 1.4)
+
+    def cross(self, now):
+        """At the bridge: over to the next island."""
+        s = self.s
+        step = 1 if ORDER.index(self.dest) > ORDER.index(s["isle"]) else -1
+        s["isle"] = ORDER[ORDER.index(s["isle"]) + step]
+        s["x"] = 1.0 if step > 0 else W - 2.0
+        tally(s, "trip")
+        if self.follow:
+            self.view = s["isle"]
+        if s["isle"] == self.dest:
+            s["arrived"], self.arrived = now, True
+            if s["isle"] not in s.setdefault("been", []):
+                s["been"].append(s["isle"])
+                remember(s, "found %s for the first time" % ISLE_TO[s["isle"]], 1.5)
+                log("island", "%s found %s for the first time." % (NAME, ISLE_TO[s["isle"]]))
+            else:
+                remember(s, "went " + toward(s["isle"]), 0.3)
+        self.aim(now)
+
+    def look_around(self, now):
+        """Notices new things that are close enough. Not while asleep."""
+        if self.move == "sleep":
+            return None
+        s = self.s
+        for t in s["things"]:
+            if not t.get("spotted", True) and t["isle"] == s["isle"] and abs(t["x"] - s["x"]) <= SPOT:
+                t["spotted"], self.notice = True, now + 1.5
+                s["curious"], s["mood"] = clamp(s["curious"] + 0.3), clamp(s["mood"] + 0.05, 0.25)
+                log("island", "%s noticed %s." % (NAME, an(label(t["kind"]))))
+                remember(s, "noticed " + an("wrapped gift" if t["kind"] == "gift" else FOOD.get(t["kind"], label(t["kind"]))), 1)
+                return t
+        return None
+
+    def open_gift(self, t, now):
+        s = self.s
+        inside, note = t.pop("inside", "flower"), t.pop("note", "")
+        t.update(kind=inside, seen=False, fond=max(t["fond"], 0.2), friend=True)   # gifts start out a little loved
+        s["mood"], self.happy = clamp(s["mood"] + 0.25, 0.25), now + 3
+        if note:
+            entry = dict(text="(note in a gift with a %s) %s" % (inside, note), at=time.time())
+            s["notes"] = (s["notes"] + [entry])[-48:]
+            self.read_note(note, entry)
+        name = FOOD.get(inside, label(inside))
+        self.info = "%s opened your gift: %s." % (NAME, an(name)) + (' The note said: "%s"' % note if note else "")
+        log("island", self.info)
+        remember(s, "opened a gift from my friend, and inside was %s%s" % (an(name), ', with a note: "%s"' % note if note else ""), 3, True)
+        if not self.think("You just opened that gift. Say one short line out loud about it, under 15 words.", "%s! For me?" % an(name).capitalize(), False):
+            self.say("%s! For me?" % an(name).capitalize())
+
+    def read_note(self, note, entry):
+        """The AI reads your note: what it's about (from a fixed list) and what it means. Code decides what that does:
+        the topic gets a hobby point, so what you write about can grow into a hobby."""
+        prompt = ('Your friend left you a note: "%s"\nWhat is it mostly about, from this list: %s?\n'
+                  "And what does it mean, in a few plain words?") % (note, ", ".join(TOPICS))
+        shape = {"type": "object", "properties": {"topic": {"type": "string", "enum": TOPICS}, "meaning": {"type": "string"}},
+                 "required": ["topic", "meaning"]}
+        def work():
+            self.ai_doing = "reading your note"
+            got = ask(self.model, prompt, self.watch, shape=shape, limit=60, heat=0.3)
+            self.ai_verdict = "read it" if got else "no answer"
+            return got if got and got.get("topic") in TOPICS else None
+        def done(got):
+            if not got:
+                return
+            s, topic, meaning = self.s, got["topic"], clean(got.get("meaning", ""))[:80]
+            entry.update(topic=topic, meaning=meaning)
+            log(NAME + " (reads your note)", "about %s: %s" % (topic, meaning))
+            if topic == "nothing in particular":
+                return
+            before = tier(s, topic)
+            s.setdefault("hobbies", {})[topic] = s["hobbies"].get(topic, 0) + 1
+            remember(s, "my friend's note got me thinking about %s" % topic, 1.5, True)
+            if tier(s, topic) > before:
+                remember(s, "got interested in %s" % topic if tier(s, topic) == 1 else "%s is nearly a hobby now" % topic, 2)
+        self.job("reading your note", work, done, wait=True)
+
+    def reading_note(self, page):
+        """After a page of a book you left: the AI writes one line about it, and the checker holds it to the page."""
+        facts = json.dumps({"the book": page["title"], "page": page["n"], "what's on the page": page["text"]}, indent=1, ensure_ascii=False)
+        task = "Write one short line about what you just read on this page, in your own words, under 20 words. Only use what's on the page."
+        def done(text):
+            if not text:
+                return
+            self.s["reading_notes"] = (self.s.get("reading_notes", []) + [dict(title=page["title"], n=page["n"], text=text, at=time.time())])[-60:]
+            log(NAME + " (reading note) [%.1fs]" % (self.ai_end - self.ai_start), '"%s", page %d: %s' % (page["title"], page["n"], text))
+            if time.time() - self.spoke > 20:
+                self.say(text, "think")
+        self.job("a reading note", lambda: self.write(facts, task), done, wait=True)
+
+    def new_wonder(self, w, thing):
+        """Code decided it's wondering about this thing. The AI asks the question in its own words."""
+        facts = self.facts()
+        prompt = ("Everything that is true for you right now:\n%s\n\nYou are looking at the %s. Ask yourself one curious question "
+                  "about it, under 10 words. Don't state any facts.") % (facts, thing)
+        shape = {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]}
+        def work():
+            self.ai_doing = "wondering"
+            got = ask(self.model, prompt, self.watch, shape=shape, limit=40, heat=0.9)
+            q = clean((got or {}).get("question", ""))
+            ok = q.endswith("?") and len(q.split()) <= 14 and not invented(self.model, facts, q)
+            self.ai_verdict = "wondered" if ok else "no answer"
+            return q if ok else None
+        def done(q):
+            s, old = self.s, w["text"]
+            if q and w in s.get("wonders", []):
+                w.update(text=q[0].lower() + q[1:], ai=True)
+                for e in reversed(s["record"]):
+                    if e["text"] == "started wondering " + old:
+                        e["text"] = "started wondering " + w["text"]
+                        break
+                log(NAME + " (wonders) [%.1fs]" % (self.ai_end - self.ai_start), q)
+            if time.time() - self.spoke > 20:
+                self.say(q or old[0].upper() + old[1:], "think")
+        self.job("a wonder", work, done, wait=True)
+
+    def place(self, kind, hide, isle, near=None):
+        s = self.s
+        free = [x for x in range(LEFT + 3, RIGHT - 2) if all(abs(x - t["x"]) > 4 for t in s["things"] if t["isle"] == isle)] or [random.randint(LEFT + 3, RIGHT - 3)]
+        if hide and isle == s["isle"]:                       # out of sight, so it has to find it
+            free = [x for x in free if abs(x - s["x"]) > SPOT + 2] or free
+        if near is not None:                                 # right where it can see it
+            free = sorted(free, key=lambda x: abs(abs(x - near) - 6))[:3]
+        return add_thing(s, kind, random.choice(free), isle)
+
+    def step(self, dt, now):
+        s = self.s
+        self.tidy_up()
+        drift(s, dt, now)
+        seen = self.look_around(now)
+        if seen:                                             # drop everything and go and see
+            self.go("eat" if seen["kind"] in FOOD else "look", seen["id"], now, "to see what it is")
+            return
+        if self.goal is not None:
+            d = self.goal - s["x"]
+            if abs(d) > 0.5:
+                s["x"] += math.copysign(min(abs(d), (3 + s["energy"] * 5) * dt), d)
+                return
+            if s["isle"] != self.dest:
+                self.cross(now)
+                return
+            self.goal, self.until = None, now + MOVES[self.move][0] * random.uniform(0.7, 1.4)
+        if getattr(self, "dream_due", False):     # here, not in another thread, so only one thing writes its record
+            self.dream_due = False
+            self.dream(away=True)
+        if self.move == "sleep" and now - getattr(self, "dream_try", 0) > 5:
+            self.dream_try = now                             # if the AI was busy when it fell asleep, try again
+            self.dream()
+        if now < self.until:
+            return
+        thing, first, did = finish(s, self.move, self.target)
+        if self.move == "sleep":
+            remember(s, "had a nap")
+        elif did:
+            remember(s, *did)
+            if self.move == "read" and s.get("page", {}).get("at", 0) >= now - 1:
+                self.reading_note(s["page"])
+            if self.move == "drink":
+                self.happy = now + 2.5
+            if did[2]:
+                log("island", "%s %s." % (NAME, did[0].replace("my friend", "you")))
+        fav = favourite(s)
+        if fav and fav["id"] != s.get("fav"):
+            s["fav"] = fav["id"]
+            remember(s, "decided the %s is my favourite thing" % label(fav["kind"]), 2)
+        news = ponder(s, self.move, thing, first, now)
+        if thing and thing["kind"] == "gift" and self.move == "look":
+            self.open_gift(thing, now)
+        elif news and news["kind"] == "wonder" and thing["kind"] not in MYSTERIES:
+            self.new_wonder(next(w for w in s["wonders"] if w["kind"] == thing["kind"]), label(thing["kind"]))
+        elif news and now - self.spoke > 40:                 # something new on its mind: think it
+            task, fallback = {
+                "wonder": ("You just started wondering: %s" % news["text"], news["text"][0].upper() + news["text"][1:]),
+                "plan": ("You just made a plan: to %s." % news["text"], "I'll %s." % news["text"]),
+                "kept": ("You just kept your plan: to %s." % news["text"], "Back at the %s, like I planned." % news["thing"]),
+            }[news["kind"]]
+            self.muse(task, fallback)
+        elif did and now - self.spoke > 60 and random.random() < 0.35:
+            self.muse("You just %s." % did[0].replace("my friend", "your friend"),
+                      "Oh. %s. That's new." % an(label(thing["kind"])).capitalize() if first and self.move == "look" else "Mm." if self.move == "eat" else "Still a good %s." % label(thing["kind"]))
+        if self.deciding:                                    # the AI didn't answer in time: code picks from the same shortlist
+            move, tid = random.choice(self.deciding)
+            self.deciding = None
+            self.go(move, tid, now, why(s, move, tid, now))
+            return
+        self.decide(now)
+        if self.move == "wait" and not self.deciding and now - self.spoke > 45 and random.random() < 0.5:
+            self.wonder_aloud()
+
+    def decide(self, now):
+        """What next. Needs and safety: code. Otherwise, now and then, the AI picks from code's shortlist."""
+        s = self.s
+        need = urgent(s, now)
+        if need:
+            self.go(need[0], need[1], now, why(s, need[0], need[1], now))
+            return
+        short = shortlist(s, now) if self.model and (self.arrived or now - self.last_pick > PICK_EVERY) else []
+        if len(short) < 2:
+            move, tid = choose(s, now)
+            self.go(move, tid, now, why(s, move, tid, now))
+            return
+        menu = [menu_line(s, m, t) for m, t in short]
+        facts = self.facts()
+        prompt = ("Everything that is true for you right now:\n%s\n\nYou can do one of these next:\n%s\n\nWhich do you want to do? "
+                  "Answer with its number, and why, in your own words, under 10 words.") % (facts, "\n".join("%d. %s" % (i + 1, m) for i, m in enumerate(menu)))
+        shape = {"type": "object", "properties": {"choice": {"type": "integer", "enum": list(range(1, len(short) + 1))},
+                                                  "why": {"type": "string"}}, "required": ["choice", "why"]}
+        def work():
+            self.ai_doing = "choosing"
+            got = ask(self.model, prompt, self.watch, shape=shape, limit=60, heat=0.7)
+            if not got or got.get("choice") not in range(1, len(short) + 1):
+                self.ai_verdict = "no answer"
+                return None
+            reason = clean(got.get("why", ""))[:90]
+            self.ai_doing = "checking"
+            if reason and invented(self.model, facts, reason, self.watch):   # a reason with made-up details isn't shown
+                self.ai_caught += 1
+                log(NAME + " [caught by the checker: its reason]", reason)
+                reason = ""
+            self.ai_verdict = "picked"
+            return got["choice"], reason
+        def done(got):
+            if self.deciding is not short or self.move != "wait":    # it moved on while the AI was choosing
+                return
+            self.deciding = None
+            if not got:
+                move, tid = random.choice(short)
+                self.go(move, tid, time.time(), why(s, move, tid, time.time()))
+                return
+            (move, tid), reason = short[got[0] - 1], got[1]
+            log(NAME + " (picks) [%.1fs]" % (self.ai_end - self.ai_start), "%s, from: %s%s" % (menu[got[0] - 1], " / ".join(menu), ' - "%s"' % reason if reason else ""))
+            self.go(move, tid, time.time(), why(s, move, tid, time.time()))
+            if reason and time.time() - self.spoke > 20:      # its reason, as a passing thought
+                self.say(reason[0].upper() + reason[1:], "think")
+        if self.job("choosing what to do", work, done):
+            self.last_pick, self.arrived = now, False
+            self.go("wait", None, now, "deciding what to do next")
+            self.deciding, self.until = short, now + 8           # a short think. If the AI is slow, code picks
+
+    def muse(self, about, fallback):
+        """A quiet thought, shown in a thought cloud. Code chose what it's about. The AI words it."""
+        self.think(about + " Think one short private thought about it, under 12 words. It's a thought, not something you say to anyone. "
+                   "Keep it gentle and content, never sad or lonely.",
+                   fallback, False, "think")
+
+    def wonder_aloud(self):
+        """While it waits, it thinks about something on its mind: a wonder, a plan, or how it feels."""
+        s = self.s
+        topics = [("You are waiting, and wondering: %s" % w["text"], w["text"][0].upper() + w["text"][1:]) for w in s.get("wonders", [])]
+        topics += [("You are waiting, and thinking about your plan: to %s." % p["text"], "I'll %s." % p["text"]) for p in s.get("plans", [])]
+        topics.append(("You are waiting quietly, and you feel %s." % feelings(s), "Hm."))
+        self.muse(*random.choice(topics))
+
+    def enter(self, text):
+        """Runs a command. There's no talking for now: you affect it through the world."""
+        s, (cmd, _, rest) = self.s, text.partition(" ")
+        rest, small = rest.strip(), [k for k in ART if k not in FIXED and k != "gift"]
+        crowded = lambda isle: sum(t["isle"] == isle for t in s["things"]) >= 12
+        log("You", text)
+        if cmd == "/quit":
+            self.running = False
+        elif cmd == "/feed":
+            kind = rest or random.choice(list(FOOD))
+            if kind not in FOOD:
+                self.info = "You can feed it: " + ", ".join(FOOD)
+            elif crowded(s["isle"]):
+                self.info = "That island is full. Try /take first."
+            else:
+                t = self.place(kind, False, s["isle"], near=s["x"])
+                t["friend"] = True
+                self.info = "You left %s next to %s." % (an(FOOD[kind]), NAME)
+                if self.move == "sleep":
+                    self.info += " It's asleep, so it'll find it when it wakes."
+        elif cmd == "/drop":
+            if rest not in small:
+                self.info = "You can drop: " + ", ".join(small)
+            elif crowded(self.view):
+                self.info = "That island is full. Try /take first."
+            else:
+                self.place(rest, False, self.view)
+                self.info = "You left %s on %s." % (an(FOOD.get(rest, rest)), ISLE_TO[self.view])
+        elif cmd == "/gift":
+            item, _, note = rest.partition(" ")
+            if item not in small:
+                self.info = "Wrap something up, with a note if you like: /gift shell found this for you"
+            elif crowded(self.view):
+                self.info = "That island is full. Try /take first."
+            else:
+                t = self.place("gift", True, self.view)
+                t["inside"], t["note"] = item, note.strip()
+                self.info = "You hid a gift on %s. %s will find it." % (ISLE_TO[self.view], NAME)
+        elif cmd == "/book":
+            title, _, words = rest.partition("|")
+            title = clean(title)[:60].strip(" \"'")
+            if not title:
+                self.info = "Put a .txt file in the books folder (%s), or type /book a title | a few lines from it" % BOOKS_DIR
+            elif any(b["title"].lower() == title.lower() for b in shelf(s)):
+                self.info = '"%s" is already on the shelf.' % title
+            else:
+                s.setdefault("shelf", []).append(dict(title=title, text=clean(words)[:4000], at=time.time()))
+                self.info = 'You put "%s" on the library shelf. %s will read it there.' % (title, NAME)
+        elif cmd == "/take":
+            if rest in FIXED or label(rest) in map(label, FIXED):
+                self.info = "That's part of the island. It stays."
+                return
+            mine = sorted((t for t in s["things"] if rest in (t["kind"], label(t["kind"]))), key=lambda t: t["isle"] != self.view)
+            t = mine[0] if mine else None
+            self.info = "You took the %s away." % rest if t else "There's no %s here. Try: /take rock" % (rest or "such thing")
+            if t:
+                s["things"].remove(t)
+                if t.get("spotted", True):
+                    remember(s, "saw my friend take away the %s" % ("wrapped gift" if t["kind"] == "gift" else label(t["kind"])), 1.5, True)
+        elif cmd == "/ai":
+            self.show_ai = not self.show_ai
+            self.info = "AI panel on. It needs a window 28 rows tall." if self.show_ai else "AI panel off. /ai brings it back."
+        elif cmd[1:] in ("diary", "hobbies", "mind", "memory", "library", "away", "help"):
+            self.page, self.scroll = ("mind" if cmd == "/memory" else cmd[1:]), 0
+        elif cmd == "/forget":
+            s["notes"] = []
+            s["record"] = [e for e in s["record"] if not e.get("friend")]
+            s["memories"] = [m for m in s["memories"] if not m.get("friend")]
+            self.info = "It forgot everything you told it and gave it. Its diary keeps what it wrote."
+        elif cmd == "/restart":
+            if rest != "yes":
+                self.info = "This starts a brand new %s. The old one is kept in a file. Type /restart yes to do it." % NAME
+            elif self.busy:
+                self.info = "Hang on, it's still thinking. Try again in a moment."
+            else:
+                self.save()
+                set_aside("old")
+                model = self.model
+                self.__init__()
+                self.model, self.info = model, "A new %s just arrived. It doesn't know you yet." % NAME
+        else:
+            self.info = "Try /feed, /gift shell a note, /drop lamp or /take rock. Press ? for everything."
+
+    def key(self, k, now):
+        """One key press. Arrows and other special keys come in as their escape codes."""
+        s = self.s
+        if k == "\x1b[O":                                    # the window lost focus: you've stepped away
+            s["away_since"] = s.get("away_since") or now
+            return
+        back = s.get("away_since")
+        self.last_key = now
+        if not back:                                         # you're here: the next away page counts from now
+            s["tally_seen"] = dict(s.get("tally", {}))
+        if back:                                             # you're back: the first key shows what you missed
+            s["away_since"] = None
+            if now - back >= AWAY_MIN:
+                self.welcome(back)
+                return
+        if k == "\x1b[I":
+            return
+        if self.cmd is not None:                             # typing a command
+            if k in ("\r", "\n"):
+                text, self.cmd = clean("/" + self.cmd)[:300], None
+                if text != "/":
+                    self.enter(text)
+            elif k == "\x1b":
+                self.cmd = None
+            elif k in ("\x7f", "\b"):
+                self.cmd = self.cmd[:-1] if self.cmd else None
+            elif len(k) == 1 and k.isprintable():
+                self.cmd = (self.cmd + k)[:300]
+            return
+        arrow = {"\x1b[D": -1, "\x1bOD": -1, "\x1b[C": 1, "\x1bOC": 1}.get(k)
+        if k == "/":
+            self.cmd = ""
+        elif k == "\x04":
+            self.running = False
+        elif arrow:                                          # look at the next island over
+            i = clamp(ORDER.index(self.view) + arrow, 0, len(ORDER) - 1)
+            self.view, self.page = ORDER[int(i)], "island"
+            self.follow = self.view == s["isle"]
+        elif k in ("c", " "):
+            self.view, self.follow, self.page = s["isle"], True, "island"
+        elif k in PAGE_KEYS:
+            self.page, self.scroll = PAGE_KEYS[k], 0
+        elif k == "\t":
+            self.page, self.scroll = PAGES[(PAGES.index(self.page) + 1) % len(PAGES)], 0
+        elif k == "\x1b" or (self.page == "away" and len(k) == 1):
+            self.page = "island"
+        elif k == "f":
+            self.enter("/feed")
+        elif k in ("\x1b[A", "\x1bOA", "k"):
+            self.scroll = max(0, self.scroll - 1)
+        elif k in ("\x1b[B", "\x1bOB", "j"):
+            self.scroll += 1
+        elif k in ("\x1b[5~", "\x1b[6~"):
+            self.scroll = max(0, self.scroll + (10 if k == "\x1b[6~" else -10))
+
+    def draw(self):
+        cols, rows = shutil.get_terminal_size()
+        if cols < W or rows < 25:
+            return "\x1b[H\x1b[2JMake this window a bit bigger (at least %d x 25)." % W
+        t, s, th = time.time(), self.s, find(self.s, self.target)
+        ticker = "%s %s" % (NAME, self.doing())
+        if self.why and (th or self.target is None or self.move == "go") and width(ticker + ", " + self.why + ".") <= W:
+            ticker += ", " + self.why                        # the reason, if it fits on the line
+        if self.page == "island":
+            body = list(picture(self, t).rows())
+        else:
+            body = self.page_view()
+        bar = lambda v: ("#" * round(v * 4)).ljust(4, ".")
+        meters = "mood %s  energy %s  curious %s  rest %s  full %s" % tuple(
+            bar(v) for v in (s["mood"], s["energy"], s["curious"], 1 - s["tired"], s.get("full", 0.8)))
+        out = body + ["", ticker + ".", "\x1b[38;5;245m%s\x1b[0m" % meters]
+        info = wrap(self.info, W)[:max(2, min(4, rows - 23)) if self.show_ai else 2]   # a long message borrows panel lines
+        info += [""] * (2 - len(info))
+        out += ["\x1b[38;5;245m%s\x1b[0m" % l for l in info]
+        if self.show_ai:                                     # only as many lines as the window has room for
+            out += self.ai_panel(t)[:rows - 23 - len(info)]
+        pad = " " * ((cols - W) // 2)
+        if self.cmd is not None:                             # typing a command
+            shown = self.cmd
+            while width(shown) > W - 3:
+                shown = shown[1:]
+            return "\x1b[?25l\x1b[H" + "".join(pad + l + "\x1b[K\r\n" for l in out) + pad + "/" + shown + "\x1b[J\x1b[?25h"
+        if s.get("away_since"):
+            foot = "\x1b[38;5;242myou're away. Press any key when you're back\x1b[0m"
+        else:
+            names = [("i", "island"), ("d", "diary"), ("h", "hobbies"), ("m", "mind"), ("l", "library"), ("a", "away"), ("?", "help")]
+            foot = " ".join("\x1b[38;5;%dm%s\x1b[0m" % (252 if p == self.page else 242, k if k == "?" else k + " " + p) for k, p in names)
+            foot += "\x1b[38;5;242m  / cmd\x1b[0m"
+        return "\x1b[?25l\x1b[H" + "".join(pad + l + "\x1b[K\r\n" for l in out) + pad + foot + "\x1b[J"
+
+    def page_view(self):
+        """A page in place of the island, 19 lines tall, scrolled with up and down."""
+        lines = []
+        for l in page_lines(self, self.page):
+            if l.startswith("# "):
+                lines.append("\x1b[38;5;252m%s\x1b[0m" % l[2:][:W])
+            else:                                            # short lines keep their spacing, long ones wrap
+                lines += ["\x1b[38;5;246m%s\x1b[0m" % w for w in ([l] if width(l) <= W else wrap(l, W))] or [""]
+        room = 19
+        self.scroll = int(clamp(self.scroll, 0, max(0, len(lines) - room)))
+        shown = lines[self.scroll:self.scroll + room]
+        if self.scroll + room < len(lines):
+            shown[-1] = "\x1b[38;5;242m... more below (down arrow)\x1b[0m"
+        return shown + [""] * (room - len(shown))
+
+    def run(self):
+        fd, decode = sys.stdin.fileno(), codecs.getincrementaldecoder("utf-8")("ignore")
+        old = termios.tcgetattr(fd)
+        sys.stdout.write("\x1b[?1049h\x1b[?1004h\x1b[2J")   # its own screen, and tell us when the window loses focus
+        last = saved = time.time()
+        log("island", "opened")
+        try:
+            tty.setcbreak(fd)
+            while self.running:
+                now = time.time()
+                self.step(min(now - last, 1), now)
+                last = now
+                if not self.s.get("away_since") and now - self.last_key > AWAY_AFTER:
+                    self.s["away_since"] = self.last_key       # no keys for a while: you've wandered off
+                if now - saved > 10:
+                    self.save()
+                    saved = now
+                sys.stdout.write(self.draw())
+                sys.stdout.flush()
+                if select.select([fd], [], [], 0.1)[0]:
+                    data = os.read(fd, 1024)
+                    if not data:
+                        break
+                    for k in re.findall(r"\x1b\[[0-9;]*[A-Za-z~]|\x1bO.|\x1b|.", decode.decode(data), re.S):
+                        self.key(k, time.time())
+        except KeyboardInterrupt:
+            pass
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+            sys.stdout.write("\x1b[?1004l\x1b[?1049l\x1b[?25h")
+            self.save()
+            log("island", "moved to a newer window" if MOVED else "closed")
+            print("%s moved to your newer window." % NAME if MOVED else "%s will be here when you get back." % NAME)
+
+
+if __name__ == "__main__":
+    if not sys.stdin.isatty():
+        sys.exit("Run this in a terminal: python3 island.py")
+    lock = set_up()
+    signal.signal(signal.SIGTERM, moved)
+    try:
+        Game().run()
+    finally:
+        forget_pid()
