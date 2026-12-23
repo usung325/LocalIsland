@@ -92,6 +92,8 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **God mode stays, as in v2** (2026-12-23): the camera, her thoughts and diary, leaving gifts and notes, whispering ideas, and changing the world.
 - **Joining is a choice** (2026-12-23). From god mode, the player can enter as Brim and play alongside Candela, and leave again.
 - **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
+- **Set aside for now** (2026-12-23): clay, planks that break, cords, blankets, and water in a bowl. They aren't part of the new world, and nothing gets built for them. Their code stays where it is, so they can come back later if they're needed.
+- **The campaign and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
 - A game with cutscenes and story arcs while the campaign is played. A simulation, with her living on her own, when it isn't.
 - Dialogue is live, from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points in the campaign you can chat with her.
 - She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the campaign she mentions what she found in the simulation.
@@ -139,7 +141,6 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - The camera in the town: the trial's follows at a fixed tilt, turns in steps and pulls back.
 
 **The game**
-- Which of v2's other things come along: clay, planks that break, cords, blankets, water in a bowl. Nobody has said yet that they're scrapped.
 - How often the visitors come, and whether the visitor can live there.
 
 ## 6. Rules
