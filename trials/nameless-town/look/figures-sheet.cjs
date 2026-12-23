@@ -2,7 +2,8 @@
 //   INK_STUDIO=<folder> node figures-sheet.cjs <out.png> <sheet.json, or a name below> [--models <folder with other versions of them>]
 // A cell: { figures: [{ who, x, z, turn, move, t, sizes }], view: 'town' | 'side' | [pitch, yaw], w, h, px, metre, day, outline, res }
 //   metre: how many of the picture's pixels a metre is (in the game it's 30), px: how big each of them is drawn
-//   outline: 'own' (a darker ring in the thing's own colour), 'dark' (a near black line) or false
+//   outline: 'own' (a darker ring in the thing's own colour), 'dark' (a near black line, where something is `edge` metres in front of
+//   what's behind it) or false
 const fs = require('node:fs'), path = require('node:path');
 const ink = process.env.INK_STUDIO;
 if (!ink) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into.'); process.exit(1); }
@@ -21,11 +22,11 @@ const rows = SHEETS[what] || JSON.parse(fs.readFileSync(what, 'utf8'));
 const GROUND = [0xa56978, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], VIEWS = { town: [0.55, 0], side: [0.06, 0] };
 const made = new Map();   // what's the same in several cells is only built once
 function scene(c, outline) {
-  const key = JSON.stringify([c.figures.map((f) => [f.who, f.sizes]), outline, !!c.pixel, c.ground, c.rad, c.res]);
+  const key = JSON.stringify([c.figures.map((f) => [f.who, f.sizes]), outline, c.edge, !!c.pixel, c.ground, c.rad, c.res]);
   if (!made.has(key)) {
     const models = c.figures.map((f) => { const m = load(f.who); return f.sizes ? m.model(f.sizes) : m; }), doing = [], palette = [...GROUND, ...models[0].PALETTE];
-    const ground = (S) => S.ground({ r: [1, 2, 3], mod: (x, y, z) => Math.sin(x * 9 + Math.sin(z * 7) * 2) * 0.05 + 0.02 }, { rad: c.rad || 1.3, res: 0.045 });
-    const look = outline === 'own' ? { look: { pixel: true, outline: true } } : outline === 'dark' ? { outline: { c: 1, edge: 0.05 } } : c.pixel ? { look: { pixel: true } } : {};
+    const ground = (S) => S.ground({ r: [1, 2, 3], mod: (x, y, z) => Math.sin(x * 9 + Math.sin(z * 7) * 2) * 0.05 + 0.02, line: false }, { rad: c.rad || 2.4, res: 0.035, edge: 0 });
+    const look = outline === 'own' ? { look: { pixel: true, outline: true } } : outline === 'dark' ? { outline: { c: GROUND.length, edge: c.edge || 0.16 } } : c.pixel ? { look: { pixel: true } } : {};
     const built = F.build(kit, models.map((model, i) => ({ model, by: GROUND.length, now: () => doing[i] })), { palette, before: c.ground === false ? undefined : ground, res: c.res || 0.012, pixel: outline === 'own' || !!c.pixel, finish: { radius: 3, ...look } });
     made.set(key, { ...built, models, palette, doing });
   }

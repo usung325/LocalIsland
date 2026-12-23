@@ -9,30 +9,34 @@ import brim from '/models/brim.cjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), FILES = { candela, brim }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SMALL = Math.min(innerWidth, innerHeight) < 600, PIXEL = SMALL ? 2 : 4;   // how big a pixel of the picture is, as in the look trial's page
-const GAME = 30, VIEWS = { town: { pitch: 0.55, turn: 20 }, side: { pitch: 0.04, turn: 65 } }, FINE = 0.012, ROUGH = 0.02;   // GAME: how many of the picture's pixels a metre has in the town
+const GAME = 30, VIEWS = { town: { pitch: 0.55, turn: 20 }, side: { pitch: 0.04, turn: 65 } }, FINE = 0.012, ROUGH = 0.02, RANGE = 4, LOW = -0.03;   // GAME: how many of the picture's pixels a metre has in the town
+// RANGE: how many metres in front of and behind the middle distances count. Ink Studio has 256 steps for all of them, and an outline needs fine ones
 const GROUND = [0xa56978, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], SKY = [0x0a1022, 0x8898b0];   // the sky, drawn as SKY at night and by day, and the town's grass. Where something
 // blends into the sky, the colour in between becomes the nearest one there is: with this one for the sky that's seldom a third colour
-const now = { who: 'both', view: 'town', near: true, day: 1, move: 'stand', spin: false, outline: 'own', sizing: null, ...Object.fromEntries([...asked].filter(([k]) => ['who', 'view', 'move', 'outline', 'sizing'].includes(k))), ...(asked.has('night') && { day: 0 }), ...(asked.has('game') && { near: false }) };
+const now = { who: 'both', view: 'town', near: true, day: 1, move: 'stand', spin: false, outline: 'dark', sizing: null, ...Object.fromEntries([...asked].filter(([k]) => ['who', 'view', 'move', 'outline', 'sizing'].includes(k))), ...(asked.has('night') && { day: 0 }), ...(asked.has('game') && { near: false }) };
 const sizes = { candela: { ...candela.SIZES }, brim: { ...brim.SIZES } };
 let turn = Number(asked.get('turn') ?? VIEWS[now.view].turn), pitch = VIEWS[now.view].pitch, zoom = 1, day = now.day, since = 0, clock = 0, world = null, fresh = true, names = [], colours = null, coloursFor = '';
 
-// for trying things from the console: `frame` is added to every picture, and grab() gives one back as its colours and how often each is there
+// for trying things from the console: `frame` is added to every picture, `empty` takes the two of them away, and grab() gives one back as its colours and how often each is there
 const looking = window.figures = { frame: {}, now, grab() { picture(); const gl = canvas.getContext('webgl2'), { width: w, height: h } = canvas, px = new Uint8Array(w * h * 4), all = new Map(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let i = 0; i < px.length; i += 4) { const c = ((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]).toString(16).padStart(6, '0'); all.set(c, (all.get(c) || 0) + 1); } return { w, h, px, colours: [...all].sort((a, b) => b[1] - a[1]), wanted: colours.rules.map((r) => r.to.toString(16).padStart(6, '0')) }; } };
 
 // ---- making them. It takes a moment, so while a slider moves they're made roughly first ----
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), shown = () => (now.who === 'both' ? ['candela', 'brim'] : [now.who]);
 function make(res) {
   const who = shown(), models = who.map((n) => FILES[n].model(sizes[n])), places = who.length === 2 ? [-0.38, 0.38] : [0], own = now.outline === 'own', by = GROUND.length, palette = [...GROUND, ...models[0].PALETTE], t0 = performance.now();
-  const list = models.map((model, i) => ({ model, by, now: () => ({ move: now.move, at: [places[i], 0, 0], turn, since }) }));
+  const list = models.map((model, i) => ({ model, by, now: () => ({ move: now.move, at: [places[i], looking.empty ? -90 : 0, 0], turn, since }) }));
   const grass = { r: [1, 2, 3], mod: () => 0.02, line: false }, above = () => pitch > 0.3, here = [0, 0, 0], gone = [0, -90, 0];
   const stage = { far: () => ({ pos: above() ? here : gone }), under: () => ({ pos: above() ? gone : here }) };
   const ground = (S) => {   // a meadow. From above it goes on past the edges of the picture. From the side it's a strip, with earth under it
-    S.ground(grass, { rad: 1.3, res: 0.035, edge: 0 }); S.ground(grass, { rad: 13, res: 0.09, edge: 0, keep: (x, z) => Math.hypot(x, z) > 1.2 && Math.abs(z) < 2 }); S.bake();
-    // each on its own: on one level the first patch gets the other's dots, and ground counts as solid all the way down, so it hides what's in it
-    S.ground(grass, { rad: 36, res: 0.5, edge: 0, tag: 'far', keep: (x, z) => Math.abs(z) > 1.7 || Math.abs(x) > 12.5 }); S.bake();
-    S.box([0, -0.2, 1.95], [13, 0.2, 0.02], { r: [3, 3], line: false }, { res: 0.08, tag: 'under' }); S.box([0, -9.24, 1.99], [13, 9, 0.02], { r: [1, 2], line: false }, { res: 0.3, tag: 'under' });   // grass that hangs over the earth, below their feet
+    // each piece is baked on its own: on one level the first patch gets the other's dots, and ground counts as solid all the way down, so it hides what's in it.
+    // It may only get coarse where it's further than RANGE from the middle, seen along the camera, or the dark outline goes along its rows
+    // And the bigger its dots, the thicker they are, so the coarser ground lies a little lower (y): then the tops of all of them are on one level, and it doesn't hide their feet from the side
+    const strip = (from, to, wide, res, tag) => { S.ground(grass, { y: LOW, edge: 0, res, tag, rad: 40, keep: (x, z) => Math.abs(x) < wide && z > from && z < to && Math.hypot(x, z) > 1.2 }); S.bake(); };
+    S.ground(grass, { rad: 1.4, res: 0.035, edge: 0 }); S.bake(); strip(-4.9, 2, 18, 0.11);
+    strip(-5.8, -4.7, 18, 0.11, 'far'); strip(1.8, 5.8, 18, 0.11, 'far'); strip(-36, -5.4, 36, 0.5, 'far'); strip(5.4, 36, 36, 0.5, 'far');
+    S.box([0, -0.2, 1.95], [18, 0.2, 0.02], { r: [3, 3], line: false }, { res: 0.08, tag: 'under' }); S.box([0, -9.24, 1.99], [18, 9, 0.02], { r: [1, 2], line: false }, { res: 0.3, tag: 'under' });   // grass that hangs over the earth, below their feet
   };
-  const made = F.build({ makeBuilder, makeSculpt, KIT }, list, { palette, before: ground, stage, res, pixel: own, RIG, finish: { radius: 40, ...(own ? { look: { pixel: true, outline: true } } : now.outline === 'dark' ? { outline: { c: 5, edge: 0.16 } } : {}) } });
+  const made = F.build({ makeBuilder, makeSculpt, KIT }, list, { palette, before: ground, stage, res, pixel: own, RIG, finish: { radius: RANGE, ...(own ? { look: { pixel: true, outline: true } } : now.outline === 'dark' ? { outline: { c: by, edge: 0.16 } } : {}) } });
   world = made.world; fresh = true; coloursFor = ''; world.anim.update(0, clock);
   names = models.map((model, i) => { let top = 0; for (const [tag, ids] of Object.entries(made.ids)) if (tag.startsWith(`${i}.`) && !/held|root|sheath/.test(tag)) for (const n of ids) top = Math.max(top, world.data[n * 16 + 1]); return { x: places[i], name: model.name, tall: `, ${top.toFixed(2)} m` }; });
   $('names').replaceChildren(...names.map((n) => Object.assign(document.createElement('div'), { className: 'name' })));
@@ -47,15 +51,16 @@ function again(rough) {   // after a change
 // ---- the camera: both of them in the middle of what the panel leaves free ----
 function lens() {
   const W = innerWidth, H = innerHeight, free = Math.max(120, H - $('panel').offsetHeight), wide = now.who === 'both' ? 1.75 : 1.15, tall = 1.5 * Math.cos(pitch) + 0.5 * Math.sin(pitch);
-  const fits = Math.min(W / wide, (free - 24) / tall) / PIXEL, metre = clamp((now.near ? fits : GAME) * zoom, 12, 400), width = Math.ceil(W / PIXEL), height = Math.ceil(H / PIXEL), dist = 60;
-  const middle = 0.6, down = (H / 2 - free / 2) / PIXEL / metre / Math.cos(pitch), target = [0, middle - down, 0];
+  const fits = Math.min(W / wide, (free - 24) / tall) / PIXEL, metre = clamp((now.near ? fits : GAME) * zoom, 24, 400), width = Math.ceil(W / PIXEL), height = Math.ceil(H / PIXEL), dist = 60;
+  const down = (H / 2 - free / 2) / PIXEL / metre, target = [0, 0.6 - down * Math.cos(pitch), down * Math.sin(pitch)];   // moved down along the picture, not in the world, so that distances (RANGE) still count from the figures
   return { width, height, metre, target, camera: { target, dist, yaw: 0, pitch, fov: 2 * Math.atan(height / metre / 2 / dist), ortho: true } };
 }
 function picture() {   // damp: false, because Ink Studio's own filter against flicker lets stray colours through. colored: false, because a dark outline isn't drawn otherwise,
   // and with none it lets stray colours through as well
   const seen = lens(), { width, height, camera } = seen, key = day.toFixed(3);
   if (key !== coloursFor) { const first = GROUND.length, glow = candela.GLOWS; colours = F.light([...GROUND, ...candela.PALETTE], day, { figure: (i) => i >= first, glows: (i) => glow.includes(i - first), fixed: { 0: SKY } }); coloursFor = key; }
-  if (now.outline === 'dark') world.outline.edge = pitch > 0.3 ? 0.16 : 0.8;   // seen from the side, one row of the ground is far behind the next, and that's no edge
+  // how far behind something has to be to get the dark line: further than the ground goes back in two rows of the picture (far, seen from the side), or it would be full of lines
+  if (now.outline === 'dark') world.outline.edge = clamp(2 / (seen.metre * Math.tan(Math.max(pitch, 0.01))) + 0.05, 0.16 + 0.85 * Math.abs(pitch - VIEWS.town.pitch), 3);
   renderer.render(world, { width, height, time: clock, paletteRemap: colours, dither: 0.2, outline: now.outline !== 'none', damp: false, ...(now.outline !== 'own' && { colored: false }), camera, ...(!fresh && { changedRows: [] }), ...looking.frame }); fresh = false;
   return seen;
 }
@@ -65,7 +70,7 @@ function draw(ms) {
   const dt = Math.min(0.05, Math.max(0, ms / 1000 - (draw.last ?? ms / 1000))); draw.last = ms / 1000; clock += dt;
   const ease = (a, b, k) => (Math.abs(b - a) < 0.0005 ? b : a + (b - a) * Math.min(1, dt * k)); pitch = ease(pitch, now.pitch ?? VIEWS[now.view].pitch, 9); day = ease(day, now.day, 5); if (now.spin) turn += dt * 45;
   world.anim.update(dt, clock); const { metre, target } = picture();
-  [...$('names').children].forEach((el, i) => { const x = innerWidth / 2 + names[i].x * metre * PIXEL, y = innerHeight / 2 + (target[1] * Math.cos(pitch) + 0.26 * Math.sin(pitch)) * metre * PIXEL + 8; const text = names[i].name + (metre * PIXEL > 170 ? names[i].tall : ''); if (el.textContent !== text) el.textContent = text; el.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`; });
+  [...$('names').children].forEach((el, i) => { const x = innerWidth / 2 + names[i].x * metre * PIXEL, y = innerHeight / 2 + (target[1] * Math.cos(pitch) + (0.26 - target[2]) * Math.sin(pitch)) * metre * PIXEL + 8; const text = names[i].name + (metre * PIXEL > 170 ? names[i].tall : ''); if (el.textContent !== text) el.textContent = text; el.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`; });
 }
 
 // ---- dragging turns them, two fingers or the wheel come closer ----
@@ -90,7 +95,7 @@ function panel() {
     row(set('move', [['stand'], ['walk'], ['run'], ['jump'], ['sit'], ['look']], act)),
     row(set('near', [[true, 'close'], [false, 'in game']], () => { zoom = 1; }), set('view', [['town'], ['side']], look), set('day', [[1, 'day'], [0, 'night']]),
       set('who', [['both'], ['candela', 'Candela'], ['brim', 'Brim']], () => again()), el('div', { className: 'set' }, button('turn', now.spin, () => { now.spin = !now.spin; })), el('div', { className: 'set' }, button('sizes', false, () => { now.sizing = now.who === 'both' ? 'candela' : now.who; })),
-      set('outline', [['own', 'soft outline'], ['dark', 'dark outline'], ['none']], () => again())),
+      set('outline', [['dark', 'dark outline'], ['own', 'soft outline'], ['none']], () => again())),
   ]));
 }
 function sizing() {

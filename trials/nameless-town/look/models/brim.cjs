@@ -79,17 +79,18 @@ function model(sizes = {}) {
     // ---- the head: a dark face in the opening of a helmet, which has a seam down the back like the shell of a beetle ----
     const y = (up) => CHIN + HEAD * up, seam = { r: COPPER.r, mod: (x, up, d) => (d < 0 && Math.abs(x) < 0.019 ? -0.6 : 0) };
     S.ball([0, y(0.46), 0.004], [0.192 * w, HEAD * 0.48, 0.18 * w], DARK, part('head')); S.ball([0, y(0.15), 0.05 * w], [0.14 * w, HEAD * 0.17, 0.142 * w], DARK, part('head'));
-    S.join('cut', S.ball([0, y(0.7), -0.012 * w], [0.222 * w, HEAD * 0.44, 0.208 * w], seam, held), S.ball([0, y(0.36), 0.2 * w], [0.182 * w, HEAD * 0.46, 0.17 * w], seam, held), { ...part('head'), r: 0 });
+    // the helmet is as high as the sheet's head, and nearly flat on top
+    S.join('cut', S.ball([0, y(0.68), -0.012 * w], [0.224 * w, HEAD * 0.34, 0.212 * w], seam, held), S.ball([0, y(0.36), 0.2 * w], [0.182 * w, HEAD * 0.46, 0.17 * w], seam, held), { ...part('head'), r: 0 });
     // the brim: a guard for the neck, wider towards the bottom, around the sides and the back, and open in front
     const LOW = 0.2, HIGH = 0.84, flare = (t) => (0.212 + 0.063 * Math.pow(1 - Math.min(1, t), 1.5)) * w, from = [0, y(LOW), -0.012 * w], tall = HEAD * (HIGH - LOW);
     const shell = S.join('cut', S.lathe(from, tall, flare, seam, held), S.lathe([0, y(LOW) - 0.02, -0.012 * w], tall, (t) => flare(t) - 0.03 * w, seam, held), { ...held, mask: true });
     S.join('cut', shell, S.box([0, y(0.45), 0.24 * w], [0.4 * w, HEAD * 0.7, 0.2 * w], seam, held), { ...part('head'), r: 0, mask: true });
     // a raised rim over the face, and one along the bottom of the guard
     const arc = (from, to, r, up, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [Math.sin(a) * r * w, y(up(a)), (Math.cos(a) * r - 0.012) * w]; });
-    S.tube(arc(-1.5, 1.5, 0.21, (a) => 0.72 + 0.085 * Math.cos(a)), 0.017 * w, 0.017 * w, COPPER, part('head', 0.9)); S.tube(arc(1.42, Math.PI * 2 - 1.42, 0.268, () => LOW + 0.02), 0.014 * w, 0.014 * w, COPPER, part('head', 0.9));
+    S.tube(arc(-1.5, 1.5, 0.21, (a) => 0.72 + 0.085 * Math.cos(a)), 0.017 * w, 0.017 * w, { r: [10, 11, 12, 12] }, part('head', 0.9)); S.tube(arc(1.42, Math.PI * 2 - 1.42, 0.268, () => LOW + 0.02), 0.014 * w, 0.014 * w, COPPER, part('head', 0.9));
     for (const s of [1, -1]) {
       const eye = { ...part('eyes', 0.6), ax: [[0.9, 0, -s * 0.436], [0, 1, 0], [s * 0.436, 0, 0.9]] };
-      S.ball([s * 0.084 * w, y(0.42), 0.162 * w], [0.042 * w, 0.05 * w, 0.03 * w], EYE, eye); S.ball([s * 0.084 * w, y(0.42), 0.156 * w], [0.056 * w, 0.064 * w, 0.024 * w], RING, eye);
+      S.ball([s * 0.084 * w, y(0.42), 0.162 * w], [0.042 * w, 0.048 * w, 0.03 * w], EYE, eye); S.ball([s * 0.084 * w, y(0.42), 0.156 * w], [0.056 * w, 0.061 * w, 0.024 * w], RING, eye);
     }
 
     // ---- one horn, darker than the helmet, thick at the foot, bent forward a little, and forked at the top ----
