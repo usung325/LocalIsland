@@ -15,7 +15,7 @@ A 3D floating island where Hornet lives and you watch. Physics and the world's r
 - **Hornet keeps v1's brain:** the local 9B, choosing from code's menus, with v1's thinking (threads, attention, hunches, what comes to mind, memories, the checker). Physics now decides outcomes, and code offers experiments that are physically possible. A cloud model may replace the 9B later to see more (that would change the "local AI" decision in section 3), so the model sits behind one swappable part. **Changed 2026-12-23:** it no longer only chooses. It also makes plans itself, because Yoo Sung asked for new actions and emergent behaviour: it says them in plain sentences, and code reads those into its own words and checks them (section 2).
 - **Hornet starts fresh:** a new creature with an empty memory. Nothing of Sprout's memory.json carries over, and Sprout keeps living in v1.
 - **The brain is rewritten in JavaScript**, one piece at a time, with v1's `island.py` and `chat-log.txt` as the reference. One program on the mini: world, physics and brain together, one save file.
-- **Physical: moving things only for now** (push, pull, carry, stack, throw, topple). Joining, breaking, shaping and soft or flowing things come later. The bridge objective still works: a plank laid across the gap, resting on both sides.
+- **Physical:** moving things (push, pull, carry, stack, throw, topple). The bridge objective works with that: a plank laid across the gap, resting on both sides. **Changed 2026-12-23:** joining, breaking, shaping, and soft and flowing things were kept for later, and are in now, because Yoo Sung asked for them. What they became (clay, cords, blankets, water in a bowl, planks that can break) was Claude's choice, and Yoo Sung hasn't said yet what they think of it.
 - **The look: grains, like the reference** (pixel-art point clouds, low resolution, a palette, dithering). Things that move need live shadows instead of the reference's baked light, and Hornet must be drawn as grains too (built in code, or a rigged model turned into grains that follow its skeleton).
 - **God mode:** camera (orbit, zoom, follow Hornet); Hornet's mind (the brain page with its thread, thoughts, hunches and wants, thought bubbles above it, the diary); leaving things (a gift, a note, an object, like v1's `/gift` and `/drop`); suggesting (a nudge goes on its mind like a gift note, and Hornet decides whether to follow it); editing the world (move, add or remove things, change their properties). **No time controls:** the island always runs at real time.
 - **No money for now:** in god mode you place things from the catalog for free, and Hornet has no money, since there's nothing for it to buy yet.
@@ -37,7 +37,8 @@ One floating island at night, drawn in pixel-art grains, running all the time on
 **In v2.0**
 - One island: a pond, a fruit tree, an old stump, rocks and pebbles, a few planks, and a ledge across a gap.
 - Hornet: a fresh creature with two simple hands, v1's brain rewritten in JavaScript, on the local 9B.
-- Moving things only: push, pull, carry, stack, throw, topple. Physics decides what happens when Hornet lets go.
+- Moving things: push, pull, carry, stack, throw, topple. Physics decides what happens when Hornet lets go.
+- Joining, breaking, shaping, and soft and flowing things (since 0.7.0): clay he digs and shapes, cords that tie planks together, planks that snap, blankets, and water he carries in a bowl.
 - The pond: always the same size, mysterious drops fall into it, and anything that falls off the island drops into it from the sky about 30 minutes later.
 - World rules: day and night on the real clock, v1's needs and wants, fruit that drops and grows back, light wind.
 - God mode: camera, Hornet's mind, leaving things, suggesting, editing. No time controls.
@@ -47,7 +48,6 @@ One floating island at night, drawn in pixel-art grains, running all the time on
 **Not in v2.0** (all in PROJECT.md's to-do list)
 - Visiting as a person.
 - Money, mining, the stand and the shop.
-- Joining, breaking, shaping, soft or flowing things.
 - Weather, more islands, your brother's creature, sound.
 
 ## 2. Rules carried over from v1
@@ -126,8 +126,8 @@ From the brief and the video notes (`reference/amix-video-notes.md`).
 
 - **Body:** placeholder simple parts until your sketch. Two simple hands: things it picks up snap into a hand and follow it.
 - **Moves:**
-  - real (physics decides the result): walk, push, pull, drag by one end, put down, throw or roll at something, stack, knock over
-  - faked (animation, then code does the rest): pick up, eat, read, sleep, sit, look closely, make
+  - real (physics decides the result): walk, push, pull, drag by one end, put down, throw or roll at something, stack, knock over, and since 0.7.0 lift one end of a plank onto something, jump on a plank or on clay, spread a blanket, pour water, splash
+  - faked (animation, then code does the rest): pick up, eat, read, sleep, sit, look closely, make, and since 0.7.0 dig clay, shape it, twist a cord, tie and untie
 - **Can't fall:** code keeps it from walking off an edge. If it goes over anyway, it wakes up at the pond. Its record gets "woke up by the pond, not sure how", never the fall.
 - **Perceives** the world as text the server writes: what it can see from where it is, and how things sit ("the long plank is leaning on the rock", "a pear is on the ground by the stump", "one pebble is in the pond"). It only knows things it has noticed, as in v1.
 - **Thinks** with v1's brain: attention, wants, threads, hunches, what comes to mind, memories, the nightly sleep job and diary, the checker. The offers come from what's physically possible where it is. Physical hunches can be tried ("maybe the plank needs to rest on both sides"), and code offers experiments that follow from them.

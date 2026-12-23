@@ -22,14 +22,16 @@ You're working on **Island v2**: Hornet's 3D floating island, drawn in pixel-art
 | 5. Hornet's brain, part 2 | built (2026-12-22): checked with the stand-in model. It went to the real island together with 6, because Yoo Sung wanted to try it, before its day on a scratch copy with the real 9B (`test/real-day.js`, ask Yoo Sung first). So look at how it does in `hornet/chat-log.txt` |
 | 6. God mode | built (2026-12-22): checked at the size of the MacBook and of an iPhone, with the stand-in model. Waiting for Yoo Sung to try it on both. Still to decide: whether the brother's key can edit, and how thought bubbles should look (there's a first version) |
 | Between 6 and 7: plans, and ideas of his own (0.6.1, 0.6.2) | built (2026-12-23), because Yoo Sung asked for longer threads, ideas that stay what people said, and new things he does by himself. Tried on the real 9B for half an hour on a scratch copy, and it works there (`CHANGELOG.md` 0.6.2). What was changed after that half hour is only checked with the stand-in model: look at how it does in `hornet/chat-log.txt` |
+| Between 6 and 7: joining, breaking, shaping, and soft and flowing things (0.7.0) | built (2026-12-23), because Yoo Sung asked for it. Checked with the stand-in model, on long pretend days and on the page, but not yet with the real 9B: look at how it does in `hornet/chat-log.txt`. Which things and moves it became was Claude's choice, so waiting for what Yoo Sung thinks of them |
 | 7 and 8 | not started |
 
 Keep this table current: update it at the end of every session.
 
-**Half built, not merged:** joining, breaking, shaping and soft things, on the branch `soft-things` (made from 0.6.0). When it comes in, `brain/hunches.js`, `server/edits.js`, `server/hornet.js` and `server/world.js` need care, because 0.6.1 changed them too (0.6.2 didn't touch them):
-- `putToRest()` and `RULES.stillFor` are gone from `server/world.js`, and should stay gone. Nothing is put to sleep by hand: things sank into the ground and popped up because of it. Rapier does it by itself, now that it looks only 0.5 mm ahead for contacts.
+**Before you change the physics** (`server/world.js`, `joins.js`, `planks.js`, `clay.js`, `soft.js`):
+- Nothing is put to sleep by hand: things sank into the ground and popped up because of it. Rapier does it by itself, now that it looks only 0.5 mm ahead for contacts. What keeps rocking on one spot is held back more and more until it lies still (`rocking()` in `server/joins.js`).
 - What sleeps is skipped in `forces()` and `after()`. `touching(id, true)` says what holds a thing up; which middle is higher doesn't.
-- Its twelve moves can become something he plans with, and people suggest: see `brain/plans.js` in the code map.
+- What's tied or stuck together is one body. After tying or untying, the bodies are new ones: fetch them again. Two rotations put together have to be made length 1 again (`unit()`), or the error doubles each time.
+- Cords and blankets have no entry in `world.track`, and no speed that can be set. Ask `world.isSoft(id)` first.
 
 ## How to run it
 From this folder:
@@ -70,8 +72,10 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `brain/plans.js` | Plans: everything a step can be (`VERB`), whether it can be done (`check`), what each step takes next until it's done (`RUN`), and how it went. A new move becomes something he can plan with here, in the words for it in `brain/meant.js` (`DO`), and in what the model is told he can do in `brain/ask-plan.js` (`teach`) |
 | `brain/meant.js` | Reads sentences: anyone's idea, and what the model says. Every word that says something has to end up in the plan. What code isn't sure of, the model says again in plainer words. It's never swapped for something else |
 | `brain/ask-plan.js` | How the model says a plan: in short plain sentences, which `meant.js` reads. The examples it gets (`SHOW`), and what happens when one can't be read or done |
+| `brain/crafts.js`, `brain/meant-crafts.js` | The same for digging, shaping, tying, breaking, covering and pouring: the steps, and the words people have for them. `plans.js`, `meant.js`, `ask-plan.js` and `own.js` ask here |
 | `brain/own.js` | Ideas of his own ("What if I..."), and one thing leading to another ("I want to...") |
-| `brain/threads.js` | What it could set out to do from where it is (13 kinds), scored v1's way, the menu of 3, and each thread's steps |
+| `brain/threads.js` | What it could set out to do from where it is (13 kinds here, and 14 in `making.js`), scored v1's way, the menu of 3, and each thread's steps |
+| `brain/making.js` | What it could set out to make, join, break and pour, the steps for it, and what it learns from them. `KEEN` says how much each draws it, and how soon again |
 | `brain/finds.js` | What Hornet finds out by looking closely and by trying things: the written details, what the world changed since its last look, how its trials went, what it wonders about |
 | `brain/hunches.js` | Its hunches: a guess about each thing, asked for when it finds something out, with the ones before it |
 | `brain/recall.js` | What comes to mind: which hunches and memories fit the moment and get into the facts sheet |
@@ -83,6 +87,11 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `brain/model.js` | The only part that talks to a model: Ollama on this computer, a stand-in for tests, one question at a time |
 | `brain/words.js` | Its character (the model's instructions), and v1's small text checks: repeats, talking about something else |
 | `server/hands.js` | What his hands do when something has somewhere to go: dragging, pushing it over an edge, wading in, throwing and rolling at something, putting one thing on another, and what's in a pile |
+| `server/doings.js` | The thirteen moves that dig, shape, twist, tie, untie, lift one end, jump, fill, pour, splash, spread, uncover and sink: what each one takes, where he stands for it, and what his hands do |
+| `server/clay.js` | Clay: it dents, sticks, dries, breaks, and goes soft again in water. `CLAY_RULES` has the numbers |
+| `server/planks.js` | Planks that snap where they're held up at both ends, their pieces, and mending them |
+| `server/joins.js` | What's tied or stuck together: one body in the physics (a `Bundle`), and each thing in it a `Part` that answers what a body is asked |
+| `server/soft.js`, `server/water.js` | Cords and blankets, which are points while they move and lie still as a skin at rest; and water that runs, in drops |
 | `server/walk.js` | Hornet's paths: a grid of 20 cm cells, closed near the edge, the pond and everything on the island |
 | `server/books.js` | The books folder (`hornet/books/`): opens only the `.txt` files really in it, a page at a time |
 | `server/keys.js` | Who may open the island: a key for each person |
@@ -98,6 +107,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `shared/catalog.js` | What people can leave, how much of it, and what about a thing can be changed |
 | `shared/details.js` | **Yoo Sung's to edit:** everything there is to find out about each thing by looking closely. Each line has to be something the drawing shows |
 | `shared/shapes.js` | Shapes both sides use, so a rock's grains and its physics outline match |
+| `shared/clay.js`, `shared/cloth.js` | The shape of a piece of clay, and the points of a cord and a blanket: the physics feels the same ones that the page draws |
 | `shared/wind.js` | The wind, worked out from the clock: the same on the server and in every page |
 | `page/index.html`, `page/style.css` | The page and its overlay UI (sharp web elements over the canvas) |
 | `page/main.js` | Starts the page: builds the island, the sky, Hornet, and runs the draw loop. Draws things where the island says, with drops and ripples |
@@ -116,6 +126,7 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `page/palette.js`, `page/colours.js` | Every colour: 5 tones per material, plus warm versions for lamp light |
 | `page/grains.js`, `page/cloud.js` | Turns shapes (ground, cliffs, spheres, boxes, cylinders) into grains, and grains into what three.js draws |
 | `page/build.js`, `page/gifts.js` | Builds the whole island out of grains, from `shared/island.js`, and what people leave |
+| `page/clay.js`, `page/cloth.js`, `page/bend.js`, `page/flow.js` | Clay, cords and blankets out of grains, how a cloth bends without being built again, and drops of water and chips |
 | `page/bake.js` | Works out once which still grains are in shadow from the moon |
 | `page/shaders.js` | The grain look: light levels, palette, Bayer dither, the checker shadows, the sky |
 | `page/camera.js` | The god-mode camera: orbit, zoom, pan, follow, snapped to whole cells so panning stays steady |
@@ -128,7 +139,10 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 | `test/edits.js` | What people can do to the island, on a pretend clock: `../tools/node/bin/node test/edits.js` |
 | `test/god.js` | What Hornet makes of it all: gifts, notes, ideas, being woken: `../tools/node/bin/node test/god.js` |
 | `test/point.js` | What's under the mouse, from every side, the open sky included: `../tools/node/bin/node test/point.js` |
-| `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in half a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
+| `test/plans.js` | What becomes of people's ideas, plans and piles, and his own ideas, in about a minute: `../tools/node/bin/node test/plans.js`, or one part of it: `read`, `do`, `crafts`, `piles`, `model`, `own`, `came`, `save`. **Add the sentence there** when he gets one wrong |
+| `test/soft.js` | Clay, planks, cords, blankets and water, and the moves for them, on a pretend clock: `../tools/node/bin/node test/soft.js`, or one part: `clay`, `planks`, `rest`, `bends`, `water`, `save`, `moves`, `haul`, `ghost` |
+| `test/making.js` | What he sets out to make, from the menu to what he learned: `../tools/node/bin/node test/making.js` |
+| `test/all.js` | **Every test at the same time**, in about a minute and a half: `../tools/node/bin/node test/all.js <scratch folder>`. Not in it: `door.js` and `one-island.js`, which start real servers, and `real-day.js` |
 | `test/shapes.js` | The shapes a line in `chat-log.txt` can have, for all of them |
 | `test/real-day.js` | A whole day of Hornet with the real 9B on a scratch copy, in about half an hour, with every question written down. **Ask Yoo Sung first.** `stand-in` instead of `real` makes it a practice day, in a minute. An `ideas.txt` in its folder has the ideas people whisper, one on each line |
 

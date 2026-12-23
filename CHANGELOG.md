@@ -2,6 +2,53 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### 0.7.0 (2026-12-23): joining, breaking, shaping, and soft and flowing things
+
+**Why:** Yoo Sung asked for what `PLAN.md` had kept for later: "joining, breaking, shaping, and soft or flowing things". Which things and moves those became was Claude's choice, so say it if you pictured something else.
+
+**New on the island** (`server/clay.js`, `planks.js`, `joins.js`, `soft.js`, `water.js`)
+- **Clay**, out of a patch in the pond's bank. Fresh clay is soft: it dents where it's hit, and sticks to what it hits. After two and a half hours it's dry and hard (sooner next to the lantern), and then it breaks when it's hit hard. Water makes it soft again, and in the pond it turns back into mud, so the bank has it again. There's never more of it about than five lumps.
+- **Planks can break.** One that's held up at both ends, with more than about 1.4 m free in between, snaps when he jumps on it. The short one always holds. The pieces are planks of their own, with pale torn ends. By himself he does that about once a day, and not at all once one is broken, until somebody mends it.
+- **Cords**, twisted out of the reeds by the pond, three at most. Two planks tied together move, weigh and fall as one.
+- **Blankets**, only from people, in three colours. They hang over whatever is under them: the stump, the big rock, a bowl, Hornet.
+- **Water that runs.** It fills a clay bowl that's firm or dry, runs downhill, and soaks in.
+
+**What Hornet does with them:** thirteen moves (`server/doings.js`), and fourteen things he sets out to do (`brain/making.js`)
+- He digs clay and makes a ball, a bowl, a flat cake or something tall out of it, or a little figure: two balls, one stuck on the other.
+- He fetches water in a bowl for the tree (its next apple comes sooner), or pours it over dry clay to see what happens.
+- He twists cords, ties planks together, and unties them again. He lifts one end of a plank onto the stump, a rock or another plank, and pulls it down again.
+- He jumps on things to see whether they hold, splashes in the pond, sinks broken clay in it, spreads a blanket and sits on it, and has a picnic when there's an apple about. At night he sleeps under the blanket.
+- He has a third want now, to make things, next to playing and tidying up. It grows in about 50 minutes, so all of this comes up now and then and never all the time: a bit more than a quarter of what he sets out to do in a day, and a part of many of his plans.
+- He finds things out from it ("the long plank broke when I jumped on it", "dry clay goes soft under water"), and those come back in his hunches, his memories and the diary.
+
+**In people's words, and in his own ideas** (`brain/crafts.js`, `brain/meant-crafts.js`)
+- All of it can be a step of a plan: "make two balls of clay and stack them on the stump", "put one end of the long plank on the big rock and jump on it", "stack the planks", "build a ramp", "tie two planks together and push them into the pond". It's read word by word, like everything since 0.6.1.
+- He puts such ideas together himself, and what he usually does leads on to more. In the tests 39 of 42 such ideas worked out all the way, and three partly.
+- The AI is told about the new moves too, but only those that are possible just then.
+- After a plank broke, people can ask for things with its pieces. "Mend the plank" means tying the pieces together.
+
+**In god mode**
+- Leave clay (a soft lump or a finished bowl), a cord or a blanket. Move, take away and put back all of them. What's tied together moves together.
+- "Untie" on what's tied, and "mend" on a broken plank, which makes it whole again.
+- Each has its own close-up and its own lines. Some are only true for a while ("still wet"), and show only then.
+
+**How it's built, and why**
+- What's tied or stuck together is one body in the physics. Held together by joints, two planks trembled for hours. Each time such a body is made anew, how its parts are turned has to be put right: a tiny error doubled every time, and would have bent tied planks after some days.
+- A thing that keeps rocking on one spot is held back more and more, until it lies still. Nothing is put to sleep by hand.
+- A cord or a blanket is points in the physics only while it moves. At rest it's a still skin that costs nothing.
+- He knocks clay off the stump with a wide sweep. It's low, wide and sticky, and a tap left it there.
+
+**Not asked for, Claude's own additions:** the little figure, the picnic, broken clay going back to the pond, watering the tree, pulling planks down again, knocking over a clay tower, and mending a plank by tying its pieces together. Say so if you don't want one of them.
+
+**Going back:** the first time this version opens the save, it keeps a copy: `hornet/world-before-0.7.0.json`. Stop the island, then in `v2/`: `cp hornet/world.json hornet/world-from-0.7.0.json && cp hornet/world-before-0.7.0.json hornet/world.json && git checkout c5e6b78` for 0.6.2. `git checkout main` comes forward again. (An older version doesn't know clay, cords or blankets, so it needs that copy.)
+
+**Not there yet**
+- None of this has been tried with the real 9B, only with the stand-in model. What the AI makes of the new moves is the first thing to look at in `hornet/chat-log.txt`.
+- A cord only ties planks. He doesn't lift a whole plank, and can't get up on things.
+- He can't reach what lies in the middle of the big rock's top.
+
+**Tests:** new are `test/soft.js` (the physics and the moves), `test/making.js` (what he sets out to make, and what he learns) and the part `crafts` of `test/plans.js` (95 sentences and what they have to become, and 13 ideas he has to carry out). `test/all.js` runs all 28 at the same time, in about a minute and a half. Besides that: 56 hours of pretend days, and 115 hours with someone meddling all day (suggesting, leaving, moving, taking away, untying, mending, with restarts in between). Nothing crashed, sank into the ground or stayed restless.
+
 ### 0.6.2 (2026-12-23): plans that work with the real AI
 
 **Why:** 0.6.1 was only checked with the stand-in model. On the real 9B its plans didn't work: it had to fill in a form for each step (what to do, with what, where to), and it mixed those up and took nearly everything to the stump. So that part is made anew, and then tried on the real 9B for half an hour, with Yoo Sung's OK, on a scratch copy of the island.
@@ -78,7 +125,7 @@ Newest first. What changed, why, and how to undo it if that isn't obvious. Git k
 
 **Not there yet**
 - Some sentences code leaves to the model on purpose, because they need more than words: "make a bridge over the gap", "build a wall of pebbles", "bring me a pebble".
-- He can't lift planks or rocks, and he can't join things together yet: that's being built on the branch `soft-things`.
+- He can't lift planks or rocks, and he can't join things together yet: that's being built on the branch `soft-things`. (It came in with 0.7.0.)
 
 **Tests:** `test/plans.js` is new: 77 sentences and what they have to become, 11 more about the pond, doing them, piles, a model's answers, his own ideas, and saves in the middle of a plan. On top of that, 55 different days (about 450 hours of island, with someone suggesting, moving and taking things all day and restarts in between) ran without a crash or a stuck thread, the last eight of them on exactly this version. All with the stand-in model: **the questions for the real 9B haven't been tried on it yet.** A copy of the real save opened with everything still in it, and Yoo Sung's own sentences were done as said on it, 12 of 12.
 
