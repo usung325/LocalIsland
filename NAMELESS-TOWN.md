@@ -19,6 +19,7 @@ Everything here is marked as **decided** (by Yoo Sung), **proposed** (Claude's p
 
 **The look**
 - Pixel art, "just the way ink studio draws it" (github.com/siliconjungle/shapeshift-labs-ink-studio). Not cel shading with ink outlines. This is newer than the brief's section 12, which says hand-drawn and no pixel art: from Silksong come the shapes and colours, not the way it's drawn.
+- **The two player models:** Hornet is 1.0 m tall and the Knight about 0.6 of that, both up to the tips of the horns. Both have a thin, dark outline. They're made together with Yoo Sung in a chat of their own, from the two model briefs that Yoo Sung sent (2026-12-23).
 
 **The game**
 - A game with cutscenes and story arcs while the campaign is played. A simulation, with Hornet living on her own, when it isn't.
@@ -62,6 +63,7 @@ So: a solo run as the Knight, which gathers a map, ideas for charms, and journal
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
 
 **Besides that:**
+- Whether the look is still pixel art. With the answer about the outline, Yoo Sung also wrote that "the pixel look was only a reference for size and layout, not the style". That doesn't fit the decision above, so Claude asked which one holds.
 - The camera in the town: the look trial tries a fixed tilt that follows, turns in steps and pulls back.
 - Which areas are locked, in which order, and what's in them.
 
