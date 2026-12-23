@@ -16,9 +16,9 @@ const SHEETS = {
 };
 const rows = SHEETS[what] || JSON.parse(fs.readFileSync(what, 'utf8'));
 
-// the sky, and the ground they stand on: the town's own grass (models/town.cjs). The sky is a colour that nothing else comes near, as in
-// the town: where two things blend, the colour in between becomes the nearest one there is
-const GROUND = [0x0000ff, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], VIEWS = { town: [0.55, 0], side: [0.06, 0] };
+// the sky, and the ground they stand on: the town's own grass (models/town.cjs). The sky's is the one that leaves the
+// fewest stray dots: where a thing's edge blends into it, the colour in between becomes the nearest one there is
+const GROUND = [0xa56978, 0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e], VIEWS = { town: [0.55, 0], side: [0.06, 0] };
 const made = new Map();   // what's the same in several cells is only built once
 function scene(c, outline) {
   const key = JSON.stringify([c.figures.map((f) => [f.who, f.sizes]), outline, !!c.pixel, c.ground, c.rad, c.res]);

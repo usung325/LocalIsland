@@ -11,11 +11,11 @@ function own(S, by, n) {
 }
 
 // list: [{ model, by, now }]. by: where its colours start. now(t) says what it's doing: { move, at, turn, since }
-// before(S): builds what else is in the scene. pixel: colour worked out for each pixel, which the outline in a thing's own colour needs
-function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, res = 0.016, pixel = true, finish = {}, RIG = rig } = {}) {
+// before(S): builds what else is in the scene. stage: { tag: (t) => pose } moves parts of that. pixel: colour worked out for each pixel, which the outline in a thing's own colour needs
+function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, stage = {}, res = 0.016, pixel = true, finish = {}, RIG = rig } = {}) {
   const B = makeBuilder(4, palette), S = K.sculpt(makeSculpt(B)); S.pixel = pixel;
+  const ids = K.deform.tags(S), from = [];   // before anything is built, or it doesn't know what's tagged
   if (before) { before(S); S.bake(); }
-  const ids = K.deform.tags(S), from = [];
   list.forEach((f, n) => { from.push(B.count()); f.model.sculpt(own(S, f.by, n), { res: f.res ?? res }); S.bake(); }); from.push(B.count());
   const world = B.finish({ cam: { target: [0, 0.5, 0], dist: 6, pitch: 0.55, yaw: 0 }, detail: 14, dither: 0.2, radius: 6, ...finish }), parts = {}, figures = [];
   list.forEach(({ model, now }, n) => {
@@ -24,8 +24,10 @@ function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, res
     for (const name of names) { const { parent, ...part } = all[name]; parts[`${n}.${name}`] = { ids: ids[`${n}.${name}`], ...part, ...(parent && { parent: `${n}.${there(parent) ? parent : 'body'}` }) }; }
     figures.push({ now, names, moves: { ...RIG.MOVES, ...model.MOVES }, leg: all.legL.pivot[1], n, last: null, shown: {}, from: {}, began: 0 });
   });
+  for (const tag of Object.keys(stage)) parts[tag] = { ids: ids[tag], pivot: [0, 0, 0] };
   const mix = (a = [0, 0, 0], b = [0, 0, 0], k) => a.map((v, i) => v + (b[i] - v) * k);
   K.puppet(world, { parts, pose(t, dt, puppet) {
+    for (const [tag, pose] of Object.entries(stage)) puppet.pose[tag] = pose(t);
     for (const f of figures) {   // for 0.2 s after a change, it's on its way from the pose it was in, as in rig.cjs
       const { move, at = [0, 0, 0], turn = 0, since = 0 } = f.now(t), to = f.moves[move](t - since, f.leg);
       if (move !== f.last) { f.from = f.last ? f.shown : to; f.last = move; f.began = t; }
