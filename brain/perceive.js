@@ -34,13 +34,16 @@ export function sits(world, id) {
   if (place === 'in the pond' || place === 'past the edge') return place;
   if (rec.kind === 'blanket') { const [over] = world.soft.lieson(id); if (over) return `over ${the(world.nameOfId(over))}`; }
   if (world.isSoft(id)) { const on = !world.soft.grounded(id) && world.topAt(p.x, p.z, p.y + 0.1, new Set(['hornet', id]), true)?.[1]; return on && on !== 'ground' && on !== 'ledge' ? `on top of ${the(world.nameOfId(on))}` : place; }   // (lying still, it touches nothing)
+  const called = (o) => { const other = world.nameOfId(o); return other === nameOf(rec) ? other.replace(/^an? /, 'another ') : the(other); };   // ("a pebble" isn't "up against the pebble")
+  const [under] = world.joins.under(id);
+  if (under) return `stuck on top of ${called(under)}`;
   const not = new Set(['hornet', ...world.joins.others(id), ...(rec.kind === 'clay' ? world.clay.inside(id) : [])]);   // (what's in a bowl isn't what the bowl is on)
   const touching = world.touching(id).filter((w) => !not.has(w));
   const land = touching.filter((w) => w === 'ground' || w === 'ledge');
   const others = touching.filter((w) => w !== 'ground' && w !== 'ledge');
   if (land.length === 2) return 'across the gap';
   if (others.length) {
-    const other = world.nameOfId(others[0]), on = other === nameOf(rec) ? other.replace(/^an? /, 'another ') : the(other);   // ("a pebble" isn't "up against the pebble")
+    const on = called(others[0]);
     if (!land.length) return `on top of ${on}`;
     return rec.kind === 'plank' ? `leaning on ${on}` : `up against ${on}`;
   }

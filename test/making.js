@@ -11,6 +11,7 @@ import { intentions, isWant, offer } from '../brain/threads.js';
 import * as I from '../shared/island.js';
 import * as C from '../shared/clay.js';
 import { leansOn } from '../server/doings.js';
+import { sits } from '../brain/perceive.js';
 import { placeName } from '../server/places.js';
 import { mulberry32 } from '../shared/rng.js';
 import { yawTiltQuat } from '../shared/shapes.js';
@@ -52,7 +53,7 @@ const STORIES = {
   'something tall': [(o) => { o.clay('ball', 2, 1.4, 4.5); },
     ['clay', { pick: (c) => c.thing !== 'claybank' && c.which === 'tall', did: ['shape', 'look'], told: /^made something tall out of the ball of clay, and found it (stands by itself|fell over)/, after: (o) => o.brain.finds.tried.clay['stood up tall'] }]],
   'a little figure': [null,
-    ['figure', { did: ['dig', 'shape', 'pickup', 'stack', 'look'], told: /^(made a little clay figure.*the top one stuck|tried to make a little clay figure.*rolled off)/, after: (o, th) => th.stood === false || o.world.joins.of(th.how.first).some((j) => j.how === 'stuck') }]],
+    ['figure', { did: ['dig', 'shape', 'pickup', 'stack', 'look'], told: /^(made a little clay figure.*the top one stuck|tried to make a little clay figure.*rolled off)/, after: (o, th) => th.stood === false || (o.world.joins.of(th.how.first).some((j) => j.how === 'stuck') && o.world.joins.others(th.how.first).some((id) => sits(o.world, id) === 'stuck on top of another ball of clay')) }]],
   'a bowl of water': [bowl,
     ['bowl', { did: ['pickup', 'fill', 'carry', 'look'], told: /^took a bowl of water to the \w+/, after: (o) => o.world.things.get(o.dish).water > 0 }],
     ['water', { set: (o) => { o.bud = o.world.tree.nextBudAt; }, pick: of('tree'), did: ['pickup', 'pour', 'look'], told: /^watered the tree/, after: (o) => !o.world.things.get(o.dish).water && o.world.tree.nextBudAt < o.bud }],

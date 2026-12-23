@@ -99,7 +99,7 @@ export class God {
       const inside = clay.inside(rec.id);
       out.push(DAMP[clay.level(rec, now)], rec.water ? 'full of water' : '', inside.length ? `with ${names(inside)} in it` : '');
     }
-    for (const how of ['tied', 'stuck']) { const to = joins.of(rec.id).filter((j) => j.how === how).map((j) => (j.a === rec.id ? j.b : j.a)); if (to.length) out.push(`${how} to ${names(to)}`); }
+    for (const how of ['tied', 'stuck']) { const to = joins.of(rec.id).filter((j) => j.how === how).map((j) => (j.a === rec.id ? j.b : j.a)).filter((o) => how === 'tied' || !joins.under(rec.id).includes(o)); if (to.length) out.push(`${how} to ${names(to)}`); }
     if (rec.kind === 'blanket') { const s = soft.of(rec.id); out.push(s?.tucked ? 'over Hornet, to keep him warm' : s && soft.onHornet(s) ? "over Hornet's head" : ''); }
     return out;
   }
