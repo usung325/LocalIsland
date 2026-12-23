@@ -136,11 +136,20 @@ function workbench(S, { res = 0.017 } = {}) {
   S.box([-0.32, 0.435, -0.1], [0.036, 0.036, 0.06], ROCK, { res: res * 0.8, rd: 0.01 }); S.tube([[-0.3, 0.418, -0.1], [-0.08, 0.416, -0.06]], 0.017, 0.015, DARK_WOOD, { res: res * 0.8 });
 }
 
-const still = (name, sculpt) => ({ name, sheet: SHEET, sculpt });
-const three = (key, name, list) => Object.fromEntries(Object.entries(list).map(([n, f]) => [`${key}_${n}`, still(`${name} ${n.toUpperCase()}`, f)]));
+// The smallest things to pick up are drawn at twice the sheet's size (Yoo Sung, 2026-12-23): at their own size they'd be 2 to 6 pixels in the
+// game. Wood, the biggest stone, the shell piece, the jug and the bucket are big enough to be seen as they are
+const PICKUP = 2;
+function larger(S, k) {
+  const v = (a) => a.map((n) => n * k), f = (r) => (typeof r === 'function' ? (t) => r(t) * k : Array.isArray(r) ? v(r) : r * k), m = (mat) => (mat.mod ? { ...mat, mod: (x, y, z, ...more) => mat.mod(x / k, y / k, z / k, ...more) } : mat);
+  const o = (q) => ({ ...q, ...(q.res && { res: q.res * k * 0.75 }), ...(q.rd && { rd: q.rd * k }), ...(q.bump && { bump: [q.bump[0] * k, q.bump[1] / k] }) });
+  return { ball: (c, r, mat, q) => S.ball(v(c), f(r), m(mat), o(q)), box: (c, h, mat, q) => S.box(v(c), v(h), m(mat), o(q)), torus: (c, R, r, mat, q) => S.torus(v(c), R * k, r * k, m(mat), o(q)), lathe: (c, h, r, mat, q) => S.lathe(v(c), h * k, f(r), m(mat), o(q)),
+    tube: (list, a, b, mat, q) => S.tube(list.map(v), f(a), f(b), m(mat), o(q)), extrude: (lines, c, d, mat, q) => S.extrude(lines.map((l) => l.map(v)), v(c), d * k, m(mat), o(q)), join: (how, a, b, q) => S.join(how, a, b, o(q)) };
+}
+const still = (name, sculpt) => ({ name, sheet: SHEET, sculpt }), small = (name, f) => still(name, (S, { res, size = PICKUP, ...more } = {}) => f(larger(S, size), { ...more, ...(res && { res: res / size / 0.75 }) }));
+const three = (key, name, list, how = still) => Object.fromEntries(Object.entries(list).map(([n, f]) => [`${key}_${n}`, how(`${name} ${n.toUpperCase()}`, f)]));
 const PROPS = {
-  spool: still('Silk thread spool', spool), ...three('shell_shard', 'Shell shard', shards), shell_piece: still('Shell piece', shell_piece), grass_bundle: still('Grass bundle', grass_bundle), flowers: still('Flowers', flowers),
-  ...three('wood', 'Wood', woods), ...three('stone', 'Stone', stones), cloth_scrap: still('Cloth scrap', cloth_scrap), whetstone: still('Whetstone', whetstone), oil_flask: still('Pale oil flask', oil_flask), jug: still('Jug', jug), bucket: still('Bucket', bucket),
+  spool: small('Silk thread spool', spool), ...three('shell_shard', 'Shell shard', shards, small), shell_piece: still('Shell piece', shell_piece), grass_bundle: small('Grass bundle', grass_bundle), flowers: small('Flowers', flowers),
+  ...three('wood', 'Wood', woods), ...three('stone', 'Stone', { a: stones.a, b: stones.b }, small), stone_c: still('Stone C', stones.c), cloth_scrap: small('Cloth scrap', cloth_scrap), whetstone: small('Whetstone', whetstone), oil_flask: small('Pale oil flask', oil_flask), jug: still('Jug', jug), bucket: still('Bucket', bucket),
   fire: { name: 'Small fire', sheet: SHEET, sculpt: fire, NEEDED: ['root', 'flame0', 'flame1', 'flame2', 'flame3'], MOVES: { stand: burn }, PARTS: { root: { pivot: [0, 0, 0] }, ...Object.fromEntries([0, 1, 2, 3].map((n) => [`flame${n}`, { pivot: [0, 0.035, 0], parent: 'root' }])) } },
   workbench: still('Workbench', workbench), stool: still('Stool', stool),
 };
@@ -151,9 +160,9 @@ function aside(S, x, z) {
   const own = { ball: one('ball'), box: one('box'), lathe: two('lathe'), torus: two('torus'), tube: (p, a, b, m, o) => S.tube(p.map(to), a, b, mat(m), o), extrude: (l, c, d, m, o) => S.extrude(l, to(c), d, mat(m), o), lights: { push: (l) => S.lights.push({ ...l, p: to(l.p) }) } };
   return new Proxy(S, { get: (s, key) => own[key] || s[key], set: (s, key, v) => { s[key] = v; return true; } });
 }
-const ROWS = [[-0.75, ['workbench', 'stool', 'fire', 'bucket', 'jug']], [-0.15, ['wood_a', 'wood_b', 'wood_c', 'shell_piece']], [0.3, ['stone_a', 'stone_b', 'stone_c', 'grass_bundle', 'flowers', 'cloth_scrap']], [0.65, ['shell_shard_a', 'shell_shard_b', 'shell_shard_c', 'spool', 'whetstone', 'oil_flask']]];
-const WIDE = { workbench: 0.95, stool: 0.3, fire: 0.32, bucket: 0.2, jug: 0.2, wood_a: 0.56, wood_b: 0.34, wood_c: 0.7, shell_piece: 0.36, stone_a: 0.2, stone_b: 0.15, stone_c: 0.27, grass_bundle: 0.17, flowers: 0.1, cloth_scrap: 0.16, whetstone: 0.15 };
+const ROWS = [[-0.85, ['workbench', 'stool', 'fire', 'bucket', 'jug']], [-0.15, ['wood_a', 'wood_b', 'wood_c', 'shell_piece']], [0.42, ['stone_a', 'stone_b', 'stone_c', 'grass_bundle', 'flowers', 'cloth_scrap']], [0.9, ['shell_shard_a', 'shell_shard_b', 'shell_shard_c', 'spool', 'whetstone', 'oil_flask']]];
+const WIDE = { workbench: 0.95, stool: 0.3, fire: 0.32, bucket: 0.2, jug: 0.2, wood_a: 0.56, wood_b: 0.34, wood_c: 0.7, shell_piece: 0.36, stone_a: 0.4, stone_b: 0.3, stone_c: 0.27, grass_bundle: 0.32, flowers: 0.2, cloth_scrap: 0.32, whetstone: 0.3, oil_flask: 0.17 };
 const props_table = still('All the props', (S) => {
-  for (const [z, keys] of ROWS) { const gap = 0.16; let x = -(keys.reduce((n, k) => n + (WIDE[k] || 0.1) + gap, -gap)) / 2; for (const k of keys) { const w = WIDE[k] || 0.1; PROPS[k].sculpt(aside(S, x + w / 2, z), { still: true }); S.bake(); S.lights.length = 0; x += w + gap; } }
+  for (const [z, keys] of ROWS) { const gap = 0.16; let x = -(keys.reduce((n, k) => n + (WIDE[k] || 0.21) + gap, -gap)) / 2; for (const k of keys) { const w = WIDE[k] || 0.21; PROPS[k].sculpt(aside(S, x + w / 2, z), { still: true }); S.bake(); S.lights.length = 0; x += w + gap; } }
 });
 module.exports = { ...PROPS, props_table };

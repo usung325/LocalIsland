@@ -54,6 +54,8 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 - **Lamplight on the ground** is 26 to 28. By day `light()` draws them as ground, so never use them for something brown.
 - **Shadows** are the part `root`, which no move can shift. Something that flies off or digs itself in leaves its shadow behind, so hide it in the game.
 - **Houses** need three sizes of dots: the default, 0.15 and 0.4.
+- **Small things to pick up** are twice the sheet's size (`PICKUP` in `props.cjs`), because Yoo Sung wants to see them.
+- **Thorns:** in the peaceful town they're soft: `thorns_a_soft`, `thorns_b_soft`, `cave_scene_soft`. They stand exactly where the sharp ones do, so one can take the other's place.
 - **Small things on the ground** go at y 0.03, so that their foot isn't lost and they get an outline all around.
 - **The caves:** climbs go on top of each other every 6 m, every second one with `with: { mirror: true }`. The last one gets `with: { last: true }`, and the shaft goes on it at x +1.45, y +6. The shaft repeats every 8 m, and so does the mouth on it. In the town, `cave_mouth` is at y -2.55, over a hole in the ground.
 - **The decaying house:** `SPOTS` says where the ornament, the pale shapes and the feathers go. Its floor is about 0.1 m high. Leave the ground out under it.

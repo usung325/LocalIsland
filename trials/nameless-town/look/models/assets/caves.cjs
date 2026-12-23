@@ -6,7 +6,7 @@ const noise = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
 const DOWN = [-0.2, 0.86, 0.47], RAKE = [-0.42, 0.68, 0.6];   // light from an opening above, and light that brings out the wall behind
 const SOFT = [13, 22, 23];                                    // what the lamp by the bench makes of dark rock
 const ROCK = { r: [3, 3, 4, 4, 5] }, CORE = { r: [3] }, UNDER = { r: [3, 4, 5, 6] }, TOP = { r: [5, 6, 6, 8], g: [22, 22, 23] }, PEBBLE = { r: [4, 5, 6], g: [22, 22, 23] };
-const WARM = [22, 22, 23, 23, 24], BENCH = { r: [4, 5, 6, 8], g: WARM }, HUSK = { r: [44, 62, 62, 63], g: LIT }, VINE = { r: [44, 62, 62, 63] }, SPIKE = { r: [19, 62, 21] }, THORN = { r: [57, 57, 57, 59] };
+const WARM = [22, 22, 23, 23, 24], BENCH = { r: [4, 5, 6, 8], g: WARM }, HUSK = { r: [44, 62, 62, 63], g: LIT }, VINE = { r: [44, 62, 62, 63] }, SPIKE = { r: [19, 62, 21] }, THORN = { r: [57, 57, 57, 59] }, CURL = { r: [13, 14, 15] }, BUD = { r: [14, 15, 16, 16], b: 0.08 }, BLOOM = { r: [48, 49, 49] };
 const turnZ = (a) => [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]], turnX = (a) => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]];
 // everything drawn by draw() is lit from there, in a bake of its own: what it hides from the light is only itself
 function lit(S, sun, draw) { S.bake(); const was = S.sun, wob = S.wob; S.sun = sun; S.wob = 0; draw(); S.bake(); S.sun = was; S.wob = wob; }
@@ -173,8 +173,9 @@ function resting(S, at = [0, 0, 0], { res = 0.026, floor = true } = {}) {
   S.lights.length -= 2; S.sunK = was;
 }
 
-// ---- thorns: a dark vine, and pale thorns on it, big enough to be seen from far away ----
-function vine(S, pts, { r = 0.055, tip = 0.03, every = 0.2, long = 0.22, seed = 1, res = 0.026 } = {}) {
+// ---- thorns: a dark vine, and pale thorns on it, big enough to be seen from far away. soft: the same vine in the peaceful town, where every
+// thorn is a drooping stalk with a round bud, and some are in bloom ----
+function vine(S, pts, { r = 0.055, tip = 0.03, every = 0.2, long = 0.22, seed = 1, res = 0.026, soft = false } = {}) {
   const many = [], P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];   // a smooth line through the points, in short pieces
   for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 8; k++) { const t = k / 8; many.push([0, 1, 2].map((q) => { const [a, b, c, d] = [P(i - 1)[q], P(i)[q], P(i + 1)[q], P(i + 2)[q]]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); })); }
   many.push(pts[pts.length - 1]); S.tube(many, r, tip, VINE, { res });
@@ -182,6 +183,12 @@ function vine(S, pts, { r = 0.055, tip = 0.03, every = 0.2, long = 0.22, seed = 
   for (let i = 1; i < many.length; i++) {
     const a = many[i - 1], b = many[i], step = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); far += step; if (far < every) continue; far = 0; n++;
     const u = [(b[0] - a[0]) / step, (b[1] - a[1]) / step], s = n & 1 ? 1 : -1, l = long * (0.8 + noise(n, seed) * 0.45), lean = 0.3, d = [-u[1] * s + u[0] * lean, u[0] * s + u[1] * lean], k = 1 / Math.hypot(...d), at = (t, z) => [b[0] + d[0] * k * l * t, b[1] + d[1] * k * l * t, b[2] + z];
+    if (soft) {
+      const drop = l * 0.42, end = at(0.98, 0.06), stalk = Array.from({ length: 9 }, (_, q) => { const t = q / 8, p = at(0.1 + 0.88 * t, 0.03 + 0.03 * t); return [p[0], p[1] - drop * t * t, p[2]]; }), big = 0.054 + noise(n, seed + 7) * 0.014; end[1] -= drop + 0.02;
+      S.tube(stalk, 0.03, 0.02, CURL, { res: res * 0.7 }); S.ball(end, [big, big * 0.95, big], BUD, { res: res * 0.6 });
+      if (n % 3 === seed % 3) for (let q = 0; q < 5; q++) { const g = (q / 5) * Math.PI * 2; S.ball([end[0] + Math.cos(g) * big * 0.8, end[1] + Math.sin(g) * big * 0.8, end[2] + big * 0.55], [0.034, 0.034, 0.02], BLOOM, { res: res * 0.55 }); }
+      continue;
+    }
     S.tube([at(0.1, 0.03), at(0.62, 0.04)], 0.055, 0.036, SPIKE, { res: res * 0.8 }); S.tube([at(0.6, 0.04), at(1.3, 0.05)], 0.036, 0.008, THORN, { res: res * 0.55 });
   }
 }
@@ -189,7 +196,7 @@ const THORNS = {
   a: [[[-0.1, 0, 0], [-0.22, 0.36, 0.1], [0.06, 0.68, 0.14], [0.26, 1.02, 0.12], [-0.02, 1.36, 0.1], [-0.3, 1.64, 0.12], [-0.22, 1.98, 0.14], [0.08, 2.08, 0.16]], [[0.2, 0.92, 0.1], [0.52, 1.1, 0.08], [0.6, 1.46, 0.1]]],
   b: [[[-0.95, -0.03, 0], [-0.78, 0.34, 0.06], [-0.36, 0.46, 0.1], [-0.04, 0.12, 0.1], [0.32, 0.14, 0.08], [0.5, 0.52, 0.06], [0.86, 0.52, 0.06], [0.92, 0.22, 0.08]]],
 };
-const thorns = (S, which, [x, y, z] = [0, 0, 0], { res = 0.026, mirror = false, tilt = 0, size = 1 } = {}) => lit(S, DOWN, () => THORNS[which].forEach((pts, i) => vine(S, pts.map(([a, b, c]) => { const q = (mirror ? -a : a) * size, h = b * size; return [x + q * Math.cos(tilt) - h * Math.sin(tilt), y + q * Math.sin(tilt) + h * Math.cos(tilt), z + c]; }), { seed: i + 1, res, r: i ? 0.055 : 0.066 })));
+const thorns = (S, which, [x, y, z] = [0, 0, 0], { res = 0.026, mirror = false, tilt = 0, size = 1, soft = false } = {}) => lit(S, DOWN, () => THORNS[which].forEach((pts, i) => vine(S, pts.map(([a, b, c]) => { const q = (mirror ? -a : a) * size, h = b * size; return [x + q * Math.cos(tilt) - h * Math.sin(tilt), y + q * Math.sin(tilt) + h * Math.cos(tilt), z + c]; }), { seed: i + 1, res, soft, r: i ? 0.055 : 0.066 })));
 
 // ---- husks: shells that somebody left behind ----
 function huskCoil(S, [x, y, z] = [0, 0, 0], { res = 0.022 } = {}) {   // a coil, lying against the wall, open at its wide end
@@ -207,11 +214,11 @@ function huskLong(S, [x, y, z] = [0, 0, 0], { res = 0.022 } = {}) {   // a long 
 }
 
 // ---- the climb as somebody finds it: with the bench in it, two husks beside that, and thorns on the way up ----
-function scene(S, { res = 0.07 } = {}) {
+function scene(S, { res = 0.07, soft = false } = {}) {
   const seat = [1.5, FLOOR, -0.72]; S.bake(); benchLight(S, seat);
   climb(S, { res, dim: (x, y, z) => 1 - 0.85 * Math.max(0, Math.min(1, (2.5 - Math.hypot(x - seat[0], y - 1.1, z)) / 1.2)) }); S.lights.length -= 2;
   resting(S, seat, { floor: false }); huskLong(S, [-0.8, FLOOR, -0.5]); huskCoil(S, [2.86, FLOOR, 0.35]);
-  thorns(S, 'a', [-2.8, 2.75, -0.9]); thorns(S, 'b', [2.5, 3.4, -0.1], { size: 0.72 }); thorns(S, 'a', [-1.5, 3.7, -1.1], { mirror: true, tilt: -0.35, size: 0.8 });
+  thorns(S, 'a', [-2.8, 2.75, -0.9], { soft }); thorns(S, 'b', [2.5, 3.4, -0.1], { size: 0.72, soft }); thorns(S, 'a', [-1.5, 3.7, -1.1], { mirror: true, tilt: -0.35, size: 0.8, soft });
 }
 
 const deep = { sheet: 'env-caves-spec.md', deep: 1, ground: false };
@@ -220,10 +227,13 @@ module.exports = {
   cave_shaft: { ...deep, beside: [-1.0, 6.65, 0], name: 'Cave: the shaft', sculpt: shaft },
   cave_mouth: { ...deep, deep: 0, beside: [2.2, 2.55, 0], name: 'Cave: the mouth', sculpt: mouth },
   cave_scene: { ...deep, beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene },
+  cave_scene_soft: { ...deep, beside: [1.6, 3.4, 0], name: 'Cave: the climb, in peace', sculpt: (S, o) => scene(S, { ...o, soft: true }) },
   shell_wall: { ...deep, name: 'Shells in a wall', sculpt: (S, { res = 0.05 } = {}) => lit(S, RAKE, () => relief(S, { z: 0, res, mat: { r: [32, 13, 10, 10, 11, 11], g: SOFT }, fans: [[-0.75, 0.45, 0.5], [0.1, 0.36, 0.44], [0.86, 0.5, 0.46], [0.8, 1.3, 0.52], [0.5, 2.0, 0.46], [-0.95, 1.95, 0.36], [0.4, 0.86, 0.42]], coils: [[-0.32, 1.38, 0.74]] })) },
   cave_bench: { ...deep, name: 'Cave: the bench', sculpt: (S, o) => resting(S, [0, 0, 0], o) },
   thorns_a: { ...deep, name: 'Thorns, up a wall', sculpt: (S, o) => thorns(S, 'a', [0, 0, 0], o) },
   thorns_b: { ...deep, name: 'Thorns, along a ledge', sculpt: (S, o) => thorns(S, 'b', [0, 0, 0], o) },
+  thorns_a_soft: { ...deep, name: 'Soft vines, up a wall', sculpt: (S, o) => thorns(S, 'a', [0, 0, 0], { ...o, soft: true }) },
+  thorns_b_soft: { ...deep, name: 'Soft vines, along a ledge', sculpt: (S, o) => thorns(S, 'b', [0, 0, 0], { ...o, soft: true }) },
   husk_a: { ...deep, name: 'Husk, a coil', sculpt: (S, o) => huskCoil(S, [0, 0, 0], o) },
   husk_b: { ...deep, name: 'Husk, a long one', sculpt: (S, o) => huskLong(S, [0, 0, 0], o) },
 };
