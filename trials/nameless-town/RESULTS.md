@@ -1,6 +1,6 @@
 # The two trials: what came out
 
-**This is what was measured, not a plan.** What's decided and what comes next is in `PLAN.md`, at the top of the repository. After these trials, on the same day, the player models and all the other pieces were made (`look/models/MODELS.md`, `look/models/assets/GUIDE.md`). They aren't in the trial's town yet, so everything below was measured with stand-ins.
+**This is what was measured, not a plan.** What's decided and what comes next is in `PLAN.md`, at the top of the repository. After these trials, on the same day, the player models and all the other pieces were made (`look/models/MODELS.md`, `look/models/assets/GUIDE.md`). The two trials below were measured with stand-ins. The town out of the real pieces has a section of its own, right before the list of files.
 
 Done on 2026-12-23. Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 screen at 60 Hz). What they draw and voice is in `DESIGN.md`, and who stands in for whom is in `CAST.md`.
 
@@ -17,7 +17,7 @@ Done on 2026-12-23. Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 s
 trials/nameless-town/start.command
 ```
 starts it (it says so if it's running already), and `stop` after it stops it. Then `http://127.0.0.1:7180` on the mini, or `http://100.91.17.19:7180` from another device on Tailscale. It has nothing private on it, and needs no key.
-- **Town:** arrows or WASD to walk, Shift to run, space to jump, Q and E to turn. Leave her alone for a while and she goes round by herself. **more → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
+- **Town:** it's the one with the real pieces now. Arrows or WASD to walk Brim, Shift to run, space to jump, Q and E to turn. Candela goes round by herself. **more → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
 - **Seen from the side,** a test: `/side`. Arrows, space, Shift to dash. After 20 key presses it writes down how long they took to reach the screen.
 
 ---
@@ -179,12 +179,44 @@ cd ink-studio && git checkout ee23e527e767bd90a47edc8a817c6774dbfd7a83 && node s
 ```
 The page needs only `dist/ink-studio.bake.js` (3.1 MB, 0.9 zipped) and `src/webgl/`. `start.command` bakes the land by itself when it's missing or a model has changed.
 
+## The town out of the real pieces (step 1, 2026-12-23)
+Measured like the look trial: at 1920 x 1080, picture after picture as fast as they go, in a browser pane that wasn't in front. So these are times that the mini worked on a picture, and **nobody has measured what reaches a screen yet**. The 9B wasn't running.
+
+**From the cave mouth through the town to the decaying house,** Brim running, 13 m back, 3,407 pictures each time:
+
+| | usual | 95 of 100 under | slowest | over 16.7 ms |
+|---|---|---|---|---|
+| by day | 6.8 ms | 7.9 | 13.0 | none |
+| at night | 6.9 | 8.0 | 8.4 | none |
+
+**Standing in one place, the camera turning** (usual, and the slowest in brackets):
+
+| | close, 13 m | far, 30 m | wide, 41 m | all of it |
+|---|---|---|---|---|
+| town | 7.1 ms (8.6) | 11.0 (12.4) | 13.6 (16.3) | 11.4 (12.9) |
+| cave mouth | 6.6 (9.5) | 8.5 (11.7) | 10.0 (10.7) | |
+| decaying house | 7.8 (13.1) | 9.9 (11.6) | 11.6 (12.0) | |
+
+At 60 a second for 11 seconds each: 60 close by and 60 from 30 m, with no picture over 16.7 ms (slowest 12.4 and 16.4). In the town 504,000 splats are drawn close by, 771,000 from 30 m, and 992,000 from 41 m, which is as much as fits. Loading, on the mini: something to see after 2.3 s, everything after 3.3 s. All of it is 62 MB.
+
+**Who can walk where** is checked by `look/walk-test.mjs`, in a second: every place and every door can be reached, none of the four closed ways that are there lets anyone through, nobody walks off the edge or into a wall, Candela and Lilt get around, and Brim gets from the cave mouth to the decaying house in under a minute.
+
+**Learned on the way**
+- **The outline and the depth.** The renderer keeps the depth in 256 steps over twice `world.radius`, and rounding alone can add up to two of them. So `radius` is worked out for each picture from the ground that's in view, and the outline starts at a break of 0.4 m or more. Below that there are dark specks all over the ground.
+- **Two see-through things blend into a third colour.** Mist over lamplight on the ground turned green, so mist keeps away from lamps, and stars from clouds.
+- **Names of copies** can't have an `@` in them.
+- **Grass** is the real tufts, swaying up to 16 m of camera distance, and still beyond that. The ground has to be lighter than their feet, or only the tips show.
+- **Some pieces stay too fine from far away** (her home had 22,000 dots at its coarsest). `fewer()` in `look/page/pieces.mjs` puts neighbouring dots together.
+
+**Known and left:** a pixel of cloud shows through a cliff here and there. In the view of all the land, a few pink pixels show at the edges of the clouds.
+
 ## Files
 | | |
 |---|---|
 | `start.command` | starts and stops the page |
-| `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land |
-| `look/page/` | the page: `geo` and `land` (the land), `town` (what's drawn), `walker` (her ways and the keyboard), `sky` (takes, day and night), `try` and `measure`, `side` (the side test) |
+| `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
+| `look/walk-test.mjs` | checks who can walk where, without a page |
+| `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
 | `look/models/` | our own models, and `rig.cjs`, which moves any of them |
 | `look/shot.cjs` | draws a model without a browser |
 | `look/shape.mjs` | physics shapes out of the same models, checked in Rapier |

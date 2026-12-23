@@ -252,7 +252,7 @@ function marks(S, { put, locked, apart }) {
   S.bake();
 }
 
-const base = { sheet: 'env-world-layout-spec.md', ground: false, small: true, plan: { AREAS, WAYS, LOCKS } };
+const base = { sheet: 'env-world-layout-spec.md', ground: false, small: true, plan: { AREAS, WAYS, LOCKS, HOUSES, HOME, BROKEN } };   // the look trial's page builds the real land from this (page/geo.mjs)
 module.exports = {
   layout: { ...base, name: 'The whole world, 1:25', sculpt },
   layout_locked: { ...base, name: 'The whole world, with what is locked', sculpt: (S, o) => sculpt(S, { ...o, locked: true }) },

@@ -1,8 +1,9 @@
 #!/bin/zsh
-# Starts the look trial's page and prints its links. Double-click it, or over SSH: screen -dmS look-trial ./start.command
+# Starts the town's page and prints its links. Double-click it, or over SSH: screen -dmS town ./start.command
+# PORT=7182 ./start.command runs it on another port, next to another copy.
 # ./start.command stop stops it, wherever it runs. Closing its window or its screen session doesn't.
 cd "${0:A:h}" || exit 1
-PORT=7180
+PORT=${PORT:-7180}
 PID=$(cat "look/running-$PORT.pid" 2>/dev/null)
 [ -n "$PID" ] && ps -p "$PID" -o command= | grep -q "look/server.mjs" || PID=""
 if [ "$1" = stop ]; then

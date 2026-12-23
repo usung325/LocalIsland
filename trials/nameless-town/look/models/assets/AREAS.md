@@ -5,6 +5,9 @@ longer of the two at 1.78 m/s (running), in a straight line. The numbers come fr
 
 What's decided about the map (the order of the closed ways, and where the cave mouth is) is in `PLAN.md`, section 3.
 
+The town's page (`look/page/geo.mjs`) has the town, the strip, the dunes and the land around the decaying house to walk on, with 1, 2, 3 and 7
+closed. The ridge and the wasteland edge are bare land to look at. The rest isn't there yet.
+
 | Name in the picture | Area | Size | Height | To cross | Locked |
 |---|---|---|---|---|---|
 | TOWN | the Nameless Town | 41 x 44 m | 0 | 25 s | no, it's the start |

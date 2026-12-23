@@ -1,94 +1,115 @@
-// Where she is and what she's doing: on her own tour through every layer, or led by the keyboard
-import * as G from '/page/geo.mjs';
+// Who is where, and what everyone does. Brim goes by the keyboard. Candela walks around by herself, on a round through the town, to the
+// decaying house and to the cave mouth. Lilt has a small round of his own. Umbel, the skrills and the imobas follow their sheets.
+// It's only walking about: what she really does with her day comes with the brain (PLAN.md, step 5). No page is needed for this file.
+import * as G from './geo.mjs';
+import { covers } from './pieces.mjs';
 
-// a stop on the tour: where, on which layer, how she goes there, what she does there, and for how many seconds
-const stop = (x, z, layer, how = 'walk', what, secs = 0) => ({ x, z, layer, how, what, secs }), line = (name, layer) => G.PATHS[name].line.map(([x, z]) => stop(x, z, layer, 'run'));
-const TOUR = [
-  stop(1.3, 2.5, 'surface', 'walk', 'look', 4), stop(2.5, 1.5, 'surface', 'walk', 'sit', 6), stop(0, 2.2, 'surface'), stop(-2.6, -1.4, 'surface', 'walk', 'look', 3), stop(1.5, 3.2, 'surface', 'run', 'jump', 1.2),
-  ...line('stairs', 'surface').slice(1), stop(-46, 19, 'shelf', 'run', 'look', 3), ...line('shelf', 'shelf').slice(1),
-  stop(-50, 4, 'cave'), stop(-48.5, -1.5, 'cave'), stop(-44, -5.5, 'cave'), stop(-38.4, -8.5, 'cave', 'walk', 'sit', 7), stop(-32, -8.4, 'cave'), stop(-27.6, -9, 'cave'), stop(-23.6, -7.2, 'cave', 'rise'),
-  stop(-20, 1.6, 'surface', 'run'), stop(-8, 5, 'surface', 'run'), stop(1.5, 3.2, 'surface', 'run', 'stand', 1.5),
-  ...line('climb', 'surface'), stop(20.5, -51, 'surface', 'run', 'look', 8), ...line('climb', 'surface').reverse(),
+export const SPEED = { walk: 0.69, run: 1.78 };
+const KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] }, degrees = (dx, dz) => (Math.atan2(dx, dz) * 180) / Math.PI, far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+
+// ---- where one can walk ----
+export function makeGround(solids) {
+  const masks = Object.fromEntries(Object.entries(solids).map(([k, m]) => [k, { ...m, on: Uint8Array.from(atob(m.on), (c) => c.charCodeAt(0)) }]));
+  const things = G.STUFF.filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG) }));
+  const blocked = (x, z) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
+    const a = x - s.x, b = z - s.z, d = Math.hypot(a, b); if (s.lean) return d < s.r * 0.75; return d < s.r * 1.6 + 1.5 && covers(s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
+  });
+  const free = (x, z) => G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && !blocked(x, z);
+  // from one spot to the next: free, and not too steep. Whoever stands where nobody can stand may always get out
+  const may = (x, z, X, Z) => (free(X, Z) ? Math.abs(G.surface(X, Z) - G.surface(x, z)) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 : !free(x, z));
+  // a step. If something is in the way, along it: the first of these turns that works
+  const TURNS = [0, 18, -18, 36, -36, 54, -54, 72, -72, 86, -86].map((d) => d * G.DEG);
+  function step([x, , z], dx, dz, long, also = () => true) {
+    for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z) && also(X, Z)) return [X, Z]; }
+    return null;
+  }
+  return { free, may, step, blocked, height: G.surface };
+}
+
+// ---- the rounds. A stop: where, how to get there, what to do there and for how many seconds, and which way to look ----
+const stop = (x, z, how = 'walk', what, secs = 0, turn) => ({ x, z, how, what, secs, turn }), [HX, HZ] = G.DOORS.home, EAST = [[9, 2.2], [20, 3.9], [30.5, 4.9]], WEST = [[-9, 2], [-24, 3.8], [-40, -0.6], [-54, 1.8], [-56.8, 1.6], [-56.2, 6.6], [-56.3, 9.6]];
+export const ROUND = [
+  stop(HX, HZ, 'walk', 'look', 4), stop(-5, 2, 'walk'), stop(-9.3, 1.5, 'walk', 'look', 7, 205), stop(-9.3, 1.5, 'walk', 'sit', 9, 205), stop(-5, 2.2, 'walk'), stop(1, 1.2, 'walk'), stop(2.4, -1.4, 'walk', 'sit', 12, 150),
+  stop(1.1, -4, 'walk'), stop(1.2, -9, 'run'), stop(1.6, -14.4, 'walk', 'look', 5, 180), stop(1.1, -4, 'run'), stop(1.4, 1, 'run'),
+  ...EAST.map(([x, z]) => stop(x, z, 'run')), stop(35.6, 5.6, 'walk', 'look', 8, 185), ...[...EAST].reverse().map(([x, z]) => stop(x, z, 'walk')), stop(1, 1.5, 'walk', 'stand', 3),
+  ...WEST.map(([x, z]) => stop(x, z, 'run')), stop(-57.6, 10.9, 'walk', 'look', 7, 290), ...[...WEST].reverse().map(([x, z]) => stop(x, z, 'run')), stop(-5, 2, 'walk'),
 ];
-export const PLACES = { town: [1.3, 2.5, 'surface', 20], home: [-4.2, -2.6, 'surface', 215], stairs: [-14.5, 20.4, 'surface', 240], shelf: [-46, 19, 'shelf', 200], cave: [-38.4, -8.4, 'cave', 20], ridge: [20.5, -51, 'surface', 330], dunes: [-86, -1, 'surface', 270], 'broken house': [36.6, 7.4, 'surface', 100] };
-const SPEED = { walk: 0.69, run: 1.78 }, KEYS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
-const height = (layer, x, z) => (layer === 'cave' || layer === 'shaft' ? G.cave(x, z) : G.LAYERS[layer].top(x, z)), toShaft = (x, z) => Math.hypot(x - G.SHAFT.x, z - G.SHAFT.z);
+const LILT = [stop(4.4, 5.2, 'walk', 'look', 5, 30), stop(4.4, 5.2, 'walk', 'sing', 14, 30), stop(-1.6, 4.4, 'walk', 'wave', 3, 30), stop(-1.6, 4.4, 'walk', 'sing', 10, 30), stop(-6.4, 4.8, 'walk', 'nap', 26, 60), stop(-6.4, 4.8, 'walk', 'look', 4, 200), stop(0.6, 6.2, 'run', 'stand', 4, 30)];
+export const PLACES = { town: [1.6, 3, 20], home: [HX + 1.2, HZ + 1.4, 215], 'the gate': [2, -14.6, 180], 'cave mouth': [-57.6, 8.8, 270], dunes: [-88, -5.6, 270], 'closed passage': [-25.4, 5.4, 0], 'decaying house': [35.8, 5.2, 180], 'the rubble': [38.2, 4.4, 90] };
 
-export function makeWalker(solid) {
-  const her = { at: [1.3, height('surface', 1.3, 2.5), 2.5], turn: 20, move: 'look', since: 0, layer: 'surface', climb: 0, way: 1 }, down = new Set();
-  let i = 0, until = 4, idle = 0, led = false, now = 0, leap = null;   // leap: a jump from one spot to another, into the shaft and out of it
-  const go = (move) => { if (her.move !== move) { her.move = move; her.since = now; } };
-  const face = (deg, dt) => { const d = ((((deg - her.turn) % 360) + 540) % 360) - 180; her.turn += d * Math.min(1, dt * 9); };
-  function settle(dt) {   // which layer she's on now, and how high the ground is there
-    const [x, , z] = her.at;
-    if (her.layer === 'surface') { const s = G.along(G.PATHS.stairs, x, z); if (s.far < 1.8 && s.y < -11.5) her.layer = 'shelf'; }
-    else if (her.layer === 'shelf') { const s = G.along(G.PATHS.stairs, x, z); if (s.far < 1.4 && s.y > -11.3) her.layer = 'surface'; else if (Math.abs(x - G.MOUTH.x) < 2 && z < 8.2) her.layer = 'cave'; }
-    else if (her.layer === 'cave' && z > 9.1) her.layer = 'shelf';
-    const y = height(her.layer, x, z); her.at = [x, dt ? her.at[1] + (y - her.at[1]) * Math.min(1, dt * 14) : y, z];
+// somebody who walks. at: where the feet are
+const person = (x, z, turn = 0) => ({ at: [x, G.surface(x, z), z], turn, move: 'stand', since: 0 });
+const go = (who, move, now) => { if (who.move !== move) { who.move = move; who.since = now; } };
+const face = (who, to, dt, fast = 9) => { const d = ((((to - who.turn) % 360) + 540) % 360) - 180; who.turn += d * Math.min(1, dt * fast); };
+const settle = (who, dt) => { const [x, y, z] = who.at, to = G.surface(x, z); who.at = [x, dt ? y + (to - y) * Math.min(1, dt * 14) : to, z]; };
+
+export function makeWalker(ground) {
+  let now = 0;
+  const brim = person(1.6, 3, 20), candela = { ...person(HX, HZ, 36), i: 0, until: 4 }, lilt = { ...person(4.4, 5.2, 30), i: 0, until: 0 }, umbel = { ...person(-54.6, 12.6, 20), move: 'bury', since: -60, calm: 0 };
+  const down = new Set(); let idle = 0, held = false;
+
+  function follow(who, round, dt, speed, wait) {   // a round, one stop after the other
+    if (who.until) { if (now < who.until) { const { turn } = round[who.i]; if (turn !== undefined) face(who, turn, dt, 5); return; } who.until = 0; who.i = (who.i + 1) % round.length; }
+    const s = round[who.i], dx = s.x - who.at[0], dz = s.z - who.at[2], d = Math.hypot(dx, dz);
+    if (d > 0.12) {
+      if (wait && far(brim.at, who.at) < 0.75 && ((brim.at[0] - who.at[0]) * dx + (brim.at[2] - who.at[2]) * dz) > 0) { go(who, 'stand', now); return; }   // Brim is in the way: waits a moment
+      go(who, s.how, now); const to = ground.step(who.at, dx / d, dz / d, Math.min(speed[s.how] * dt, d)); if (to) { face(who, degrees(to[0] - who.at[0], to[1] - who.at[2]), dt); who.at = [to[0], who.at[1], to[1]]; } settle(who, dt);
+    } else if (s.what) { go(who, s.what, now); who.until = now + s.secs; } else who.i = (who.i + 1) % round.length;
   }
-  const may = (x, z) => {   // can she walk there
-    const [ox, , oz] = her.at;
-    if (her.layer === 'cave') return G.rimCave(x, z) > 0.32;
-    if (her.layer === 'shelf') { const s = G.along(G.PATHS.stairs, x, z); return G.rimShelf(x, z) > 0.6 && (G.rimBody(x, z) < -0.3 || s.far < 1.1 || (s.far < 3 && s.y < -11.5) || (Math.abs(x - G.MOUTH.x) < 1.6 && z > 7)); }   // the foot of the stairs is as low as the shelf
-    return (G.rimSurface(x, z) > 0.5 || G.along(G.PATHS.stairs, x, z).far < 1.1) && Math.abs(G.surface(x, z) - G.surface(ox, oz)) < 0.25 + Math.hypot(x - ox, z - oz) * 1.3;
-  };
-  const step = (dx, dz, speed, dt, free) => {
-    let x = her.at[0] + dx * speed * dt, z = her.at[2] + dz * speed * dt;
-    if (!free && !may(x, z)) { if (may(x, her.at[2])) z = her.at[2]; else if (may(her.at[0], z)) x = her.at[0]; else return; }
-    if (!free) for (const b of solid()) {   // whatever stands there pushes her out
-      if (!b.r || b.on !== her.layer) continue; const X = x - b.x, Z = z - b.z, d = Math.hypot(X, Z), r = b.r * 0.93 + 0.22; if (d < r && d > 0.01) { x = b.x + (X / d) * r; z = b.z + (Z / d) * r; }
+
+  // ---- skrills: they stand about, chitter and turn. When somebody comes near they run, and dig themselves in. A mound is left, and
+  // when nobody is around any more, there's one somewhere else ----
+  const HAUNTS = [[-33, 9.5], [-45, 8], [-47.5, -6.5], [-72, 7], [-83, -11.5], [-30, -8], [-66, -9.5], [-41, 12], [-92, 3.4], [22, 10.5]], near = (at) => Math.min(far(brim.at, at), far(candela.at, at));
+  const haunt = (n, not) => HAUNTS.filter(([x, z]) => !not.some((s) => Math.hypot(s.at[0] - x, s.at[2] - z) < 6) && Math.hypot(brim.at[0] - x, brim.at[2] - z) > 9 && ground.free(x, z)).sort((a, b) => G.chance(a[0], n) - G.chance(b[0], n))[0];
+  const skrills = Array.from({ length: 4 }, (_, i) => ({ ...person(...HAUNTS[i], 40 + i * 80), until: 2 + i * 1.7, n: i }));
+  function skrill(s, dt) {
+    const d = near(s.at), who = far(brim.at, s.at) < far(candela.at, s.at) ? brim : candela;
+    if (s.move === 'burrow') { if (now - s.since > 14 && d > 15) { const to = haunt((s.n += 7), skrills.filter((o) => o !== s)); if (to) { s.at = [to[0], G.surface(...to), to[1]]; s.move = 'stand'; s.since = now; s.until = now + 3; } } return; }
+    if (s.move === 'flee') {
+      const dx = s.at[0] - who.at[0], dz = s.at[2] - who.at[2], l = Math.hypot(dx, dz) || 1, to = now - s.since < 2.4 && d < 6 ? ground.step(s.at, dx / l, dz / l, 2.7 * dt) : null; if (!to) { go(s, 'burrow', now); return; }
+      face(s, degrees(to[0] - s.at[0], to[1] - s.at[2]), dt, 14); s.at = [to[0], s.at[1], to[1]]; settle(s, dt); return;
     }
-    her.at = [x, her.at[1], z];
-  };
-  const ledge = () => { const a = 0.2 + her.climb * 0.67; return [G.SHAFT.x + Math.cos(a) * 1.25, -12 + her.climb + 0.18 * Math.abs(Math.sin(her.climb * 2.2)), G.SHAFT.z + Math.sin(a) * 1.25]; };
-  const hop = (to, layer, secs) => { leap = { from: [...her.at], to, layer, secs, k: 0 }; go('jump'); her.since = now; };
-  const enter = (climb, way) => { Object.assign(her, { climb, way, layer: 'shaft' }); hop(ledge(), 'shaft', 0.5); };
-  function rise(dt) {   // up or down the shaft, from ledge to ledge. Says when she's out of it
-    go('jump'); if (now - her.since > 1.1) her.since = now;
-    if (leap) {
-      const { from, to } = leap, k = leap.k = Math.min(1, leap.k + dt / leap.secs); face((Math.atan2(to[0] - from[0], to[2] - from[2]) * 180) / Math.PI, dt);
-      her.at = from.map((v, a) => v + (to[a] - v) * k + (a === 1 ? 0.7 * Math.sin(k * Math.PI) : 0)); if (k < 1) return false;
-      her.layer = leap.layer; leap = null; if (her.layer !== 'shaft') her.climb = 0; return her.layer !== 'shaft';
-    }
-    her.climb += dt * 1.9 * her.way; face((-(0.2 + her.climb * 0.67) * 180) / Math.PI, dt); her.at = ledge();
-    if (her.climb >= 12.2) hop([-23.6, height('surface', -23.6, -7.2), -7.2], 'surface', 0.7); else if (her.climb <= 0) hop([-29.6, height('cave', -29.6, -9), -9], 'cave', 0.5);
-    return false;
+    if (d < 3) { go(s, 'flee', now); return; }
+    if (now > s.until) { const pick = G.chance(++s.n, Math.round(s.at[0])); s.move = pick < 0.45 ? 'stand' : pick < 0.75 ? 'chitter' : 'turn'; s.since = now; s.until = now + (s.move === 'turn' ? 2.6 : 2.5 + pick * 6); }
   }
-  function follow(dt) {   // the tour
-    if (until) { if (now >= until) { until = 0; i = (i + 1) % TOUR.length; } return; }
-    const s = TOUR[i];
-    if (s.how === 'rise') { if (her.layer !== 'shaft') enter(0.01, 1); if (rise(dt)) i = (i + 1) % TOUR.length; return; }
-    const dx = s.x - her.at[0], dz = s.z - her.at[2], far = Math.hypot(dx, dz);
-    if (far > 0.14) { go(s.how); face((Math.atan2(dx, dz) * 180) / Math.PI, dt); step(dx / far, dz / far, Math.min(SPEED[s.how], far / dt), dt, true); settle(dt); }
-    else if (s.what) { go(s.what); until = now + s.secs; } else i = (i + 1) % TOUR.length;
+
+  // ---- Umbel: in the ground near the cave mouth, with only small caps to see. Comes up when somebody stands there, and goes back when they leave ----
+  function rare(u, dt) {
+    const d = Math.min(far(brim.at, u.at), far(candela.at, u.at) + 1), t = now - u.since; u.calm = d < 6 ? 0 : u.calm + dt;
+    if (u.move === 'bury') { if (d < 2.6 && t > 3) go(u, 'emerge', now); return; }
+    if (u.move === 'emerge') { if (t > 2.7) go(u, 'stand', now); return; }
+    if (u.calm > 4) { go(u, 'bury', now); return; }
+    face(u, d < 6 ? degrees(brim.at[0] - u.at[0], brim.at[2] - u.at[2]) : u.turn, dt, 2); if (t > 5) go(u, { stand: 'speak', speak: 'look', look: 'stand' }[u.move], now);
   }
-  const put = (x, z, layer, turn) => { leap = null; Object.assign(her, { at: [x, height(layer, x, z), z], layer, climb: 0, ...(turn !== undefined && { turn }) }); };
-  function resume() {   // back to the tour, from the stop that's nearest. If none is near, from its beginning
-    const [far, n] = TOUR.map((s, k) => [s.layer === her.layer && s.how !== 'rise' ? Math.hypot(s.x - her.at[0], s.z - her.at[2]) : 1e9, k]).sort((a, b) => a[0] - b[0])[0];
-    led = false; until = 0; i = far < 14 ? n : 0; if (far >= 14) put(TOUR[0].x, TOUR[0].z, TOUR[0].layer);
+
+  // ---- imobas: they drift in the shaft, so for now one sees them where it opens, in the hole of the cave mouth and over it ----
+  const { x: MX, z: MZ } = G.MOUTH, imobas = [0, 1].map((i) => ({ at: [MX, -1, MZ], turn: 20, move: 'drift', since: 0, i }));
+  function imoba(m, dt) {
+    const t = now * 0.11 + m.i * 2.6, up = -1.1 + 1.5 * (0.5 + 0.5 * Math.sin(t)) * 1.3; m.at = [MX - 0.5 + m.i * 1.25 + Math.sin(now * 0.17 + m.i * 3) * 0.4, up, MZ + (up > -0.6 ? 0.35 : 0.1) + m.i * 0.25];
+    const close = far(brim.at, m.at) < 2.6; go(m, close ? 'notice' : 'drift', now); face(m, close ? degrees(brim.at[0] - m.at[0], brim.at[2] - m.at[2]) : 20 + 50 * Math.sin(t * 1.7), dt, 1.5);
+  }
+
+  const others = () => [candela, lilt, ...(umbel.move === 'bury' ? [] : [umbel])];
+  function lead(dt, yaw) {   // Brim, by the keyboard
+    let x = 0, z = 0; for (const k of down) if (KEYS[k]) { x += KEYS[k][0]; z += KEYS[k][1]; }
+    const t = now - brim.since, jumping = brim.move === 'jump' && t < 1.15; if (x || z || down.has(' ')) { idle = 0; held = false; } else idle += dt; if (held) return;
+    if (down.has(' ') && !jumping) { brim.move = 'jump'; brim.since = now; brim.fast = down.has('Shift'); }
+    if (x || z) {   // up on the keyboard is away from the camera
+      const l = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), dx = (x * c + z * s) / l, dz = (-x * s + z * c) / l, run = brim.move === 'jump' ? brim.fast || down.has('Shift') : down.has('Shift');
+      if (brim.move !== 'jump' || t >= 1.15) go(brim, run ? 'run' : 'walk', now);
+      face(brim, degrees(dx, dz), dt, 12); const to = ground.step(brim.at, dx, dz, SPEED[run ? 'run' : 'walk'] * dt, (X, Z) => others().every((o) => { const d = Math.hypot(X - o.at[0], Z - o.at[2]); return d > 0.42 || d > far(brim.at, o.at); })); if (to) brim.at = [to[0], brim.at[1], to[1]];
+    } else if (!jumping && brim.move !== 'jump' || (brim.move === 'jump' && t >= 1.15)) go(brim, idle > 14 ? 'sit' : idle > 7 ? 'look' : 'stand', now);
+    settle(brim, dt);
   }
   return {
-    her, TOUR, solid,
+    brim, candela, lilt, umbel, skrills, imobas, ground,
     key(k, on) { const n = k.length === 1 ? k.toLowerCase() : k; if (on) down.add(n); else down.delete(n); return !!KEYS[n] || n === ' '; }, still() { down.clear(); },
-    visit(name) { const [x, z, layer, turn] = PLACES[name]; put(x, z, layer, turn); led = true; idle = 0; go('look'); },
-    pose(move) { led = true; idle = -1e9; go(move); },   // stays like this, for pictures and for the speed tests
-    skip(n) { led = false; i = n; const s = TOUR[n]; put(s.x, s.z, s.layer); if (s.what) { go(s.what); until = now + s.secs; } else until = 0; },
-    resume,
-    update(t, dt, yaw) {
-      now = t; let x = 0, z = 0; for (const k of down) if (KEYS[k]) { x += KEYS[k][0]; z += KEYS[k][1]; }
-      const press = x || z || down.has(' '); if (press) { led = true; idle = 0; } else idle += dt;
-      if (!led) return follow(dt);
-      if (her.layer === 'shaft') { rise(dt); return; }
-      if (idle > 20) return resume();
-      const jumping = her.move === 'jump' && t - her.since < 1.2;
-      if (x || z) {   // up on the keyboard is away from the camera
-        const l = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), dx = (x * c + z * s) / l, dz = (-x * s + z * c) / l, run = down.has('Shift');
-        if (!jumping) go(down.has(' ') ? 'jump' : run ? 'run' : 'walk');
-        face((Math.atan2(dx, dz) * 180) / Math.PI, dt); step(dx, dz, SPEED[run || jumping ? 'run' : 'walk'] * (run ? 1.35 : 1.25), dt);
-        const hole = toShaft(her.at[0], her.at[2]);   // the shaft goes both ways
-        if (her.layer === 'cave' && hole < 1.2) enter(0.01, 1); else if (her.layer === 'surface' && hole < G.SHAFT.r + 0.75) enter(12.1, -1);
-      } else if (!jumping && idle >= 0) { if (down.has(' ')) go('jump'); else if (her.move !== 'look' || idle > 6) go(idle > 8 ? 'sit' : 'stand'); }
-      if (her.layer !== 'shaft') settle(dt);
-    },
+    put(who, x, z, turn) { who.at = [x, G.surface(x, z), z]; if (turn !== undefined) who.turn = turn; },
+    visit(name) { const [x, z, turn] = PLACES[name]; this.put(brim, x, z, turn); idle = 0; held = false; go(brim, 'stand', now); },
+    pose(move) { held = true; go(brim, move, now); },   // stays like this, for pictures and for the speed tests
+    skip(n) { const s = ROUND[n]; this.put(candela, s.x, s.z); candela.i = n; candela.until = 0; },
+    resume() { held = false; },
+    update(t, dt, yaw) { now = t; lead(dt, yaw); follow(candela, ROUND, dt, SPEED, true); follow(lilt, LILT, dt, { walk: 0.52, run: 1.05 }, true); rare(umbel, dt); for (const s of skrills) skrill(s, dt); for (const m of imobas) imoba(m, dt); },
   };
 }
+export const ROUNDS = { candela: ROUND, lilt: LILT };

@@ -11,14 +11,15 @@ function own(S, by, n) {
 }
 
 // list: [{ model, by, now }]. by: where its colours start. now(t) says what it's doing: { move, at, turn, since }
+// grow(world): makes room for more in it, before the puppet is made.
 // before(S): builds what else is in the scene. stage: { tag: (t) => pose } moves parts of that. pixel: colour worked out for each pixel, which the outline in a thing's own colour needs
-function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, stage = {}, res = 0.016, pixel = true, finish = {}, RIG = rig, sun } = {}) {
+function build({ makeBuilder, makeSculpt, KIT: K }, list, { palette, before, stage = {}, res = 0.016, pixel = true, finish = {}, RIG = rig, sun, grow = (world) => world } = {}) {
   const B = makeBuilder(4, palette), S = K.sculpt(makeSculpt(B)); S.pixel = pixel;
   const ids = K.deform.tags(S), from = [];   // before anything is built, or it doesn't know what's tagged
   if (before) { before(S); S.bake(); }
   // a model without PARTS stands still: it's one part as a whole, it bakes in the town's sun, and it knows itself how fine it has to be
   list.forEach((f, n) => { const still = !f.model.PARTS, was = S.sun; from.push(B.count()); if (still && sun) S.sun = sun; f.model.sculpt(own(S, f.by, n), { ...f.with, res: f.res ?? (still ? undefined : res) }); S.bake(); S.sun = was; S.lights.length = 0; }); from.push(B.count());
-  const world = B.finish({ cam: { target: [0, 0.5, 0], dist: 6, pitch: 0.55, yaw: 0 }, detail: 14, dither: 0.2, radius: 6, ...finish }), parts = {}, figures = [];
+  const world = grow(B.finish({ cam: { target: [0, 0.5, 0], dist: 6, pitch: 0.55, yaw: 0 }, detail: 14, dither: 0.2, radius: 6, ...finish })), parts = {}, figures = [];
   list.forEach(({ model, now }, n) => {
     if (!model.PARTS) { parts[`${n}.root`] = { ids: Array.from({ length: from[n + 1] - from[n] }, (_, i) => from[n] + i), pivot: [0, 0, 0] }; figures.push({ now, names: ['root'], moves: {}, leg: 0, n, last: null, shown: {}, from: {}, began: 0 }); return; }
     const all = { ...RIG.PARTS, ...model.PARTS }, there = (name) => ids[`${n}.${name}`]?.length > 0, names = Object.keys(all).filter(there), missing = (model.NEEDED || ['root', 'body', 'head', 'legL', 'legR']).filter((name) => !there(name));

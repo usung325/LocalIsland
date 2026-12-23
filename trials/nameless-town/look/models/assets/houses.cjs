@@ -137,9 +137,14 @@ function ground(S, { res, half, flat = [], stones = [], shards = [], blades = []
   const h = (x, z) => 0.015 + (ribs(x, z) * (0.09 + 0.07 * smooth(x * 0.3, z * 0.3 + 4)) + smooth(x * 0.35 + 2, z * 0.35) * 0.1) * calm(x, z) * rise(-0.1, 1.2, inside(x, z)) - 0.07 * (1 - rise(-0.3, 0.3, inside(x, z)));
   const EARTH = { r: RAMP.ground, g: LIT, mod: (x, y, z) => ((ribs(x, z) - 0.6) * 0.26 + 0.12 * rise(0.7, 1, ribs(x, z))) * (0.3 + 0.7 * calm(x, z)) + (smooth(x * 1.7, z * 1.7) - 0.5) * 0.14 };
   S.terrain(EARTH, { h, x0: -half[0] - 0.4, x1: half[0] + 0.4, z0: -half[1] - 0.4, z1: half[1] + 0.4, res, keep: (x, z) => inside(x, z) > -0.12 });
-  const thin = Math.max(0.03, Math.min(res * 0.6, 0.14)), FLAT = { r: RAMP.stone.slice(0, 4), g: LIT, mod: (x, y, z, ny) => (ny < 0.75 ? -0.2 : 0) + (chance(Math.round(x), Math.round(z)) - 0.5) * 0.12 }, BLADE = { r: [3, 9, 13] }, STALK = { r: RAMP.leaf };
+  const thin = Math.max(0.03, Math.min(res * 0.6, 0.14)), FLAT = { r: RAMP.stone.slice(0, 4), g: LIT, mod: (x, y, z, ny) => (ny < 0.75 ? -0.2 : 0) + (chance(Math.round(x), Math.round(z)) - 0.5) * 0.12 };
   stones.forEach(([x, z, r], i) => { const a = chance(i, 1) * 3, c = Math.cos(a), s = Math.sin(a); S.ball([x, h(x, z), z], [r, 0.07, r * (0.62 + chance(i, 2) * 0.25)], FLAT, { res: thin, ax: [[c, 0, s], [0, 1, 0], [-s, 0, c]] }); });
   shards.forEach(([x, z, w], i) => shard(S, [x, h(x, z), z], w, i, thin * 0.8));
+  plants(S, { h, blades, stalks, thin });
+}
+// dark leaves like blades, four from one place, and tall thin stalks. h: how high the ground is there
+function plants(S, { h = () => 0, blades = [], stalks = [], thin = 0.03 }) {
+  const BLADE = { r: [3, 9, 13] }, STALK = { r: RAMP.leaf };
   blades.forEach(([x, z, tall], n) => { for (let i = 0; i < 4; i++) { const a = i * 1.7 + n * 1.3, up = tall * (0.55 + chance(n, i, 5) * 0.6), over = up * (0.25 + chance(n, i, 6) * 0.45); S.tube(Array.from({ length: 9 }, (_, k) => { const t = k / 8; return [x + Math.sin(a) * (0.08 + over * t * t), h(x, z) - 0.04 + up * t * (1 - 0.25 * t * t), z + Math.cos(a) * (0.08 + over * t * t)]; }), (t) => 0.034 * (1 - t) ** 0.6 + 0.007, 0, BLADE, { res: thin * 0.9 }); } });
   stalks.forEach(([x, z, tall], n) => { const a = n * 2.1 + 0.6, at = (t) => [x + Math.sin(a) * 0.3 * t ** 3 * tall * 0.6, h(x, z) - 0.04 + tall * (t - 0.12 * t ** 6), z + Math.cos(a) * 0.3 * t ** 3 * tall * 0.6], end = at(1); S.tube(Array.from({ length: 12 }, (_, k) => at(k / 11)), 0.024, 0.017, STALK, { res: thin * 0.8 }); S.ball([end[0], end[1] - 0.05, end[2]], [0.045, 0.085, 0.045], STALK, { res: thin * 0.8 }); });
 }
@@ -158,6 +163,8 @@ module.exports = { ...houses,
   ground_patch: { name: 'Bare ground', sheet: SHEET, ground: 'earth', sculpt(S, { res = 0.06, half = 3, flat } = {}) {   // flat: where a house stands on it, [[x, z, 3]]
     ground(S, { res, half: [half, half], flat, stones: [[0.1, half - 0.7, 0.42], [-0.15, half - 1.65, 0.46], [0.2, half - 2.6, 0.4]], shards: [[1.7, 1.9, 0.3], [2.1, 1.45, 0.16], [-1.9, 0.5, 0.24], [-0.9, -1.8, 0.34], [1.2, -0.7, 0.18], [-2.2, 2.0, 0.17]], blades: [[-1.6, 1.7, 1.0], [2.0, -1.7, 1.2], [-2.1, -1.1, 0.8]], stalks: [[-1.85, 1.4, 1.7], [-1.45, 1.35, 1.35], [2.3, -1.35, 1.9]] });
   } },
+  dark_leaves: { name: 'Dark leaves and stalks', sheet: SHEET, ground: 'earth', sculpt: (S, { res = 0.05 } = {}) => plants(S, { thin: Math.max(0.03, res * 0.6), blades: [[0, 0, 1.05], [0.42, 0.26, 0.7]], stalks: [[-0.2, -0.16, 1.7], [0.16, -0.3, 1.3]] }) },
+  old_shards: { name: 'Bits of old shell', sheet: SHEET, ground: 'earth', sculpt: (S, { res = 0.05 } = {}) => [[0, 0, 0.34], [0.52, 0.24, 0.18], [-0.34, 0.4, 0.16]].forEach(([x, z, w], i) => shard(S, [x, 0, z], w, i + 2, Math.max(0.03, res * 0.6))) },
   town_corner: { name: 'A corner of the town', sheet: SHEET, ground: 'earth', sculpt(S, { res = 0.085 } = {}) {
     const all = [['a', -4.8, 0.6, 0.3], ['c', 0.5, -2.4, 0.05], ['b', 5.8, 0.4, -0.25]];
     ground(S, { res, half: [9.6, 6], flat: all.map(([, x, z]) => [x, z, 3]), stones: [[-2.6, 2.7, 0.45], [-1.6, 3.3, 0.5], [-0.5, 3.0, 0.45], [-0.45, 1.9, 0.42], [0.6, 3.5, 0.5], [1.7, 3.2, 0.42], [2.7, 3.6, 0.5], [3.4, 2.9, 0.4]], shards: [[-7.6, 3.6, 0.34], [-7.0, 4.1, 0.18], [1.3, 1.5, 0.3], [2.4, 1.0, 0.18], [8.2, 3.6, 0.26], [-2.0, -1.2, 0.3], [4.4, 4.5, 0.2]], blades: [[-8.4, 1.8, 1.1], [-3.4, 4.4, 0.8], [2.9, -0.9, 1.2], [8.9, 2.0, 1.0], [5.2, 4.3, 0.8]], stalks: [[-8.1, 1.3, 1.8], [-8.6, 1.5, 1.4], [3.2, -1.3, 2.0], [8.6, 1.6, 1.6]] });

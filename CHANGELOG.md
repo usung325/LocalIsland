@@ -2,6 +2,20 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### One town to walk through (2026-12-23)
+
+**Why:** step 1 of the plan. The real pieces had only been seen one at a time, and never together, and nobody knew whether the mini could draw them all.
+
+- **The town is made of the real pieces now:** her home, ten shell houses, the decaying house with its pale shapes, the spring, the fire, the cave mouth in a hole in the strip, the dunes with half-buried shells, and meadows of the real grass, which sways. The land follows the small model of the world.
+- **Brim** walks, runs and jumps with the keyboard. **Candela** goes round by herself: her home, the spring, the fire, the gate, the decaying house, the cave mouth. She waits when Brim is in the way. **Lilt** sings, naps and looks around on the square. **Umbel** comes out of the ground near the cave mouth when somebody stands there. **Skrills** run away and dig themselves in, and turn up somewhere else. **Imobas** drift in the shaft.
+- **Four closed ways** are there, and don't open: the gate to the ridge, rubble on the stairs and in the east, and a stone slab on the shortcut. The gate, the rubble and the slab are new models (`closed.cjs`), and so are dark leaves and old shards for the dunes and the strip (`houses.cjs`).
+- **It keeps to 60 pictures a second** all the way from the cave mouth to the decaying house, by day and at night: 6.8 and 6.9 ms a picture, and none over 16.7. Everything measured is in `trials/nameless-town/RESULTS.md`.
+- **A test for walking** (`look/walk-test.mjs`) found a way around the gate and two places to get stuck, which are fixed.
+- **Not looked at yet:** the mini's own screen, and a real phone. On a phone there are no keys, so one can only watch and use the buttons.
+- What Claude picked where the plan leaves it open is in `PLAN.md`, section 4.
+
+**To undo it:** `git revert` this commit. The trial's town with the stand-ins comes back with it. Nothing of the island was touched.
+
 ### How the game is meant, written down (2026-12-23)
 
 Yoo Sung made sure that we mean the same: god mode stays as in v2, the player joins when they feel like it and plays alongside Candela, and most of it is her chilling and doing her routine, with the AI deciding. What she does with things changes, because a lot was scrapped. The campaign and the dungeons are something to do when you join. Clay, breaking planks, cords, blankets and water in a bowl are set aside for now, with their code kept, and may come back later. It's in `PLAN.md`, at the top and in section 3.

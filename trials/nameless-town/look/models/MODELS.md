@@ -31,7 +31,8 @@ One list of 17 for both (`PALETTE`, the same in both files): dark blue for faces
 Both have stand, walk, run, jump, sit and look. Each is a function of seconds, in `MOVES`. To add one, add a function there.
 
 ## Putting them into the town
-- **One of them:** in `page/slots.mjs`, change `import character from '../models/dummy.cjs';` to `'../models/candela.cjs'` or `'../models/brim.cjs'`.
+- **In the town** both are in `cast()` in `page/main.mjs`, and `page/walker.mjs` moves them.
+- **One of them, in the side test:** in `page/slots.mjs`, change `import character from '../models/dummy.cjs';` to `'../models/candela.cjs'` or `'../models/brim.cjs'`.
 - **Both, and the others:** `rig.cjs` moves one character. `figures.cjs` puts several into one scene and moves each by itself. `page/figures.mjs` and `page/assets.mjs` show how it's used.
 - **The outline** needs `outline: { c, edge: 0.16 }` and a small `radius` in `B.finish`, and `colored: false` in the frame.
 - **Feet:** Brim stands on a sole (`SOLE` on the model), so that the feet aren't lost in the shadow. Take it off when you measure the height.

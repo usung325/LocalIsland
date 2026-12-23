@@ -41,19 +41,19 @@ const late = (c) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, u = Math
 const moon = (c) => c.map((v, i) => Math.pow(v, 1.1) * [0.66, 0.76, 0.98][i]);
 // Where two things blend, the colour in between becomes the nearest one in the list. So what's drawn as something quite different by day and
 // at night has colours up there that nothing else comes near, or brown edges would get specks of grass
-const ON_GROUND = { 26: 0x3a3730, 27: 0x6b5a3a, 28: 0xb08d50 }, BY_DAY = { 26: 10, 27: 14, 28: 15 }, SKY = [0x0a1022, 0x8898b0], CLOUDS = { 37: [0x0e1527, 0x93a0ba], 38: [0x18223b, 0xbbbfca], 39: [0x2a3757, 0xeadac2] };
+const ON_GROUND = { 26: 0x3a3730, 27: 0x6b5a3a, 28: 0xb08d50 }, BY_DAY = { 26: 10, 27: 14, 28: 15 }, PAVED = { 26: 10, 27: 6, 28: 7 }, SKY = [0x0a1022, 0x8898b0], CLOUDS = { 37: [0x0e1527, 0x93a0ba], 38: [0x18223b, 0xbbbfca], 39: [0x2a3757, 0xeadac2] };
 // what each colour is drawn as, by the rules of the look trial (page/sky.mjs, its take "ink"). day: 0 is night, 1 is late afternoon.
-// deep: 1 is down in the caves, where it's always night, and the sky is black
-const light = (day, deep = 0) => ({ rules: COLOURS.map((c, i) => {
+// deep: 1 is down in the caves, where it's always night, and the sky is black. by_day: what the ground under a lamp is by day, grass or PAVED
+const light = (day, deep = 0, by_day = BY_DAY) => ({ rules: COLOURS.map((c, i) => {
   const own = rgb(ON_GROUND[i] || c), figure = i >= FIGURES, up = day * (1 - deep), night = GLOWS.includes(i) ? own : figure ? mix(moon(own), own, 0.5) : moon(own);
   let to = mix(night, figure ? mix(late(own), own, 0.45) : late(own), up);
   if (i === 0) to = mix(mix(rgb(SKY[0]), rgb(SKY[1]), up), [0.012, 0.014, 0.026], deep);
   else if (i === 1) to = mix(rgb(0xc4d0f4), rgb(SKY[1]), Math.min(1, up * 2.5));
-  else if (BY_DAY[i]) to = mix(to, late(rgb(COLOURS[BY_DAY[i]])), up * 0.85);
+  else if (by_day[i]) to = mix(to, late(rgb(COLOURS[by_day[i]])), up * (by_day === BY_DAY ? 0.85 : 1));
   else if (i >= 22 && i <= 25) to = mix(to, own, up * 0.6);
   else if (CLOUDS[i]) to = mix(rgb(CLOUDS[i][0]), rgb(CLOUDS[i][1]), up);
   return { from: i, to: hex(to) };
 }) });
 const SUN = [-0.717, 0.597, 0.358];   // low, in the west, over the dunes: the town's. It's baked in, and by night it's the moon
 
-module.exports = { COLOURS, FIGURES, RAMP, LIT, LAMP, GLOW, EYE_WHITE, SHADE, GLOWS, SUN, light };
+module.exports = { COLOURS, FIGURES, RAMP, LIT, LAMP, GLOW, EYE_WHITE, SHADE, GLOWS, SUN, PAVED, light };

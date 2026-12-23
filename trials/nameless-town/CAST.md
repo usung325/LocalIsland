@@ -1,7 +1,7 @@
 # Who is who
 
 The names are the ones in Yoo Sung's brief, so that everyone knows which stand-in is meant for whom. The stand-ins have
-shapes and lines of our own. The real models exist now, and they aren't in the trial's town yet (`PLAN.md`, step 1).
+shapes and lines of our own. The real models are in the town now, so the columns about the look trial say what it was made of then.
 
 ## People and creatures
 | In the brief and the sheets | Our own model | In the look trial | In the talk trial |

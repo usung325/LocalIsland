@@ -1,4 +1,4 @@
-// Serves the look trial's page. It listens on this computer and on Tailscale only, never on the home network, and it has
+// Serves the town's page. It listens on this computer and on Tailscale only, never on the home network, and it has
 // nothing private on it, so it needs no key.   node server.mjs [--port 7180], or ../start.command
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -49,7 +49,11 @@ function handle(req, res) {
   else if (!zipped.has(key)) {
     let body = fs.readFileSync(file);
     // the models are written for Node, where the picture script reads them. A page gets the same file as a module
-    if (path.extname(file) === '.cjs') body = Buffer.from(`const module = { exports: {} };\n${body}\nexport default module.exports;\n`);
+    // (and what a model needs from another file, it imports)
+    if (path.extname(file) === '.cjs') {
+      const wants = [], text = String(body).replace(/(?<!typeof )\brequire\((['"])(\.[^'"]+)\1\)/g, (all, _, from) => (wants.push(from), `required${wants.length}`));
+      body = Buffer.from(`${wants.map((from, i) => `import required${i + 1} from '${from}';`).join('')}const module = { exports: {} };\n${text}\nexport default module.exports;\n`);
+    }
     zipped.set(key, zlib.gzipSync(body, { level: 6 }));
   }
   const body = zipped.get(key); if (ready) zipped.delete(key);
@@ -60,14 +64,15 @@ function handle(req, res) {
 
 // the land and its houses are baked here once, and again when a model or the baking has changed
 const age = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
-if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...['models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
+const PIECES = ['houses', 'home', 'decaying', 'caves', 'closed', 'spring', 'props', 'layout'].map((f) => `models/assets/${f}.cjs`);
+if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...[...PIECES, 'models/palette.cjs', 'models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/pieces.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
 
 const isTailscale = (a) => { const p = a.split('.').map(Number); return p.length === 4 && p[0] === 100 && p[1] >= 64 && p[1] <= 127; };
 const tailscale = Object.values(os.networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal && isTailscale(a.address)).map((a) => a.address);
 for (const host of ['127.0.0.1', ...tailscale]) {
   const server = http.createServer(handle);
   server.on('error', (err) => console.error(`couldn't listen on ${host}:${PORT} (${err.code})`));
-  server.listen(PORT, host, () => console.log(`the look trial: http://${host}:${PORT}`));
+  server.listen(PORT, host, () => console.log(`the town: http://${host}:${PORT}`));
 }
 // so that ../start.command stop finds it: closing the window it runs in doesn't stop it
 const PID = path.join(HERE, `running-${PORT}.pid`); fs.writeFileSync(PID, String(process.pid));

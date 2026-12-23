@@ -17,24 +17,17 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
-| A town out of the real pieces | **Not built.** The trial's town still has stand-ins, and the real pieces have only been seen in pictures and on the page for looking at them |
+| Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has seen pictures, and hasn't walked it yet |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung to look at:** the pages on the mini's own screen and on an iPhone (nobody has yet).
+**Waiting for Yoo Sung to look at:** the town, on the mini's own screen and on an iPhone (nobody has yet: it was measured in a hidden browser pane), and Claude's picks for it in section 4.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
 
-**Step 1. One town to walk through** ← start here
-- Take the look trial's page (`trials/nameless-town/look/`) and replace its stand-ins with the real pieces from `look/models/assets/`. `GUIDE.md` there says how they go in.
-- Brim walks, runs and jumps with the keyboard. Candela walks around by herself. Lilt, Umbel, the skrills and the imobas are in their places (`look/models/figures.cjs` moves several characters in one scene).
-- The land follows the small model of the world (`look/models/assets/layout.cjs`, `AREAS.md`): the town, the strip west of it with the cave mouth, the dunes, and the decaying house. The closed ways are there as gates and rubble that don't open yet.
-- One list of 64 colours for all of it (`look/models/palette.cjs`), day and night, the thin outline on the characters.
-- Houses need three levels of detail (close by, further back, far away), like the trial's.
-- Measure the speed as in `RESULTS.md`: close by, wide, and with everything in view.
-- **Done when** Yoo Sung can walk Brim from the cave mouth through the town to the decaying house, by day and at night, at 60 pictures a second.
+Step 1, one town to walk through, is built (section 1). What Yoo Sung says after walking it comes before step 2.
 
-**Step 2. The cave, played from the side**
+**Step 2. The cave, played from the side** ← start here
 - The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
 - Settle Brim's numbers: running speed, how high and far a jump goes. The ledges are 0.45 to 1.05 m apart for now, which nobody has tried.
 - The vines are the soft ones.
@@ -125,6 +118,15 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **For the look** (from the trial): build on Ink Studio's renderer, pinned to the version we have, with a thin layer of our own around it so that it can still be swapped.
 - **Dungeons are seen from the side,** and the town from above.
 - **Simple sword fights,** and no boss in the first dungeon.
+- **For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
+  - Lamps are lit by day too, at her home and in three of the ten houses. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
+  - Where the spring, the fire, the workbench and the stool are: around the square, near her home.
+  - How the closed ways look: a gate of three wound posts with bars between them, round boulders for rubble, a carved stone slab for the closed passage.
+  - The foot of the ridge is steep, and there's a narrow gap in the land east of the decaying house. Otherwise one could walk around the gate and the rubble.
+  - The ridge and the wasteland edge are only bare land to look at, behind the closed ways. The hollow, the far shelf and everything underground aren't there yet.
+  - Umbel is buried next to the cave mouth, and two imobas drift in its shaft, until their caves are built.
+  - The ornament is in the decaying house for now (open, section 5).
+  - The outline is on houses and rocks too, not only on the characters, as in the pictures of the pieces. The clouds have none.
 
 ## 5. Open
 **What the dungeon brief has to settle.** Yoo Sung is having it made. Wait for it before designing a dungeon.
@@ -138,7 +140,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - How many houses are lived in, and whether house lamps are off by day. The models can do both.
 - Whether the ornament is on her shelf from the start, or only once it's found in the decaying house.
 - The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.
-- The camera in the town: the trial's follows at a fixed tilt, turns in steps and pulls back.
+- The camera in the town: it's still the trial's. It follows at a fixed tilt, turns in steps and pulls back.
 
 **The game**
 - How often the visitors come, and whether the visitor can live there.
@@ -201,7 +203,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 | The two player models | `trials/nameless-town/look/models/MODELS.md`, `candela.cjs`, `brim.cjs` |
 | Every other model, and how to make one and put it into the game | `trials/nameless-town/look/models/assets/`, start with `GUIDE.md` |
 | The areas, their sizes and the ways between them | `trials/nameless-town/look/models/assets/AREAS.md` |
-| What the two trials measured | `trials/nameless-town/RESULTS.md` |
+| What the two trials and the town measured | `trials/nameless-town/RESULTS.md` |
 | What the trials' own town and talk were made of | `trials/nameless-town/DESIGN.md` |
 | The first brief (its text, reference pictures and notes) | `hornet-nameless-town-small.zip` in Downloads on the mini. Not in Git, because its pictures are Team Cherry's |
 | The round island's plan, and this plan's first version | `archive/` |

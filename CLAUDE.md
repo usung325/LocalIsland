@@ -29,11 +29,12 @@ If there's none left, `RESULTS.md` says how to fetch the same version again. Ask
 | To see | Run | Open |
 |---|---|---|
 | The two player models, and every other piece | `node trials/nameless-town/look/figures-server.mjs` | port 7181: `/` and `/assets` |
-| The trial's town, to walk through (still with stand-ins) | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` |
+| **The town,** to walk through | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` (the trial's side test) |
+| Whether one can walk where one should, without a page | `node trials/nameless-town/look/walk-test.mjs` (after the page has run once, or `look/prebake.mjs`) | |
 | A list of all the pieces | `node trials/nameless-town/look/asset-sheet.cjs --list` | |
 | A picture of one piece, without a browser | `node trials/nameless-town/look/asset-sheet.cjs out.png --show home_outside` | |
 
-On the mini it's `http://127.0.0.1:<port>`, from another device `http://100.91.17.19:<port>`. Another copy at the same time needs another `--port`.
+On the mini it's `http://127.0.0.1:<port>`, from another device `http://100.91.17.19:<port>`. Another copy at the same time needs another `--port`, or for the town `PORT=7182 trials/nameless-town/start.command`. The town bakes its pieces by itself when one of them has changed, in about 15 seconds.
 
 # Island v2
 

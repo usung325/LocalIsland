@@ -122,7 +122,7 @@ function tell() {
 if (asked.has('bare')) document.body.classList.add('bare');
 
 async function begin() {
-  await fetchModels(/^(thorns|bench)\.near$/); const t0 = performance.now(), B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B)); S.sun = [-0.36, 0.83, 0.42]; const ids = KIT.deform.tags(S); character.sculpt(shift(S, AT.character), { res: 0.016 }); S.bake();
+  await fetchModels(/^(thorns|bench)\.near$/, undefined, undefined, COLOURS); const t0 = performance.now(), B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B)); S.sun = [-0.36, 0.83, 0.42]; const ids = KIT.deform.tags(S); character.sculpt(shift(S, AT.character), { res: 0.016 }); S.bake();
   world = { ...B.finish({ cam: { target: [0, 0.6, 0], dist: DIST, pitch: PITCH, yaw: 0 }, detail: 14, dither: 0.2, radius: 30, atmosphere: [] }), renderMetadata: undefined };
   rig.animate(KIT, world, ids, () => ({ move: app.move, at: [me.x, me.y, 0], turn: app.turn, since: app.since }), { ...character, MOVES });
   const all = { room: make(room), pillars: make(pillars), leaves: make(leaves), mote: make((s) => s.ball([0, 0, 0], 0.026, { r: [MOTE], em: true }, { res: 0.03 })), mist_0: patch(0), mist_1: patch(1), thorns: models['thorns.near'], bench: models['bench.near'] }, put = [];

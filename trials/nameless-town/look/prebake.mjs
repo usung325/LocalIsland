@@ -10,19 +10,22 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE, 'baked'), at = process.argv.indexOf('--part'), t0 = performance.now();
 Object.assign(globalThis, createRequire(import.meta.url)(path.resolve(process.env.INK_STUDIO || path.join(import.meta.dirname, 'ink-studio'))).load());
-const G = await import('./page/geo.mjs'), { bake, LOOKS } = await import('./page/bake.mjs'), { bakeSquare, bakeCave, bakeSea, SEA, SIDES } = await import('./page/land.mjs');
+const G = await import('./page/geo.mjs'), { bakePiece, LOOKS } = await import('./page/pieces.mjs'), { bakeSquare, bakeGrass, bakeSea, solids, SEA, PATCH } = await import('./page/land.mjs'), { bake } = await import('./page/bake.mjs');
 
 // nobody sees a thousandth of a millimetre, and those digits don't zip: places are kept to 2 mm, and a splat's shape to 1 part in 128
 const F = new Float32Array(1), U = new Uint32Array(F.buffer), short = (v) => { F[0] = v; U[0] = (U[0] + 0x8000) & 0xffff0000; return F[0]; };
 const trim = (data, count) => { for (let q = 0; q < count * 16; q += 16) { for (let a = 0; a < 3; a++) data[q + a] = Math.round(data[q + a] * 512) / 512; for (const a of [3, 4, 5, 6, 8, 9, 10]) data[q + a] = short(data[q + a]); } };
 
-const jobs = [], T = G.TILE;
-for (const layer of ['surface', 'shelf']) for (let i = Math.floor(G.BOUNDS.x0 / T); i * T < G.BOUNDS.x1; i++) for (let j = Math.floor(G.BOUNDS.z0 / T); j * T < G.BOUNDS.z1; j++) for (const look of ['far', 'near']) jobs.push({ name: `${layer}_${i}_${j}.${look}`, work: () => bakeSquare(layer, i, j, { fine: look === 'near' }) });
-for (const part of ['floor', 'dark', ...Object.keys(SIDES)]) jobs.push({ name: `cave_${part}.near`, work: () => bakeCave(part) });
-for (const model of new Set(G.STUFF.map((s) => s.model))) {
-  const way = G.WAYS[model.replace('house_', '')] ?? 0, turn = (way * Math.PI) / 180, big = /^(house|home|broken)/.test(model);
-  for (const look of big ? ['near', 'mid', 'far', 'cut'] : ['near']) jobs.push({ name: `${model}.${look}`, work: () => bake(model, { ...LOOKS[look], turn, ...(/thorns|bench/.test(model) && { dim: true }) }) });
+const jobs = [], T = G.TILE, squares = (size, f) => { for (let i = Math.floor(G.BOUNDS.x0 / size); i * size < G.BOUNDS.x1; i++) for (let j = Math.floor(G.BOUNDS.z0 / size); j * size < G.BOUNDS.z1; j++) f(i, j); };
+squares(T, (i, j) => { for (const look of ['far', 'near']) jobs.push({ name: `land_${i}_${j}.${look}`, work: () => bakeSquare(i, j, { fine: look === 'near' }) }); });
+// grass: fine and swaying for close by, and coarse and still, as a copy, for further back
+squares(PATCH, (i, j) => { jobs.push({ name: `grass_${i}_${j}.sway`, whole: true, work: () => bakeGrass(i, j) }, { name: `grass_${i}_${j}.mid`, work: () => bakeGrass(i, j, { res: 0.055, sway: false }) }); });
+const COARSE = { home_outside: 0.42, decaying_house: 0.42, closed_gate: 0.3, closed_rubble: 0.4, closed_slab: 0.4 };   // these stay too fine by themselves
+for (const [model, s] of new Map(G.STUFF.map((s) => [s.model, s]))) {
+  const turn = Number(model.split('--')[1]) * G.DEG, looks = G.STUFF.filter((o) => o.model === model).flatMap((o) => o.looks || (o.house ? ['near', 'mid', 'far', 'cut'] : /^shell/.test(o.id) ? ['near', 'mid', 'far'] : ['near']));
+  for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece] }) }) });
 }
+for (const model of ['thorns', 'bench']) jobs.push({ name: `${model}.near`, work: () => bake(model, { dim: true }) });   // the trial's stand-ins, which the side test still uses
 for (let i = Math.floor((SEA.x - SEA.far) / SEA.size); i * SEA.size < SEA.x + SEA.far; i++) for (let j = Math.floor((SEA.z - SEA.far) / SEA.size); j * SEA.size < SEA.z + SEA.far; j++) jobs.push({ name: `sea_${i}_${j}.far`, work: () => bakeSea(i, j) });
 
 if (at < 0) {   // the first one hands the work out
@@ -32,14 +35,15 @@ if (at < 0) {   // the first one hands the work out
     const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', `${k}/${n}`], { stdio: ['ignore', 'pipe', 'inherit'] }); let said = '';
     p.stdout.on('data', (d) => { said += d; }); p.on('exit', (code) => { if (code) return fail(new Error('the baking stopped')); index.push(...said.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))); stop(); });
   })));
-  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index }));
+  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index, solids: solids() }));
   const sum = (f) => index.filter(f).reduce((a, m) => a + m.count, 0), near = sum((m) => m.name.endsWith('.near')), far = sum((m) => m.name.endsWith('.far'));
   console.log(`${index.length} pieces baked in ${((performance.now() - t0) / 1000).toFixed(1)} s by ${n} at a time: ${near} splats for close by, ${far} for far away, ${((sum(() => true) * 64) / 1e6).toFixed(1)} MB, or ${(index.reduce((a, m) => a + m.zip, 0) / 1e6).toFixed(1)} MB zipped`);
 } else {
   const [k, n] = process.argv[at + 1].split('/').map(Number);
-  jobs.forEach(({ name, work }, i) => {
+  jobs.forEach(({ name, work, whole }, i) => {
     if (i % n !== k) return;
     const t = performance.now(), made = work(); if (!made || !made.count) return; trim(made.data, made.count);
+    if (whole) return write(name, made.data, Array.from({ length: made.count }, (_, q) => q), t);
     // what sways can't be drawn as a copy, so it goes into a piece of its own, which the page puts into its base world
     // the camera always looks down by the same angle, so what faces down more than 60 degrees is never seen, and is left out
     const still = [], sway = [], way = made.renderMetadata?.normals; for (let q = 0; q < made.count; q++) { if (made.data[q * 16 + 11] % 16) sway.push(q); else if (!way || way[q * 3 + 1] > -0.87) still.push(q); }

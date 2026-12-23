@@ -51,12 +51,14 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 ## Putting it into the game
 - **Outline:** `outline: { c, edge }` in `B.finish` and `colored: false` in the frame. Without `colored: false` nothing is drawn. A large `radius` makes it coarse, because depth has 256 steps over twice the radius.
 - **Light:** each model lights only itself, because `../figures.cjs` clears `S.lights` after every one. So the ground around a fire, a lamp or a doorway needs a light of its own (the fire's: `{ p: [0, 0.13, 0], r: 1.1, s: 1.5 }`).
-- **Lamplight on the ground** is 26 to 28. By day `light()` draws them as ground, so never use them for something brown.
+- **Lamplight on the ground** is 26 to 28. By day `light()` draws them as grass, or as paving with `light(day, deep, PAVED)`, so never use them for something brown. Nothing see-through may lie over them.
 - **Shadows** are the part `root`, which no move can shift. Something that flies off or digs itself in leaves its shadow behind, so hide it in the game.
-- **Houses** need three sizes of dots: the default, 0.15 and 0.4.
+- **Into the town:** add it to `STUFF` in `look/page/geo.mjs`, with its place, and which way it faces in `model: 'name--degrees'`. The page bakes it, clears the grass and the ground under it, gives it a shadow, and keeps people from walking through it (`solid: true`).
+- **Houses** need three sizes of dots: the default, 0.15 and 0.4. What's still too fine at 0.4 goes into `COARSE` in `look/prebake.mjs`.
 - **Small things to pick up** are twice the sheet's size (`PICKUP` in `props.cjs`), because Yoo Sung wants to see them.
 - **Thorns:** in the peaceful town they're soft: `thorns_a_soft`, `thorns_b_soft`, `cave_scene_soft`. They stand exactly where the sharp ones do, so one can take the other's place.
 - **Small things on the ground** go at y 0.03, so that their foot isn't lost and they get an outline all around.
+- **What closes a way** is in `closed.cjs`: `closed_gate`, `closed_rubble` and `closed_slab`. The way goes through them along z.
 - **The caves:** climbs go on top of each other every 6 m, every second one with `with: { mirror: true }`. The last one gets `with: { last: true }`, and the shaft goes on it at x +1.45, y +6. The shaft repeats every 8 m, and so does the mouth on it. In the town, `cave_mouth` is at y -2.55, over a hole in the ground.
 - **The decaying house:** `SPOTS` says where the ornament, the pale shapes and the feathers go. Its floor is about 0.1 m high. Leave the ground out under it.
 - **Candela's room:** `PLACES` and `HANG` say where everything is. Furniture by itself in the empty room gets `with: { indoors: true }`.

@@ -1,3 +1,4 @@
+// Not loaded any more: it belongs to the look trial's land (see Git), and its clay and planks are set aside (PLAN.md, section 3).
 // The things the island needs from whatever draws it: positions that arrive ten times a second and glide, things that come and
 // go, things that change shape, and what's under a finger. Each says how long it held the page up.
 import { bake } from '/page/bake.mjs';
