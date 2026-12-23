@@ -34,7 +34,19 @@ Pavo and Pinmaster Plinney aren't in it: the brief dropped them as residents.
 | Pharloom | not drawn. The land ends over a sea of cloud | in the talk, only "below" |
 
 ## Putting a model of your own in
-A model file has two things in it: its colours (`PALETTE`, counted from 0) and its shape (`sculpt`). Put it in `look/models/`
+There are two ways: made in a 3D program, or written as shapes in a file.
+
+**From a 3D program** (Blender and the like). In `look/`:
+1. `node from-file.mjs --template figure.glb` saves the stand-in with every part named and in its place, to change or replace.
+2. `node from-file.mjs figure.glb --name mine` turns your file into `models/mine.cjs`, and says what's missing or left out.
+3. In `look/page/slots.mjs`, change `'../models/dummy.cjs'` to `'../models/mine.cjs'`.
+
+What counts in the file: about 1 m tall, feet at 0, facing +z (Blender's front, -Y), saved as GLB. An object belongs to the part it's
+named after ("head", "head.001" and "head eyes" are all the head), and a part turns around the origin of the object with exactly its
+name. Colours come from the materials, 5 at most, and pictures on a surface aren't read. This was tried with the stand-in and with odd
+files made out of it, not yet with a file out of Blender itself.
+
+**As shapes in a file,** like `look/models/dummy.cjs`. A model file has two things in it: its colours (`PALETTE`, counted from 0) and its shape (`sculpt`). Put it in `look/models/`
 under any name, and change one line in `look/page/slots.mjs`. Everything that's drawn together can have 64 colours, and
 59 are used: 3 for the sky, 41 for the town and 15 for her. The page's server bakes the town again by itself when a model has
 changed and it's started again.

@@ -1,5 +1,5 @@
 // Which model fills which slot, and the colours that everything has together. To put in a model of your own, change the
-// file's name here (CAST.md says what goes in it).
+// file's name here (CAST.md says what goes in it, and how to make one out of a 3D file).
 import rig from '../models/rig.cjs';
 import character from '../models/dummy.cjs';
 import town from '../models/town.cjs';
@@ -19,7 +19,7 @@ if (next > 64) throw new Error(`the models have ${next} colours together, and 64
 // a model counts its colours from 0. This turns them into the scene's, whatever comes before them
 export function shift(S, by) {
   const ramp = (r) => r.map((c) => c + by), isMat = (m) => m && typeof m === 'object' && !Array.isArray(m) && Array.isArray(m.r) && !m.bc;
-  const mat = (m) => (!isMat(m) ? m : { ...m, r: ramp(m.r), ...(m.g && { g: ramp(m.g) }) });
+  const mat = (m) => (m?.triHue ? { ...m, mat: (...a) => mat(m.mat(...a)) } : !isMat(m) ? m : { ...m, r: ramp(m.r), ...(m.g && { g: ramp(m.g) }), ...(m.tex && { tex: (...a) => m.tex(...a) + by }) });   // triHue: a shape out of a 3D file (from-file.mjs)
   const opt = (o) => (o && Array.isArray(o.inner) ? { ...o, inner: ramp(o.inner) } : o);
   const lamps = { push: (...all) => all.forEach((l) => S.lights.push(l.c ? { ...l, c: ramp(l.c) } : l)) };
   return new Proxy(S, { get: (own, key) => (key === 'lights' ? lamps : typeof own[key] === 'function' ? (...args) => own[key](...args.map((a) => opt(mat(a)))) : own[key]), set: (own, key, v) => { own[key] = v; return true; } });
