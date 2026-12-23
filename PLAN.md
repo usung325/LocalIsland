@@ -28,7 +28,7 @@ One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, 
 
 Step 1, one town to walk through, is built (section 1).
 
-**Step 2. The cave, played from the side** ← start here
+**Step 2. The cave, played from the side** (rounds 1 and 2 are built, and Yoo Sung went on from here on 2026-12-24. Feedback on them is still welcome)
 - The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
 - **Made from scratch, with the new models only** (Yoo Sung, 2026-12-23). Nothing from the look trial's side test (`/side`) goes into it, neither its stand-in nor how it moved.
 - **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. Yoo Sung gives the details of the layout when Claude asks.
@@ -43,11 +43,11 @@ Step 1, one town to walk through, is built (section 1).
 - The vines are the soft ones.
 - **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
 
-**Step 3. Light in the caves**
+**Step 3. Light in the caves: skipped for now** (Yoo Sung, 2026-12-24). Nothing was tried. The caves keep the light that's baked into them, so what's designed there can't count on a lamp that moves.
 - A lamp that moves doesn't work yet: the two ways that Ink Studio has are too slow as tried. `RESULTS.md` says what to try next.
 - It decides how dark the caves can be, so it comes before more caves are designed.
 
-**Step 4. The map, one closed way after the other**
+**Step 4. The map, one closed way after the other** ← start here, with way 1
 - In the order in section 3, starting with the shortcut from the bench up to the town. Yoo Sung: "we'll work out the details of the map as we go, in order".
 - For each one: what the place looks like, what's in it, and how it opens. Ask Yoo Sung before building each.
 
@@ -164,7 +164,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
 
 **The cave's layout** (step 2), for Yoo Sung:
-- How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. Yoo Sung wants to see the layout reference first ("whole wood by day"). Its picture is in the brief's zip in Downloads, and not in this folder.
+- How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. The picture of the layout reference is in the brief's zip in Downloads, which stays closed (Yoo Sung, 2026-12-24).
 - Where is the bench: at the start, as now, or halfway up, next to the shaft, as in Claude's small model of the world? There it's a cave of its own, 18 m wide and 8 m high, with the shortcut to the town. What's in that cave?
 - What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from.
 - Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The sheet has thorns that hurt, and section 3 says they turn soft in the town.
