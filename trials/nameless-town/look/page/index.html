@@ -11,14 +11,14 @@
   #buttons { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; display: grid; gap: 5px; pointer-events: none; }
   #buttons div { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   #buttons span { width: 52px; text-shadow: 0 0 4px #08080c, 0 0 4px #08080c; }
-  button { font: inherit; color: inherit; background: #1b1c28e6; border: 1px solid #5c6078; padding: 8px 10px; pointer-events: auto; }
+  button { font: inherit; color: inherit; background: #1b1c28e6; border: 1px solid #5c6078; padding: 7px 9px; pointer-events: auto; }
   button.on { background: #651826; border-color: #cb4a4c; }
   .bare #numbers, .bare #buttons { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
-<div id="numbers">building the town...</div>
+<div id="numbers">fetching the land...</div>
 <div id="buttons"></div>
 <script src="/ink/dist/ink-studio.bake.js"></script>
 <script type="module" src="/page/main.mjs"></script>

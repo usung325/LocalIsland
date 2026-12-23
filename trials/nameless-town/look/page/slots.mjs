@@ -6,9 +6,11 @@ import town from '../models/town.cjs';
 
 export { rig, character, town };
 
-// one palette for everything that's drawn together, 64 colours at most. AT says where each one's colours start in it
+// one palette for everything that's drawn together, 64 colours at most. AT says where each one's colours start in it. Where two
+// things blend, the colour in between becomes the nearest one in here. So what's drawn as something quite different by day and by
+// night (the sky, the stars, the clouds) has colours that nothing else comes near, and sky.mjs says what they're drawn as
 export const SKY = 0, STAR = 1, MOTE = 2;
-const parts = { sky: [0x3a4668, 0xb9c6ee, 0xffe7a8], town: town.PALETTE, character: character.PALETTE };
+const parts = { sky: [0x0000ff, 0xff00ff, 0xffe7a8], town: town.PALETTE, character: character.PALETTE };
 export const COLOURS = Object.values(parts).flat(), AT = {};
 let next = 0;
 for (const [name, colours] of Object.entries(parts)) { AT[name] = next; next += colours.length; }

@@ -16,7 +16,7 @@ const oval = (x, z, [cx, cz, rx, rz]) => (1 - Math.hypot((x - cx) / rx, (z - cz)
 export const PATHS = {
   west: { wide: 1.0, line: [[-1, 3.4], [-10, 5.2], [-20, 3.4], [-30, 0, 0.1], [-37, -2.4, 2.1], [-45, -4, 3.4], [-54, -4, 2.2], [-62, -2.6, 0.7], [-74, 1], [-92, -3], [-108, 1]] },
   east: { wide: 0.9, line: [[1.5, 3], [11, 6.2], [22, 5.6], [33, 7.6]] },
-  climb: { wide: 1.0, line: [[2.6, -3], [6, -12], [7, -22, 0.4], [0, -32, 3], [-3, -45, 6.1], [4, -60, 9], [19, -69, 11.8], [32, -61, 14], [30, -50, 15.6], [21, -52, 16]] },
+  climb: { wide: 1.0, line: [[2.6, -3], [6, -12], [7, -22, 0.4], [0, -32, 3], [-3.6, -45, 5.6], [0, -60, 8.2], [8, -70.5, 10.2], [20, -74.5, 11.9], [32.5, -66, 13.8], [31, -53, 15.6], [21, -52, 16]] },
   stairs: { wide: 1.15, steps: true, line: [[-3, 3.6], [-9, 13], [-14, 20, 0], [-20.5, 24.4, -2.6], [-29, 24.6, -7], [-37, 20.6, -11.6], [-41, 21.5, -12]] },
   shelf: { on: 'shelf', wide: 0.9, line: [[-41, 21.5], [-50, 18], [-50, 9]] },
   dell: { on: 'shelf', wide: 0.9, line: [[-41, 21.5], [-32, 36], [-16, 50], [0, 66], [10, 82]] },
@@ -52,13 +52,19 @@ function onPaths(h, x, z, on) {
   for (const p of Object.values(PATHS)) { if ((p.on || 'surface') !== on) continue; const { far, y } = along(p, x, z); if (y === y && far < p.wide + 1.7) h = mix(p.steps && y < -0.2 ? Math.floor(y / 0.24) * 0.24 : y, h, rise(p.wide + 0.1, p.wide + 1.7, far)); }
   return h;
 }
+// under what stands on the land, the ground is level: [x, z, height, how far it's level, how far until it's as it was]
+const LEVEL = [];
 export function surface(x, z) {
+  let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
+  return onPaths(h, x, z, 'surface');
+}
+export function wild(x, z) {   // the ground before there were paths and houses
   const town = 1 - rise(24, 42, Math.hypot(x - 2, z + 2)), dune = rise(-54, -76, x), wave = (rough(x * 0.055 + 7, z * 0.055) - 0.5) * 2;
-  let h = wave * mix(1.5, 0.4, town) + dune * (0.6 + 1.9 * Math.pow(0.5 + 0.5 * Math.sin(x * 0.2 + z * 0.1 + rough(x * 0.04, z * 0.04) * 6), 1.6));
+  let h = wave * mix(1.5, 0.4, town) + dune * (0.4 + 2.7 * Math.pow(0.5 + 0.5 * Math.sin(x * 0.2 + z * 0.1 + rough(x * 0.04, z * 0.04) * 6), 1.7));
   h += 3.4 * terrace(clamp((1 - Math.hypot((x + 46) / 20, (z + 6) / 14)) * 2), 3);
   h += 16 * terrace(clamp((1 - Math.hypot((x - 19) / 27, (z + 54) / 33) + (rough(x * 0.12, z * 0.12) - 0.5) * 0.25) * 1.9), 4);
   h = h * rise(2.5, 8, Math.hypot(x, z)) - 0.09 * Math.exp(-(x * x + (z - 0.1) * (z - 0.1)) / 1.2);   // level around the spring, with a dip for the puddle
-  return onPaths(h, x, z, 'surface');
+  return h;
 }
 export function shelf(x, z) {
   const h = -12 + (rough(x * 0.06 + 2, z * 0.06 + 8) - 0.5) * 1.7 + 1.9 * terrace(clamp((1 - Math.hypot((x + 4) / 30, (z - 68) / 24)) * 1.7), 3);
@@ -86,6 +92,9 @@ export const green = (x, z) => rise(-68, -34, x + (rough(x * 0.1, z * 0.1 + 2) -
 
 // ---- what stands where. way: which way it looks, in degrees (0 is south, 90 is east). r: how wide, tall: how high ----
 const HOUSES = [['a', -13.5, -8.5, 1.0], ['b', 12.5, -5.5, 0.95], ['c', -17.5, 9.5, 0.9], ['d', 5.5, 14.5, 0.92], ['a', 18, 13.5, 0.8], ['b', -6, -19, 1.05], ['c', 17, -17, 1.08], ['d', -23.5, -20, 0.85], ['a', 27, -4, 0.98], ['e', -4.5, 19.5, 0.78], ['e', 27.5, 15, 0.7], ['b', -26, 2.6, 0.72]];
+for (const [x, z, r] of [[-6.4, -5.6, 1], [40, 5, 1], ...HOUSES.map((h) => [h[1], h[2], h[3]])]) LEVEL.push([x, z, wild(x, z), 3.3 * r, 6 * r]);
+LEVEL.push([-9.6, -0.9, wild(-9.6, -0.9), 1.4, 2.6]);
+for (const [name, i] of [['west', 3], ['west', 7], ['climb', 2], ['stairs', 2]]) { const q = PATHS[name].line[i]; q[2] = wild(q[0], q[1]); }   // a path that leaves the ground does so without a step
 const base = (x, z, on = 'surface') => LAYERS[on].top(x, z);
 export const WAYS = { home: 40, a: 65, b: 300, c: 20, d: 200, e: 145, broken: 285, spring: 0 };
 export const STUFF = [

@@ -5,7 +5,7 @@ import { COLOURS, AT, town, shift } from './slots.mjs';
 
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 export const SUN = unit([-0.72, 0.6, 0.36]);   // low, in the west, over the dunes. By night it's the moon
-export const LOOKS = { near: {}, far: { res: 0.24 }, cut: { below: 0.95 } };   // from close by, from far away, and cut off low when it's in the way
+export const LOOKS = { near: {}, mid: { res: 0.15 }, far: { res: 0.4 }, cut: { below: 0.95 } };   // from close by, from further back, from far away, and cut off low when it's in the way
 export function bake(name, { turn = 0, below, dim, ...opt } = {}) {
   const B = makeBuilder(4, COLOURS), S = KIT.sculpt(makeSculpt(B)), c = Math.cos(turn), s = Math.sin(turn);
   S.sun = [c * SUN[0] - s * SUN[2], SUN[1], s * SUN[0] + c * SUN[2]];

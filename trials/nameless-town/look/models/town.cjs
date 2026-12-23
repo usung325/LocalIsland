@@ -6,14 +6,14 @@ const PALETTE = [
   0x1b2031, 0x2f364c, 0x49526d, 0x6b7795, 0x9ba8c0,   // 1-5 shell, and rock
   0x18202c, 0x263341, 0x3b4b5c, 0x586d7e,             // 6-9 open ground
   0x1a2b2b, 0x2d483f, 0x55785a, 0x90b07e,             // 10-13 grass
-  0xa3985a, 0xd8c981,                                 // 14-15 golden grass
+  0xa3985f, 0xd2c68a,                                 // 14-15 golden grass
   0x1d1613, 0x4a382c, 0x7d6249,                       // 16-18 wood and earth
   0x5c3420, 0xa8622c, 0xe39a3f, 0xffd98a,             // 19-22 lamplight on things, and the lamp itself
   0x3a3730, 0x6b5a3a, 0xb08d50,                       // 23-25 lamplight on the ground
   0x2e1f38, 0x4d335b, 0x77548b,                       // 26-28 cloth
   0x0b1622, 0x11283a, 0x1d4256, 0x8fd0d8,             // 29-32 water
   0xe8e6da,                                           // 33 a flower
-  0x121725, 0x1f283b, 0x34405a,                       // 34-36 cloud
+  0x0030ff, 0x2060ff, 0x50a0ff,                       // 34-36 cloud (sky.mjs says what it's drawn as)
   0x3a211c, 0x6b3f33, 0x9c6450, 0xc8957c,             // 37-40 clay
 ];
 const WARM = [19, 20, 21], DARK = { r: [0, 1] }, ROOM = { r: [0, 1, 2], g: WARM }, IRON = { r: [16, 17, 18], g: WARM }, CLOTH = { r: [26, 27, 28], g: WARM }, LAMP = { r: [21, 22], em: true };
@@ -31,7 +31,8 @@ function shell(S, { res = 0.085, tall = 1, turns = 3.5, lived = false, broken = 
   const o = { res }, gone = { neg: true, res }, C = 4.25 * tall, TOP = 2.7 + C, Q = 0.6;
   S.lathe([0, -0.35, 0], 3.5, (t) => 3.1 * Math.sqrt(1 - Math.pow(t * 0.86, 2.6)), SHELL, o);
   const at = (turn) => { const s = Math.pow(Q, turn), a = start + turn * Math.PI * 2; return [Math.sin(a) * 1.45 * s, TOP - C * s, Math.cos(a) * 1.45 * s]; };
-  for (let i = 0; i < turns * 6; i++) S.tube([0, 0.25, 0.5, 0.75, 1].map((k) => at((i + k) / 6)), 1.25 * Math.pow(Q, i / 6), 1.25 * Math.pow(Q, (i + 1) / 6), SHELL, { res: res * (i < 9 ? 0.55 : 0.75) });   // finer, because the outside of a bend is longer
+  // (in pieces of 20 degrees: a tube's bends of less than 18 are left open on their outside)
+  for (let i = 0; i < turns * 6; i++) S.tube([0, 1, 2, 3].map((k) => at((i + k / 3) / 6)), 1.25 * Math.pow(Q, i / 6), 1.25 * Math.pow(Q, (i + 1) / 6), SHELL, { res: res * 0.74 });
   S.lathe([0, TOP - C * Math.pow(Q, turns) - 0.25, 0], 1.75, (t) => 0.4 * Math.pow(1 - t, 0.8) + 0.02, SHELL, o);
   // the doorway, small and dark, with a ridge around it, and a window further up
   const arch = [[-0.62, 0, 2.98], [-0.64, 1.3, 2.93], [-0.45, 1.75, 2.83], [0, 1.98, 2.76], [0.45, 1.75, 2.83], [0.64, 1.3, 2.93], [0.62, 0, 2.98]];
@@ -76,9 +77,10 @@ function spring(S, { res = 0.05 } = {}) {
 function fire(S, { res = 0.045 } = {}) {
   for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; S.ball([Math.sin(a) * 0.38, 0.06, Math.cos(a) * 0.38], [0.11, 0.09 + noise(i, 4) * 0.04, 0.1], PALE, { res }); }
   for (const a of [0.3, 1.5, 2.6]) S.tube([[Math.sin(a) * 0.3, 0.05, Math.cos(a) * 0.3], [-Math.sin(a) * 0.24, 0.17, -Math.cos(a) * 0.24]], 0.04, 0.035, IRON, { res });
-  lamp(S, [0, 0.3, 0], 1.2, 1.4); S.bake();
-  for (const [x, z, h] of [[0, 0, 0.42], [0.1, 0.05, 0.27], [-0.08, 0.07, 0.3], [0.02, -0.1, 0.24]]) S.lathe([x, 0.08, z], h, (t) => 0.085 * Math.sin(Math.min(1, t * 1.25 + 0.2) * Math.PI) + 0.008, { ...LAMP, fl: { k: 9, ph: x * 30, sp: 7, rg: 0.05 } }, { res: 0.04 });
+  lamp(S, [0, 0.3, 0], 1.2, 1.4);
 }
+// its flames are a thing of their own, because they move: three of them, which the page turns and swells
+const flame = (n) => (S) => { for (const [x, z, h] of [[0, 0, 0.42 - n * 0.05], [0.1 - n * 0.06, 0.05, 0.24 + n * 0.05], [-0.08, 0.07 - n * 0.05, 0.3]]) S.lathe([x, 0.08, z], h, (t) => 0.085 * Math.sin(Math.min(1, t * 1.25 + 0.2) * Math.PI) + 0.008, LAMP, { res: 0.035 }); };
 // a few short rows of green
 function garden(S, { res = 0.05 } = {}) {
   S.box([0, 0.03, 0], [1.05, 0.06, 0.7], EARTH, { res: 0.08 });
@@ -98,12 +100,10 @@ function thorns(S, { res = 0.05 } = {}) {
     for (let i = 1; i < 9; i++) { const [x, y, z] = pts[i], a = i * 2.3 + v; S.tube([[x, y, z], [x + Math.sin(a) * 0.17, y + 0.07, z + Math.cos(a) * 0.17]], 0.03, 0.004, { r: [7, 8, 9] }, { res: res * 0.8 }); }
   }
 }
-// a few dark leaves that stand up out of the ground
-function leaves(S, { res = 0.055 } = {}) {
-  for (let i = 0; i < 5; i++) { const a = i * 1.35 + 0.4, h = 0.6 + noise(i, 7) * 0.75, b = 0.13 + noise(i, 8) * 0.2; S.tube([0, 0.3, 0.6, 0.85, 1].map((t) => [Math.sin(a) * (0.08 + b * t * t), h * t - 0.05, Math.cos(a) * (0.08 + b * t * t)]), 0.05, 0.085, LEAF, { res }); S.ball([Math.sin(a) * (0.08 + b), h - 0.03, Math.cos(a) * (0.08 + b)], [0.085, 0.11, 0.085], LEAF, { res }); }
+// a few dark blades that stand up out of the ground, each bent over a little at its tip
+function leaves(S, { res = 0.05 } = {}) {
+  for (let i = 0; i < 8; i++) { const a = i * 2.4 + 0.4, h = 0.5 + noise(i, 7) * 0.85, b = 0.12 + noise(i, 8) * 0.34, at = (t) => [Math.sin(a) * (0.05 + b * t * t), h * t * (1 - 0.12 * t) - 0.04, Math.cos(a) * (0.05 + b * t * t)]; S.tube([0, 0.3, 0.6, 0.85, 1].map(at), 0.058, 0.006, LEAF, { res }); }
 }
-// a bank of cloud, far below. n: which one
-const cloud = (n) => (S, { res = 1.1 } = {}) => { for (let i = 0; i < 11; i++) { const x = (i - 5) * 2.7 + noise(i, n) * 3, r = 2.4 + noise(i, n + 9) * 2.9 * (1 - Math.abs(i - 5) / 8); S.ball([x, r * 0.3, (noise(i, n + 3) - 0.5) * 7], [r * 1.35, r * 0.72, r], { r: [34, 35, 36], still: true }, { res }); } };
 
 // ---- small things for the page to move, change, break and take away while it runs ----
 const held = { hold: true, r: 0.03, reach: 0.03 }, grain = { r: [16, 17, 18], mod: (x, y, z) => Math.sin(z * 90 + Math.sin(x * 7) * 2) * 0.16 };
@@ -129,4 +129,4 @@ const ring = (S) => S.tube(Array.from({ length: 25 }, (_, i) => [Math.cos((i / 2
 module.exports = { slot: 'town', PALETTE, WARM, SPOUT, PUDDLE, models: {
   house_a: (S, o) => shell(S, { ...o }), house_b: (S, o) => shell(S, { tall: 0.74, turns: 3.2, start: 2.4, ...o }), house_c: (S, o) => shell(S, { tall: 1.22, turns: 3.8, start: 4.0, ...o }), house_d: (S, o) => shell(S, { tall: 0.9, start: 5.2, ...o }), house_e: (S, o) => shell(S, { tall: 1.08, turns: 3.6, start: 1.4, ...o }),
   home: (S, o) => shell(S, { lived: true, start: 0.2, ...o }), broken: (S, o) => shell(S, { broken: true, start: 3.4, ...o }),
-  spring, fire, garden, seat, bench, thorns, leaves, cloud_a: cloud(1), cloud_b: cloud(2), cloud_c: cloud(5), clay, plank, crate, stone, drop, ring } };
+  spring, fire, flame_0: flame(0), flame_1: flame(1), flame_2: flame(2), garden, seat, bench, thorns, leaves, clay, plank, crate, stone, drop, ring } };
