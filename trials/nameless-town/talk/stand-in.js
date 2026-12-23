@@ -67,7 +67,7 @@ export class Pretend {
   one(list) { return list[Math.floor(this.r() * list.length)]; }
 
   async ask({ system, text, shape = null, limit = 90 }) {
-    let answer = this.r() < this.quiet ? null : system === CHECKER ? this.yesNo(text) : system === COMPARER ? this.list(text) : shape?.properties.choice ? this.pick(text) : shape?.properties.first ? this.charms(text) : shape ? this.notes(text) : this.line(text);
+    let answer = this.r() < this.quiet ? null : system === CHECKER ? this.yesNo(text) : system === COMPARER ? this.list(text) : shape?.properties.choice ? this.pick(text) : shape?.properties.first ? this.charms(text) : shape?.properties.lines ? { lines: [1, 2, 3].map(() => String(this.line(text)).slice(0, 200)) } : shape ? this.notes(text) : this.line(text);
     if (typeof answer === 'string') answer = answer.slice(0, 240) || null;
     const wrote = answer == null ? 0 : Math.min(limit, Math.ceil(JSON.stringify(answer).length / 4.2)), slow = this.r() < this.quiet ? 6 : 1;
     const secs = this.pace * (0.5 + wrote / 60) * (0.8 + this.r() * 0.4) * slow;

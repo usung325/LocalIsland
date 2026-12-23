@@ -10,8 +10,8 @@ import { N, cap, WORLD } from './character.js';
 import { SCENE, trueAt, FREE, MOMENTS, UNFINISHED, QUIET, QUIET_WRITTEN, QUIET_WRITTEN_NONE, SAME } from './story.js';
 import * as D from './dungeon.js';
 import * as P from './prompts.js';
-import { broughtUp, speaksOf, lookAtReason } from './checks.js';
-import { say, close, pickOne, whole, letters, V2, OURS } from './parts.js';
+import { broughtUp, speaksOf, lookAtReason, look, failed, noted } from './checks.js';
+import { say as sayOne, close, pickOne, whole, letters, V2, OURS } from './parts.js';
 
 const Other = cap(N.other);
 export const EXCHANGES = [
@@ -50,7 +50,8 @@ ${EXCHANGES.map(([it, you]) => `It meant: "${it}"\nYou: "${you}"`).join('\n')}`;
 
 // ---- the questions ----
 const HOW = 'One or two short sentences, under 25 words, put your own way. Only the words you say.';
-const line = (parts, task) => { const facts = parts.filter(Boolean).join('\n\n'); return { system: SECOND, text: `${facts}\n\n${task} ${HOW}`, facts, limit: 90, heat: 0.8 }; };
+let way = { heat: 0.8, three: false };   // two things that the third try changes, one at a time
+const line = (parts, task) => { const facts = parts.filter(Boolean).join('\n\n'); return { system: SECOND, text: `${facts}\n\n${task} ${HOW}`, facts, limit: 90, heat: way.heat }; };
 const means = (typed) => (typed ? `${Other} means: "${P.tame(typed)}"` : '');
 export function sceneLine({ at, facts, talk = [], typed = null, must = '', memories = null }) {
   const before = talk.flatMap((x) => [x.typed ? `- It meant: "${P.tame(x.typed)}"` : '', x.line ? `- You: "${x.line}"` : '']).filter(Boolean);
@@ -65,6 +66,20 @@ export const sameLine = (moment, turn, before) => line([P.place(moment.at, momen
 const learn = (what) => { const q = P.learn(what); return { ...q, system: SECOND, text: `${q.text.split('\n\nWrite yourself')[0]}\n\nWrite yourself a note about each of these places, for your next run. Each note is one short order to yourself, under 12 words, and begins with a verb: what to do there. Leave out what failed.` }; };
 
 // ---- the parts ----
+// one line of hers: as in the first wording, or three at once, of which code keeps the first that passes everything
+const LINES = { type: 'object', properties: { lines: { type: 'array', items: { type: 'string', maxLength: 200 }, minItems: 3, maxItems: 3 } }, required: ['lines'] };
+async function sayThree(t, about, q, ctx, { checker = null, written = '' } = {}) {
+  const got = await t.ask({ ...q, text: `${q.text}\n\nGive three lines that differ from each other, the best one first.`, shape: LINES, limit: 210 }, { ...about, kind: 'line', try: 1 }), tries = [];
+  let wait = got.secs;
+  for (const raw of (Array.isArray(got.answer?.lines) ? got.answer.lines : [null])) {
+    const { line: mine, mended, checks } = look(raw, { ...ctx, text: q.text });
+    if (checker && !failed(checks).length) checks[checker.name] = (await checker.run({ ask: async (x) => { const c = await t.ask(x, { ...about, kind: 'check', checker: checker.name, of: got.n, try: tries.length + 1 }); wait += c.secs; return c.answer; } }, q.facts, mine)) || 'ok';
+    const bad = failed(checks); tries.push({ n: got.n, line: mine, mended, checks, bad, noted: noted(checks) });
+    if (!bad.length) return { shown: mine, by: tries.length === 1 ? 'first try' : 'second try', tries, wait };
+  }
+  return { shown: written, by: 'written line', tries, wait };
+}
+const say = (...x) => (way.three && !x[4]?.once ? sayThree : sayOne)(...x);
 const mine = { system: SECOND, sounds: EXCHANGES.map((x) => x[1]) };
 async function scene(t, round) {
   const talk = [];
@@ -132,10 +147,14 @@ async function talk(t, round) {
   }
 }
 
-export const PARTS_2 = { scene, memories, quiet, same, dungeon, talk };
+const change = async (t, to) => { way = { heat: 0.8, three: false, ...to }; };
+export const PARTS_2 = { scene, memories, quiet, same, dungeon, talk, change };
 export const PLAN_2 = [
   { part: 'scene', args: [1], title: 'the scene, second wording' }, { part: 'memories', args: [1], title: 'memories, second wording' }, { part: 'quiet', args: [1], title: 'quiet moments, second wording' }, { part: 'talk', args: [1], title: 'free talk' },
   { part: 'dungeon', args: [0], title: 'the dungeon, second wording, first series' }, { part: 'dungeon', args: [1], title: 'the dungeon, second wording, second series' }, { part: 'dungeon', args: [2], title: 'the dungeon, second wording, third series' }, { part: 'same', args: [0], title: 'the same moment, second wording' },
   { part: 'scene', args: [2], title: 'the scene, second wording, again', more: true }, { part: 'memories', args: [2], title: 'memories, second wording, again', more: true }, { part: 'quiet', args: [2], title: 'quiet moments, second wording, again', more: true },
   { part: 'same', args: [1], title: 'another moment that comes back, second wording', more: true }, { part: 'talk', args: [2], title: 'free talk again', more: true },
 ];
+// the third try: the second wording with one thing changed. First a cooler model, then three lines at once
+const four = (round, how) => [{ part: 'scene', args: [round], title: `the scene, ${how}` }, { part: 'memories', args: [round], title: `memories, ${how}` }, { part: 'quiet', args: [round], title: `quiet moments, ${how}` }, { part: 'talk', args: [round], title: `free talk, ${how}` }];
+export const PLAN_3 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5' }, ...four(3, 'cooler'), { part: 'change', args: [{ three: true }], title: 'three lines at once' }, ...four(4, 'three at once')];

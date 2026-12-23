@@ -1,16 +1,16 @@
 // The real run: half an hour of questions to the real 9B, one at a time, through brain/model.js as it is.
 //   ../tools/node/bin/node trials/nameless-town/talk/real.js           says what it would ask, and asks nothing
 //   ../tools/node/bin/node trials/nameless-town/talk/real.js --real    does it
-// --second asks with the second wording (second.js), and --minutes 9 stops it sooner.
+// --second asks with the second wording (second.js), --third tries two more things with it, and --minutes 9 stops it sooner.
 // Ctrl-C ends it cleanly. Everything is saved as it goes, in out/.
 
 import path from 'node:path';
 import { Trial, OUT, MINUTES, counted, realModel, realClock, stamp, stopByHand } from './run.js';
 import { Pretend } from './stand-in.js';
 import { PLAN, PARTS } from './parts.js';
-import { PLAN_2, PARTS_2 } from './second.js';
+import { PLAN_2, PLAN_3, PARTS_2 } from './second.js';
 
-const second = process.argv.includes('--second'), plan = second ? [PLAN_2, PARTS_2] : [PLAN, PARTS], at = process.argv.indexOf('--minutes'), minutes = Math.min(MINUTES, at > 0 ? Number(process.argv[at + 1]) || MINUTES : MINUTES);
+const which = process.argv.includes('--third') ? 'third-' : process.argv.includes('--second') ? 'second-' : '', plan = { 'third-': [PLAN_3, PARTS_2], 'second-': [PLAN_2, PARTS_2], '': [PLAN, PARTS] }[which], at = process.argv.indexOf('--minutes'), minutes = Math.min(MINUTES, at > 0 ? Number(process.argv[at + 1]) || MINUTES : MINUTES);
 
 if (!process.argv.includes('--real')) {
   // counted with the stand-in: when every line is good at once, and when it goes wrong as often as the stand-in's do
@@ -26,7 +26,7 @@ if (!process.argv.includes('--real')) {
 } else {
   const { ai, free, why } = await realModel();
   if (!ai) { console.log(why); process.exit(1); }
-  const trial = new Trial({ ai, clock: realClock, folder: OUT, name: `real-${second ? 'second-' : ''}${stamp()}`, minutes, real: true, tell: console.log }), md = trial.file.replace(/\.jsonl$/, '.md');
+  const trial = new Trial({ ai, clock: realClock, folder: OUT, name: `real-${which}${stamp()}`, minutes, real: true, tell: console.log }), md = trial.file.replace(/\.jsonl$/, '.md');
   stopByHand(trial, free);
   console.log(`Asking ${ai.name}. To read along: ${path.relative(process.cwd(), md)}`);
   try { console.log(`${trial.n} questions. How it ended: ${await trial.run(...plan)}.\n${md}`); } finally { free(); }
