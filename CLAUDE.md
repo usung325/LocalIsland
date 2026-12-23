@@ -152,6 +152,6 @@ Packages: `PATH="../tools/node/bin:$PATH" npm install`. Ask Yoo Sung before addi
 - v1's rules hold (`../PROJECT.md` section 8), applied to v2 in `PLAN.md` section 2: the AI gets text and gives text, picks from code's menus, and puts plans together out of code's words, which code checks; physics and code decide outcomes; the event log is the only truth; everything is written down; fun with the AI off first; never delete saves, archive instead; small steps.
 - **Hornet's saves** live in `hornet/` (kept out of Git). Never delete or overwrite them. Test on copies in the scratchpad: start test islands with `--save <scratch folder>`.
 - **Our own code and art.** The reference site was studied for technique only. Don't copy its code or art.
-- **Git:** commit each finished step with a plain message. There's no remote, so never push.
+- **Git:** commit each finished step with a plain message. The remote `origin` is Yoo Sung's private GitHub repo, `usung325/LocalIsland`: v2 is its `main` branch, and v1 is its `v1` branch. Push only when Yoo Sung asks.
 - **Before you finish a session:** update "Where we are" above, add an entry to `CHANGELOG.md`, and change `PLAN.md` if a decision changed.
 - Yoo Sung often follows from a phone. Keep updates short and give one-line commands.
