@@ -33,6 +33,7 @@ export function sits(world, id) {
   const p = body.translation(), place = placeName(p.x, p.y, p.z);
   if (place === 'in the pond' || place === 'past the edge') return place;
   if (rec.kind === 'blanket') { const [over] = world.soft.lieson(id); if (over) return `over ${the(world.nameOfId(over))}`; }
+  if (world.isSoft(id)) { const on = !world.soft.grounded(id) && world.topAt(p.x, p.z, p.y + 0.1, new Set(['hornet', id]), true)?.[1]; return on && on !== 'ground' && on !== 'ledge' ? `on top of ${the(world.nameOfId(on))}` : place; }   // (lying still, it touches nothing)
   const not = new Set(['hornet', ...world.joins.others(id), ...(rec.kind === 'clay' ? world.clay.inside(id) : [])]);   // (what's in a bowl isn't what the bowl is on)
   const touching = world.touching(id).filter((w) => !not.has(w));
   const land = touching.filter((w) => w === 'ground' || w === 'ledge');

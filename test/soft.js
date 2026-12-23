@@ -12,6 +12,7 @@ import { mulberry32 } from '../shared/rng.js';
 import { yawTiltQuat } from '../shared/shapes.js';
 import { CLAY_RULES } from '../server/clay.js';
 import { meeting } from '../server/doings.js';
+import { sits } from '../brain/perceive.js';
 
 const parts = process.argv.slice(2), wants = (p) => !parts.length || parts.includes(p);
 let failed = 0;
@@ -242,6 +243,17 @@ if (wants('bends')) {
   const lost = w.things.get('cord-1').state === 'away'; w.things.get('cord-1').returnsAt = t.now; w.lastReturn = -Infinity; run(12);
   check(lost && w.things.get('cord-1').state === 'loose' && I.inPond(...['x', 'z'].map((k) => w.bodies.get('cord-1').translation()[k])), 'one that falls off comes back into the pond');
   check(high('cord-1')[0] > I.POND.level - 0.08, 'and floats there');
+}
+
+// what's said about where something soft lies: a corner on a pebble isn't "on top of the pebble"
+if (wants('bends')) {
+  const { w, run, over } = await island(), stump = I.startingThings().find((x) => x.id === 'stump'), peb = w.things.get('pebble-1'), said = {};
+  w.removeBody('pebble-1'); Object.assign(peb, { p: over(0.5, 4.9, 0.1), q: [0, 0, 0, 1], state: 'loose' }); w.makeBody(peb);
+  w.add({ id: 'blanket-1', kind: 'blanket', props: {}, state: 'loose', p: over(0, 4.4, 0.4), q: [0, 0, 0, 1] });
+  w.add({ id: 'cord-1', kind: 'cord', props: {}, state: 'loose', p: [stump.x, stump.y + 0.7, stump.z], q: [0, 0, 0, 1] });
+  w.add({ id: 'cord-2', kind: 'cord', props: {}, state: 'loose', p: over(-1.2, 4.6, 0.2), q: [0, 0, 0, 1] }); run(10);
+  for (const id of ['blanket-1', 'cord-1', 'cord-2']) said[id] = sits(w, id);
+  check(!/on top/.test(said['blanket-1']) && said['cord-1'] === 'on top of the stump' && said['cord-2'] === 'in the grass', `it's said where they lie: a blanket with a corner on a pebble ${said['blanket-1']}, a cord ${said['cord-1']}, another ${said['cord-2']}`);
 }
 
 if (wants('water')) {

@@ -170,6 +170,13 @@ export class Soft {
   }
   // whether a blanket lies over it: a small thing, the stump, or the big rock
   hides(id) { return [...this.all.values()].some((s) => s.kind === 'blanket' && this.lieson(s.id).includes(id)); }
+  // whether it lies on the ground, for the most part. With only a corner on a bowl it's in the grass, and not on top of the bowl
+  grounded(id) {
+    const pts = this.all.get(id)?.pts || [];
+    let n = 0;
+    for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] < (I.heightAt(pts[i], pts[i + 2]) ?? -Infinity) + 0.07) n++;
+    return n > pts.length / 6;
+  }
   // the blanket that lies over a thing, or over Hornet's head
   coverOf(id) { for (const s of this.all.values()) if (s.kind === 'blanket' && !s.grip && !s.led && !s.tucked && (id === 'hornet' ? this.onHornet(s) : this.covers(s.id).includes(id))) return s.id; return null; }
   onHornet(s) {
