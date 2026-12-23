@@ -1,4 +1,4 @@
-// Bakes everything that stands still, once, on this computer, so that no page has to: INK_STUDIO=<folder> node prebake.mjs
+// Bakes everything that stands still, once, on this computer, so that no page has to: node prebake.mjs
 // The server runs this by itself when a model or the land has changed. It goes into baked/, which stays out of Git.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE, 'baked'), at = process.argv.indexOf('--part'), t0 = performance.now();
-Object.assign(globalThis, createRequire(import.meta.url)(path.resolve(process.env.INK_STUDIO)).load());
+Object.assign(globalThis, createRequire(import.meta.url)(path.resolve(process.env.INK_STUDIO || path.join(import.meta.dirname, 'ink-studio'))).load());
 const G = await import('./page/geo.mjs'), { bake, LOOKS } = await import('./page/bake.mjs'), { bakeSquare, bakeCave, bakeSea, SEA, SIDES } = await import('./page/land.mjs');
 
 // nobody sees a thousandth of a millimetre, and those digits don't zip: places are kept to 2 mm, and a splat's shape to 1 part in 128

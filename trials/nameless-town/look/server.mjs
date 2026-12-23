@@ -1,5 +1,5 @@
 // Serves the look trial's page. It listens on this computer and on Tailscale only, never on the home network, and it has
-// nothing private on it, so it needs no key.   INK_STUDIO=<folder> node server.mjs [--port 7180]
+// nothing private on it, so it needs no key.   node server.mjs [--port 7180], or ../start.command
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,8 +8,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), INK = process.env.INK_STUDIO && path.resolve(process.env.INK_STUDIO);
-if (!INK || !fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.js'))) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into and built in (RESULTS.md says how).'); process.exit(1); }
+const HERE = path.dirname(fileURLToPath(import.meta.url)), INK = path.resolve(process.env.INK_STUDIO || path.join(HERE, 'ink-studio'));
+if (!fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.js'))) { console.error(`Ink Studio isn't in ${INK}. It isn't in Git: RESULTS.md says how to fetch it again.`); process.exit(1); }
 const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[at + 1]) : 7180;
 
 // what can be fetched, and from where. Nothing else can be reached
@@ -69,3 +69,6 @@ for (const host of ['127.0.0.1', ...tailscale]) {
   server.on('error', (err) => console.error(`couldn't listen on ${host}:${PORT} (${err.code})`));
   server.listen(PORT, host, () => console.log(`the look trial: http://${host}:${PORT}`));
 }
+// so that ../start.command stop finds it: closing the window it runs in doesn't stop it
+const PID = path.join(HERE, `running-${PORT}.pid`); fs.writeFileSync(PID, String(process.pid));
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { try { if (fs.readFileSync(PID, 'utf8') === String(process.pid)) fs.unlinkSync(PID); } catch {} process.exit(0); });

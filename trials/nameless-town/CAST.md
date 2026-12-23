@@ -46,7 +46,7 @@ changed and it's started again.
   `clothR` and `tail` may be.
 - **Where the parts turn, and the moves** (stand, walk, run, jump, sit, look) are in `look/models/rig.cjs`. A model with other
   proportions brings its own `PARTS`, and its own `MOVES` if it needs them.
-- **To see it without the page:** `INK_STUDIO=<folder> node look/shot.cjs look/models/<file> out.png --do walk --t 0.2`
+- **To see it without the page:** `node look/shot.cjs look/models/<file> out.png --do walk --t 0.2`
 - A long tube has to bend by more than about 18 degrees at each joint, or by nothing at all. In between, it gets a dark slit
   on the outside of the bend.
 
