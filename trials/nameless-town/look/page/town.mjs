@@ -58,13 +58,13 @@ export function patch(n, c = COLOURS[7]) {
 const cells = new Map(), CELL = 6;
 function cell(i, j) {
   const key = `${i} ${j}`; if (cells.has(key)) return cells.get(key);
-  const x = (i + 0.2 + G.chance(i, j, 41) * 0.6) * CELL, z = (j + 0.2 + G.chance(i, j, 42) * 0.6) * CELL, y = G.surface(x, z), often = Math.hypot(x - G.RUIN.x, z - G.RUIN.z) < 13 ? 0.95 : 0.5;
+  const x = (i + 0.2 + G.chance(i, j, 41) * 0.6) * CELL, z = (j + 0.2 + G.chance(i, j, 42) * 0.6) * CELL, y = G.surface(x, z), often = Math.hypot(x - G.RUIN.x, z - G.RUIN.z) < 13 || G.below(x, z) ? 0.95 : 0.5;
   const dark = G.POOLS.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + 4.2), level = dark && [[2.5, 0], [-2.5, 0], [0, 2], [0, -2]].every(([a, b]) => G.rimSurface(x + a, z + b) > 1.5 && Math.abs(G.surface(x + a, z + b) - y) < 0.4), got = level && G.chance(i, j, 43) < often ? { x, y, z, n: Math.floor(G.chance(i, j, 44) * 3), way: G.chance(i, j, 45) * 6.28 } : null;
   cells.set(key, got); return got;
 }
 export function mists([x, , z], t, reach = 15) {   // the patches around a spot, each with how thick it is there
   const out = []; for (let i = Math.floor((x - reach) / CELL); i <= (x + reach) / CELL; i++) for (let j = Math.floor((z - reach) / CELL); j <= (z + reach) / CELL; j++) {
-    const c = cell(i, j); if (!c) continue; const X = c.x + Math.sin(t * 0.09 + c.way) * 1.3, Z = c.z + Math.sin(t * 0.07 + c.way * 2) * 1.1, d = Math.hypot(X - x, Z - z); if (d < reach) out.push({ key: `${i} ${j}`, n: c.n, at: [X, c.y, Z], way: c.way, thick: Math.min(1, (reach - d) / 4) * (0.75 + 0.25 * Math.sin(t * 0.3 + c.way * 3)), d });
+    const c = cell(i, j); if (!c) continue; const X = c.x + Math.sin(t * 0.09 + c.way) * 1.3, Z = c.z + Math.sin(t * 0.07 + c.way * 2) * 1.1, d = Math.hypot(X - x, Z - z); if (d < reach) out.push({ key: `${i} ${j}`, n: c.n, at: [X, c.y, Z], way: c.way, thick: Math.min(1, (reach - d) / 4) * (c.y < -8 ? G.rise(1.6, 4.4, d) : 1) * (0.75 + 0.25 * Math.sin(t * 0.3 + c.way * 3)), d });
   }
   return out.sort((a, b) => a.d - b.d);
 }
@@ -78,7 +78,7 @@ export function stars({ world: { data }, sky }, on, px) {
 export function everything() {
   const list = [], still = { at: [0, 0, 0], R: M(0), size: 1 };
   for (const name of Object.keys(models)) {
-    const m = /^(land|grass)_(-?\d+)_(-?\d+)\.(\w+)$/.exec(name); if (m && m[4] === (m[1] === 'land' ? 'far' : 'mid')) list.push({ ...still, id: name.slice(0, -m[4].length - 1), model: name.slice(0, -m[4].length - 1), [m[1]]: true, i: +m[2], j: +m[3] });
+    const m = /^(land|deep|grass)_(-?\d+)_(-?\d+)\.(\w+)$/.exec(name); if (m && m[4] === (m[1] === 'grass' ? 'mid' : 'far')) list.push({ ...still, id: name.slice(0, -m[4].length - 1), model: name.slice(0, -m[4].length - 1), [m[1] === 'grass' ? 'grass' : 'land']: true, i: +m[2], j: +m[3] });
     if (name.startsWith('sea_')) list.push({ ...still, id: name.replace('.far', ''), model: name.replace('.far', ''), sea: true });
   }
   for (const s of [...G.STUFF, ...G.OPENED]) list.push({ ...s, at: [s.x, s.y, s.z], R: M(s.way, s.lean) });   // a copy turns by what its light wasn't baked for
@@ -104,7 +104,7 @@ export function choose(list, there, cam, { width, height }, him, { open = true, 
   const w = (width * cam.px) / 2, h = (height * cam.px) / 2, [hx, hy, hz] = him.at, hidden = new Set(), out = [];
   if (open) for (let t = 0.6; t < 70; t += 0.9) {   // the ground between the camera and him
     const x = hx + cam.back[0] * t, y = hy + 0.7 + cam.back[1] * t, z = hz + cam.back[2] * t; if (y > 20) break;
-    if (y < G.surface(x, z) + 0.2 && G.rimBody(x, z) > -0.5) hidden.add(`land_${Math.floor(x / G.TILE)}_${Math.floor(z / G.TILE)}`);
+    if (y < G.surface(x, z) + 0.2 && G.rimBody(x, z) > -0.5) hidden.add(`${G.below(x, z) ? 'deep' : 'land'}_${Math.floor(x / G.TILE)}_${Math.floor(z / G.TILE)}`);
   }
   for (const t of list) {
     let look = t.grass ? (far ? null : cam.seen > WIND || !models[`${t.model}.sway`] ? 'mid' : 'sway') : (t.land || t.sea ? plain : looks).find((l) => there.has(`${t.id}.${l}`)), show = !!look && !hidden.has(t.id) && !gone.has(t.id);
@@ -114,9 +114,16 @@ export function choose(list, there, cam, { width, height }, him, { open = true, 
       for (const c of t.corners) { const x = c[0] - cam.target[0], y = c[1] - cam.target[1], z = c[2] - cam.target[2], u = x * cam.right[0] + z * cam.right[2], v = x * cam.up[0] + y * cam.up[1] + z * cam.up[2]; l = Math.min(l, u); r = Math.max(r, u); b = Math.min(b, v); a = Math.max(a, v); }
       show = l < w && r > -w && b < h && a > -h;
     }
-    if (show && open && t.house && !far && there.has(`${t.id}.cut`)) {   // a house that hides him is drawn cut off low, and so is the one he's in
+    if (show && open && (t.house || t.cuts) && !far && there.has(`${t.id}.cut`)) {   // a house that hides him is drawn cut off low, and so is the one he's in
       const X = t.x - hx, Z = t.z - hz, side = Math.abs(X * cam.right[0] + Z * cam.right[2]), near = X * cam.back[0] + Z * cam.back[2], was = t.was === 'cut' ? 0.35 : 0;
       if (Math.hypot(X, Z) < t.r * 0.72 + was || (near > 0 && side < t.r * 0.95 + was && near * Math.sin(cam.pitch) < (t.tall + 0.6 + was) * Math.cos(cam.pitch))) look = 'cut';
+    }
+    if (show && t.grows && t.tall > 0.8 && cam.dist < 7.5) {   // from close by, no stem or flower stands between the camera and whom it looks at
+      const X = t.x - cam.target[0], Z = t.z - cam.target[2], near = (X * cam.back[0] + Z * cam.back[2]) / Math.hypot(cam.back[0], cam.back[2]); if (near > 0.8 && near < cam.dist + 1.5 && Math.abs(X * cam.right[0] + Z * cam.right[2]) < 1.35) show = false;
+    }
+    if (show && open && t.grows && t.tall > 0.8) {   // a plant that would hide him: the crown of a palm is high up, everything else begins at the ground
+      const X = t.x - hx, Z = t.z - hz, side = Math.abs(X * cam.right[0] + Z * cam.right[2]), near = (X * cam.back[0] + Z * cam.back[2]) * Math.tan(cam.pitch), was = t.was ? 0 : 0.2, crown = t.tall > 3;
+      if (side < (crown ? 1.5 : 0.62) + was && (crown ? near > 2.4 - was && near < t.tall + 0.6 + was : near > -0.25 && near < t.tall + 0.1 + was)) show = false;
     }
     out.push([t, show ? look : null]);
   }

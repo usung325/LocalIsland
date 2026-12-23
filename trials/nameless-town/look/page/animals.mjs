@@ -7,7 +7,7 @@ export const degrees = (dx, dz) => (Math.atan2(dx, dz) * 180) / Math.PI, far = (
 // at: where the feet are, or the shadow while Brim is in the air
 export const person = (x, z, turn = 0) => ({ at: [x, G.surface(x, z), z], turn, move: 'stand', since: 0 });
 export const face = (who, to, dt, fast = 9) => { const d = ((((to - who.turn) % 360) + 540) % 360) - 180; who.turn += d * Math.min(1, dt * fast); };
-export const settle = (who, dt) => { const [x, y, z] = who.at, to = G.surface(x, z); who.at = [x, dt ? y + (to - y) * Math.min(1, dt * 14) : to, z]; };
+export const settle = (who, dt) => { const [x, y, z] = who.at, to = G.surface(x, z) + (G.OVER.high?.(x, z) ?? 0); who.at = [x, dt ? y + (to - y) * Math.min(1, dt * 14) : to, z]; };
 
 // ---- how shy a skrill is. Metres, seconds, and metres a second ----
 export const SHY = {

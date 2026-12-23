@@ -23,6 +23,10 @@ import arrival from '/page/story/arrival.mjs';
 import evening_ from '/page/story/evening.mjs';
 import way1 from '/page/story/way1.mjs';
 import way2 from '/page/story/way2.mjs';
+import way3 from '/page/story/way3.mjs';
+import { homes as done } from '/page/story/how-far.mjs';
+import { makeRow } from '/page/row.mjs';
+import thatch from '/models/assets/thatch.cjs';
 import { makeWord } from '/page/word.mjs';
 import oddle from '/models/assets/oddle.cjs';
 import { makeSeen } from '/page/story/seen.mjs';
@@ -44,7 +48,7 @@ function cast(walker) {
     { model: PIECES.garden_cloth, by: 0, now: () => ({ move: story?.s.flag('cloth mended') ? 'mended' : walker.candela.move === 'mend' ? 'held' : 'stand', at: [G.GARDEN.x, G.GARDEN.y, G.GARDEN.z], turn: G.GARDEN.way, since: 0 }), res: 0.018 },
     { model: friend.friend, by: 0, now: who(walker.lilt), res: 0.017 }, { model: mushroom.mushroom, by: 0, now: who(walker.umbel), res: 0.02 },
     ...walker.skrills.map((s) => ({ model: creatures.skrill, by: 0, now: who(s), res: 0.022 })), ...walker.imobas.map((m) => ({ model: creatures.imoba, by: 0, now: who(m), res: 0.018, with: { shadow: false } })),
-    { model: oddle.oddle, by: 0, now: who(walker.oddle), res: 0.017 }, { model: PIECES.ridge_gate, by: 0, now: () => (stage?.moved.gate.move === 'lift' ? { at: [G.GATE.x, 0, G.GATE.z], turn: 0, ...stage.moved.gate } : { move: 'stand', at: [G.GATE.x, -80, G.GATE.z], turn: 0, since: 0 }), res: 0.09 },
+    { model: oddle.oddle, by: 0, now: who(walker.oddle), res: 0.017 }, { model: thatch.thatch, by: 0, now: who(walker.thatch), res: 0.019 }, { model: PIECES.ridge_gate, by: 0, now: () => (stage?.moved.gate.move === 'lift' ? { at: [G.GATE.x, 0, G.GATE.z], turn: 0, ...stage.moved.gate } : { move: 'stand', at: [G.GATE.x, -80, G.GATE.z], turn: 0, since: 0 }), res: 0.09 },
     { model: PIECES.fire, by: 0, now: still([G.FIRE.x, G.surface(G.FIRE.x, G.FIRE.z) + 0.03, G.FIRE.z], 20), res: 0.016 }, { model: PIECES.spring_water, by: 0, now: still(spot(G.SPRING), G.SPRING.way, 'drip'), res: 0.013 },
     { model: PIECES.pale_shapes, by: 0, now: () => ({ at: spot(G.RUIN, SPOTS.shapes), turn: G.RUIN.way, ...(stage?.moved.shapes ?? { move: 'stand', since: 0 }) }), res: 0.018 },
     { model: PIECES.falling_dust, by: 0, now: () => ({ at: spot(G.RUIN, SPOTS.shapes), turn: G.RUIN.way, ...(stage?.moved.dust ?? { move: 'stand', since: 0 }) }), res: 0.02 }, { model: PIECES.ornament, by: 0, now: () => ornament(spot(G.RUIN, SPOTS.ornament)), res: 0.014 },
@@ -65,6 +69,7 @@ let walker = null, story = null, stage = null, sure = false, fresh = true, there
 const heldId = (what) => `held_${what.replace(' ', '_')}`;   // the renderer takes no names with a space in them
 export function regroup() {   // a new set of copies. It takes a moment, so it's only done when models have arrived
   for (const [what, name] of Object.entries(G.HELD)) if (models[`${name}.near`]) app.things.set(heldId(what), { prototype: `${name}.near`, position: [0, -9, 0], visible: false });
+  for (const { id, model } of G.ROLLS) if (models[`${model}.near`]) app.things.set(id, { prototype: `${model}.near`, position: [0, -9, 0], visible: false }); if (models['flower_cup--0.near']) app.things.set('planted', { prototype: 'flower_cup--0.near', position: [0, -9, 0], visible: false });
   G.SHARDS.forEach((name, i) => { if (models[`${name}.near`]) app.things.set(`shard_${i}`, { prototype: `${name}.near`, position: [0, -9, 0], visible: false }); }); crumbled = false;
   app.list = everything(); const made = copies(app.list, [...app.things].map(([id, x]) => ({ id, ...x })), app.extra); app.group = made.group; there = made.ids; held.fill(null); fresh = true;
 }
@@ -97,8 +102,23 @@ function inscribe(t) {
   if (app.heaven || starred) { starred = app.heaven; const [x, y, z] = [G.LOOKOUT.x + 0.2, G.LOOKOUT.y + 4.6, G.LOOKOUT.z - 3.4];
     for (let i = 0; i < SKY; i++) { const r = i ? 0.7 + 6.4 * Math.sqrt(G.chance(i, 71)) : 0, a = G.chance(i, 72) * 6.283 + t * 0.16, h = y + Math.sin(a) * r; app.group.update(`sky_${i}`, app.heaven && h > G.LOOKOUT.y + 1.9 ? { visible: true, position: [x + Math.cos(a) * r, h, z], scale: i ? 0.45 + 0.5 * G.chance(i, 73) : 1.7 } : { visible: false }); } }
 }
+// ---- the scratched stones, the thread over them, the dust when the rubble settles, and the seed that Brim has planted ----
+const THREAD = G.ROW.thread, FLAT = 0.2; app.row = makeRow({ free: (x, z) => walker.ground.free(x, z), on: (what, n) => stage.rolled(what, n) }); app.thread = null;   // FLAT: how far the stones sink in once the way is open, so that one can walk over them
+for (let i = 1; i < THREAD.length; i++) app.things.set(`thread_${i}`, { prototype: 'bead_lit', position: [0, -9, 0], visible: false }); for (let i = 0; i < 6; i++) app.things.set(`rubble_${i}`, { prototype: 'dust', position: [0, -9, 0], visible: false, opacity: 0.99 });
+G.OVER.high = (x, z) => { if (!save.state.story.flags['way 3 open']) return 0; const [a, b] = G.ROW.local(x, z); return Math.abs(a) < 2.55 && b > -0.75 && b < 0.95 ? Math.max(0, 0.23 - (b + 0.75) * 0.13) * rise(-0.75, -0.6, b) : 0; };
+let sunk = 0; function restore() { const { flags } = save.state.story, open = !!flags['way 3 open']; app.row.set({ high: !flags['stones down'], done: open ? G.ROW.away : [] }); sunk = open ? FLAT : 0; }
+function roll(t, dt) {
+  const { flags, seed } = save.state.story, laid = !!flags['thread laid'], open = !!flags['way 3 open'], k = app.thread ? rise(0, 1, (t - app.thread.since) / app.thread.secs) : laid ? 1 : 0; app.row.tick(dt); sunk = Math.min(open ? FLAT : 0, sunk + dt * 0.12);
+  for (const s of app.row.stones) { const lit = s.is === 'in' && (laid || G.ROW.local(...s.at)[0] < -2.7 + k * 5.4) && k > 0, a = (s.turn - 40) * G.DEG, c = Math.cos(a), q = Math.sin(a), at = { visible: true, position: [s.at[0], G.surface(...s.at) + s.up - sunk, s.at[1]], rotation: [c, 0, q, 0, 1, 0, -q, 0, c] };
+    for (const l of [false, true]) if (app.things.has(`row_${s.n}${l ? '_lit' : ''}`)) app.group.update(`row_${s.n}${l ? '_lit' : ''}`, l === lit ? at : { visible: false }); }
+  for (let i = 1; i < THREAD.length; i++) { const [p, q] = [THREAD[i - 1], THREAD[i]], [dx, , dz] = q.map((v, a) => v - p[a]), l = Math.hypot(dx, dz), n = Math.min(6, Math.floor(((i - 0.5) / (THREAD.length - 1)) * 7)), gap = app.row.stones[n].is !== 'in';   // over a gap it hangs down
+    app.group.update(`thread_${i}`, i / THREAD.length <= k ? { visible: true, position: p.map((v, a) => (v + q[a]) / 2 - (a === 1 ? sunk + (gap ? 0.26 : 0) : 0)), rotation: [dx / l, 0, -dz / l, 0, 1, 0, dz / l, 0, dx / l], scale: gap ? 0.3 : 0.42 } : { visible: false }); }
+  const { rubble } = stage.moved, u = rubble ? (t - rubble.since) / 2.8 : 1; if (u < 1 || rubble === null) for (let i = 0; i < 6; i++) app.group.update(`rubble_${i}`, u < 1 ? { visible: true, position: [G.lock(3).at[0] + Math.cos(i * 1.05) * (0.8 + 2.2 * u), 0.3 + u * 1.6 + (i % 2) * 0.7, G.lock(3).at[2] + Math.sin(i * 1.05) * (0.8 + 2.2 * u)], scale: 1 + 0.9 * u, opacity: Math.max(0.02, 0.98 * (1 - u) * rise(0, 0.12, u)) } : { visible: false });
+  if (app.things.has('planted')) app.group.update('planted', seed ? { visible: true, position: [seed[0], G.surface(...seed), seed[1]], scale: Math.min(0.9, 0.2 + 0.18 * [4, 5, 6, 7].filter((n) => done(story.s, n)).length) } : { visible: false });
+}
+const patch3 = () => { const s = save.state.story.flags, n = !s['thatch home'] ? -1 : !s['seed by the door'] ? 0 : s['stone madhavi by the fire'] ? 2 : 1; return ['by_thatch', 'by_thatch_1', 'by_thatch_2'].filter((_, i) => i !== n); };
 const homes = () => Object.entries(G.HOMES).flatMap(([name, h]) => (save.state.story.flags[`${name} home`] ? [there.has(`lit_${name}.near`) ? h.house : `lit_${name}`] : [`lit_${name}`, `glow_${name}`, `by_${name}`])), gate = () => (stage?.moved.gate.move === 'lift' ? ['closed_2', 'open_2'] : [save.state.story.flags['way 2 open'] && there.has('open_2.near') ? 'closed_2' : 'open_2']);
-const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', ...gate(), ...homes(), flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door']), ...G.WORDS.filter((w) => !flags[`stone ${w} by the fire`]).map((w) => `stone_${w}`), ...(slab.broken() ? [] : ['mark'])]); };
+const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', ...gate(), ...homes(), ...patch3(), flags['way 3 open'] && there.has('open_3.near') ? 'closed_3' : 'open_3', flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door']), ...G.WORDS.filter((w) => !flags[`stone ${w} by the fire`]).map((w) => `stone_${w}`), ...(slab.broken() ? [] : ['mark'])]); };
 function crumble(t) {
   const { state } = slab, still = slab.broken() && t - state.broke > 3 && !state.chips.length; if (still && crumbled) return; crumbled = still || (slab.whole() && !state.chips.length);   // nothing moves, so nothing has to be told
   slab.shards(t).forEach((s, i) => { if (app.things.has(`shard_${i}`)) app.group.update(`shard_${i}`, { visible: s.there, position: s.at, rotation: s.turn }); });
@@ -166,7 +186,7 @@ export function paint(t, more = {}) {
   const { target, dist, yaw, pitch, fov, ortho } = cam, world = app.base.world;
   // the outline goes where the depth breaks. The renderer has 256 steps for the depth, over twice this radius, and rounding alone can add up
   // to two steps: with less than that and a little for the ground's own bumps, there are lines all over it
-  world.radius = reach(cam); const steps = (2 * 2 * world.radius) / 256; world.outline.edge = (app.shot ? steps + 0.07 : Math.max(0.26, steps)) + 0.14 + 0.1 * rise(-4, 5, G.AREA.dunes(target[0], target[2]));   // the dunes are round themselves, so more there
+  world.radius = reach(cam); const steps = (2 * 2 * world.radius) / 256; world.outline.edge = (app.shot ? Math.max(steps + 0.07, Math.min(0.26, steps * 1.6)) : Math.max(0.26, steps)) + 0.14 + 0.1 * rise(-4, 5, G.AREA.dunes(target[0], target[2]));   // the dunes are round themselves, so more there
   const starry = app.day < 0.6 && !home; if (starry !== app.starry || (starry && Math.abs(cam.px / app.starSize - 1) > 0.12)) { app.starry = starry; app.starSize = cam.px; app.rows = [...app.rows, ...stars(app.base, starry, cam.px)]; }
   app.frame = { ...size(), time: t, instances: app.group, ...(!fresh && { changedRows: app.rows }), paletteRemap: colours, outline: app.outline, dither: 0.2, damp: false, colored: false, camera: { target, dist, yaw, pitch, fov, ortho } };
   renderer.render(world, app.frame); fresh = false; if (app.rows.length) app.rows = [];
@@ -181,7 +201,7 @@ const within = () => !!walker && G.indoors(walker[app.whom].at[0]), ROOM_VIEW = 
 const wants = () => (within() ? ROOM_VIEW : { dist: app.toDist, yaw: app.toYaw });
 const aim = () => { if (within()) { const [x, , z] = walker[app.whom].at; return [G.ROOM.x + (x - G.ROOM.x) * 0.22, 0.95, G.ROOM.z + (z - G.ROOM.z) * 0.22]; } const { at } = onGround(), k = rise(60, 160, app.dist); return [at[0], at[1] + 0.8, at[2]].map((v, i) => v + (WHOLE.middle[i] - v) * k); };
 export function step(t, dt) {
-  walker.brim.holds = stage.giver ? null : save.state.story.holds; walker.update(t, dt, app.yaw); stage.tick(t); if (app.ready) story.update(); inHands(); app.base.world.anim.update(dt, t); bury(); small(t); crumble(t); inscribe(t);
+  walker.brim.holds = stage.giver ? null : save.state.story.holds; walker.update(t, dt, app.yaw); stage.tick(t); if (app.ready) story.update(); inHands(); app.base.world.anim.update(dt, t); bury(); small(t); crumble(t); inscribe(t); roll(t, dt);
   const ease = (from, to, k) => from + (to - from) * Math.min(1, dt * k), to = aim();
   const { falls } = walker.brim; app.shade = Math.max(0, Math.min(1, app.shade + dt * 3 * (app.dark || (falls && t - falls.since > 0.25) ? -1 : 1)));
   if (falls && !app.shade && !app.gone) { app.gone = 'shortcut'; if (!app.stay) location.href = `/cave?at=shortcut&day=${app.toDay}`; }   // down to the bench
@@ -205,8 +225,8 @@ function inHands() {
   for (const what of Object.keys(G.HELD)) {   // the ornament isn't one of them: it moves by itself (ornament, above)
     if (!app.things.has(heldId(what))) continue; const put = (more) => app.group.update(heldId(what), more), flower = what === 'flower';
     if (holds !== what && !(flower && giver && moves.includes(w.move))) { put(flower && laid ? { visible: true, position: [laid[0], G.surface(laid[0], laid[1]) + 0.05, laid[1]], rotation: [1, 0, 0, 0, 0.2, 0.98, 0, -0.98, 0.2] } : { visible: false }); continue; }
-    const at = inHand(w, HOLD, moves, flower ? undefined : STONE.wide); if (!at) { put({ visible: false }); continue; }
-    const a = w.turn * G.DEG, c = Math.cos(a), s = Math.sin(a); put({ visible: true, position: flower ? at : [at[0], at[1] - STONE.middle, at[2]], rotation: [c, 0, s, 0, 1, 0, -s, 0, c] });
+    const at = inHand(w, HOLD, moves, flower ? undefined : what === 'seed' ? 0.15 : STONE.wide); if (!at) { put({ visible: false }); continue; }
+    const a = w.turn * G.DEG, c = Math.cos(a), s = Math.sin(a); put({ visible: true, position: flower ? at : [at[0], at[1] - (what === 'seed' ? 0.09 : STONE.middle), at[2]], rotation: [c, 0, s, 0, 1, 0, -s, 0, c] });
   }
 }
 const STONE = { wide: 0.3, middle: 0.17 };   // a small stone: how far it comes out in front, and where its middle is
@@ -254,6 +274,7 @@ function offer() {
 function nearby() {
   const { brim: b } = walker, { holds, taken = {}, laid } = save.state.story, far = (x, z) => Math.hypot(x - b.at[0], z - b.at[2]); if (b.lift > 0.02 || b.falls) return null;
   const who = story.near(); if (who) return { name: who.name, at: stage.tip(who.id), act: () => story.talk(who.id) };
+  if (holds === 'seed') { const a = b.turn * G.DEG, at = [b.at[0] + Math.sin(a) * 0.32, b.at[2] + Math.cos(a) * 0.32]; return /^carry$/.test(b.move) && G.green(...at) > 0.5 && G.onPath(...at) < -0.1 && walker.ground.free(...at) ? { name: 'Plant the seed', at: [b.at[0], b.at[1] + 0.8, b.at[2]], act: () => walker.act('put', { secs: brim.HOLD.over.put, at: [[brim.HOLD.lets, () => save.set({ story: { holds: null, seed: at } })]] }) } : null; }
   if (holds && holds !== 'flower') return null;   // the ornament and the stones stay in its hands until it has a place
   if (holds) return b.move === 'carry' ? { name: 'Put it down', at: [b.at[0], b.at[1] + 0.8, b.at[2]], act: () => walker.act('put', { secs: brim.HOLD.over.put, at: [[brim.HOLD.lets, () => { const a = b.turn * G.DEG; save.set({ story: { holds: null, laid: [b.at[0] + Math.sin(a) * 0.3, b.at[2] + Math.cos(a) * 0.3] } }); }]] }) } : null;
   const pick = (x, z, more) => ({ name: 'Pick it up', at: [x, G.surface(x, z) + 0.8, z], act: () => { walker.look('brim', [x, 0, z]); walker.act('pick', { secs: brim.HOLD.over.pick, at: [[brim.HOLD.takes, () => save.set({ story: { holds: 'flower', ...more } })]] }); } });
@@ -287,10 +308,10 @@ if (asked.has('bare')) document.body.classList.add('bare');
 
 // ---- the light models first, so that there's something to see at once. Then the fine ones ----
 async function begin() {
-  const inTown = (name) => { const m = /^(land|grass)_(-?\d+)_(-?\d+)\./.exec(name), T = m?.[1] === 'grass' ? 8 : G.TILE; return !m || Math.hypot((+m[2] + 0.5) * T, (+m[3] + 0.5) * T) < 40; };
+  const inTown = (name) => { const m = /^(land|deep|grass)_(-?\d+)_(-?\d+)\./.exec(name), T = m?.[1] === 'grass' ? 8 : G.TILE; return !m || Math.hypot((+m[2] + 0.5) * T, (+m[3] + 0.5) * T) < 40; };
   for (;;) { try { await fetchModels(/\.far$|^grass_.*\.mid$/, (n) => say(`fetching the land: ${n} pieces to go`)); break; } catch { say('the land is being baked, a moment'); await new Promise((r) => setTimeout(r, 1200)); } }
   walker = app.walker = makeWalker(makeGround(index.solids), slab); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
-  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => { const { flags } = save.state.story; return id.startsWith('stone_') ? !flags[`stone ${id.slice(6)} by the fire`] : id === 'closed_2' ? !!flags['way 2 open'] : id === 'open_2' ? !flags['way 2 open'] : id.startsWith('by_') && !flags[`${id.slice(3)} home`]; }; walker.ground.tight = () => !!save.state.story.flags['scene: the gate']; walker.waits = stage.waits; walker.lit = () => Object.entries(G.HOMES).filter(([name]) => save.state.story.flags[`${name} home`]).map(([, h]) => h.house); story = app.story = makeStory({ save, stage, parts: [arrival, evening_, way1, way2] }); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
+  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => { const { flags } = save.state.story; return id.startsWith('stone_') ? !flags[`stone ${id.slice(6)} by the fire`] : id === 'closed_2' ? !!flags['way 2 open'] : id === 'open_2' ? !flags['way 2 open'] : id === 'closed_3' ? !!flags['way 3 open'] : id === 'open_3' ? !flags['way 3 open'] : id.startsWith('by_') && !flags[`${id.slice(3)} home`]; }; walker.ground.tight = () => !!save.state.story.flags['scene: the gate']; walker.waits = stage.waits; walker.lit = () => Object.entries(G.HOMES).filter(([name]) => save.state.story.flags[`${name} home`]).map(([, h]) => h.house); story = app.story = makeStory({ save, stage, parts: [arrival, evening_, way1, way2, way3] }); restore(); app.restore = restore; walker.push = (from, x, z) => app.row.push(from, x, z); walker.leaning = () => app.row.pushing; walker.stones = (x, z) => !save.state.story.flags['way 3 open'] && app.row.blocks(x, z); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
   regroup(); const from = asked.get('at'); if (PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
   try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; app.ready = performance.now(); }

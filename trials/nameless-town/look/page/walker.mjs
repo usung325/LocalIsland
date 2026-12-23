@@ -22,14 +22,14 @@ export function makeGround(solids) {
   const things = [...G.STUFF, ...G.OPENED].filter((s) => s.solid && masks[s.model.split('--')[0]]).map((s) => ({ ...s, mask: masks[s.model.split('--')[0]], gap: s.gap && masks[`${s.model.split('--')[0]}:gap`], c: Math.cos(s.way * G.DEG), q: Math.sin(s.way * G.DEG), out: s.lean ? s.r * 0.75 : s.r * 1.6 + 1.5 }));
   let opened = false, gone = () => false;   // is the hole of the shortcut free? And what isn't there right now (the page knows)
   const blocked = (x, z, thin = false) => Math.hypot(x - G.FIRE.x, z - G.FIRE.z) < 0.42 || things.some((s) => {
-    if (s.id === (opened ? 'closed_1' : 'open_1') || gone(s.id)) return false; const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || Math.hypot(a, b) >= s.out) return false; return s.lean || covers((thin && s.gap) || s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
+    const a = x - s.x, b = z - s.z; if (Math.abs(a) > s.out || Math.abs(b) > s.out || a * a + b * b >= s.out * s.out || s.id === (opened ? 'closed_1' : 'open_1') || gone(s.id)) return false; return s.lean || covers((thin && s.gap) || s.mask, (a * s.c - b * s.q) / s.size, (a * s.q + b * s.c) / s.size);
   });
   const DOORSTEP = G.ROOM.z + 2.45;   // Candela's room ends in its doorway. What's beyond that is only the outside of the model
   // what's true for Brim alone: it fits through the gap under the gate, once it may (tight). But not on past the marks while the gate is shut
   let tight = () => false; const news = [], shut = () => !gone('closed_2'), behind = ([x, , z]) => shut() && z < G.GATE.z && ((x > -1.2 && x < 5.6) || (G.AREA.ridge(x, z) > 0 && G.surface(x, z) > 1.5)), low = (x, z) => shut() && Math.abs(x - G.GATE.gap) < 0.8 && Math.abs(z - G.GATE.z) < 0.8, PAST = -23.2;
   const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x)) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
   // the cliffs beside the gate. How steep the spot itself is has to count, or many small steps would add up to a way over them
-  const cliff = (x, z) => G.AREA.ridge(x, z) > -4 && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
+  const cliff = (x, z) => (G.AREA.ridge(x, z) > -4 || (z > 8 && z < 74 && G.rimDeep(x, z) > -4 && (G.rimTop(x, z) < 2 || (x > 12 && z > 17)))) && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
   const stand = (x, z) => free(x, z) && !cliff(x, z);
   // from one spot to the next: free, and not too steep. Whoever stands where nobody can stand may always get out, and down from a cliff
   const may = (x, z, X, Z, thin) => { if (!free(X, Z, thin)) return !free(x, z, thin); const up = G.surface(X, Z) - G.surface(x, z); return Math.abs(up) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 && (!cliff(X, Z) || (up <= 0 && cliff(x, z))); };
@@ -61,8 +61,9 @@ const LILTS = { walk: 0.52, run: 1.05, carry: 0.36 }, FLOATS = { walk: 0.6, run:
 // whoever comes home in the course of the story: how fast they are, and what they do in the town. Until then they're where the page says (waits)
 export const RESIDENTS = {
   oddle: { paces: { walk: 0.42, run: 0.8 }, round: [stop(6.2, -12.6, 'walk', 'look', 22, 195), stop(3, -11.6, 'walk', 'watch', 26, 182), stop(1.4, -8), stop(1.6, -4.4), stop(0.7, -1.4, 'walk', 'sit', 45, 105), stop(1.6, -4.4), stop(1.4, -8)] },
+  thatch: { paces: { walk: 0.36, run: 0.7 }, round: [stop(7.1, 17.1, 'walk', 'tend', 34, 170), stop(5.6, 17.4, 'walk', 'hum', 24, 20), stop(2.2, 14.5), stop(1.7, 8.6), stop(-1.2, 1.9, 'walk', 'sit', 40, 110), stop(1.7, 8.6), stop(2.2, 14.5)] },
 };
-const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
+const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9, thatch: 1.7 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
 const NEAR = 0.42, MOVING = /walk|run|fly/, CARRY = { stand: 'carry', walk: 'carry_walk', run: 'carry_run' };   // nobody comes nearer to anybody than this, and what Brim does instead while it has something in its hands
 const LEGS = { walk: 1 / SPEED.walk, run: 0.36 / 0.86 };   // seconds of the move for each metre, so that its legs go as far as it goes. The one for running is the cave's
 const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] : at) : at.at);
@@ -239,7 +240,7 @@ export function makeWalker(ground, slab = null) {
   const BLOW = { lands: 0.2, over: 0.5 }, n = START, b = { vx: 0, vz: 0, up: null, vy: 0, wanted: 9, rising: false, fell: 0, landed: 9, against: 0 }, acts = []; let stride = 0;   // BLOW: seconds, as in Brim's model
   const calm = () => { Object.assign(b, { vx: 0, vz: 0, up: null, vy: 0, wanted: 9, rising: false, landed: 9, against: 0 }); brim.lift = 0; }, legs = (long) => { stride += long * LEGS[/run/.test(brim.move) ? 'run' : 'walk']; };
   function small(dt, dx, dz, fast, jump, near) {   // a moment of it. Along the ground and over it are the same: what stops it on foot stops it in the air
-    b.wanted += dt; b.landed += dt; const under = ground.low(brim.at[0], brim.at[2]), may = b.up === null ? near : (X, Z) => near(X, Z) && !ground.low(X, Z); if (under) b.wanted = 9;   // no jumping under the gate, nor into it
+    b.wanted += dt; b.landed += dt; const under = ground.low(brim.at[0], brim.at[2]), may = b.up === null ? (X, Z) => near(X, Z) && (!walker.push || walker.push(brim.at, X, Z)) : (X, Z) => near(X, Z) && !ground.low(X, Z) && !(walker.stones?.(X, Z)); if (under) b.wanted = 9;   // no jumping under the gate, nor into it
     const most = (n.run / (b.up === null ? n.grip : n.air)) * dt, ex = dx * fast - b.vx, ez = dz * fast - b.vz, e = Math.hypot(ex, ez), k = e > most ? most / e : 1; b.vx += ex * k; b.vz += ez * k; const v = Math.hypot(b.vx, b.vz);
     if (v > 1e-3) { const to = ground.step(brim.at, b.vx / v, b.vz / v, v * dt, may, true); if (to) brim.at = [to[0], brim.at[1], to[1]]; else b.vx = b.vz = 0; } settle(brim, dt * 2);
     if (b.wanted <= n.early && b.up === null) { b.vy = (2 * n.high) / n.up; b.up = brim.at[1]; b.wanted = 9; b.rising = true; }
@@ -264,7 +265,7 @@ export function makeWalker(ground, slab = null) {
     }
     const l = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), dx = l ? (x * c + z * s) / l : 0, dz = l ? (-x * s + z * c) / l : 0, slow = down.has('Shift'), was = brim.at;   // up on the keyboard is away from the camera
     if (l && ground.opened && b.vy <= 0 && G.hatch(brim.at[0] + dx * 0.1, brim.at[2] + dz * 0.1) < 0.12 && G.hatch(brim.at[0] + dx * 0.4, brim.at[2] + dz * 0.4) < 0) { brim.falls = { since: now, from: [...brim.at], dx, dz, v: -b.vy }; brim.ease = 0.1; go(brim, 'fall', now); b.up = null; b.vx = b.vz = b.vy = 0; return; }   // out of the air, too: then lift stays, and it all goes down together
-    if (l) face(brim, degrees(dx, dz), dt, 16); const many = Math.max(1, Math.ceil(dt / (1 / 120) - 1e-6)), may = apart(brim); for (let i = 0; i < many; i++) small(dt / many, dx, dz, slow ? BRIM.walk : BRIM.run, down.has(' ') && !quiet, may);
+    if (l) face(brim, degrees(dx, dz), dt, 16); const many = Math.max(1, Math.ceil(dt / (1 / 120) - 1e-6)), may = apart(brim); for (let i = 0; i < many; i++) small(dt / many, dx, dz, (slow ? BRIM.walk : BRIM.run) * (walker.leaning?.() ? 0.42 : 1), down.has(' ') && !quiet, may);
     const long = Math.hypot(brim.at[0] - was[0], brim.at[2] - was[2]), pace = dt ? long / dt : 0; brim.lift = b.up === null ? 0 : Math.max(0, b.up - brim.at[1]); if (l || b.up !== null || quiet || brim.holds) idle = 0; else if (!job) idle += dt;
     b.against = l && pace < 0.5 * (slow ? BRIM.walk : BRIM.run) ? b.against + dt : 0; brim.ease = b.up !== null || b.landed < 0.05 ? 0.06 : l || b.landed < 0.3 ? 0.1 : 0.2;
     if (b.up !== null) go(brim, b.vy > 0 ? 'rise' : 'fall', now); else if (l) { legs(long); does(brim, b.against < 0.12 ? (slow ? 'walk' : 'run') : pace > 0.15 ? 'walk' : 'stand'); }   // against a wall it doesn't run on the spot
@@ -272,6 +273,7 @@ export function makeWalker(ground, slab = null) {
   }
   const walker = {
     brim, candela, lilt, umbel, ...others_, ground, paths,
+    push: null, stones: null, leaning: null,   // for the page to set: Brim walks against something that can be pushed (from, x, z), what of it is in the way, and whether it's pushing right now
     waits: () => null,   // for the page to set: where somebody is who hasn't come home yet, by name: { at, turn, move }, or null once they live in the town
     lit: () => [], saw: () => {},   // for the page to set: which doors have a lamp on because somebody has come home ('house_3', ...), and who wants to know what a skrill did because of Brim ('6.1' to '6.4', the options of interaction 6)
     key(k, on) { const n = k.length === 1 ? k.toLowerCase() : k; if (on) { if (n === ' ' && !down.has(n)) b.wanted = 0; down.add(n); } else down.delete(n); return !!KEYS[n] || n === ' '; }, still() { down.clear(); },   // holding the key is one jump, not one after the other
@@ -298,7 +300,7 @@ export function makeWalker(ground, slab = null) {
       now = t; if (yaw !== undefined) view = yaw; ground.opened = !!slab?.open(t); if (dt) paths.learn(0.4); lead(dt, yaw);
       for (const [who, round] of [[candela, ROUND], [lilt, LILT]]) if (jobs.has(who)) obey(who, jobs.get(who), dt); else if (walks.has(who)) accompany(who, walks.get(who), dt); else if (G.indoors(who.at[0])) stay(who, dt); else { if (who.stays) rejoin(nameOf(who)); follow(who, round, dt); }
       for (const name in others_) {
-        const who = others_[name], spot = walker.waits(name); if (jobs.has(who)) { obey(who, jobs.get(who), dt); if (spot && far(who.at, spot.at) < 0.1) who.at = [...spot.at]; continue; }   // still on the seat they were found on if (walks.has(who)) { accompany(who, walks.get(who), dt); continue; }
+        const who = others_[name], spot = walker.waits(name); if (jobs.has(who)) { obey(who, jobs.get(who), dt); if (spot && far(who.at, spot.at) < 0.1) who.at = [...spot.at]; continue; } if (walks.has(who)) { accompany(who, walks.get(who), dt); continue; }   // at: still on the seat they were found on
         if (spot) { who.at = [...spot.at]; who.turn = spot.turn; go(who, spot.move, now); who.waited = true; } else { if (who.waited) { who.waited = false; rejoin(name); } follow(who, RESIDENTS[name].round, dt); }
       }
       const told = jobs.get(umbel); if (told) { obey(umbel, told, dt); if (told.home && told.told.done) { drop(umbel); umbel.calm = 0; } } else if (walks.has(umbel)) accompany(umbel, walks.get(umbel), dt); else if (G.indoors(umbel.at[0])) stay(umbel, dt); else { if (umbel.stays) rejoin('umbel'); umbel.ease = undefined; rare(umbel, dt); }

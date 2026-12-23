@@ -13,6 +13,10 @@ export function makeStory({ save, stage, parts }) {
   const scenes = parts.flatMap((p) => p.scenes), people = parts.flatMap((p) => p.people), does = Object.assign({}, ...parts.map((p) => p.does)), asks = Object.assign({}, ...parts.map((p) => p.asks)), labels = Object.assign({}, ...parts.map((p) => p.labels)), where = parts.map((p) => p.where).filter(Boolean);
   const state = () => save.state.story, flag = (name) => !!state().flags[name], raise = (name, on = true) => { if (flag(name) !== on) { save.set({ story: { flags: { [name]: on } } }); if (on) save.note('flag', { name }); } }, times = (key) => state().picked[key] || 0;
   let busy = null, last = ''; const { saw } = makeSeen(save);
+  // a scene happens as a whole or not at all. How things were when it began is kept in the save until it's over. When the page is closed in the
+  // middle, that's how they are the next time, and the scene comes again. Otherwise its choice would be used up, and what comes of it lost
+  const settled = () => { if (state().doing) save.set({ story: { doing: null } }); }, begins = () => { const { flags, picked, holds, seed = null } = state(), was = JSON.parse(JSON.stringify({ flags, picked, holds, seed })); settled(); save.set({ story: { doing: was } }); };
+  { const was = state().doing; if (was) { const back = (now, then, none) => Object.fromEntries(Object.keys(now).map((k) => [k, then[k] ?? none])); save.set({ story: { flags: back(state().flags, was.flags, false), picked: back(state().picked, was.picked, 0), holds: was.holds, seed: was.seed, doing: null } }); save.note('undone', {}); } }
 
   // what a scene and an option work with: everything the stage can do, and what's been remembered
   const s = {
@@ -20,7 +24,7 @@ export function makeStory({ save, stage, parts }) {
     // a line out of a scene, word for word, by its number. more: what the stage has to know, such as where the camera is
     line: (scene, n, more) => { const l = SCENES[scene][n]; return stage.say(l.who, l.say, more); },
     async replies(option, more) { for (const r of option.replies) await stage.say(r.who, r.say, more); },
-    menu: (ids, more) => menu(ids, more), pick: (key) => pick(key),
+    menu: (ids, more) => menu(ids, more), pick: (key) => pick(key), fall: (...a) => { settled(); return stage.fall(...a); },   // falling goes on on another page, so it counts from here on
     async tells(key) { const [n, i] = key.split('.'); for (const r of TALKS[n].options[i - 1].replies) await stage.say(r.who, r.say); },   // what's said for an option that was picked somewhere else
   };
 
@@ -37,12 +41,12 @@ export function makeStory({ save, stage, parts }) {
   }
   // shows them until one is picked that ends it, or nothing is left, or somebody leaves. often: how many one can pick before it closes
   async function menu(ids, { often = 1, leave = true, title } = {}) {
-    for (let k = 0; k < often; k++) { const list = options(ids); if (!list.some((o) => !o.off)) return; const got = await stage.choose(list, { leave: leave || k > 0, title }); if (!got) return; await pick(got); }
+    for (let k = 0; k < often; k++) { const list = options(ids); if (!list.some((o) => !o.off)) return; const got = await stage.choose(list, { leave: leave || k > 0, title }); if (!got) return; begins(); await pick(got); settled(); }
   }
 
   async function run(what, work) {
-    busy = what; last = what; save.note('begins', { what });
-    try { await work(); } catch (err) { if (err?.message !== 'stopped') { stage.trouble?.(err); } } finally { busy = null; try { stage.over(); } catch (err) { stage.trouble?.(err); } save.note('ends', { what }); }
+    busy = what; last = what; save.note('begins', { what }); begins();
+    try { await work(); settled(); } catch (err) { if (err?.message !== 'stopped') { stage.trouble?.(err); } } finally { busy = null; try { stage.over(); } catch (err) { stage.trouble?.(err); } save.note('ends', { what }); }
   }
 
   // who's near enough to do something with, the nearest first: { id, name, at }

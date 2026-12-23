@@ -8,10 +8,10 @@ const { chance, rough, smooth, rise } = G, CAM = { cam: { target: [0, 0, 0], dis
 const local = (s, x, z) => { const c = Math.cos(s.way * G.DEG), q = Math.sin(s.way * G.DEG), a = x - s.x, b = z - s.z; return [(a * c - b * q) / s.size, (a * q + b * c) / s.size]; };   // a spot, seen from a thing that stands somewhere
 const STANDING = G.STUFF.filter((s) => s.solid && !s.lean), LYING = G.STUFF.filter((s) => s.lean);
 
-// what the pieces cover: no grass grows there, and further in there's no ground either, because they bring their own floor
+// what the pieces cover: no grass grows there, and further in there's no ground either, because they bring their own floor. Not under what goes away one day (closed ways 1, 3 and 7)
 const prints = new Map(), print = (s, grow) => { const key = `${s.piece} ${grow}`; if (!prints.has(key)) prints.set(key, footprint(s.piece, { shut: s.open ? 0 : 0.9, grow, with: s.with })); return prints.get(key); };
 const by = (set, x, z, far, f) => set.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + far && f(s));
-const under = (x, z) => by(STANDING, x, z, 3, (s) => s.id !== 'mouth' && s.id !== 'closed_1' && covers(print(s, -0.4), ...local(s, x, z)));
+const under = (x, z) => by(STANDING, x, z, 3, (s) => !/^(mouth|closed_[137])$/.test(s.id) && covers(print(s, -0.4), ...local(s, x, z)));
 const taken = (x, z) => by(STANDING, x, z, 3, (s) => covers(print(s, 0), ...local(s, x, z))) || by(LYING, x, z, 0, (s) => Math.hypot(s.x - x, s.z - z) < s.r * 0.6);
 
 // ---- shadows on the ground: from whatever stands there, as high as it really is at each spot, and from the ridge and the cliffs ----
@@ -58,13 +58,13 @@ const LIT = { r: [26, 27, 28], mod: (x, y, z) => glow(x, z) * 0.95 + (G.onPath(x
 const what = (x, y, z, nx, ny) => (ny < 0.66 ? ROCK : lamplit(x, z) ? LIT : G.onPath(x, z) > 0 ? (paving(x, z) ? STONES : EARTH) : G.green(x, z) > ragged(x, z) ? (gold(x, z) ? GOLD : GRASS) : DUNE);
 
 // a square of the land. fine: with pebbles, for close by
-export function bakeSquare(i, j, { fine = true } = {}) {
-  const T = G.TILE, box = { x0: i * T, x1: (i + 1) * T, z0: j * T, z1: (j + 1) * T }, top = lattice(G.surface, box, fine ? 0.13 : 0.3), body = lattice(G.rimBody, box, 0.25), low_ = lattice((x, z) => G.underSurface(x, z, body(x, z)), box, 0.5), rim = (x, z) => Math.min(body(x, z), G.holes(x, z));
-  let some = false; for (let x = box.x0 - 0.5; x <= box.x1 + 0.5 && !some; x += 0.5) for (let z = box.z0 - 0.5; z <= box.z1 + 0.5; z += 0.5) if (rim(x, z) > -0.3) { some = true; break; }
+export function bakeSquare(i, j, { fine = true, layer = 'land' } = {}) {   // layer: the upper land, or the hollow below it
+  const L = G.LAYERS[layer], T = G.TILE, box = { x0: i * T, x1: (i + 1) * T, z0: j * T, z1: (j + 1) * T }, top = lattice(L.top, box, fine ? (layer === 'land' && box.z1 > 16 && box.z0 < 30 && box.x1 > 10 && box.x0 < 40 ? 0.07 : 0.13) : 0.3), body = lattice(L.rim, box, 0.25), low_ = lattice((x, z) => L.under(x, z, body(x, z)), box, 0.5), rim = (x, z) => Math.min(body(x, z), L.cut(x, z));   // finer where the steps are
+  let some = false; for (let x = box.x0 - 0.5; x <= box.x1 + 0.5 && !some; x += 0.5) for (let z = box.z0 - 0.5; z <= box.z1 + 0.5; z += 0.5) if (rim(x, z) > -0.3 && !(layer === 'deep' && G.rimTop(x, z) > 4)) { some = true; break; }
   if (!some) return null;
-  const bulge = (x, y, z) => (Math.abs(x - G.MOUTH.x) < 7 && Math.abs(z - G.MOUTH.z) < 5 || G.hatch(x, z) < 1 ? 0 : layers(x, y, z) * 0.62 * rise(0, 0.9, top(x, z) - y)), res = fine ? 0.17 : 0.4, wall = fine ? 0.2 : 0.5, low = fine ? 0.6 : 1.1;
+  const bulge = (x, y, z) => (layer === 'land' && (Math.abs(x - G.MOUTH.x) < 7 && Math.abs(z - G.MOUTH.z) < 5 || G.hatch(x, z) < 1) ? 0 : layers(x, y, z) * 0.62 * rise(0, 0.9, top(x, z) - y)), res = fine ? 0.17 : 0.4, wall = fine ? 0.2 : 0.5, low = fine ? 0.6 : 1.1;
   const B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B)), bare = lattice((x, z) => (under(x, z) ? 1 : 0), box, 0.1, 1);
-  Object.assign(S, { sun: SUN, sunK: SUNK, shSteps: 0, mask: sunlit, clip: (x, y, z) => y < -1 || bare(x, z) < 0.5 });
+  Object.assign(S, { sun: SUN, sunK: SUNK, shSteps: 0, mask: sunlit, clip: (x, y, z) => y < L.low || bare(x, z) < 0.5 });
   const each = (step, f) => { const dz = step * 0.87; for (let b = Math.ceil(box.z0 / dz); b * dz < box.z1; b++) { const off = (((b % 2) + 2) % 2) * step * 0.5; for (let a = Math.ceil((box.x0 - off) / step); a * step + off < box.x1; a++) f(a * step + off, b * dz); } };
   const slope = (f, x, z, e = 0.12) => [(f(x + e, z) - f(x - e, z)) / (2 * e), (f(x, z + e) - f(x, z - e)) / (2 * e)];
   // a solid of our own: how far a point is outside of it, and where its surface is

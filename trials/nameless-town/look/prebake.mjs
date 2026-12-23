@@ -18,15 +18,16 @@ const F = new Float32Array(1), U = new Uint32Array(F.buffer), short = (v) => { F
 const trim = (data, count) => { for (let q = 0; q < count * 16; q += 16) { for (let a = 0; a < 3; a++) data[q + a] = Math.round(data[q + a] * 512) / 512; for (const a of [3, 4, 5, 6, 8, 9, 10]) data[q + a] = short(data[q + a]); } };
 
 const jobs = [], T = G.TILE, squares = (size, f) => { for (let i = Math.floor(G.BOUNDS.x0 / size); i * size < G.BOUNDS.x1; i++) for (let j = Math.floor(G.BOUNDS.z0 / size); j * size < G.BOUNDS.z1; j++) f(i, j); };
-squares(T, (i, j) => { for (const look of ['far', 'near']) jobs.push({ name: `land_${i}_${j}.${look}`, work: () => bakeSquare(i, j, { fine: look === 'near' }) }); });
+squares(T, (i, j) => { for (const layer of Object.keys(G.LAYERS)) for (const look of ['far', 'near']) jobs.push({ name: `${layer}_${i}_${j}.${look}`, work: () => bakeSquare(i, j, { fine: look === 'near', layer }) }); });
 // grass: fine and swaying for close by, and coarse and still, as a copy, for further back
 squares(PATCH, (i, j) => { jobs.push({ name: `grass_${i}_${j}.sway`, whole: true, work: () => bakeGrass(i, j) }, { name: `grass_${i}_${j}.mid`, work: () => bakeGrass(i, j, { res: 0.055, sway: false }) }); });
-const COARSE = { home_outside: 0.42, decaying_house: 0.42, ridge_gate_open: 0.3, ridge_lookout: 0.35, closed_rubble: 0.4, closed_slab: 0.4, closed_slab_open: 0.4 }, THINGS = [...G.STUFF, ...G.OPENED];   // these stay too fine by themselves
+const COARSE = { home_outside: 0.42, decaying_house: 0.42, ridge_gate_open: 0.3, ridge_lookout: 0.35, closed_rubble: 0.4, closed_slab: 0.4, closed_slab_open: 0.4, rubble_open: 0.4, thatch_garden: 0.24 }, THINGS = [...G.STUFF, ...G.OPENED];   // these stay too fine by themselves
 for (const [model, s] of new Map(THINGS.map((s) => [s.model, s]))) {
   const turn = Number(model.split('--')[1]) * G.DEG, looks = THINGS.filter((o) => o.model === model).flatMap((o) => o.looks || (o.house ? ['near', 'mid', 'far', 'cut'] : /^shell/.test(o.id) ? ['near', 'mid', 'far'] : ['near']));
-  for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece] }) }) });
+  for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...(look === 'cut' && s.cuts && { below: s.cuts }), ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece], ...(s.grows && { far: true }) }) }) });
 }
 for (const model of [...G.SHARDS, ...Object.values(G.HELD)]) jobs.push({ name: `${model}.near`, work: () => bakePiece(model.split('--')[0]) });
+for (const { model, piece, turn, with: how } of G.ROLLS) jobs.push({ name: `${model}.near`, work: () => bakePiece(piece, { ...how, turn: turn * G.DEG }) });
 for (const model of ['thorns', 'bench']) jobs.push({ name: `${model}.near`, work: () => bake(model, { dim: true }) });   // the trial's stand-ins, which the side test still uses
 for (const [name, { piece, with: how }] of Object.entries(ROOMS)) jobs.push({ name: `room_${name}.near`, work: () => bakePiece(piece, how) });   // the cave, seen from the side
 for (let i = Math.floor((SEA.x - SEA.far) / SEA.size); i * SEA.size < SEA.x + SEA.far; i++) for (let j = Math.floor((SEA.z - SEA.far) / SEA.size); j * SEA.size < SEA.z + SEA.far; j++) jobs.push({ name: `sea_${i}_${j}.far`, work: () => bakeSea(i, j) });

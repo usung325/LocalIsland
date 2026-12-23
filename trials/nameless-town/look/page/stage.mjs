@@ -8,7 +8,7 @@ import home from '../models/assets/home.cjs';
 import decaying from '../models/assets/decaying.cjs';
 import { PIECES } from './pieces.mjs';
 
-const TALL = { brim: 0.6, candela: 1, lilt: 0.7, umbel: 1.5, oddle: 0.86 }, BASE = 0.62;   // BASE: the side that scenes are seen from, the one play begins with
+const TALL = { brim: 0.6, candela: 1, lilt: 0.7, umbel: 1.5, oddle: 0.86, thatch: 0.8 }, BASE = 0.62;   // BASE: the side that scenes are seen from, the one play begins with
 const TOGETHER = 360;   // seconds that Lilt walks along. Then he goes back to where he sings
 const INSIDE = home.home_furnished.SPOTS, RUIN = decaying.decaying_house.SPOTS, HANGS = 2.3;   // HANGS: how high the ornament is on its thread
 const inRoom = ([x, y, z]) => [G.ROOM.x + x, G.ROOM.y + y, G.ROOM.z + z], inRuin = ([x, y, z]) => { const [a, b] = G.turned([x, z], G.RUIN.way, G.RUIN.size); return [G.RUIN.x + a, G.RUIN.y + y * G.RUIN.size, G.RUIN.z + b]; }, of = ({ at, turn }) => ({ at: inRoom(at), turn });
@@ -39,6 +39,12 @@ Object.assign(PLACES, {
   'draw from': { at: [2.35, 0, -14.1], turn: 90 }, 'draw to': { at: [2.25, 0, -16.6], turn: 90 }, 'whole word': { at: [3.4, 0.3, -17.6] },
   lookout: { at: atLook([0, 0.5, 0]), tip: 1.6 }, 'candela looks': { at: atLook(SEAT.candela.at), turn: 0 }, 'brim looks': { at: atLook(SEAT.brim.at), turn: 0 }, 'oddle sits': { at: atLook(SEAT.oddle.at), turn: SEAT.oddle.turn }, 'oddle stands': { at: atLook([-0.72, 0, -0.5]), turn: 20 }, 'all ways': { at: [-16, 0, 14] }, 'the still star': { at: atLook([0.2, 3.1, 0]) }, below: { at: [1, 0, -6] },
 });
+// way 3: the stones before the rubble, the rubble, and the garden in the hollow
+const inRow = (a, b) => { const [x, z] = G.ROW.world(a, b); return [x, 0, z]; }, wild = PIECES.thatch_garden.SPOTS, inWild = ([x, y, z]) => [G.WILD.x + x, G.DEEP + y, G.WILD.z + z], PALM = G.GROWS.filter((s) => s.piece === 'palm')[3];
+Object.assign(PLACES, {
+  row: { at: inRow(0, 0.2), tip: 1.2 }, 'by the rubble': { at: inRow(-1.9, -1.25), turn: 60 }, 'thread from': { at: inRow(-2.6, -0.95), turn: 40 }, 'thread to': { at: inRow(2.5, -0.95), turn: 40 }, 'rubble top': { at: [G.lock(3).at[0] - 1.4, 0.9, G.lock(3).at[2] - 1.7] }, 'climb foot': { at: G.ROW.climb[0].slice(0, 2).flatMap((v, i) => (i ? [0, v] : [v])), turn: 40 },
+  'the garden': { at: inWild([0, 0.5, 0.3]) }, 'the curve': { at: [G.WILD.x + 1.5, G.DEEP, G.WILD.z + 0.5] }, palms: { at: [PALM.x, PALM.y + 2.2, PALM.z] }, 'in the garden': { at: inWild(wild.thatch.at), turn: wild.thatch.turn }, 'brim in the garden': { at: inWild([-0.15, 0, 1.75]), turn: 180 }, 'candela in the garden': { at: inWild([1.95, 0, 1.3]), turn: 240 },
+});
 for (const [name, h] of Object.entries(G.HOMES)) {
   const s = G.STUFF.find((o) => o.id === h.house), [x, z] = G.DOORS[h.house], put = (a, b) => { const [p, q] = G.turned([a, b], s.way); return [x + p, 0, z + q]; }; Object.assign(PLACES, { [`${name} at the door`]: { at: put(-0.1, 0.45), turn: s.way + 180 }, [`brim at ${name}'s`]: { at: put(-0.75, 1.15), turn: s.way + 150 }, [`candela at ${name}'s`]: { at: put(0.75, 1.35), turn: s.way + 200 }, [`${name}'s house`]: { at: [x, 1.1, z] } });
 }
@@ -46,7 +52,7 @@ for (const [name, h] of Object.entries(G.HOMES)) {
 export function makeStage(app, talk, { flag, raise, hold, where = () => null }) {
   const { walker } = app, waiting = []; let clock = 0, scene = false, giver = null, since = 0;
   const who = (name) => ({ at: walker[name].at, turn: walker[name].turn, tall: TALL[name] }), spot = (name) => (walker[name] && TALL[name] ? who(name) : { ...PLACES[name], tall: 0 });
-  const moved = { gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
+  let perch = 0; const moved = { rubble: null, gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
   const EASE = { gather: 1, stand: 2.5, drift: 1.5 }, set = (what, move) => { if (moved[what].move !== move) moved[what] = { move, since: clock, ...(what === 'shapes' && { ease: EASE[move] }) }; }, indoors = (name) => G.indoors(walker[name].at[0]);
   const until = (ready, most = 60) => new Promise((done) => waiting.push({ ready, done, since: clock, most })), wait = (secs) => { const end = clock + secs; return until(() => clock >= end, secs + 1); };
 
@@ -77,7 +83,8 @@ export function makeStage(app, talk, { flag, raise, hold, where = () => null }) 
     PLACES, usual, wait, get giver() { return giver; }, scene: () => scene,
     tip(id) { const [x, y, z] = PLACES[id]?.stand ?? spot(id).at; return walker[id] ? [x, y + TALL[id] + 0.12 + (walker[id].lift || 0), z] : [PLACES[id].at[0], G.surface(x, z) + PLACES[id].tip, PLACES[id].at[2]]; },   // where the box with the name is
     stays: (id) => !!walker[id],   // next to somebody one can go on talking. Next to a thing one does what one does, and that's it
-    tick(t) {
+    tick(t) { if (perch) walker.brim.lift = perch;   // it stands on something that isn't the ground
+     
       clock = t; if (indoors('candela') && !indoors('brim') && (scene || stage.far('her door') > 1.5)) { walker.put(walker.candela, HX, HZ, 36); usual(); }   // she comes out after it, once there's room at the door
       if (!scene && !walker.held && clock - asked > 0.5) { asked = clock; const now = where('candela'); if (now !== errand) { errand = now; usual(); } }
       for (const d of [...draws]) { const k = Math.min(1, (clock - d.since) / d.secs); app.words[d.word].span(d.name, d.from, d.from + (d.to - d.from) * k); if (k === 1) draws.splice(draws.indexOf(d), 1); }
@@ -135,8 +142,22 @@ export function makeStage(app, talk, { flag, raise, hold, where = () => null }) 
     map(more) { app.map = more ? { lights: [1, 2, 3, 4, 5, 6, 7], curve: false, ...app.map, ...more, since: clock } : null; }, heaven(on) { app.heaven = on; },
 
     // ---- coming home. waits: where somebody is until then ----
-    waits(name) { if (flag(`${name} home`)) return null; const up = flag('scene: the lookout'), { at, turn } = PLACES[up ? 'oddle stands' : 'oddle sits']; return { at, turn, move: up ? 'watch' : 'sit' }; },
+    waits(name) { if (flag(`${name} home`)) return null; if (name === 'thatch') return { ...PLACES['in the garden'], move: Math.floor(clock / 14) % 2 ? 'tend' : 'hum' }; const up = flag('scene: the lookout'), { at, turn } = PLACES[up ? 'oddle stands' : 'oddle sits']; return { at, turn, move: up ? 'watch' : 'sit' }; },
     arrive(places) { for (const [name, place] of Object.entries(places)) { const { at, turn } = PLACES[place]; walker.put(walker[name], at[0], at[2], turn); walker.direct(name, { turn }); } },
+
+    // ---- the stones before the rubble, and the hollow ----
+    below: () => G.below(walker.brim.at[0], walker.brim.at[2]), whole: () => app.row.whole, thread(secs) { app.thread = { since: clock, secs }; return wait(secs); },
+    // Brim jumps up onto the rubble, gives each of the three a push, and jumps back down
+    async climb() {
+      const { climb, back } = G.ROW, up = (x, z, h) => ({ x, z, h }), b = walker.brim;
+      const hop = async (to, secs, high) => { const [x0, , z0] = b.at, h0 = perch; walker.look('brim', [to.x, 0, to.z]); await wait(0.18); const t0 = clock; walker.act('rise', { secs: secs * 0.55 }); walker.act('fall', { secs: secs * 0.45 }); walker.act('land', { secs: 0.18 });
+        await until(() => { const t = Math.min(1, (clock - t0) / secs), x = x0 + (to.x - x0) * t, z = z0 + (to.z - z0) * t; b.at = [x, G.surface(x, z), z]; b.lift = perch = h0 + (to.h - h0) * t + high * 4 * t * (1 - t); return t >= 1; }, secs + 1); b.lift = perch = to.h; await wait(0.16); };
+      await hop(up(...climb[1]), 0.42, 0.35); await hop(up(...climb[2]), 0.5, 0.4);
+      for (const n of [5, 3, 1]) { const s = app.row.stones[n]; walker.look('brim', [s.at[0], 0, s.at[1]]); await wait(0.35); walker.act('give', { secs: 0.8 }); await wait(0.45); app.row.drop(n); await wait(0.75); }
+      await wait(0.5); await hop({ x: back[0], z: back[1], h: 0 }, 0.62, 0.3); b.lift = perch = 0;
+    },
+    rolled(what) { if (what === 'wrong') raise('pushed wrong'); }, async settles() { moved.rubble = { since: clock }; await wait(1.1); raise('way 3 open'); walker.ground.changed(G.lock(3).at[0], G.lock(3).at[2], 6); await wait(1.7); moved.rubble = null; },
+    async gets(what) { walker.act('pick', { secs: brim.HOLD.over.pick, at: [[brim.HOLD.takes, () => hold(what)]] }); await wait(brim.HOLD.over.pick + 0.05); },   // something small that somebody has laid down for Brim
 
     // ---- Lilt ----
     lilt: () => walker.lilts, with: (name) => stage.far(name) < 7,

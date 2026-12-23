@@ -21,11 +21,12 @@ Everything runs on the Mac mini.
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
-| The five residents who come home | **Models done** (2026-12-24): Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Oddle is in the town since way 2, the others come with their ways. `trials/nameless-town/CAST.md` says who is who |
+| The five residents who come home | **Models done** (2026-12-24): Oddle, Thatch, Pip, Tavi and Bram, each with 7 to 9 moves. Oddle is in the town since way 2 and Thatch since way 3, the others come with their ways. `trials/nameless-town/CAST.md` says who is who |
 | Step 1, one town to walk through | **Built** (2026-12-23). Brim walks, runs and jumps from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture took under 16.7 ms on the mini. Yoo Sung has walked it: the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.3, way 3** | **There to play** (2026-12-24, tag `way-3`). Candela lays her thread over the scratched stones, Brim gets three of them down from the rubble and pushes them back until तावत् is whole, the stairs open, and Thatch comes home from the garden in the hollow |
 | **Step 4.2, way 2** | **There to play** (2026-12-24, tag `way-2`). Brim and Candela write कालं from both sides of the gate, it lifts, all seven ways can be seen from the lookout, and Oddle comes home |
 | **Step 4.1, way 1** | **There to play** (2026-12-24, tag `way-1`). Candela comes along to the slab, the first mark is under it, and Brim carries the stone with यावत् from the bench up to the fire |
 | **Step 4.0, the arrival** | **Both rounds are there to play** (2026-12-24). Round a: Brim comes out of the cave mouth, and Candela mends her cloth. Round b: her room with the shelf and the drawing, the decaying house with the ornament, Lilt, the skrills, the imoba that leads to the slab, and the bench. The game is saved on the mini |
@@ -60,9 +61,9 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 |---|---|---|
 | Do the characters, and what's behind them, still look good with the camera close and low? The town is made to be seen from above | 4.0, first round | less close, or finer models of the characters and of what's near them, only for scenes |
 | Can the words be read at the size of the game, where a pixel is 3.3 cm? | 4.1, first round | bigger letters, or the camera goes closer |
-| Is the hollow fast enough, with grass and mist everywhere? | 4.3, first round | less grass further away, or the technique in the backlog |
+| Is the hollow fast enough, with grass and mist everywhere? **Yes** (2026-12-24): 9.6 ms a picture on the mini, the town takes 11.3 | 4.3, first round | less grass further away, or the technique in the backlog |
 | Do lamps that go on and off work without a light that moves? | 4.5, first round | each lamp's surroundings are baked twice, dark and lit, as with the houses. That should do |
-| Can several places, some below others, be one world? | 4.3, first round | a short fade between them |
+| Can several places, some below others, be one world? **Yes** (2026-12-24): the hollow lies 12 m below the town, and one walks down without a break | 4.3, first round | a short fade between them |
 
 ### Steps 1 to 3
 **Step 1, one town to walk through,** is built (section 1).
@@ -77,7 +78,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.3
+### Step 4. The story, way by way ← start here, with 4.4
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -107,6 +108,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Round c, the lookout and Oddle.** The camera rises until all seven ways are in view, each with a small light, and they make a curve. Then the first **coming home:** the lamp by the door, the stone by the fire, and Oddle living in the town.
 
 **4.3 Way 3, the hollow** (18 to 21)
+- **All of it is built, and there to play** (2026-12-24, tag `way-3`). What Claude picked is in section 4.
 - **Round a, the place.** 73 x 60 m, 12 m below the town. Overgrown and misty (decided): tall grass, flowers higher than a door, in a curve, a row of slim palms, soft thorns in bloom, and mist that clears a little around Brim. Measured first.
 - **Round b, the rubble.** Scratched stones on the stairs. Candela lays her thread across, and the scratches it touches light up. Brim pushes the stones that rolled away back into the line. A wrong one rolls back, gently. No pulling. Then the rubble settles aside.
 - **Round c, Thatch.** The garden, the seed that can be planted, and coming home, with a garden patch by the door.
@@ -288,6 +290,15 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Oddle's house** is the tall one next to the gate.
 - **The lights and the curve** over all seven ways can only be seen from the lookout. The stars turn around the one that never moves only while one looks at it.
 - **Once home,** Oddle walks between the house, the square and the fire, slowly, and sits down a lot.
+
+**Way 3, as it's built.** Claude's picks:
+- **The stones** lie in a line on the town's side of the rubble. There are seven, and three have rolled up onto it. Brim climbs up by itself and gets them down.
+- **Pushing** is walking against a stone, with no extra key. A stone in the wrong gap rolls back to where it was, and nothing can get stuck. Candela says so once.
+- **The word stays** on the ground when the stairs are open, and one walks over it.
+- **The garden** winds in along the same curve as the seven ways. The flowers on both sides are taller than Candela, and the seven palms stand outside of them.
+- **Thatch's house** is the one nearest to the stairs. Its garden patch grows once the seed has been given back, and again after way 4.
+- **The seed** can be planted anywhere in the grass, once. It grows a little with every later way. Or Brim keeps it and gives it back to Thatch.
+- **A scene happens as a whole or not at all.** When the page is closed in the middle of one, it comes again the next time.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

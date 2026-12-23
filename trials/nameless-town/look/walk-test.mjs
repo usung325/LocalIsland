@@ -206,4 +206,16 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
 }
 // Lilt keeps out of the garden, 2.6 x 1.8 m around -9.5, 6.4: at his stops, and on the way from one to the next
 { const round = ROUNDS.lilt, out = (x, z) => Math.hypot(Math.max(0, Math.abs(x + 9.5) - 1.3), Math.max(0, Math.abs(z - 6.4) - 0.9)); let least = 9; round.forEach((s, i) => { const o = round[(i + 1) % round.length]; for (let k = 0; k <= 1; k += 0.02) least = Math.min(least, out(s.x + (o.x - s.x) * k, s.z + (o.z - s.z) * k)); }); check('Lilt stays 1.6 m out of the garden', least >= 1.6, `${least.toFixed(2)} m`); }
+// way 3: the stones before the rubble, pushed back by walking against them, and the way down when it's open
+{
+  const { makeRow } = await import('./page/row.mjs'), { ROW } = G, said = [], row = makeRow({ free: (x, z) => ground.free(x, z), on: (what, n) => said.push(`${what} ${n}`) }), slots = ROW.slots;
+  check('the row: Brim can stand all around the three stones', ROW.away.every((n) => { const [x, z] = ROW.loose[n]; return [0, 60, 120, 180, 240, 300].filter((d) => ground.free(x + Math.sin(d * G.DEG) * 0.62, z + Math.cos(d * G.DEG) * 0.62)).length >= 4; }));
+  const shove = (n, k) => { const at = said.length; for (let i = 0; i < 1500 && said.length === at; i++) { const s = row.stones[n]; if (s.is === 'loose') { const dx = slots[k][0] - s.at[0], dz = slots[k][1] - s.at[1], l = Math.hypot(dx, dz) || 1, f = [s.at[0] - (dx / l) * 0.62, 0, s.at[1] - (dz / l) * 0.62]; row.push(f, f[0] + (dx / l) * 0.03, f[2] + (dz / l) * 0.03); } row.tick(1 / 60); } for (let i = 0; i < 240; i++) row.tick(1 / 60); return said.slice(at).join(); };
+  row.set({ high: false }); check('  a stone in the wrong gap rolls back', shove(1, 5) === 'wrong 1' && row.stones[1].is === 'loose' && !row.whole, said.join());
+  const stuck = [[1, 3, 5], [1, 5, 3], [3, 1, 5], [3, 5, 1], [5, 1, 3], [5, 3, 1]].filter((o) => { row.set({ high: false }); for (const n of o) shove(n, n); return !row.whole; }); check('  and they go back in whatever order', !stuck.length, stuck.map((o) => o.join('')).join(' '));
+  const open = makeGround(solids); open.gone = (id) => id === 'closed_3' || id.startsWith('by_') || id.startsWith('stone_') || id === 'open_2'; const from = [[7, 18]], done = new Set([key(28, 72)]), queue = [[28, 72]];
+  while (queue.length) { const [i, j] = queue.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = key(i + a, j + b); if (!done.has(q) && open.may(i * K, j * K, (i + a) * K, (j + b) * K)) { done.add(q); queue.push([i + a, j + b]); } } }
+  const gets = (x, z, r = 0.75) => { for (let a = -r; a <= r; a += K) for (let b = -r; b <= r; b += K) if (done.has(key(Math.round((x + a) / K), Math.round((z + b) / K)))) return true; return false; };
+  check('with the rubble open one gets down the stairs, and to the garden', gets(35, 23) && gets(G.WILD.x, G.WILD.z + 1.9), `from ${from[0]}`); check('  and nobody walks off the stairs or up the cliff', ![...done].some((q) => { const i = Math.round(q / 4096), x = i * K, z = (q - i * 4096) * K; return Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.6; }));
+}
 console.log(bad ? `${bad} didn't hold.` : 'All of it holds.'); process.exit(bad ? 1 : 0);

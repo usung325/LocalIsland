@@ -2,6 +2,22 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 3, the hollow (step 4.3, 2026-12-24, tag `way-3`)
+
+**There to play:** interactions 18 to 21, their part of 40, and four scenes.
+
+- **The rubble on the stairs.** Candela's thread runs over the seven scratched stones, and the strokes light up behind her. Brim climbs up, gets the three that rolled away down, and pushes them back by walking against them. When तावत् is whole, the rubble settles aside.
+- **The hollow** is a second layer of land, 12 m below the town, with stairs down to it: tall grass, ferns, flowers taller than Candela, palms, and mist that clears a little around Brim.
+- **Thatch's garden** winds in along the curve. Thatch gives Brim a seed, hums, and comes home: the lamp is lit, a garden patch lies by the door, and तावत् stands by the fire.
+- **Fixed: the game could get stuck for good.** What one picks was saved as done before its scene had played, so closing the page in the middle could lose what comes of it (the thread, for example), and there was no way on. This was so in ways 1 and 2 as well. Now such a scene is undone and comes again (`page/story/story.mjs`).
+- **Fixed on the way:** there was no ground under the rubble, lines showed all over the ground in some close shots, and stems stood in front of whoever was talking.
+- **Finding a way is faster** than before, though the land is bigger: 7 to 25 ms for the first time, where nobody has looked yet.
+- **Tests:** `ways-test.mjs` plays way 3 and breaks scenes off in the middle. `walk-test.mjs` pushes the stones back in every order, and checks the way down to the garden. A picture in the hollow takes 9.6 ms on the mini, the slowest of 150 took 15.0 ms.
+
+**Known and left:** the flower from the seed stays small for now, because it grows with ways 4 to 7. What Thatch says after ways 5 and 7 can only be heard once those are built.
+
+**To undo it:** `git revert` the commit with the tag `way-3`.
+
 ### Way 2, the ridge (step 4.2, 2026-12-24, tag `way-2`)
 
 **There to play:** interactions 12 to 17, their part of 40, 41 and 42, and four scenes.
