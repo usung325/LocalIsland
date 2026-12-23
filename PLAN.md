@@ -7,7 +7,7 @@
 Written on 2026-12-23. It takes the place of two older files, which are kept for their history only: `archive/PLAN-island.md` (the round island, v2) and `archive/NAMELESS-TOWN.md` (the first version of this plan).
 
 ## What it is
-Hornet's next world: a peaceful town of shell houses on floating land, drawn as pixel art. It's a game with a campaign while Yoo Sung plays, and a simulation while nobody does. The resident lives there on her own and thinks with the local 9B. Yoo Sung enters as a small, silent visitor. Everything runs on the Mac mini.
+Hornet's next world: a peaceful town of shell houses on floating land, drawn as pixel art. Candela lives there on her own and thinks with the local 9B. Most of the time it's her, chilling and going about her day, and Yoo Sung watches in god mode, as with Hornet in v2. When Yoo Sung feels like it, they join as Brim, a small, silent visitor, and play alongside her. Everything runs on the Mac mini.
 
 ## 1. Where we are
 | | State |
@@ -88,6 +88,10 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Small things to pick up are twice as big as in the sheets** (2026-12-23).
 
 ### The game
+- **The base is v2's loop** (2026-12-23): Candela lives her life, mostly chilling and doing her routine, and the AI decides what she does, as it did for Hornet.
+- **God mode stays, as in v2** (2026-12-23): the camera, her thoughts and diary, leaving gifts and notes, whispering ideas, and changing the world.
+- **Joining is a choice** (2026-12-23). From god mode, the player can enter as Brim and play alongside Candela, and leave again.
+- **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
 - A game with cutscenes and story arcs while the campaign is played. A simulation, with her living on her own, when it isn't.
 - Dialogue is live, from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points in the campaign you can chat with her.
 - She remembers every interaction. She brings up unfinished things ("are we going to continue with the ____?"), and in the campaign she mentions what she found in the simulation.
@@ -135,7 +139,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - The camera in the town: the trial's follows at a fixed tilt, turns in steps and pulls back.
 
 **The game**
-- What she's called on the screen. The model is Candela, and Yoo Sung mostly says Hornet.
+- Which of v2's other things come along: clay, planks that break, cords, blankets, water in a bowl. Nobody has said yet that they're scrapped.
 - How often the visitors come, and whether the visitor can live there.
 
 ## 6. Rules

@@ -2,6 +2,10 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### How the game is meant, written down (2026-12-23)
+
+Yoo Sung made sure that we mean the same: god mode stays as in v2, the player joins when they feel like it and plays alongside Candela, and most of it is her chilling and doing her routine, with the AI deciding. What she does with things changes, because a lot was scrapped. It's in `PLAN.md`, at the top and in section 3.
+
 ### One plan, and everything on one branch (2026-12-23)
 
 **Why:** Yoo Sung asked for everything to be organized and committed, with the plans in one place, so that a fresh session can start from it.
