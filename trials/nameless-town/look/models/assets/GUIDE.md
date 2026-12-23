@@ -25,6 +25,7 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 ## Colours: `../palette.cjs`
 64 for everything together, and they're all taken, so **use its ramps and add none**. `{ r: RAMP.shell }` goes from dark to light, any list of numbers from it works as a ramp, and repeating one gives it more room (`[4, 5, 5, 6]`). `g: LIT` is what lamplight makes of it, with `S.lights.push({ p: [x, y, z], r: reach, s: strength, sh: true })`. `LAMP`, `GLOW` and `EYE_WHITE` shine (`em: true`). `mod: (x, y, z, ny) => n` makes it lighter or darker by place (0.1 is about half a step). `b: 0.1` makes all of it lighter. If a sheet's colour is really missing, take the nearest and say so.
 - Don't use `rf`, `tex`, `s`, `top`, `gloss`, `materialAt` or see-through materials.
+- `mod` does nothing on what shines (`em: true`). `fl: { nd: true }` in a material leaves the outline off, for things as thin as a pixel (grass, legs, antennae).
 - What counts is how it stands out: at the size of the game a thing is a few dozen pixels. Neighbouring parts need different brightness.
 
 ## Shapes
@@ -33,10 +34,11 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 - `S.lathe(foot, height, r | (t) => r, mat, o)`: turned around y, t from 0 to 1. If it shrinks to nothing at a flat top it gets holes there: use a flattened ball.
 - `S.tube(points, r0 | (t) => r, r1, mat, o)`. **Bends of less than about 18 degrees at a joint leave a dark slit on the outside, unless there are many short pieces (8 or more points for a gentle curve)** or a small ball sits on the joint.
 - `S.rock(centre, r, mat, o)`, and `bump: [how much, how fine]` on any shape makes it uneven.
-- `S.join('cut' | 'common' | 'add', a, b, { res, r: 0 })`, with `{ hold: true, r: 0 }` on the shapes that go into it. A thin shell needs `mask: true` as well. `r: 0` keeps the edge sharp.
+- `S.join('cut' | 'common' | 'union', a, b, { res, r: 0 })`, with `{ hold: true, r: 0 }` on the shapes that go into it. A thin shell needs `mask: true` as well. `r: 0` keeps the edge sharp.
 - `{ neg: true }` cuts a shape out of everything else in the same bake (a doorway, a hollow).
 - Many copies of one thing: `const t = S.template((T) => { ... }, { res })`, then `S.place(t, [x, y, z], { scale, yaw })`.
 - What lies inside something else, or at one level with something baked before it in the same bake, gets no dots. `S.bake()` between them helps. Anything thin (a blade, a rim) needs a `res` of about half its thickness.
+- `S.extrude` is for jagged flat outlines (see `props.cjs`).
 - Below -30 m nothing is drawn.
 
 ## The size it's seen at

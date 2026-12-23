@@ -11,7 +11,7 @@ const COLOURS = [
   0xa3985f, 0xd2c68a,                                 // 17-18 golden grass
   0x1d1613, 0x4a382c, 0x7d6249,                       // 19-21 wood and earth
   0x5c3420, 0xa8622c, 0xe39a3f, 0xffd98a,             // 22-25 lamplight on things, and the lamp itself
-  0x3a3730, 0x6b5a3a, 0xb08d50,                       // 26-28 lamplight on the ground
+  0x00ff00, 0x50ff00, 0xa0ff00,                       // 26-28 lamplight on the ground (see ON_GROUND)
   0x3b1a26, 0x7a3040, 0xab5558,                       // 29-31 muted red cloth
   0x0b1622, 0x11283a, 0x1d4256, 0x8fd0d8,             // 32-35 water, and the darkest blues
   0xe8e6da,                                           // 36 nearly white: a flower, an eye
@@ -39,11 +39,13 @@ const GLOWS = [1, 2, 22, 23, 24, 25, 26, 27, 28, 58, 59];   // these stay bright
 const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => v / 255), hex = (v) => v.reduce((n, x) => n * 256 + Math.round(Math.max(0, Math.min(1, x)) * 255), 0), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const late = (c) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, u = Math.max(0, Math.min(1, (l - 0.1) / 0.42)), by = mix([0.8, 0.94, 1.22], [1.19, 1.03, 0.78], u * u * (3 - 2 * u)); return c.map((v, i) => Math.pow(v, 0.7) * by[i] * 1.04 + [0.012, 0.018, 0.04][i]); };
 const moon = (c) => c.map((v, i) => Math.pow(v, 1.1) * [0.66, 0.76, 0.98][i]);
-const BY_DAY = { 26: 10, 27: 14, 28: 15 }, SKY = [0x0a1022, 0x8898b0], CLOUDS = { 37: [0x0e1527, 0x93a0ba], 38: [0x18223b, 0xbbbfca], 39: [0x2a3757, 0xeadac2] };
+// Where two things blend, the colour in between becomes the nearest one in the list. So what's drawn as something quite different by day and
+// at night has colours up there that nothing else comes near, or brown edges would get specks of grass
+const ON_GROUND = { 26: 0x3a3730, 27: 0x6b5a3a, 28: 0xb08d50 }, BY_DAY = { 26: 10, 27: 14, 28: 15 }, SKY = [0x0a1022, 0x8898b0], CLOUDS = { 37: [0x0e1527, 0x93a0ba], 38: [0x18223b, 0xbbbfca], 39: [0x2a3757, 0xeadac2] };
 // what each colour is drawn as, by the rules of the look trial (page/sky.mjs, its take "ink"). day: 0 is night, 1 is late afternoon.
 // deep: 1 is down in the caves, where it's always night, and the sky is black
 const light = (day, deep = 0) => ({ rules: COLOURS.map((c, i) => {
-  const own = rgb(c), figure = i >= FIGURES, up = day * (1 - deep), night = GLOWS.includes(i) ? own : figure ? mix(moon(own), own, 0.5) : moon(own);
+  const own = rgb(ON_GROUND[i] || c), figure = i >= FIGURES, up = day * (1 - deep), night = GLOWS.includes(i) ? own : figure ? mix(moon(own), own, 0.5) : moon(own);
   let to = mix(night, figure ? mix(late(own), own, 0.45) : late(own), up);
   if (i === 0) to = mix(mix(rgb(SKY[0]), rgb(SKY[1]), up), [0.012, 0.014, 0.026], deep);
   else if (i === 1) to = mix(rgb(0xc4d0f4), rgb(SKY[1]), Math.min(1, up * 2.5));
