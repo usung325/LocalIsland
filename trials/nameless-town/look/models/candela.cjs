@@ -15,7 +15,7 @@ const GLOWS = [14, 15];   // the colours that stay bright at night
 const DARK = { r: [0, 1, 2] }, PALE = { r: [3, 4, 5, 5] }, COPPER = { r: [10, 11, 12, 13] }, GRIP = { r: [6, 7, 8] }, EYE = { r: [15], em: true }, LAMP = { r: [14, 15, 15], b: 0.12 }, SHADE = { r: [16] };
 
 // what can be changed without touching the shapes: 1 is as drawn. The page has a slider for each: its name, from, to
-const SIZES = { all: 1, head: 1, crown: 1, robe: 1, hem: 1, legs: 1, sword: 1, thin: 1 };
+const SIZES = { all: 1, head: 1, crown: 1, robe: 1, hem: 1, legs: 1, sword: 1, thin: 0.75 };
 const SLIDERS = { all: ['how tall', 0.7, 1.3], head: ['head', 0.7, 1.5], crown: ['lamps on the head', 0.5, 1.5], robe: ['robe, how long', 0.7, 1.3], hem: ['robe, how wide', 0.7, 1.4], legs: ['legs, how long', 0.6, 1.6], sword: ['sword, how long', 0.5, 1.3], thin: ['legs and sword, how thick', 0.6, 1.8] };
 
 // ---- how she moves. Turns are in degrees: a leg goes forward below 0, a knee bends above 0, the sword's point goes back below 0 ----
