@@ -1,6 +1,6 @@
 # How an asset is made
 
-For whoever adds something to `models/assets/`. Each file there gives `module.exports = { key: asset, ... }`. `example.cjs` has a small one that stands still and one that moves, and `../candela.cjs` and `../brim.cjs` are the two player models.
+For whoever adds something to `models/assets/`. Each file there gives `module.exports = { key: asset, ... }`. `props.cjs` has small ones that stand still, `creatures.cjs` has ones that move, and `../candela.cjs` and `../brim.cjs` are the two player models.
 
 ## The look, and the rules
 - **Pixel art drawn by Ink Studio, with a thin near-black outline.** Yoo Sung confirmed that. It's newer than the lines in the sheets that say "hand-drawn, not pixel blocks", and than their pictures. The tool draws the outline by itself.
@@ -16,6 +16,7 @@ For whoever adds something to `models/assets/`. Each file there gives `module.ex
 | `sculpt(S, { res = ... })` | builds it. `res` is how far apart the dots are: give a default that fits, multiply it for finer parts, and leave it a parameter. `S.bake()` is called for you, unless you need several |
 | `PARTS`, `MOVES`, `NEEDED` | only if something moves. Without `PARTS` it stands still, as one piece |
 | `SIZES`, `SLIDERS`, `model(sizes)` | optional, as in `brim.cjs`: what can be changed on the page |
+| `beside` | optional: where Candela stands next to it, `[x, y, z]` |
 | `ground`, `deep` | optional, for the tool's pictures: `'grass'`, `'earth'`, `'stone'`, `'cave'` or `false`, and `1` for down in the caves |
 
 **Moving things.** Each shape gets `{ tag: 'body' }` and so on, and `PARTS` says `{ body: { pivot: [x, y, z], parent: 'root' } }`. `NEEDED: ['root', 'body']`. **`root` has to have a shape**: its shadow on the ground, `S.lathe([0, -0.004, 0], 0.024, radius, SHADE, { tag: 'root', res: res * 0.7, target: { castsShadow: false } })`. A move is a pure function of seconds: `(t) => ({ body: { pos: [x, y, z], rot: [degrees, degrees, degrees] } })`, and there has to be a `stand`. A turn above 0 around x leans the top to the front, a leg goes forward below 0. Only turning and shifting is possible, no stretching. To hide a part, put it at y -60. A move that happens once holds its last pose, and one that goes on repeats without a jump. Changes from one move to another take 0.2 s by themselves.
@@ -45,6 +46,17 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 - In the game a metre is **30 pixels**, so one pixel is 3.3 cm. What's thinner than 3 cm flickers or is gone, so make it a little thicker than the sheet says and write that down. Eyes need at least 2 pixels each, with one between them.
 - The town is seen from above at a tilt, and dungeons from the side. Both have to look right.
 - Dots: a figure 10,000 to 25,000. A small prop up to 4,000. A house up to 60,000. A whole room or cave piece up to 200,000. `res`: figures 0.012 to 0.016, props 0.01 to 0.03, houses 0.06 to 0.085.
+
+## Putting it into the game
+- **Outline:** `outline: { c, edge }` in `B.finish` and `colored: false` in the frame. Without `colored: false` nothing is drawn. A large `radius` makes it coarse, because depth has 256 steps over twice the radius.
+- **Light:** each model lights only itself, because `../figures.cjs` clears `S.lights` after every one. So the ground around a fire, a lamp or a doorway needs a light of its own (the fire's: `{ p: [0, 0.13, 0], r: 1.1, s: 1.5 }`).
+- **Lamplight on the ground** is 26 to 28. By day `light()` draws them as ground, so never use them for something brown.
+- **Shadows** are the part `root`, which no move can shift. Something that flies off or digs itself in leaves its shadow behind, so hide it in the game.
+- **Houses** need three sizes of dots: the default, 0.15 and 0.4.
+- **Small things on the ground** go at y 0.03, so that their foot isn't lost and they get an outline all around.
+- **The caves:** climbs go on top of each other every 6 m, every second one with `with: { mirror: true }`. The last one gets `with: { last: true }`, and the shaft goes on it at x +1.45, y +6. The shaft repeats every 8 m, and so does the mouth on it. In the town, `cave_mouth` is at y -2.55, over a hole in the ground.
+- **The decaying house:** `SPOTS` says where the ornament, the pale shapes and the feathers go. Its floor is about 0.1 m high. Leave the ground out under it.
+- **Candela's room:** `PLACES` and `HANG` say where everything is. Furniture by itself in the empty room gets `with: { indoors: true }`.
 
 ## Drawing it
 ```
