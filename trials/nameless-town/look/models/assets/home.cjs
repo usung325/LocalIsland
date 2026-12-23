@@ -249,17 +249,56 @@ function robeStand(S, { res = 0.026 } = {}) {
 // a round mat, woven out of grass in one long spiral
 const mat = (S, { res = 0.03 } = {}) => S.lathe([0, 0, 0], 0.025, 0.68, { r: [14, 15, 17], g: [27, 28, 28], mod: (x, y, z) => { const u = Math.hypot(x, z) / 0.105 + Math.atan2(x, z) / TAU + 9, k = u % 1; return (k < 0.24 ? -0.28 : 0) + Math.sin(Math.atan2(x, z) * Math.floor(u) * 4) * 0.05; } }, { res });
 
+// Her old drawing of the caves, seen from the side: the ground with a small shell house on it, a hole, a shaft, rooms and tunnels. The lower
+// half is torn off. u goes to the right and v up, in metres, from the middle of where its lower edge was torn. A metre can be 30 pixels, so
+// the earth is tinted, the caves are filled in dark, and there are only as many of them as there's room for
+const SHEET = { wide: 0.56, high: 0.46 }, TEAR = [[-0.28, 0.05], [-0.225, 0], [-0.15, 0.08], [-0.095, 0.02], [-0.02, 0.105], [0.04, 0.035], [0.105, 0.12], [0.165, 0.065], [0.225, 0.155], [0.28, 0.115]];
+const ground = (u) => 0.322 + 0.007 * Math.sin(u * 19 + 1), oval = (u, v, [x, y, rx, ry]) => (Math.hypot((u - x) / rx, (v - y) / ry) - 1) * Math.min(rx, ry);
+const line = (u, v, pts, r) => { let d = 9; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, e] = pts[i], k = Math.max(0, Math.min(1, ((u - a) * (c - a) + (v - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2))); d = Math.min(d, Math.hypot(u - a - (c - a) * k, v - b - (e - b) * k) - r); } return d; };
+const drawnCaves = (u, v) => Math.min(line(u, v, [[0.02, 0.36], [0.018, 0.27], [0.045, 0.17], [0.045, 0]], 0.021), line(u, v, [[0.02, 0.29], [0.09, 0.245], [0.18, 0.22]], 0.014), oval(u, v, [0.19, 0.222, 0.06, 0.047]), line(u, v, [[0.2, 0.2], [0.215, 0.05]], 0.016),
+  line(u, v, [[0.02, 0.265], [-0.06, 0.215], [-0.15, 0.225]], 0.014), oval(u, v, [-0.165, 0.228, 0.066, 0.045]), line(u, v, [[0.045, 0.15], [-0.04, 0.115], [-0.12, 0.07]], 0.015), oval(u, v, [-0.15, 0.075, 0.085, 0.05]));
+const HOUSE = -0.14, drawnHouse = (u, v) => { const x = u - HOUSE, y = v - ground(u); return Math.min(Math.max(oval(x, y, [0, 0, 0.062, 0.062]), -y), line(x, y, [[-0.012, 0.05], [0.004, 0.083], [0.024, 0.092]], 0.012)); };
+const torn = (u) => { let i = 1; while (i < TEAR.length - 1 && TEAR[i][0] < u) i++; const [a, b] = TEAR[i - 1], [c, d] = TEAR[i]; return mix(b, d, (u - a) / (c - a)) + 0.005 * Math.sin(u * 160); };
+const drawnAt = (u, v) => {   // what's on the paper there: 0 bare paper, 1 the earth, 2 ink, 3 the dark of the caves, 4 the house, 5 where it's torn
+  if (v - torn(u) < 0.014) return 5; const cave = drawnCaves(u, v), house = drawnHouse(u, v), up = v - ground(u);
+  if (house < 0) return Math.abs(u - HOUSE) < 0.015 && up < 0.034 ? 3 : house > -0.01 ? 2 : 4;
+  if (up < 0.004 && cave < 0) return cave > -0.007 ? 2 : 3; return Math.abs(up) < 0.0085 && cave > 0 ? 2 : up < 0 ? 1 : 0;
+};
+const DRAWN = [[49], [57], [19], [40], [42, 43], [48, 49]].map((r) => ({ r, g: r }));   // (gold would turn green at night)
+// at: where its u 0, v 0 is. ax: which way u, v and its front go. round: how round the wall behind it is
+function caveDrawing(S, { res = 0.0085, at = [0, 0, 0], ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], round = 0, back = true } = {}) {
+  const { wide, high } = SHEET, half = wide / 2, thick = 0.006, bend = (u) => (round ? (u * u) / (2 * round) : 0) + thick, rim = (u, v) => Math.max(Math.abs(u) - half + 0.003 * Math.sin(v * 70), v - high, torn(u) - v);
+  DRAWN.forEach((mat, zone) => S.solid(at, 0.6, (u, v, d) => Math.max(Math.abs(d - bend(u)) - thick, rim(u, v) * 0.8) + (drawnAt(u, v) === zone ? 0 : 0.004), (r, f) => {
+    for (let v = 0, i = 0; v < high; v += r * 0.87, i++) for (let u = -half + (i & 1) * r * 0.5; u <= half; u += r) if (rim(u, v) < 0) { if (drawnAt(u, v) === zone) f(u, v, bend(u) + thick); if (back && !zone) f(u, v, bend(u) - thick); }
+  }, mat, { ax, res, reach: 0.02 }));
+  for (const s of [1, -1]) { const u = s * (half - 0.035), v = high - 0.034, d = bend(u) + thick * 2; S.ball(at.map((p, i) => p + ax[0][i] * u + ax[1][i] * v + ax[2][i] * d), 0.017, { r: [55, 56], g: [55, 56] }, { res: res * 0.9 }); }   // its two pins
+}
+// on the wall over her bed, between two ribs, where it's seen from the front and from the right. a: how far around, as in wallAt
+const PINNED = (() => { const a = Math.PI + 0.79, y = 1.2, p = wallAt(a, y, 0.045), up = unit(wallAt(a, y + 0.42).map((v, i) => v - wallAt(a, y)[i])), side = unit([-Math.cos(a), 0, Math.sin(a)]), turn = -0.07, x = side.map((v, i) => v * Math.cos(turn) + up[i] * Math.sin(turn)), v = up.map((n, i) => n * Math.cos(turn) - side[i] * Math.sin(turn)); return { at: p, ax: [x, v, cross(x, v)], round: BIG - THICK - inset(y) }; })();
+
 // where everything stands: x, z, and how far it's turned
 const PLACES = [['bed', -1.28, -1.02, 42], ['keepsake_shelf', 0.82, -2.12, -20], ['desk', 1.4, -0.45, -52], ['gramophone', -1.55, 0.88, 48], ['robe_stand', -0.42, -2.0, 6], ['woven_mat', 0.1, 0.4, 0]];
 const MAKE = { bed, keepsake_shelf: shelf, desk, gramophone, robe_stand: robeStand, woven_mat: mat };
-const furnished = (S, o) => indoors(S, () => { inside(S, o); for (const [key, x, z, turn] of PLACES) MAKE[key](shifted(S, [x, 0, z], turn)); hanging(shifted(S, [HANG[0], 0, HANG[2]]), { lamp: false }); });
+// kept: false leaves the ornament off the shelf, and only the cloth for it is there
+const furnished = (S, { kept = true, ...o } = {}) => indoors(S, () => { inside(S, o); for (const [key, x, z, turn] of PLACES) MAKE[key](shifted(S, [x, 0, z], turn), key === 'keepsake_shelf' ? { kept } : undefined); hanging(shifted(S, [HANG[0], 0, HANG[2]]), { lamp: false }); S.bake(); caveDrawing(S, { ...PINNED, back: false }); });   // (the drawing in a bake of its own, or its torn edge gets the wall's coarse dots)
+// places in it, for the page, in the room's own metres. turn: which way somebody there looks, in degrees, 0 to the front and 90 to the right.
+// ornament: its foot, on the cloth on the shelf. shelf and look: where Brim looks at the shelf and at the drawing from. host: Candela, next to
+// whoever is at the shelf. desk: Candela, when nobody is there. door: just inside, looking in. out: where one leaves
+const round3 = (v) => v.map((n) => Math.round(n * 1000) / 1000), KEPT = [0, SHELF.ys[2] + 0.046, 0.13];
+const ROOM_SPOTS = (() => {
+  const [, x, z, turn] = PLACES.find(([key]) => key === 'keepsake_shelf'), c = Math.cos((turn * Math.PI) / 180), s = Math.sin((turn * Math.PI) / 180), { at, ax } = PINNED;
+  return {
+    ornament: { at: round3([x + KEPT[0] * c + KEPT[2] * s, KEPT[1], z + KEPT[2] * c - KEPT[0] * s]), turn }, drawing: { at: round3(at.map((v, i) => v + ax[1][i] * 0.26 + ax[2][i] * 0.012)), way: round3(ax[2]) },
+    shelf: { at: [0.64, 0, -1.12], turn: 170 }, host: { at: [0.02, 0, -1.32], turn: 72 }, desk: { at: [0.44, 0, -0.4], turn: 93 }, look: { at: [-0.47, 0, -0.27], turn: -133 }, door: { at: [-0.1, 0, 2.0], turn: 180 }, out: { at: [0.07, 0, 2.5] },
+  };
+})();
 // a piece of furniture by itself. indoors: lit from above by a lamp and not by the town's sun, for standing in the room
 const piece = (name, make, more) => ({ name, ...more, sheet: 'env-hornet-home-spec.md', ground: 'earth', sculpt: (S, { indoors: by, ...o } = {}) => { if (!by) return make(S, o); indoors(S, () => { S.mask = () => 0; S.lights.push({ p: [0.4, 2.0, 1.0], r: 4, s: 0.9 }); make(S, o); }); } });
 
 module.exports = {
   home_outside: { name: 'Her home', beside: [0.95, 0, 5.3], sheet: 'env-hornet-home-spec.md', sculpt: outside },
   home_inside: { name: 'Her room, empty', beside: [0.1, 0, 0.75], sheet: 'env-hornet-home-spec.md', ground: false, sculpt: (S, o) => indoors(S, () => inside(S, o)) },
-  home_furnished: { PLACES, HANG, beside: [0.1, 0, 0.75], name: 'Her room, with everything', sheet: 'env-hornet-home-spec.md', ground: false, sculpt: furnished },
-  bed: piece('Bed', bed), keepsake_shelf: piece('Keepsake shelf', shelf, { SPOTS: { ornament: [0, SHELF.ys[2] + 0.046, 0.13] } }), desk: piece('Desk and stool', desk), hanging_light: piece('Hanging light', hanging), gramophone: piece('Gramophone', gramophone),
-  robe_stand: piece('Stand for a robe and a sword', robeStand), woven_mat: piece('Woven mat', mat),
+  home_furnished: { PLACES, HANG, SPOTS: ROOM_SPOTS, beside: [0.1, 0, 0.75], name: 'Her room, with everything', sheet: 'env-hornet-home-spec.md', ground: false, sculpt: furnished },
+  bed: piece('Bed', bed), keepsake_shelf: piece('Keepsake shelf', shelf, { SPOTS: { ornament: KEPT } }), desk: piece('Desk and stool', desk), hanging_light: piece('Hanging light', hanging), gramophone: piece('Gramophone', gramophone),
+  robe_stand: piece('Stand for a robe and a sword', robeStand), woven_mat: piece('Woven mat', mat), cave_drawing: piece('Her old drawing of the caves', caveDrawing),
 };

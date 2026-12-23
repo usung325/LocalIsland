@@ -2,6 +2,26 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The rest of the first evening (step 4.0, round b, 2026-12-24)
+
+**Why:** Yoo Sung has played the first part ("looks good") and said yes to the rest. The scene camera and Brim's blink stay as they are.
+
+**There to play:** interactions 3 to 8, word for word.
+
+- **Candela's room.** One goes in through her door. The shelf and the torn drawing can be looked at, and the camera comes close for both. Candela is at her desk.
+- **The decaying house.** Dust falls when Brim walks in. Lilt sings, and the ornament drops from its thread. Without Lilt it comes loose by itself, and the pale shapes gather around it.
+- **The ornament** is carried to Candela's shelf and stays there, also after starting the page again. The decaying house is darker once it's gone.
+- **Lilt** can be listened to, sat by, asked why he came, and taken along. He finds his way behind Brim and waits outside her door.
+- **Skrills** stand still for whoever comes slowly, dig themselves in when one runs at them, and come out again by a dark door when one waits.
+- **The imoba by the bench** leads whoever waits next to it through the tunnel to the closed slab.
+- **The bench** has a breath of wind over it, and from the bottom of the shaft one can look up at the slab.
+- **New to look at:** the drawing, the falling dust, and new moves for the pale shapes and the ornament.
+- **Tests:** `story-test.mjs`, `walk-test.mjs` and `cave-test.mjs` cover all of it.
+
+**Known and left:** the skrill that sits by a lit door can't be seen yet, because nobody has come home. It works in the test. On a phone held upright, a little of her room is cut off at the side.
+
+**To undo it:** `git revert` this commit. The saves stay where they are.
+
 ### The first evening: the story begins (step 4.0, round a, 2026-12-24)
 
 **Why:** Yoo Sung said yes to the first round, and to the recommended answers to all eight questions about the story (`PLAN.md`, section 3).

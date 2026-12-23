@@ -26,9 +26,9 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
-| **Step 4.0, the arrival** | **Round a, the first evening, is there to play** (2026-12-24): Brim comes out of the cave mouth, Candela mends her cloth, and all 7 options of interactions 1 and 2 work. The game is saved on the mini |
+| **Step 4.0, the arrival** | **Both rounds are there to play** (2026-12-24). Round a: Brim comes out of the cave mouth, and Candela mends her cloth. Round b: her room with the shelf and the drawing, the decaying house with the ornament, Lilt, the skrills, the imoba that leads to the slab, and the bench. The game is saved on the mini |
 
-**Waiting for Yoo Sung:** playing the first evening. Two things to say about it: is the camera in the scene close enough, or too close, and is it too quick or too slow? Then a yes to round b (interactions 3 to 8).
+**Waiting for Yoo Sung:** playing the rest of the first evening, and saying what's off. Then a yes to step 4.1 (way 1), which begins with a picture of the six words.
 
 ## 2. The steps to a finished game
 One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. Yoo Sung plays it and says what's off before the next one begins.
@@ -73,7 +73,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.0, round b
+### Step 4. The story, way by way ← start here, with 4.1
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -81,14 +81,14 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
   - **Choosing what Brim does:** next to somebody or something, a small box shows the options. Arrows and Enter, a number, or a click.
   - **What the others say,** in a box of its own, one line after the other.
   - **Scenes:** who stands where, and the scene's own time of day.
-  - **The scene camera** (decided, section 3): it zooms in on whoever is talking, moves over to the next one, and goes back out at the end. Every later scene uses it. "The torn cloth" is the first one, to say how close and how fast feels right.
+  - **The scene camera** (decided, section 3): it zooms in on whoever is talking, moves over to the next one, and goes back out at the end. Every later scene uses it. "The torn cloth" is the first one. Yoo Sung has played it: how close and how fast it is stays (2026-12-24).
   - **A save on the mini,** with a log of what happened. Until now each browser keeps its own. Only the mini itself can write to it.
   - **A test that knows the story:** it checks that every line and every option in Yoo Sung's file is in the game word for word, and plays the story from the beginning to the end without a page.
   - To make: the garden with its frame and cloth, torn and mended. Moves for mending (Candela), and for picking up, carrying and putting down (Brim).
   - All ten houses are dark at the start. Three had lit lamps before.
   - Brim's speed and jump from the cave, in the town too.
-- **Round b, the rest of the evening** (3 to 8). Her room to go into, with the shelf and the torn drawing. The decaying house, where Lilt sings and the ornament drops. Lilt to listen to, sit by and walk with. Skrills that stand still when one comes slowly. Imobas that drift toward a closed passage. The bench.
-  - To make: the drawing. The room, the shelf, the ornament and the pale shapes are there already, but the room isn't in the town yet.
+- **Round b, the rest of the evening** (3 to 8). **Built, and there to play** (2026-12-24). Her room to go into, with the shelf and the torn drawing. The decaying house, where Lilt sings and the ornament drops. Lilt to listen to, sit by and walk with. Skrills that stand still when one comes slowly. An imoba by the bench that leads to the closed slab. The bench, with the wind over it.
+  - One of the 27 options can't be seen yet: the skrill that sits by a lit door (interaction 6) needs a resident who has come home. It works in the test, and the first lit door is Oddle's.
 - **Done when** all 27 options work, and the shelf remembers the ornament.
 
 **4.1 Way 1, the shortcut** (9 to 11)
@@ -149,7 +149,6 @@ What it takes is in section 7. Ask before each round, and before the real 9B is 
 **Not in this plan, for later:** the townsfolk who come up from below (they need models), and whatever comes with more dungeons. Clay, breaking planks, cords, blankets and water in a bowl stay set aside.
 
 **Small things that can go into any step**
-- **Brim's eyes don't really shut** when it blinks or is hurt, they only get smaller, because its face has holes behind them. Close up one can see that. A dark patch behind them puts it right, but it changes the blink at normal size a little, too. Yoo Sung decides.
 - When Candela begins or stops mending, her sword swings through her for a moment, and in the ground its hilt is lit from the wrong side.
 - Moves the two players don't have yet: sleeping, and for Candela swinging a sword and falling. Brim can do both, but the blow is only for the slab so far.
 - Candela's lamps could get brighter while the AI is thinking.
@@ -223,7 +222,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
 - **Set aside for now** (2026-12-23): clay, planks that break, cords, blankets, and water in a bowl. They aren't part of the new world, and nothing gets built for them. Their code stays where it is, so they can come back later if they're needed.
 - **The story and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
-- **In the important scenes the camera zooms in on the ones talking, Zelda style** (2026-12-24). These are the campaign's scenes, not the normal interactions, which keep the normal camera. **No special animations for emotions:** the camera's moves are enough, and the characters use the moves they have.
+- **In the important scenes the camera zooms in on the ones talking, Zelda style** (2026-12-24). These are the campaign's scenes, not the normal interactions, which keep the normal camera. **No special animations for emotions:** the camera's moves are enough, and the characters use the moves they have. **How close and how fast it is stays as built,** and so does Brim's blink (Yoo Sung, 2026-12-24).
 - A game with cutscenes and story arcs while the story is played. A simulation, with her living on her own, when it isn't.
 - **Outside of the story, dialogue is live,** from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points one can chat with her. (Until 2026-12-24 this was meant for the story as well. The interactions are written now.)
 - **Health, damage and benches follow Yoo Sung's sheet** (2026-12-23), `specs/player-damage-and-benches.md`. Falling never costs anything. The town gets a bench, with a station for travelling near it.
@@ -258,6 +257,16 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **What can't be done yet is shown in grey,** with the reason: "no flower yet. They grow along the way". These few words are Claude's, and so are the names of the buttons that aren't in the file ("Pick the flower", "Put it down", "Leave").
 - **It stays evening** until the story says otherwise.
 - **Only the mini saves.** Anyone else can play in their own tab from where the mini's game is, and that's gone when the tab is closed.
+
+**The rest of the evening, as it's built.** Claude's picks as well:
+- **Her room** is a place of its own that one goes into through her door, with a short dark moment in between. It can be used once the cloth scene is over. Candela is at her desk while Brim is inside, and comes out after it. The camera stands still there and sees the whole room.
+- **The ornament** falls when Lilt has sung. Without Lilt, the thread lets go when Brim reaches for it, and the pale shapes come down around it. Nobody says a word then.
+- **It has one place to go:** Candela's shelf. Until then Brim keeps it in its hands, and a line at the top says where it belongs. Brim hops to reach the top board.
+- **Lilt walks along for six minutes,** and then goes back to where he sings. He waits outside while Brim is in her house. When he's along, whatever Brim walks up to comes first, and he comes second.
+- **The closer camera** is used for the shelf, the drawing and the ornament too, although they aren't marked as scenes in the file.
+- **What isn't picked from a list** happens by how Brim moves, and is remembered the same way: dust in the decaying house, the skrills, the imobas and the bench.
+- **The imoba by the bench** sets off when Brim has stood still next to it for three seconds. It leads through the tunnel to the slab, in about 55 seconds, and waits when Brim falls behind.
+- **Looking up at the slab:** stand still at the bottom of the shaft, or keep the up key held after a jump.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

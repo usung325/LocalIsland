@@ -15,6 +15,8 @@ import { RULES, makeLife } from '/page/life.mjs';
 import { makeShells } from '/page/shells.mjs';
 import { openSave } from '/page/save.mjs';
 import { makeWays } from '/page/ways.mjs';
+import { makeSeen } from '/page/story/seen.mjs';
+import { GAZE, WIND, makeQuiet } from '/page/wind.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const LOOK = { near: 38 };   // how many of the picture's pixels a metre is
@@ -28,7 +30,7 @@ try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) 
 const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
 export const app = { ways, save, trouble: '', clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
 window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said with the rest, in the corner
-const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')); app.body = body; app.life = life; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
+const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')), quiet = makeQuiet(R, makeSeen(save)); app.body = body; app.life = life; app.quiet = quiet; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
 // ---- what Brim does, as the model shows it ----
 const him = { move: 'stand', since: 0, turn: 70, stride: 0, idle: 0, sits: false, air: 0 };
@@ -49,18 +51,20 @@ const AWAY = -60, shown = () => {   // its shadow stays on whatever is below it
   return { move: him.move, at: [body.x, floor, FRONT], lift: body.y - floor, turn: him.turn, since: him.move === 'run' ? app.clock - him.stride : him.since, ease: body.on ? 0.1 : 0.06 };
 };
 
-// ---- the imobas, which drift in the shaft, and look at Brim when it comes near ----
-const drifters = [[-2.0, 15.4], [-0.9, 19.2], [-1.6, 24.8]].map(([x, y], i) => ({ x, y, i, at: [x, y, -0.4], turn: 20, move: 'drift', since: 0 }));
-function drift(m, t, dt) {
-  m.at = [m.x + Math.sin(t * 0.19 + m.i * 2.1) * 0.5, m.y + Math.sin(t * 0.13 + m.i) * 1.3, -0.4]; const near = Math.hypot(body.x - m.at[0], body.y - m.at[1]) < 1.7, move = near ? 'notice' : 'drift'; if (move !== m.move) { m.move = move; m.since = t; }
-  m.turn = ease(m.turn, near ? Math.sign(body.x - m.at[0]) * 55 : 50 * Math.sin(t * 0.21 + m.i * 2), dt * 2);
+// ---- what happens by itself: the imobas, the wind over the bench, and the look up at the slab (wind.mjs). Here it's only drawn ----
+const one = (build) => { const B = makeBuilder(4, W.COLOURS), S = KIT.sculpt(makeSculpt(B)); build(S); S.bake(); return B.finish({ cam: { target: [0, 0, 0], dist: 5, pitch: 0.4, yaw: 0 }, detail: 14, radius: 1 }); };
+const bit = (r, size, res) => one((S) => S.ball([0, 0, 0], size, { r, em: true, fl: { nd: true } }, { res })), small = () => ({ breeze: bit([48], [0.1, 0.011, 0.011], 0.016), breath: bit([47], [0.1, 0.011, 0.011], 0.016), speck: bit([48], 0.015, 0.016), grit: bit([8], 0.024, 0.025) });   // nd: no outline around them
+const looks = (name, i) => (name === 'breeze' && Math.floor(i / WIND.dashes) % 3 === 1 ? 'breath' : name);   // some streaks are fainter
+const AIR = [['breeze', WIND.streaks * WIND.dashes, () => quiet.wind.streaks()], ['speck', WIND.specks, () => quiet.wind.specks()], ['grit', GAZE.dust, () => quiet.gaze.dust()]], shownAir = new Set();
+function air() {
+  for (const [name, many, poses] of AIR) { const all = poses(); for (let i = 0; i < many; i++) { const id = `${name}_${i}`, p = all[i]; if (!p) { if (shownAir.delete(id)) group.update(id, { visible: false }); continue; } shownAir.add(id); const c = Math.cos(p.angle), s = Math.sin(p.angle); group.update(id, { visible: true, position: [p.x, p.y, p.z], rotation: [c, -s, 0, s, c, 0, 0, 0, 1], scale: p.size }); } }
 }
 
 // ---- the keys ----
 const down = new Set(), KEY = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', z: 'jump', k: 'jump', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', h: 'mend', r: 'again', 1: 'hit', 2: 'heavy' };
 const DROPS = asked.get('at') === 'shortcut' && !R.covered();   // came down through the hole in the town
 function drop() { home(); body.put(R.HATCH.x, R.GROUND - 0.7); body.vy = -4; body.side = -1; him.safe = { ...R.START }; app.dark = 0.45; }
-function home() { him.sits = false; him.trip = null; body.put(R.START.x, R.START.y); him.safe = { ...R.START }; Object.assign(app.run, { on: false, time: 0, falls: 0, high: 0, done: false }); body.jumps = 0; }
+function home() { him.sits = false; him.trip = null; quiet.afresh(); body.put(R.START.x, R.START.y); him.safe = { ...R.START }; Object.assign(app.run, { on: false, time: 0, falls: 0, high: 0, done: false }); body.jumps = 0; }
 function again() { life.afresh(); home(); }   // everything as at first
 // ---- the bench: it gives back all health and is where Brim wakes after losing. What's kept is in this browser until the game has a save ----
 const BENCH = 'cave bench';
@@ -82,7 +86,7 @@ function look() {
   const { on } = body; if (on && !body.lock && body.x > on.x0 + 0.1 && body.x < on.x1 - 0.1 && !(app.thorns && R.pricked(body.x, body.y, 0.27))) him.safe = { x: body.x, y: body.y };
 }
 export function key(name, on) {
-  const what = KEY[name.length === 1 ? name.toLowerCase() : name]; if (!what) return false;
+  const what = KEY[name.length === 1 ? name.toLowerCase() : name]; if (on && !down.has(what)) quiet.key(); if (!what) return false;
   if (!on) { down.delete(what); return true; } if (down.has(what)) return true; down.add(what);
   if (what === 'again') { again(); $('dark').style.opacity = 0; } if (what === 'hit' || what === 'heavy') { hit(RULES[what]); return true; } if (him.trip || what === 'mend') return true;
   const bench = body.on && Math.abs(body.x - R.SEAT.x) < 0.8 && Math.abs(body.y - R.SEAT.floor) < 0.05;
@@ -109,7 +113,7 @@ export function paint(t) {
   const cam = camera(), s = size(), half = (s.height * cam.px) / 2 / CP + 0.4; fit(s); let n = base.counts.reduce((a, b) => a + b, 0);
   const side = (s.width * cam.px) / 2 + 0.4, slab = R.covered();
   for (const p of parts) { const [from, to] = p.wide || [-6, 6], on = (p.thorns ?? app.thorns) === app.thorns && (p.slab ?? slab) === slab && p.x + from < cam.target[0] + side && p.x + to > cam.target[0] - side && p.y - (p.low || 0) < cam.target[1] + half && p.y + p.tall > cam.target[1] - half; if (on !== p.on) { p.on = on; group.update(p.id, { visible: on }); } if (on) n += models[`room_${p.room}.near`].count; } app.count = n;
-  const deep = shut() ? 1 : 1 - rise(R.GROUND - 6, R.GROUND + 0.4, cam.target[1]), key = deep.toFixed(2); if (key !== coloursFor) { coloursFor = key; colours = W.light(DAY, Number(key)); }   // from the dark up into the daylight
+  const deep = shut() ? 1 : 1 - rise(R.GROUND - 6, R.GROUND + 0.4, cam.target[1]), used = shut() ? quiet.gaze.k : 0, key = `${deep.toFixed(2)} ${used.toFixed(2)}`; if (key !== coloursFor) { coloursFor = key; colours = W.light(DAY + (1 - DAY) * used, Number((deep - 0.16 * used).toFixed(3))); }   // from the dark up into the daylight. used: whoever looks up at the slab gets used to the dark, so that it can be read, by day and at night
   renderer.render(base.world, { width: s.width, height: s.height, time: t, instances: group, ...(!fresh && { changedRows: [] }), paletteRemap: colours, outline: true, dither: 0.2, damp: false, colored: false, camera: cam }); fresh = false;
 }
 app.paint = paint; app.stale = () => { fresh = true; };
@@ -118,7 +122,8 @@ app.paint = paint; app.stale = () => { fresh = true; };
 // where the camera wants to look. Not further down than the floor of the first room, because there's nothing below it
 // Under the slab it doesn't look up past that either: it's as dark there as further down
 const shut = () => R.covered() && R.part(body.x, body.y) === 'shortcut';
-const aim = () => { const half = size().height / numbers.near / 2, y = Math.max(body.y + 0.75, half - 1.1); return [R.view(body.x, body.y), shut() ? Math.min(y, Math.max(R.GROUND + 0.7 - half, half - 1.1)) : y]; };
+const half = () => size().height / numbers.near / 2, top = () => Math.max(R.GROUND + 0.7 - half(), half() - 1.1); let eye = [0, 2, 0];   // top: as far up as it looks under the slab. eye: where it is while nobody looks up
+const aim = () => { const y = Math.max(body.y + 0.75, half() - 1.1); return [R.view(body.x, body.y), shut() ? Math.min(y, top()) : y]; };
 export function step(t, dt) {
   app.clock = t;
   life.step(dt);
@@ -134,10 +139,12 @@ export function step(t, dt) {
   if (body.y < R.LOWEST && !him.trip) home();   // out through the bottom, where visitors will come from: back to the bench. Falling costs nothing
   if (long && body.on && body.y > R.GROUND - 0.05 && !ways.climbed) ways.set({ climbed: true });   // from now on the slab up there gives way
   const out = body.y > R.GROUND - 0.05 && (!long ? 'shortcut' : body.x > R.EXIT && 'cave mouth'); if (out && !app.gone) { app.gone = out; if (!app.stay) location.href = `/?at=${out.replace(' ', '+')}&day=${DAY}`; }
-  act(t, dt); for (const m of drifters) drift(m, t, dt); base.world.anim.update(dt, t); shells(life, RULES, dt);
-  const [x, y] = aim(); app.at = [ease(app.at[0], x, dt * 7), ease(app.at[1], y, dt * (Math.abs(y - app.at[1]) > 1.6 ? 12 : 7)), 0]; if (Math.abs(y - app.at[1]) > 6) app.at = [x, y, 0];
+  act(t, dt); quiet.step(t, dt, { x: him.sits ? R.SEAT.x : body.x, y: him.sits ? R.SEAT.y : body.y, vx: body.vx, on: !him.trip && !body.lock && body.on, sits: him.sits, up: down.has('up') }); air(); base.world.anim.update(dt, t); shells(life, RULES, dt);
+  const [x, y] = aim(); eye = [ease(eye[0], x, dt * 7), ease(eye[1], y, dt * (Math.abs(y - eye[1]) > 1.6 ? 12 : 7)), 0]; if (Math.abs(y - eye[1]) > 6) eye = [x, y, 0];
+  const { k } = quiet.gaze, up = [R.HATCH.x, top(), 0]; app.at = k ? eye.map((v, i) => v + (up[i] - v) * k) : eye;   // the look up at the slab, and back to where it would be without it
 }
-Object.assign(app, { step, camera, him, again, hit, rest, drop, rooms: R, settle() { app.at = [...aim(), 0]; } });
+Object.assign(app, { step, camera, him, again, hit, rest, drop, rooms: R, settle() { eye = app.at = [...aim(), 0]; } });
+app.play = async (secs) => { app.busy = true; const n = Math.round(secs * 60); for (let i = 1; i <= n; i++) { step(app.clock + 1 / 60, 1 / 60); if (i % 60 === 0) await null; } paint(app.clock); };   // by hand, for checks and pictures: a page that isn't in front gets no pictures of its own
 
 const frames = []; let before = 0; app.frames = frames;
 function draw(ms) {
@@ -173,8 +180,8 @@ if (asked.has('bare')) document.body.classList.add('bare');
 async function begin() {
   for (;;) { try { await fetchModels(/^room_/, (n) => { $('say').textContent = `fetching the cave: ${n} pieces to go`; }); if (R.STACK.every((s) => models[`room_${s.room}.near`])) break; throw 0; } catch { $('say').textContent = 'the cave is being baked, a moment'; await new Promise((r) => setTimeout(r, 1200)); } }
   const who = (f) => ({ now: f });
-  base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, ...drifters.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
-  group = createSplatInstances(Object.fromEntries(Object.keys(R.ROOMS).map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; })), parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false }))); app.group = group;
+  base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, ...quiet.drifters.list.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
+  group = createSplatInstances(Object.fromEntries(Object.keys(R.ROOMS).map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; }).concat(Object.entries(small()).map(([k, m]) => [k, { data: m.data, count: m.count, pal: m.pal }]))), [...parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false })), ...AIR.flatMap(([name, many]) => Array.from({ length: many }, (_, i) => ({ id: `${name}_${i}`, prototype: looks(name, i), position: [0, -9, 0], visible: false })))]); app.group = group;
   again(); back(); if (DROPS) drop(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();

@@ -18,7 +18,7 @@ export const STACK = [
   ...[SHAFT, SHORT].flatMap((x) => [OUT - 0.2, OUT - 18.1].map((y) => ({ room: 'backing', x, y, tall: 0, low: 18, wide: [-11, 11] }))),
 ];
 const seat = caves.cave_scene_soft.SEAT;
-export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, HATCH = { x: SHORT, half: 1.6 };
+export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, HATCH = { x: SHORT, half: 1.6 }; export { SHAFT };
 // which part of the cave a spot is in, and where the camera's middle is there. In the shafts and rooms it follows Brim a little less than half of the way, and in the tunnel it gets from the one to the other
 const ROOM = 3.05, FOOT = SHORT - 1.6, LEAN = 0.45, near = (middle, x) => middle + (x - middle) * LEAN;
 export const part = (x, y) => (x > FOOT - 1e-6 ? 'shortcut' : x > ROOM && y < 3 ? 'tunnel' : y > 11 ? 'shaft' : 'climb');

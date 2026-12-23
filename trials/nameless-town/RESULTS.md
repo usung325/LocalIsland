@@ -241,11 +241,12 @@ Measured flat out at 1440 x 900, while other work was running on the mini. In pl
 | `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
 | `look/story-test.mjs`, `words-test.mjs`, `save-test.mjs` | check without a page that the story can be played, that every word in the game is the one in Yoo Sung's file, and that the save keeps what it should |
 | `look/words-from-spec.mjs` | makes `look/page/story/words.mjs` out of Yoo Sung's file. Run it again when that file changes |
-| `look/page/story/` | the story: `story` (what's possible right now, and what was picked), `arrival` (the first evening: its scenes, and what each option does), `words` (made by the script above, never by hand) |
+| `look/page/story/` | the story: `story` (what's possible right now, and what was picked), `arrival` (the first evening: its scenes, and what each option does), `evening` (the rest of it: her room, the decaying house, Lilt), `seen` (what isn't picked but happens, such as a skrill standing still), `words` (made by the script above, never by hand) |
 | `look/page/stage.mjs`, `shot.mjs`, `talk.mjs` | what a scene can do (go there, look at that, give this), the scene camera, and the boxes with the words and the choices |
 | `look/page/save.mjs` | the saved game: kept on the mini, and in the tab for a guest |
 | `look/walk-test.mjs`, `look/cave-test.mjs` | check without a page who can walk where in the town, and whether the cave can be climbed |
 | `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of, what's solid and what pricks, and how Brim moves, with every number |
+| `look/page/drifters.mjs`, `wind.mjs`, `animals.mjs` | what happens by itself: the imobas in the cave and where they lead, the wind over the bench and the look up at the slab, and the skrills in the town |
 | `look/page/slab.mjs`, `ways.mjs` | the slab over the shortcut: what a blow does to it, and where its pieces are. And which ways are open, kept in the save |
 | `look/page/life.mjs`, `shells.mjs` | Brim's health: its rules, with every number, and how it's drawn |
 | `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does, by themselves or in a scene), `paths` (how somebody finds the way), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |

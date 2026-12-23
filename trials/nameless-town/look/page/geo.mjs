@@ -49,7 +49,11 @@ export const SHORT = { x: lock(1).at[0], z: lock(1).at[2] - 1 }, SLAB = 2.9;
 export const hatch = (x, z) => inBox(x - SHORT.x, z - SHORT.z, [-1.7, 1.7, -1.2, 1.1]);
 const ragged = (x, z) => (smooth(x * 0.075 + 3, z * 0.075) - 0.5) * 8 + (rough(x * 0.3, z * 0.3 + 5) - 0.5) * 3.5;
 const GAP = [[47, 0, -24], [46.6, 0, -6], [43.4, 0, 0], [43.4, 0, 5], [45, 0, 18]], gap = road(GAP, 1.9);   // Claude's: a cleft, so that the rubble really closes the way to the wasteland edge
+// Candela's room, the inside of her house, stands in the same world, so far away that nobody ever sees it from the town, nor the town from
+// there. Its floor is level, and what's solid in it comes from the model, like everywhere else. Whoever goes in is simply somewhere else then
+export const ROOM = { id: 'room', model: 'home_furnished--0', piece: 'home_furnished', x: 300, y: 0, z: 0, way: 0, r: 3.6, tall: 2.8, solid: true, open: true, looks: ['near'], with: { kept: false } }, indoors = (x) => x > 250;
 export function rimBody(x, z) {
+  if (indoors(x)) return ROOM.r - Math.hypot(x - ROOM.x, z - ROOM.z);
   let v = -60; for (const id in AREA) v = either(v, AREA[id](x, z), 4); v += ragged(x, z);
   const d = along(ROAD.down, x, z).far; if (d < 5) v = Math.max(v, 2.6 - d);   // the top of the stairs stands out of the cliff
   const g = along(gap, x, z).far; if (g < 8) v = Math.min(v, Math.max(g - gap.half - (rough(x * 0.5, z * 0.5) - 0.5) * 1.6, 2.5 - along(ROAD.waste, x, z).far));
@@ -69,7 +73,7 @@ export function wild(x, z) {   // the ground before there were ways and houses
   if (AREA.ridge(x, z) > -3) h = Math.max(h, ridge(x, z) + h * 0.3); return h;
 }
 export function surface(x, z) {
-  let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
+  if (indoors(x)) return ROOM.y; let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
   for (const p of ROADS) { const { far, y } = along(p, x, z); if (far < p.half + p.soft) h = mix(y, h, rise(p.half + 0.2, p.half + p.soft, far)); }
   return h;
 }
@@ -123,7 +127,10 @@ export const FLOWERS = [[-52.4, 5.2], [-44.2, 3.6], [-37, 2.9], [-29.4, 5.6], [-
 STUFF.push(...FLOWERS); { const [x, z] = turned([-0.78, 4.12], home.way); STUFF.push({ id: 'flower_door', model: 'flower--0', piece: 'flower', x: home.x + x, z: home.z + z, way: 100, r: 0.2, tall: 0.35, small: true }); }
 export const HELD = ['flower_picked--0'];   // what somebody can have in their hands
 // what a closed way looks like once it's open. It stands where the closed one stood, and only one of the two is ever there (page/slab.mjs)
-export const OPENED = STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })), SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
+// The decaying house is there twice as well: with the ornament's light on its walls, and without, once the ornament is gone
+export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })),
+  ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
+STUFF.push(ROOM);
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
 export const FIRE = { x: 3, z: -2.6 }, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 

@@ -115,11 +115,46 @@ const SHAPES = [[-1.15, 0.2, 1.8, 0.5, 0.1], [-0.5, -1.1, 2.0, 0.15, -0.12], [0.
 const DIM = { r: [32] };   // their shadows: a darker tone of the blue ground in there, because the usual one is made for grass
 const PALE = { r: [46, 47, 48, 48, 49], g: LIT }, NAMES = ['a', 'b', 'c', 'd', 'e'];
 const ease = (list, t) => { for (let i = 1; i < list.length; i++) if (t <= list[i][0]) { const [a, v] = list[i - 1], [b, w] = list[i], k = (t - a) / (b - a); return v + (w - v) * k * k * (3 - 2 * k); } return list.at(-1)[1]; };
+// They stand still, or drift, or come down around the ornament. What they do is worked out as where each foot is, how high, which way it has
+// turned, and how far its tip leans to the right and to the front, in degrees
+const tilted = (turn, right, front) => {   // the three turns that a part takes, for one that has turned and then leans
+  const k = Math.PI / 180, by = hypot(right, front) * k || 1e-9, x = (front * k) / by, z = (-right * k) / by, c = cos(by), s = sin(by), a = cos(turn * k), b = sin(turn * k), m = [[c + x * x * (1 - c), -z * s, x * z * (1 - c)], [z * s, c, -x * s], [x * z * (1 - c), x * s, c + z * z * (1 - c)]];
+  const at = (r, q) => [m[r][0] * a - m[r][2] * b, m[r][1], m[r][0] * b + m[r][2] * a][q]; return [atan2(-at(1, 2), at(2, 2)), Math.asin(clamp(at(0, 2), -1, 1)), atan2(-at(0, 1), at(0, 0))].map((v) => v / k);
+};
+const still = (t, i) => [wave(t, 6, 1.1, i * 0.27), wave(t, 12, 5, i * 0.4), wave(t, 6, 1.7, i * 0.31 + 0.2)];
+// loose from the ground: each on a slow round of its own, and its tip comes along late
+const adrift = (t, i) => {
+  const on = rise(0, 2.4, t), every = 7.5 + i * 0.8, late = i * 0.37, [a, b, c] = still(t, i), go = (q) => [wave(t, every, 0.098, late + q) - wave(0, every, 0.098, late) * (1 - on), wave(t, every * 1.5, 0.07, late * 1.7 + q)];
+  const [x, z] = go(0), [fromX, fromZ] = go(-0.11); return { pos: [x * on, (0.055 + wave(t, every * 0.8, 0.04, late)) * on, z * on], rot: [a - (z - fromZ) * 42 * on, b + wave(t, every * 1.3, 9, late) * on, c + (x - fromX) * 42 * on] };
+};
+// around the ornament: how far around it each ends up (0 is in front), how far off, how deep it sinks, how far it leans in, and when it sets off
+const AROUND = [[-90, 0.98, 0.3, 19, 0.12], [-148, 1.2, 0.46, 19, 0.28], [-174, 1.25, 0.8, 20, 0], [152, 1.15, 0.56, 18, 0.35], [102, 0.94, 0.16, 21, 0.2]], COMES = 2.75;
+const gathered = (t, i) => {
+  const [x, , z] = SPOTS.ornament, [deg, off, deep, over, wait] = AROUND[i], [X, Z, , look] = SHAPES[i], g = deg / 360, side = [sin(g * TURN), cos(g * TURN)], k = rise(wait, wait + COMES, t), lean = rise(wait + 0.5, wait + COMES + 0.1, t), late = i * 0.29, on = rise(0, 1.2, t) * (0.4 + 0.6 * k);
+  const face = ((((deg + 180 - (look * 360) / TURN) % 360) + 540) % 360) - 180, there = [x + side[0] * off - X, z + side[1] * off - Z], in_ = over * lean + wave(t, 5.2, 1.6, late) * on, across = wave(t, 6.8, 1.9, late + 0.3) * on;
+  const pos = [there[0] * k, 0.09 * sin(Math.PI * clamp((t - wait) / 1.5)) - deep * rise(wait + 0.7, wait + COMES, t) + wave(t, 4.4, 0.014, late) * on, there[1] * k];
+  return { pos, rot: tilted(face * 0.75 * k + wave(t, 7.6, 3, late) * on, -side[0] * in_ + side[1] * across, -side[1] * in_ - side[0] * across), foot: -pos[1] * Math.tan((in_ * TURN) / 360), side };
+};
+// each with its shadow, which stays on the ground below it
+const all = (how) => (t) => Object.fromEntries(NAMES.flatMap((n, i) => { const { pos, rot, foot = 0, side = [0, 0] } = how(t, i); return [[n, { pos, rot }], [`${n}_shade`, { pos: [pos[0] - side[0] * max(0, foot), 0, pos[2] - side[1] * max(0, foot)] }]]; }));
 const FIGURE = [[0, 0.135], [0.12, 0.085], [0.38, 0.12], [0.6, 0.1], [0.84, 0.04], [1, 0.012]];   // how wide it is on the way up
 
 // ---- the ornament ----
 const DOME = { r: [32, 32, 9, 9, 10, 63], g: LIT }, SWIRL = { r: [62, 41, 41, 42], g: LIT, b: 0.1 }, SHINE = { r: [35, 36], em: true }, AWAY = { pos: [0, -60, 0] };
 const around = (y) => (y < 0.055 ? 0.081 - 0.1 * y : 0.0755 * Math.sqrt(max(0, 1 - Math.pow((y - 0.055) / 0.075, 2.3))));   // how wide it is at a height
+
+// ---- dust that comes loose from the broken edge over the hole, and falls inside. Seen from the house's middle, like the pale shapes ----
+const EDGE = [[-1.35, 3.8, 2.3], [-0.6, 4.05, 2.15], [0.1, 4.2, 2.05], [0.7, 4.5, 1.9], [1.2, 4.55, 1.55], [1.65, 4.4, 1.15], [2.3, 4.3, 0.7]], SPECKS = 36, STREAKS = 5, GRAINS = ['core', 'around'];
+// each: where it comes loose, when, how fast it ends up falling, and how far it's carried
+const FALLS = Array.from({ length: SPECKS + STREAKS }, (_, i) => {
+  const streak = i >= SPECKS, r = (k) => noise(i * 1.7 + 3, k), u = ((i * 0.618 + 0.13) % 1) * (EDGE.length - 1), n = min(EDGE.length - 2, floor(u)), at = EDGE[n].map((v, k) => v + (EDGE[n + 1][k] - v) * (u - n));
+  return { at: [at[0] + (r(1) - 0.5) * 0.3, at[1] - r(2) * 0.15, at[2] - Math.pow(r(3), 1.5) * 1.3], from: streak ? 0.25 + (i - SPECKS) * 0.42 : 0.22 + 1.85 * Math.pow(r(4), 1.4), fast: streak ? 4.4 + r(5) : 1.95 + r(5) * 1.1, by: [(r(6) - 0.5) * 0.5, (r(7) - 0.5) * 0.4], size: streak ? 0.0075 : 0.014 + r(8) * 0.009, long: 0.18 + r(9) * 0.14, streak };
+});
+const FLOOR = -0.03, dustAt = (t) => Object.fromEntries(FALLS.flatMap((f, i) => {
+  const u = t - f.from, soon = 0.3, y = f.at[1] - f.fast * (u - soon * (1 - Math.exp(-max(0, u) / soon))), gone = { [`core${i}`]: AWAY, ...(!f.streak && { [`around${i}`]: AWAY }) }; if (u < 0 || y < FLOOR - (f.streak ? f.long : 0.03)) return Object.entries(gone);
+  const pos = [f.at[0] + f.by[0] * u * 0.5 + wave(u, 1.9, 0.05, i * 0.3) * min(1, u), y, f.at[2] + f.by[1] * u * 0.5];
+  return f.streak ? [[`core${i}`, { pos }]] : [[`core${i}`, { pos }], [`around${i}`, y > 0.62 + f.size * 12 ? { pos } : AWAY]];   // the outside of it goes first, then the floor takes the rest
+}));
 
 module.exports = {
   decaying_house: { name: 'The decaying house', beside: [1, 0, 6.6], sheet: '1a237914-env-decaying-house-spec.md', SPOTS, sculpt(S, { res = 0.088, glow = true } = {}) {
@@ -139,11 +174,13 @@ module.exports = {
     const [x, y, z] = SPOTS.ornament; S.tube([[x, y + HANGS + TALL - 0.015, z], [x, 5.6, z]], 0.018, 0.018, { r: [47] }, { res: 0.03 });
   } },
   pale_shapes: { name: 'The pale shapes inside', sheet: '1a237914-env-decaying-house-spec.md', NEEDED: ['root', ...NAMES],
-    PARTS: { root: { pivot: [0, 0, 0] }, ...Object.fromEntries(NAMES.map((n, i) => [n, { pivot: [SHAPES[i][0], 0, SHAPES[i][1]], parent: 'root' }])) },
-    MOVES: { stand: (t) => Object.fromEntries(NAMES.map((n, i) => [n, { rot: [wave(t, 6, 1.1, i * 0.27), wave(t, 12, 5, i * 0.4), wave(t, 6, 1.7, i * 0.31 + 0.2)] }])) },
+    PARTS: { root: { pivot: [0, 0, 0] }, ...Object.fromEntries(NAMES.flatMap((n, i) => [n, `${n}_shade`].map((k) => [k, { pivot: [SHAPES[i][0], 0, SHAPES[i][1]], parent: 'root' }]))) },
+    // drift: goes on and on. gather: about 3 seconds, then they stay there. Drifting, they're up to 15 cm off their places, and by themselves they'd be back in 0.2 s: with `ease: 1` in what the page says they're doing, they take their time
+    MOVES: { stand: (t) => Object.fromEntries(NAMES.map((n, i) => [n, { rot: still(t, i) }])), drift: all(adrift), gather: all(gathered) },
     sculpt(S, { res = 0.012 } = {}) {
+      S.ball([0, -0.25, 0], 0.012, DIM, { tag: 'root', res }); S.bake();   // the root needs something, and their shadows go with them: a crumb under the floor
       SHAPES.forEach(([x, z, high, look, lean], i) => {
-        S.lathe([x, -0.004, z], 0.024, 0.2, DIM, { tag: 'root', res: res * 1.8, target: { castsShadow: false } });
+        S.lathe([x, -0.004, z], 0.024, 0.2, DIM, { tag: `${NAMES[i]}_shade`, res: res * 1.8, target: { castsShadow: false } });
         const mid = (t) => { const o = 0.045 * sin(t * 5 + i * 2) * t - lean * 0.3 * sin(t * Math.PI) + lean * Math.pow(t, 4); return [x + cos(look) * o, 0.01 + high * (t - 0.02 * Math.pow(t, 6)), z - sin(look) * o]; };
         const mod = (a, y, c) => {   // the opening, and the folds that run up to the tip
           const t = clamp(y / high), m = mid(t), g = atan2(a - m[0], c - m[2]) - look - 0.5 * (t - 0.5), slit = 0.42 * sin(clamp((t - 0.16) / 0.6) * Math.PI);
@@ -153,7 +190,7 @@ module.exports = {
       });
     } },
   ornament: { name: 'The ornament', sheet: '20ee2984-prop-surface-ornament-spec.md', NEEDED: ['root', 'body'], HANGS,
-    PARTS: { root: { pivot: [0, 0, 0] }, body: { pivot: [0, TALL - 0.015, 0], parent: 'root' }, glow: { pivot: [0, 0, 0], parent: 'body' }, pool: { pivot: [0, 0, 0], parent: 'root' } },
+    PARTS: { root: { pivot: [0, 0, 0] }, body: { pivot: [0, TALL - 0.015, 0], parent: 'root' }, glow: { pivot: [0, 0, 0], parent: 'body' }, pool: { pivot: [0, 0, 0], parent: 'root' }, shade: { pivot: [0, 0, 0], parent: 'root' } },
     MOVES: {
       stand: (t) => ({ body: { pos: [0, HANGS, 0], rot: [wave(t, 3.1, 4), wave(t, 9.3, 40), wave(t, 4.65, 5, 0.2)] }, pool: AWAY }),   // on its thread
       drop: (t) => {   // the thread lets go: down, two small hops, and it rocks until it's still
@@ -163,10 +200,12 @@ module.exports = {
         return { body: { pos: [0, y, 0], rot: [sin(after * 13) * 15 * rock, min(t, 1.4) * 60, cos(after * 11) * 12 * rock] }, glow: { pos: [0, 0.009 * rise(0.3, 0.56, after), 0] }, pool: after > 0.56 ? {} : AWAY };
       },
       sit: () => ({ glow: AWAY, pool: AWAY }),   // on a shelf at home, where it doesn't glow any more
+      held: () => ({ pool: AWAY, shade: AWAY }),   // in somebody's hands: it glows under its rim, as it did on its thread, and nothing of it lies on the floor
     },
     sculpt(S, { res: fine = 0.012 } = {}) {
       const res = fine * 0.62;
-      S.lathe([0, -0.004, 0], 0.024, 0.09, DIM, { tag: 'root', res: res * 1.6, target: { castsShadow: false } }); S.bake();
+      S.ball([0, 0.002, 0], 0.005, DIM, { tag: 'root', res }); S.bake();   // a crumb under it, because the root needs something and in a hand there's no shadow
+      S.lathe([0, -0.004, 0], 0.024, 0.09, DIM, { tag: 'shade', res: res * 1.6, target: { castsShadow: false } }); S.bake();
       const o = { tag: 'body', res }, sun = S.sun; S.sun = [-0.33, 0.88, 0.34];
       S.lathe([0, 0.006, 0], 0.122, (t) => max(0.004, around(t * 0.122 + 0.006)), { ...DOME, mod: (x, y, z) => { const n = noise(floor(atan2(x, z) * 3.5 + y * 30), floor(y * 45)); return y > 0.095 ? n * 0.2 : (n - 0.6) * 0.14; } }, o);
       S.torus([0, 0.009, 0], 0.0775, 0.006, { r: [9, 10, 63], g: LIT }, o);
@@ -181,6 +220,18 @@ module.exports = {
       S.torus([0, 0.018, 0], 0.083, 0.0075, SHINE, { tag: 'glow', res: res * 1.1 }); S.ball([0, -0.002, 0], [0.066, 0.022, 0.066], SHINE, { tag: 'glow', res: res * 1.3 });
       S.bake(); for (const [h, r, c] of [[0.025, 0.165, 47], [0.029, 0.12, 48]]) { S.lathe([0, 0, 0], h, r, { r: [c], em: true }, { tag: 'pool', res: res * 2, target: { castsShadow: false } }); S.bake(); }   // and falls on the ground around it
       S.bake(); S.sun = sun;
+    } },
+  // stand: nothing there. fall: once, for 4.4 seconds, and nothing after it. Put it where the pale shapes are, at SPOTS.shapes
+  falling_dust: { name: 'Falling dust', sheet: '1a237914-env-decaying-house-spec.md', NEEDED: ['root'], SECONDS: 4.4,
+    PARTS: { root: { pivot: [0, 0, 0] }, ...Object.fromEntries(FALLS.flatMap((f, i) => (f.streak ? ['core'] : GRAINS).map((k) => [`${k}${i}`, { pivot: [0, 0, 0], parent: 'root' }]))) },
+    MOVES: { stand: () => dustAt(-1), fall: dustAt },
+    sculpt(S, { res = 0.012 } = {}) {
+      S.ball([0, -0.25, 0], 0.012, DIM, { tag: 'root', res }); S.bake();   // a crumb under the floor: the root needs something
+      FALLS.forEach((f, i) => {
+        const mat = { r: [f.streak ? 47 : [48, 49, 48, 47][i % 4]], em: true, fl: { nd: true } }, o = { target: { castsShadow: false } };
+        if (f.streak) { S.tube([[0, 0, 0], [0.004, f.long * 0.5, 0], [0, f.long, 0]], (q) => f.size * (0.45 + 0.55 * sin(q * Math.PI)), 0, mat, { ...o, tag: `core${i}`, res: res * 1.3 }); S.bake(); return; }
+        S.ball([0, 0, 0], f.size * 0.55, mat, { ...o, tag: `core${i}`, res: res * 1.15 }); S.bake(); S.ball([0, 0, 0], [f.size * 1.15, f.size * 0.8, f.size], mat, { ...o, tag: `around${i}`, res: res * 1.25 }); S.bake();
+      });
     } },
   feather: { name: 'A pale feather', sheet: '1a237914-env-decaying-house-spec.md', NEEDED: ['root', 'body'], PARTS: { root: { pivot: [0, 0, 0] }, body: { pivot: [0, 0.03, 0], parent: 'root' } },
     MOVES: {
