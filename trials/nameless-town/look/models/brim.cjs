@@ -124,6 +124,6 @@ function model(sizes = {}) {
     S.tube([at(0.68), at(0.1)], 0.038, 0.034, DARK, iron('sheath')); S.tube([at(0.1), at(0)], 0.036, 0.022, COPPER, iron('sheath'));
     S0.bake(); S0.sun = sun;   // the light is worked out in the bake, so it has to come before the sun goes back
   }
-  return { slot: 'character', name: 'Brim', PALETTE, GLOWS, SIZES: z, SLIDERS, PARTS, MOVES: moves(k), sculpt };
+  return { slot: 'character', name: 'Brim', SOLE: SOLE * k, PALETTE, GLOWS, SIZES: z, SLIDERS, PARTS, MOVES: moves(k), sculpt };
 }
 module.exports = { ...model(), model };

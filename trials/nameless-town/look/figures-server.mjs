@@ -1,4 +1,4 @@
-// Serves the page for looking at the two figures. It listens on this computer and on Tailscale only, never on the home network, and it
+// Serves the pages for looking at the two figures (/) and at everything else that's made for the town (/assets). It listens on this computer and on Tailscale only, never on the home network, and it
 // has nothing private on it, so it needs no key.   INK_STUDIO=<folder> node figures-server.mjs [--port 7181]
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,9 +14,10 @@ const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[a
 
 // what can be fetched, and from where. Nothing else can be reached
 const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8' };
 function find(url) {
   if (url === '/') return path.join(HERE, 'page', 'figures.html');
+  if (url === '/assets') return path.join(HERE, 'page', 'assets.html');
   for (const [prefix, dir] of MOUNTS) if (url.startsWith(prefix)) { const file = path.resolve(dir, url.slice(prefix.length)); return file.startsWith(dir + path.sep) ? file : null; }
   return null;
 }
@@ -44,6 +45,7 @@ function handle(req, res) {
   if (req.method === 'POST' && req.url === '/sizes' && req.headers['content-type'] === 'application/json') return takeSizes(req, say);
   if (req.method !== 'GET' && req.method !== 'HEAD') return say(405, 'not allowed');
   let url; try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return say(400, 'bad request'); }
+  if (url === '/assets.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(fs.readdirSync(path.join(HERE, 'models', 'assets')).filter((n) => /^[a-z_]+\.cjs$/.test(n)).sort())); }
   const file = find(url), type = file && TYPES[path.extname(file)];
   if (!type) return say(404, 'not found');
   let st; try { st = fs.statSync(file); } catch { return say(404, 'not found'); }
@@ -51,7 +53,10 @@ function handle(req, res) {
   if (!zipped.has(key)) {
     let body = fs.readFileSync(file);
     // the models are written for Node, where the picture tool reads them. A page gets the same file as a module
-    if (path.extname(file) === '.cjs') body = Buffer.from(`const module = { exports: {} };\n${body}\nexport default module.exports;\n`);
+    if (path.extname(file) === '.cjs') {   // what it requires becomes an import
+      const wants = []; const text = String(body).replace(/(?<!typeof )\brequire\((['"])(\.[^'"]+)\1\)/g, (all, _, from) => (wants.push(from), `required${wants.length}`));
+      body = Buffer.from(`${wants.map((from, i) => `import required${i + 1} from '${from}';`).join('')}const module = { exports: {} };\n${text}\nexport default module.exports;\n`);
+    }
     zipped.set(key, zlib.gzipSync(body, { level: 6 }));
   }
   const body = zipped.get(key);

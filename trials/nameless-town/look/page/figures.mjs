@@ -26,19 +26,20 @@ function make(res) {
   const who = shown(), models = who.map((n) => FILES[n].model(sizes[n])), places = who.length === 2 ? [-0.38, 0.38] : [0], own = now.outline === 'own', by = GROUND.length, palette = [...GROUND, ...models[0].PALETTE], t0 = performance.now();
   const list = models.map((model, i) => ({ model, by, now: () => ({ move: now.move, at: [places[i], looking.empty ? -90 : 0, 0], turn, since }) }));
   const grass = { r: [1, 2, 3], mod: () => 0.02, line: false }, above = () => pitch > 0.3, here = [0, 0, 0], gone = [0, -90, 0];
-  const stage = { far: () => ({ pos: above() ? here : gone }), under: () => ({ pos: above() ? gone : here }) };
+  const stage = { far: () => ({ pos: above() ? here : gone }), under: () => ({ pos: above() ? gone : here }), side: () => ({ pos: above() ? gone : here }) };
   const ground = (S) => {   // a meadow. From above it goes on past the edges of the picture. From the side it's a strip, with earth under it
     // each piece is baked on its own: on one level the first patch gets the other's dots, and ground counts as solid all the way down, so it hides what's in it.
-    // It may only get coarse where it's further than RANGE from the middle, seen along the camera, or the dark outline goes along its rows
-    // And the bigger its dots, the thicker they are, so the coarser ground lies a little lower (y): then the tops of all of them are on one level, and it doesn't hide their feet from the side
-    const strip = (from, to, wide, res, tag) => { S.ground(grass, { y: LOW, edge: 0, res, tag, rad: 40, keep: (x, z) => Math.abs(x) < wide && z > from && z < to && Math.hypot(x, z) > 1.2 }); S.bake(); };
-    S.ground(grass, { rad: 1.4, res: 0.035, edge: 0 }); S.bake(); strip(-4.9, 2, 18, 0.11);
-    strip(-5.8, -4.7, 18, 0.11, 'far'); strip(1.8, 5.8, 18, 0.11, 'far'); strip(-36, -5.4, 36, 0.5, 'far'); strip(5.4, 36, 36, 0.5, 'far');
+    // From above it may only get coarse where it's further than RANGE from the middle, seen along the camera, or the dark outline goes along its rows. The bigger its
+    // dots, the thicker they are, so the coarser ground lies a little lower (LOW), and they reach the middle between four of them (fat), or there's a hole of one pixel
+    const patch = (tag, res, keep, y = 0) => { S.ground(grass, { y, edge: 0, res, tag, rad: 40, keep }); S.bake(); }, strip = (from, to, wide, res) => patch('far', res, (x, z) => Math.abs(x) < wide && z > from && z < to && Math.hypot(x, z) > 1.2, LOW), fat = S.fat;
+    patch('side', 0.05, (x, z) => Math.abs(x) < 11 && z > -4.9 && z < 2);   // from the side it's all of one kind, because a seam would be a line in front of their feet
+    patch('far', 0.035, (x, z) => Math.hypot(x, z) < 1.4); S.fat = 0.72;
+    strip(-4.9, 2, 18, 0.11); strip(-5.8, -4.7, 18, 0.11); strip(1.8, 5.8, 18, 0.11); strip(-36, -5.4, 36, 0.5); strip(5.4, 36, 36, 0.5); S.fat = fat;
     S.box([0, -0.2, 1.95], [18, 0.2, 0.02], { r: [3, 3], line: false }, { res: 0.08, tag: 'under' }); S.box([0, -9.24, 1.99], [18, 9, 0.02], { r: [1, 2], line: false }, { res: 0.3, tag: 'under' });   // grass that hangs over the earth, below their feet
   };
   const made = F.build({ makeBuilder, makeSculpt, KIT }, list, { palette, before: ground, stage, res, pixel: own, RIG, finish: { radius: RANGE, ...(own ? { look: { pixel: true, outline: true } } : now.outline === 'dark' ? { outline: { c: by, edge: 0.16 } } : {}) } });
   world = made.world; fresh = true; coloursFor = ''; world.anim.update(0, clock);
-  names = models.map((model, i) => { let top = 0; for (const [tag, ids] of Object.entries(made.ids)) if (tag.startsWith(`${i}.`) && !/held|root|sheath/.test(tag)) for (const n of ids) top = Math.max(top, world.data[n * 16 + 1]); return { x: places[i], name: model.name, tall: `, ${top.toFixed(2)} m` }; });
+  names = models.map((model, i) => { let top = 0; for (const [tag, ids] of Object.entries(made.ids)) if (tag.startsWith(`${i}.`) && !/held|root|sheath/.test(tag)) for (const n of ids) top = Math.max(top, world.data[n * 16 + 1]); return { x: places[i], name: model.name, tall: `, ${(top - (model.SOLE || 0)).toFixed(2)} m` }; });
   $('names').replaceChildren(...names.map((n) => Object.assign(document.createElement('div'), { className: 'name' })));
   Object.assign(looking, { took: performance.now() - t0, splats: world.count, counts: made.counts });
 }
@@ -95,7 +96,7 @@ function panel() {
     row(set('move', [['stand'], ['walk'], ['run'], ['jump'], ['sit'], ['look']], act)),
     row(set('near', [[true, 'close'], [false, 'in game']], () => { zoom = 1; }), set('view', [['town'], ['side']], look), set('day', [[1, 'day'], [0, 'night']]),
       set('who', [['both'], ['candela', 'Candela'], ['brim', 'Brim']], () => again()), el('div', { className: 'set' }, button('turn', now.spin, () => { now.spin = !now.spin; })), el('div', { className: 'set' }, button('sizes', false, () => { now.sizing = now.who === 'both' ? 'candela' : now.who; })),
-      set('outline', [['dark', 'dark outline'], ['own', 'soft outline'], ['none']], () => again())),
+      set('outline', [['dark', 'dark outline'], ['own', 'soft outline'], ['none']], () => again()), el('a', { className: 'go', href: '/assets', textContent: 'everything else' })),
   ]));
 }
 function sizing() {
