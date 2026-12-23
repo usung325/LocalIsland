@@ -32,12 +32,18 @@ If there's none left, `RESULTS.md` says how to fetch the same version again. Ask
 | The two player models, and every other piece | `node trials/nameless-town/look/figures-server.mjs` | port 7181: `/` and `/assets` |
 | **The town,** to walk through | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` (the trial's side test) |
 | **The cave,** from the side, to run and jump through (step 2), and the shortcut back to the bench (step 4). In the town, X strikes the slab at the closed passage | the same | port 7180: `/cave` |
+| **The story,** from the first evening on. It's part of the town's page. **tools → start over** begins a new game, and the old one goes into the archive | the same | port 7180: `/` |
+| Whether the story, its words and the save hold, without a page | `node trials/nameless-town/look/story-test.mjs`, and the same with `words-test.mjs` and `save-test.mjs` | |
 | Whether the cave can be climbed with the numbers Brim has | `node trials/nameless-town/look/cave-test.mjs`, or with others: `cave-test.mjs run=3.4 high=1.3` | |
 | Whether one can walk where one should, without a page | `node trials/nameless-town/look/walk-test.mjs` (after the page has run once, or `look/prebake.mjs`) | |
 | A list of all the pieces | `node trials/nameless-town/look/asset-sheet.cjs --list` | |
 | A picture of one piece, without a browser | `node trials/nameless-town/look/asset-sheet.cjs out.png --show home_outside` | |
 
-On the mini it's `http://127.0.0.1:<port>`, from another device `http://100.91.17.19:<port>`. Another copy at the same time needs another `--port`, or for the town `PORT=7182 trials/nameless-town/start.command`. The town bakes its pieces by itself when one of them has changed, in about 15 seconds. After changing only the cave, `node trials/nameless-town/look/prebake.mjs --only room_` does it in 2.
+On the mini it's `http://127.0.0.1:<port>`, from another device `http://100.91.17.19:<port>`. Another copy at the same time needs another `--port`, or for the town `PORT=7182 trials/nameless-town/start.command`. **The game is only saved when it's played on the mini itself.** Another device can play too, but its game is gone when the tab is closed. The save is in `trials/nameless-town/saves/`, not in Git, and **each checkout has its own**: removing a worktree removes its save, so look there first. Never test on it: `node trials/nameless-town/look/server.mjs --port 7184 --save <scratch folder>` keeps another one.
+
+**The story's words** come out of Yoo Sung's file: `node trials/nameless-town/look/words-from-spec.mjs`. Never change `look/page/story/words.mjs` by hand.
+
+The town bakes its pieces by itself when one of them has changed, in about 15 seconds. After changing only the cave, `node trials/nameless-town/look/prebake.mjs --only room_` does it in 2.
 
 # Island v2
 

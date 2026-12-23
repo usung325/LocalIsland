@@ -31,7 +31,47 @@ const stride = (k, t, every, swing, knee, lean, rock) => {   // short legs and a
     held: { rot: [wave(t, every / 2, 3, 0.3), 0, 0] }, sheath: { rot: [wave(t, every / 2, 3, 0.3), 0, 0] }, ...cloth(1 + step * swing * swing * 0.0052, 4 + lean * 0.8 + step * swing * 0.2, 4 + wave(t, every, 4, 0.2)),
   };
 };
-const moves = (k) => ({
+// ---- hands that get where they have to: this finds the turns of an arm for it. The sums are those of the puppet in Ink Studio, and the same in candela.cjs ----
+const add = (a, b, by = 1) => a.map((v, i) => v + b[i] * by), mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => a.map((v) => v / Math.hypot(...a)), RAD = Math.PI / 180;
+const app = (m, v) => [0, 3, 6].map((i) => m[i] * v[0] + m[i + 1] * v[1] + m[i + 2] * v[2]), flip = (m) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => m[i]), mul = (a, b) => flip([0, 1, 2].flatMap((i) => app(a, [b[i], b[i + 3], b[i + 6]])));
+const turned = ([x, y, z] = [0, 0, 0]) => { const [a, b, c] = [x, y, z].map((v) => Math.cos(v * RAD)), [d, e, f] = [x, y, z].map((v) => Math.sin(v * RAD)); return [b * c, -b * f, e, a * f + d * e * c, a * c - d * e * f, -d * b, d * f - a * e * c, d * c + a * e * f, a * b]; };
+const degrees = (m) => [Math.atan2(-m[5], m[8]), Math.asin(Math.max(-1, Math.min(1, m[2]))), Math.atan2(-m[1], m[0])].map((v) => v / RAD);
+const swing = (a, b) => { const [x, y, z] = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c = dot(a, b), h = 1 / (1 + c); return [h * x * x + c, h * x * y - z, h * x * z + y, h * x * y + z, h * y * y + c, h * y * z - x, h * x * z - y, h * y * z + x, h * z * z + c]; };   // the shortest turn from one direction to another
+const NONE = { A: turned(), t: [0, 0, 0] }, put = (pivot, { pos = [0, 0, 0], rot } = {}, up = NONE) => { const own = turned(rot); return { A: mul(up.A, own), t: add(app(up.A, add(add(pivot, pos), app(own, pivot), -1)), up.t) }; };   // where a part is, with the one it hangs from
+const out = (p, v) => add(app(p.A, v), p.t), into = (p, v) => app(flip(p.A), add(v, p.t, -1));   // from a part's own space to the figure's, and back
+// the arm from shoulder to elbow to hand (S, E, H), with its hand at `to`. bend: which way the elbow points. first: how far the shoulder comes out
+// for it. What's still too far after that, it goes along with: nobody sees it, under the cloth
+function reach([S, E, H], to, bend, first = [0, 0, 0]) {
+  const a = Math.hypot(...add(E, S, -1)), b = Math.hypot(...add(H, E, -1)), way = add(to, add(S, first), -1), far = Math.hypot(...way), most = (a + b) * 0.985, slide = add(first, way, Math.max(0, 1 - most / far)), d = Math.max(Math.abs(a - b) * 1.05, Math.min(far, most)), u = unit(way), side = unit(add(bend, u, -dot(bend, u))), c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)));
+  const upper = add(u.map((v) => v * c), side, Math.sqrt(1 - c * c)), elbow = add(add(S, slide), upper, a), A = swing(unit(add(E, S, -1)), upper), fore = swing(app(A, unit(add(H, E, -1))), unit(add(to, elbow, -1)));
+  return [{ pos: slide, rot: degrees(A) }, { rot: degrees(mul(flip(A), mul(fore, A))) }];
+}
+
+// ---- carrying something small: both hands on it, in front of the chest and under the chin. Each of these moves also says where the middle of it
+// is (`thing`, which isn't a part: the game draws what's there), and how much of it is on the ground still, because there a big one lies higher ----
+const HANDS = { takes: 0.45, lets: 0.45, gives: 0.7, over: { pick: 0.9, put: 0.9, give: 1.2 } }, WIDE = 0.1;   // seconds, and how big the thing is that these places are for, in metres
+const carrying = (k, PARTS, ARM) => {
+  const at = (x, y, z) => [x * k, y * k, z * k], CHEST = [0, PARTS.armL.pivot[1] - 0.012 * k, 0.24 * k], GROUND = [0, WIDE / 2, 0.335 * k], GIVEN = at(0, 0.44, 0.36);
+  const chest = (body) => out(put(PARTS.body.pivot, body), CHEST);
+  const hands = (body, thing, grip = 1) => { const here = put(PARTS.body.pivot, body), all = {}; for (const [L, s] of [['L', 1], ['R', -1]]) { const [arm, fore] = reach(ARM(s), into(here, add(thing, at(s * 0.066, -0.022, -0.03))), [s, -0.45, 0.35], at(s * 0.055, -0.01, 0.04)), less = (v) => v.map((n) => n * grip); all[`arm${L}`] = { pos: less(arm.pos), rot: less(arm.rot) }; all[`fore${L}`] = { rot: less(fore.rot) }; } return all; };
+  const loaded = (pose) => { const thing = chest(pose.body); return { ...pose, ...hands(pose.body, thing), thing: { pos: thing, low: 0 } }; };
+  const stoop = (low, lies, grip) => {   // it goes down in the knees more than it bends, or the helmet would hide what it's doing
+    const body = { pos: at(0, -0.09 * low, 0.03 * low), rot: [30 * low, 0, 0] }, thing = mix(chest(body), GROUND, lies);
+    return { body, head: { pos: at(0, -0.02 * low, 0), rot: [3 * (1 - lies) * (1 - low) - 3 * low, 0, 0] }, ...eyes(k, 0, 0, 10 * low), legL: { pos: at(0, -0.045 * low, 0), rot: [-46 * low, 0, 0] }, legR: { pos: at(0, -0.045 * low, 0), rot: [-38 * low, 0, 0] }, shinL: { rot: [80 * low, 0, 0] }, shinR: { rot: [74 * low, 0, 0] }, ...cloth(2 + 14 * low + 4 * (1 - lies), 4 + 10 * low, 3 + 12 * low), ...hands(body, thing, grip), thing: { pos: thing, low: lies } };
+  };
+  return {
+    pick: (t) => stoop(rise(0, 0.38, t) * (1 - rise(0.5, 0.86, t)), 1 - rise(0.47, 0.88, t), rise(0.02, 0.34, t)),
+    carry: (t) => loaded({ body: { pos: [0, wave(t, 2.6, 0.006 * k), 0] }, head: { rot: [3 + wave(t, 2.6, 1.8), 0, wave(t, 6.2, 2)] }, ...eyes(k, shut(t, 1.3, 3.65, 5.4)), ...cloth(6 + wave(t, 2.6, 1), 4 + wave(t, 2.6, 2), 3) }),
+    carry_walk: (t) => loaded(stride(k, t, 0.56, 36, 42, 5, 5)),
+    carry_run: (t) => loaded(stride(k, t, 0.36, 56, 80, 20, 4)),
+    put: (t) => stoop(rise(0, 0.4, t) * (1 - rise(0.52, 0.88, t)), rise(0.02, 0.42, t), 1 - rise(0.47, 0.76, t)),
+    give: (t) => {   // on its toes, looking up at whoever gets it. It lets go a moment after the other one has it
+      const far = rise(0.05, 0.5, t), here = far * (1 - rise(0.84, 1.16, t)), body = { pos: at(0, 0.015 * here, 0.055 * here), rot: [13 * here, 0, 0] }, thing = mix(chest(body), GIVEN, far);
+      return { body, head: { rot: [3 * (1 - far) - 26 * here, 0, 0] }, ...eyes(k, 0, 0, -8 * here), legL: { pos: at(0, 0.004 * here, 0.045 * here), rot: [17 * here, 0, 0] }, legR: { pos: at(0, 0.004 * here, 0.045 * here), rot: [17 * here, 0, 0] }, ...cloth(6 - 4 * far + 10 * here, 4 + 4 * here, 3 + 5 * here), ...hands(body, thing, 1 - rise(0.78, 1.12, t)), thing: { pos: thing, low: 0 } };
+    },
+  };
+};
+const moves = (k, PARTS, ARM) => ({
   stand: (t) => {   // it breathes, blinks, and glances to the side now and then
     const u = t % 6.2, aside = rise(2.6, 2.72, u) * (1 - rise(3.5, 3.62, u)) - rise(3.8, 3.92, u) * (1 - rise(4.5, 4.62, u));
     return { body: { pos: [0, wave(t, 2.6, 0.006 * k), 0] }, head: { rot: [wave(t, 2.6, 1.8), aside * 7, wave(t, 6.2, 2)] }, ...eyes(k, shut(t, 1.3, 3.65, 5.4), aside * 15), ...cloth(2 + wave(t, 2.6, 2), 2 + wave(t, 2.6, 2, 0.3), 3) };
@@ -60,6 +100,7 @@ const moves = (k) => ({
     const spots = [[0, 0, 0], [40, -6, 0], [40, -20, -6], [-34, -4, 0], [-34, 6, 14], [0, -24, 0]], u = (t / 1.05) % spots.length, i = Math.floor(u), a = spots[(i + spots.length - 1) % spots.length], b = spots[i], to = (from, till) => { const j = rise(from, till, u - i); return a.map((v, n) => v + (b[n] - v) * j); }, at = to(0.1, 0.3), first = to(0, 0.08), ahead = (n, most) => Math.max(-most, Math.min(most, (first[n] - at[n]) * 0.8 + first[n] * 0.12));
     return { body: { pos: [0, wave(t, 2.6, 0.005 * k), 0], rot: [0, at[0] * 0.3, 0] }, head: { rot: [at[1], at[0] * 0.8, at[2]] }, ...eyes(k, u - i > 0.05 && u - i < 0.13 && i % 2 ? 1 : 0, ahead(0, 17), ahead(1, 12)), ...cloth(2, 2, 3) };
   },
+  ...carrying(k, PARTS, ARM),
 });
 
 // everything a model builds, k times as big
@@ -82,6 +123,9 @@ function model(sizes = {}) {
     clothF: { pivot: [0, CHIN - 0.03, 0.05], parent: 'body' }, clothB: { pivot: [0, CHIN - 0.03, -0.05], parent: 'body' }, clothL: { pivot: [0.05, CHIN - 0.03, 0], parent: 'body' }, clothR: { pivot: [-0.05, CHIN - 0.03, 0], parent: 'body' },
   };
   for (const p of Object.values(PARTS)) p.pivot = p.pivot.map((v) => v * k);
+  const ARM = (s) => [[s * 0.09, CHIN - 0.09, 0.03], [s * 0.115, CHIN - 0.17, 0.06], [s * 0.06, CHIN - 0.2, 0.09]].map((p) => p.map((v) => v * k)), MOVES = moves(k, PARTS, ARM);   // shoulder, elbow and hand, as they're built below
+  // where the middle of what it carries is, in metres from its feet, before its turn: null in a move without anything. size: how big that is. A bigger one is further out
+  const HOLD = { ...HANDS, at(move, t, size = WIDE) { const { thing } = MOVES[move]?.(t, PARTS.legL.pivot[1]) || {}, more = (size - WIDE) / 2; return thing ? add(thing.pos, [0, more * thing.low, more]) : null; } };
 
   function sculpt(S0, { res = 0.016 } = {}) {
     const S = sized(S0, k), part = (tag, fine = 1) => ({ tag, res: res * fine }), held = { hold: true, r: 0 }, sun = S0.sun, D = Math.SQRT1_2;
@@ -121,12 +165,10 @@ function model(sizes = {}) {
       panel(0, TALL - 0.005, 0, pale); panel(0.045, 0.042, 0.007, COPPER);
     }
 
-    // ---- short legs with knees, and arms that stay under the poncho until they're needed ----
+    // ---- short legs with knees ----
     for (const [L, s] of [['L', 1], ['R', -1]]) {
       S.tube([[s * 0.07, HIP, 0], [s * 0.07, KNEE, 0]], 0.036, 0.034, LEG, part(`leg${L}`, 0.8));
       S.tube([[s * 0.07, KNEE, 0], [s * 0.07, SOLE + 0.03, 0]], 0.034, 0.03, LEG, part(`shin${L}`, 0.8)); S.ball([s * 0.07, SOLE + 0.024, 0.03], [0.042, 0.026, 0.068], LEG, part(`shin${L}`, 0.8));
-      S.tube([[s * 0.09, CHIN - 0.09, 0.03], [s * 0.115, CHIN - 0.17, 0.06]], 0.028, 0.026, DARK, part(`arm${L}`, 0.8));
-      S.tube([[s * 0.115, CHIN - 0.17, 0.06], [s * 0.06, CHIN - 0.2, 0.09]], 0.026, 0.025, DARK, part(`fore${L}`, 0.8));
     }
 
     // ---- the sword on the back, in a dark sheath: the grip over the right shoulder, the point at the left hip ----
@@ -135,8 +177,11 @@ function model(sizes = {}) {
     S.tube([at(0.73), at(0.12), at(0.02)], (t) => (t < 0.84 ? 0.026 : 0.026 * Math.max(0.25, (1 - t) / 0.16)), 0, STEEL, iron('held'));
     S0.bake();   // by itself, or the blade would be left out, because it's inside the sheath
     S.tube([at(0.68), at(0.1)], 0.038, 0.034, DARK, iron('sheath')); S.tube([at(0.1), at(0)], 0.036, 0.022, COPPER, iron('sheath'));
+    S0.bake();
+    // ---- arms, which stay under the poncho until they're needed. By themselves too, or they'd have slits where they touch the body in there ----
+    for (const [L, s] of [['L', 1], ['R', -1]]) { const [a, b, c] = ARM(s).map((p) => p.map((v) => v / k)); S.tube([a, b], 0.028, 0.026, DARK, part(`arm${L}`, 0.8)); S.tube([b, c], 0.026, 0.025, DARK, part(`fore${L}`, 0.8)); }
     S0.bake(); S0.sun = sun;   // the light is worked out in the bake, so it has to come before the sun goes back
   }
-  return { slot: 'character', name: 'Brim', SOLE: SOLE * k, PALETTE, GLOWS, SIZES: z, SLIDERS, PARTS, MOVES: moves(k), sculpt };
+  return { slot: 'character', name: 'Brim', SOLE: SOLE * k, PALETTE, GLOWS, SIZES: z, SLIDERS, PARTS, MOVES, HOLD, sculpt };
 }
 module.exports = { ...model(), model };

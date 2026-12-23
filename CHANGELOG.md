@@ -2,6 +2,26 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The first evening: the story begins (step 4.0, round a, 2026-12-24)
+
+**Why:** Yoo Sung said yes to the first round, and to the recommended answers to all eight questions about the story (`PLAN.md`, section 3).
+
+**There to play:** in the town's page, from the beginning. Brim comes out of the cave mouth, runs to the town, and finds Candela mending the cloth over her garden. All 7 options of interactions 1 and 2 work, word for word.
+
+- **The scene camera:** in the scene it comes in on whoever talks, from 11 m to 2.5 m in under 2 seconds, glides over to the next one, and goes back out at the end. Talking to Candela on her round keeps the normal camera.
+- **Choosing what Brim does:** arrows and Enter, a number, or a click. What can't be done yet is grey and says why.
+- **Flowers to pick,** in six places along the way. Brim carries one, puts it down, or gives it to Candela, and then it stands by her door.
+- **New to look at:** her garden with its frame, its beds and the cloth, torn and mended. New moves: Candela mends, takes something and holds it. Brim picks up, carries, puts down and gives.
+- **All ten houses are dark** at the start.
+- **Brim runs at 3.0 m/s in the town and jumps as in the cave.** That was in the backlog. Running is the normal pace now, and Shift walks slowly.
+- **The game is saved on the mini,** in `trials/nameless-town/saves/`, with a log of what happened. Only the mini can write to it. Others can play in their own tab, and that's gone when it's closed. **tools → start over** puts the old game into the archive. What the browser remembered before (whether the slab is broken) is taken over once.
+- **Put right on the way:** one could get around the closed gate by many small steps up the cliffs beside it. Candela and Lilt no longer wait forever when Brim stands in their way.
+- **Three new tests** without a page: `story-test.mjs` plays the story, `words-test.mjs` compares every word with Yoo Sung's file, and `save-test.mjs` checks the save. `walk-test.mjs` covers the new jump, the garden and finding the way.
+
+**Known and left:** how much health Brim has in the cave is still kept in the browser, not in the save. When Candela begins or stops mending, her sword swings through her for a moment. It hasn't been played by hand with the page in front yet: it was run through with real key presses at 60 steps a second, on a page nobody saw.
+
+**To undo it:** `git revert` this commit. The saves stay where they are.
+
 ### The plan: the camera zooms in on whoever talks in the important scenes (2026-12-24)
 
 **Decided by Yoo Sung:** in the campaign's important scenes the camera zooms in on the ones talking, Zelda style. Normal interactions keep the normal camera, and there are no special animations for emotions. It's built with the first scene (4.0). Only `PLAN.md` changed.

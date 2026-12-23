@@ -5,21 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Nameless Town</title>
 <style>
+  @font-face { font-family: Island; src: url(/page/font/island.ttf) format("truetype"); }
+  /* --p is one pixel of our font. Borders and gaps are counted in it too, so that everything over the picture sits on one grid */
+  :root { --p: 2px; --ink: #f4eedd; --faint: #9ba8c0; --back: #0b0c14f2; --edge: #49526d; --warm: #ffb066; --lit: #3a4263; }
+  @media (min-width: 1500px) and (min-height: 850px) { :root { --p: 3px; } }
   html, body { margin: 0; height: 100%; background: #08080c; color: #d9dce1; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; touch-action: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; outline: none; }
   #numbers { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: calc(100vw - 32px); background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
+  #numbers:empty { display: none; }
   #buttons { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; display: grid; gap: 5px; pointer-events: none; }
   #buttons div { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  #buttons span { width: 52px; text-shadow: 0 0 4px #08080c, 0 0 4px #08080c; }
-  button { font: inherit; color: inherit; background: #1b1c28e6; border: 1px solid #5c6078; padding: 7px 9px; pointer-events: auto; }
-  button.on { background: #651826; border-color: #cb4a4c; }
-  .bare #numbers, .bare #buttons { display: none; }
+  #buttons span { width: 52px; text-shadow: 0 0 4px #08080c, 0 0 4px #08080c; } #buttons span:empty { display: none; }
+  #buttons button { font: inherit; color: inherit; background: #1b1c28e6; border: 1px solid #5c6078; padding: 7px 9px; pointer-events: auto; }
+  #buttons button.on { background: #651826; border-color: #cb4a4c; }
+
+  /* the black bars of a scene, over and under the picture */
+  body::before, body::after { content: ""; position: fixed; left: 0; right: 0; height: 9vh; background: #000; transition: transform 0.7s cubic-bezier(0.3, 0, 0.2, 1); z-index: 1; pointer-events: none; }
+  body::before { top: 0; transform: translateY(-101%); } body::after { bottom: 0; transform: translateY(101%); }
+  .scene::before, .scene::after { transform: none; }
+  .scene #buttons, .scene #numbers, .scene #tell, .bare #numbers, .bare #buttons, .bare #tell { display: none; }
+
+  .box { position: fixed; z-index: 2; font: calc(var(--p) * 10)/calc(var(--p) * 14) Island, "Apple SD Gothic Neo", "Kohinoor Devanagari", ui-monospace, monospace; color: var(--ink); background: var(--back); box-shadow: 0 0 0 var(--p) var(--edge), 0 0 0 calc(var(--p) * 2) #08080c; -webkit-font-smoothing: none; }
+  .box[hidden] { display: none; }
+  .who { color: var(--warm); }
+  #say { left: 50%; bottom: calc(max(3.5vh, env(safe-area-inset-bottom)) + var(--p) * 4); width: min(calc(var(--p) * 330), calc(100vw - var(--p) * 16)); box-sizing: border-box; min-height: calc(var(--p) * 58); transform: translateX(-50%); padding: calc(var(--p) * 6) calc(var(--p) * 18) calc(var(--p) * 6) calc(var(--p) * 10); cursor: pointer; }
+  #say p { margin: 0; text-wrap: pretty; } #say .rest { visibility: hidden; }
+  #say .more { position: absolute; right: calc(var(--p) * 7); bottom: calc(var(--p) * 7); width: calc(var(--p) * 7); height: calc(var(--p) * 4); background: var(--warm); clip-path: polygon(0 0, 100% 0, 50% 100%); visibility: hidden; }
+  #say.done .more { visibility: visible; animation: nod 0.9s steps(2) infinite; }
+  @keyframes nod { 50% { transform: translateY(calc(var(--p) * 2)); } }
+  #choose { left: 50%; bottom: calc(max(3.5vh, env(safe-area-inset-bottom)) + var(--p) * 4); min-width: calc(var(--p) * 180); max-width: calc(100vw - var(--p) * 16); transform: translateX(-50%); padding: calc(var(--p) * 5); }
+  #choose .who { padding: 0 calc(var(--p) * 5) calc(var(--p) * 3); }
+  #choose button { display: grid; grid-template-columns: calc(var(--p) * 12) 1fr; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; padding: calc(var(--p) * 3) calc(var(--p) * 5); cursor: pointer; }
+  #choose button.on { background: var(--lit); } #choose b { font-weight: normal; color: var(--faint); } #choose button.on b { color: var(--warm); }
+  #choose button.off { color: var(--faint); cursor: default; } #choose small { grid-column: 2; font-size: inherit; color: var(--faint); }
+  #near { left: 0; top: 0; padding: calc(var(--p) * 2) calc(var(--p) * 5); white-space: nowrap; cursor: pointer; border: 0; }
+  #near kbd { font: inherit; color: var(--warm); margin-left: calc(var(--p) * 6); }
+  /* a phone on its side: what one can choose stands next to the two, not in front of them */
+  @media (max-height: 520px) and (min-aspect-ratio: 4/3) { #choose { left: auto; right: max(calc(var(--p) * 6), env(safe-area-inset-right)); transform: none; min-width: 0; width: 42vw; box-sizing: border-box; max-height: calc(100vh - var(--p) * 8); overflow: auto; bottom: calc(var(--p) * 4); } #choose button { padding: calc(var(--p) * 2) calc(var(--p) * 4); } }
+  @media (pointer: coarse) { #near kbd { display: none; } }
+  #tell { left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + var(--p) * 2); transform: translateX(-50%); max-width: calc(100vw - var(--p) * 24); width: max-content; box-sizing: border-box; padding: calc(var(--p) * 3) calc(var(--p) * 7); color: var(--faint); pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="numbers">fetching the land...</div>
+<div id="tell" class="box" hidden></div>
 <div id="buttons"></div>
+<button id="near" class="box" type="button" hidden></button>
+<div id="say" class="box" role="status" hidden></div>
+<div id="choose" class="box" role="menu" hidden></div>
 <script src="/ink/dist/ink-studio.bake.js"></script>
 <script type="module" src="/page/main.mjs"></script>
 </body>

@@ -14,21 +14,28 @@ import { makeGround, makeWalker, PLACES } from '/page/walker.mjs';
 import { makeMeasure } from '/page/measure.mjs';
 import { makeWays } from '/page/ways.mjs';
 import { makeSlab, beside } from '/page/slab.mjs';
+import { openSave } from '/page/save.mjs';
+import { makeCamera, FOV, PLAY } from '/page/shot.mjs';
+import { makeTalk } from '/page/talk.mjs';
+import { makeStage } from '/page/stage.mjs';
+import { makeStory } from '/page/story/story.mjs';
+import arrival from '/page/story/arrival.mjs';
 
-const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), EIGHTH = Math.PI / 4, FOV = (38 * Math.PI) / 180, PITCH = 0.55, PIXEL = 4;
+const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), EIGHTH = Math.PI / 4, PIXEL = 4;
 const { rise } = G, WHOLE = { middle: [-20, -3, -24], dist: 200 };   // the whole land, and from how far all of it is in view
-const start = Number(asked.get('day') ?? 1), LIGHT = asked.has('light') || matchMedia('(pointer: coarse)').matches;   // a phone gets the fine models for the town only
-export const app = { day: start, toDay: start, mist: true, through: true, outline: true, pixel: null, whom: 'brim', WHOLE,
+const save = await openSave(), EVENING = 0.42, start = Number(asked.get('day') ?? EVENING), LIGHT = asked.has('light') || matchMedia('(pointer: coarse)').matches;   // a phone gets the fine models for the town only
+export const app = { save, pitch: PLAY, dark: false, day: start, toDay: start, mist: true, through: true, outline: true, pixel: null, whom: 'brim', WHOLE,
   yaw: 0.62, toYaw: 0.62, dist: Number(asked.get('dist')) || 11, toDist: Number(asked.get('dist')) || 11, target: [1.6, 0.8, 3], clock: 0, busy: true, error: '', first: 0, ready: 0, left: 0, shade: 0, rows: [], extra: {}, things: new Map(), list: [], count: 0 };
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), gl = canvas.getContext('webgl2');
-const ways = makeWays(), slab = makeSlab(ways); Object.assign(app, { renderer, gl, canvas, models, ways, slab });
+const ways = makeWays(save), slab = makeSlab(ways); Object.assign(app, { renderer, gl, canvas, models, ways, slab });
 
 // ---- who there is, and what moves by itself. As fine as it has to be: a metre is about 30 pixels ----
 function cast(walker) {
   const F = W.FIGURES, spot = (s, [x, y, z] = [0, 0, 0]) => { const c = Math.cos(s.way * G.DEG), q = Math.sin(s.way * G.DEG); return [s.x + (x * c + z * q) * s.size, s.y + y, s.z + (z * c - x * q) * s.size]; }, still = (at, turn, move = 'stand') => () => ({ move, at, turn, since: 0 });
   const { SPOTS } = PIECES.decaying_house, who = (w) => () => w;
   return [
-    { model: brim, by: F, now: who(walker.brim), res: 0.014 }, { model: candela, by: F, now: who(walker.candela), res: 0.016 },
+    { model: brim, by: F, now: who(walker.brim), res: 0.01 }, { model: candela, by: F, now: who(walker.candela), res: 0.01 },   // their first two places: the story moves them
+    { model: PIECES.garden_cloth, by: 0, now: () => ({ move: story?.s.flag('cloth mended') ? 'mended' : walker.candela.move === 'mend' ? 'held' : 'stand', at: [G.GARDEN.x, G.GARDEN.y, G.GARDEN.z], turn: G.GARDEN.way, since: 0 }), res: 0.018 },
     { model: friend.friend, by: 0, now: who(walker.lilt), res: 0.017 }, { model: mushroom.mushroom, by: 0, now: who(walker.umbel), res: 0.02 },
     ...walker.skrills.map((s) => ({ model: creatures.skrill, by: 0, now: who(s), res: 0.022 })), ...walker.imobas.map((m) => ({ model: creatures.imoba, by: 0, now: who(m), res: 0.018, with: { shadow: false } })),
     { model: PIECES.fire, by: 0, now: still([G.FIRE.x, G.surface(G.FIRE.x, G.FIRE.z) + 0.03, G.FIRE.z], 20), res: 0.016 }, { model: PIECES.spring_water, by: 0, now: still(spot(G.SPRING), G.SPRING.way, 'drip'), res: 0.013 },
@@ -37,8 +44,9 @@ function cast(walker) {
 }
 
 // ---- what there is ----
-let walker = null, fresh = true, there = new Set();   // there: which ways of drawing a thing are among the copies
+let walker = null, story = null, stage = null, sure = false, fresh = true, there = new Set();   // there: which ways of drawing a thing are among the copies
 export function regroup() {   // a new set of copies. It takes a moment, so it's only done when models have arrived
+  if (models[`${G.HELD[0]}.near`]) app.things.set('held', { prototype: `${G.HELD[0]}.near`, position: [0, -9, 0], visible: false });
   G.SHARDS.forEach((name, i) => { if (models[`${name}.near`]) app.things.set(`shard_${i}`, { prototype: `${name}.near`, position: [0, -9, 0], visible: false }); }); crumbled = false;
   app.list = everything(); const made = copies(app.list, [...app.things].map(([id, x]) => ({ id, ...x })), app.extra); app.group = made.group; there = made.ids; held.fill(null); fresh = true;
 }
@@ -52,7 +60,7 @@ for (let i = 0; i < PATCHES; i++) app.things.set(`mist_${i}`, { prototype: `mist
 const CHIPS = 28, DUST = 3; let crumbled = false; app.extra.chip = one((S) => S.ball([0, 0, 0], [0.075, 0.05, 0.06], { r: W.RAMP.stone.slice(0, 3) }, { res: 0.03 })); app.extra.dust = patch(4, W.COLOURS[W.RAMP.stone[2]]);
 for (let i = 0; i < CHIPS; i++) app.things.set(`chip_${i}`, { prototype: 'chip', position: [0, -9, 0], visible: false });
 for (let i = 0; i < DUST; i++) app.things.set(`dust_${i}`, { prototype: 'dust', position: [0, -9, 0], visible: false, opacity: 0.99 });
-const missing = () => new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1']);
+const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door'])]); };
 function crumble(t) {
   const { state } = slab, still = slab.broken() && t - state.broke > 3 && !state.chips.length; if (still && crumbled) return; crumbled = still || (slab.whole() && !state.chips.length);   // nothing moves, so nothing has to be told
   slab.shards(t).forEach((s, i) => { if (app.things.has(`shard_${i}`)) app.group.update(`shard_${i}`, { visible: s.there, position: s.at, rotation: s.turn }); });
@@ -68,18 +76,18 @@ function small(t) {
   const poses = [], [x, y, z] = app.target;
   for (let i = 0; i < MOTES; i++) {
     const a = i * 2.4 + t * (0.05 + 0.03 * Math.sin(i)), r = 1.5 + ((i * 1.7) % 9), up = ((i * 0.37 + t * 0.09) % 1) * 3.2;
-    poses.push({ id: `mote_${i}`, position: [x + Math.cos(a) * r + Math.sin(t * 0.6 + i) * 0.3, y - 0.5 + up, z + Math.sin(a) * r], scale: Math.max(0.05, Math.sin((up / 3.2) * Math.PI)) });
+    poses.push({ id: `mote_${i}`, position: [x + Math.cos(a) * r + Math.sin(t * 0.6 + i) * 0.3, y - 0.5 + up, z + Math.sin(a) * r], scale: Math.max(0.05, Math.sin((up / 3.2) * Math.PI)) * Math.min(1, 0.2 + app.dist / 12) });
   }
   app.group.updateTransforms(poses); drift(t);
 }
 
 // ---- the camera ----
 export function camera(more = {}) {
-  const yaw = more.yaw ?? app.yaw, s = size(), dist = (more.dist ?? app.dist) * Math.max(1, s.height / (s.width * 1.15)), at = more.target ?? app.target, px = (2 * Math.tan(FOV / 2) * dist) / s.height;   // a phone held upright stands further back, so that it's not too narrow
-  const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-Math.sin(yaw) * Math.sin(PITCH), Math.cos(PITCH), -Math.cos(yaw) * Math.sin(PITCH)], back = [Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH)];
+  const yaw = more.yaw ?? app.yaw, pitch = more.pitch ?? app.pitch, s = size(), dist = (more.dist ?? app.dist) * Math.max(1, s.height / (s.width * 1.15)), at = more.target ?? app.target, px = (2 * Math.tan(FOV / 2) * dist) / s.height;   // a phone held upright stands further back, so that it's not too narrow
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)], back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
   // it only moves by whole pixels, or everything that stands still would crawl
   const off = (axis) => { const v = at[0] * axis[0] + at[1] * axis[1] + at[2] * axis[2]; return Math.round(v / px) * px - v; }, a = off(right), b = off(up);
-  return { target: at.map((v, i) => v + right[i] * a + up[i] * b), dist, yaw, pitch: PITCH, fov: FOV, ortho: true, right, up, back, px, seen: (px * 270) / (2 * Math.tan(FOV / 2)) };   // seen: from how far it would look like this on a screen of 270 pixels high
+  return { target: at.map((v, i) => v + right[i] * a + up[i] * b), dist, yaw, pitch, fov: FOV, ortho: true, right, up, back, px, seen: (px * 270) / (2 * Math.tan(FOV / 2)) };   // seen: from how far it would look like this on a screen of 270 pixels high
 }
 const SMALL = Math.min(innerWidth, innerHeight) < 600;   // a phone: its screen is small, so its pixels are too
 export const size = () => { const p = app.pixel ?? (SMALL ? 2 : PIXEL); return { width: Math.ceil(innerWidth / p), height: Math.ceil(innerHeight / p) + 2 }; };   // a row more at the top and the bottom, because the outline goes wrong in the last ones
@@ -90,7 +98,7 @@ const onGround = () => { const { at: [x, y, z] } = walker[app.whom]; return { at
 // shows what's in view, in the way that fits how far away the camera is
 function dress(cam) {
   let n = app.moving; const grass = new Map();
-  for (const [t, look] of choose(app.list, there, cam, size(), onGround(), { open: app.through, gone: missing() })) {
+  for (const [t, look] of choose(app.list, there, cam, size(), app.shot ? { at: [app.target[0], app.target[1] - 0.6, app.target[2]] } : onGround(), { open: app.through, gone: missing() })) {
     if (look === 'sway') { const m = models[`${t.model}.sway`]; grass.set(`${t.model}.sway`, Math.hypot((t.i + 0.5) * 8 - cam.target[0], (t.j + 0.5) * 8 - cam.target[2])); n += m.count; } else if (look) n += models[`${t.model}.${look}`].count;
     if (t.was === look) continue;
     if (t.was && t.was !== 'sway') app.group.update(`${t.id}.${t.was}`, { visible: false });
@@ -102,24 +110,24 @@ function dress(cam) {
 app.splats = () => app.count;
 
 // how far in front of and behind the middle there's something in view: from the ground at a few spots on the screen, and as high as a house
-function reach({ target, right, up, back, px, yaw }) {
-  const s = size(), w = (s.width * px) / 2, h = (s.height * px) / 2, tall = Math.sin(PITCH); let most = 0;
+function reach({ target, right, up, back, px, yaw, pitch }) {
+  const s = size(), w = (s.width * px) / 2, h = (s.height * px) / 2, tall = Math.sin(pitch); let most = 0;
   for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, -0.5, 0, 0.5, 1]) {
     let y = target[1] - 0.8, x = 0, z = 0; for (let i = 0; i < 3; i++) { const v = (b * h - (y - target[1]) * up[1]) / -tall; x = target[0] + right[0] * a * w + Math.sin(yaw) * v; z = target[2] + right[2] * a * w + Math.cos(yaw) * v; if (G.rimBody(x, z) > 0) y = G.surface(x, z); }
     if (G.rimBody(x, z) > 0) most = Math.max(most, Math.abs((x - target[0]) * back[0] + (y - target[1]) * back[1] + (z - target[2]) * back[2]));
   }
-  return Math.max(9, Math.ceil((most + 2.4) / 1.5) * 1.5);   // in steps, or the outline would never be still
+  return Math.max(app.shot ? 4.5 : 9, Math.ceil((most + 2.4) / 1.5) * 1.5);   // in steps, or the outline would never be still
 }
 
 let colours = null, coloursFor = '';
 export function paint(t, more = {}) {
   const cam = more.camera ?? camera(), key = `${app.day.toFixed(3)} ${app.shade.toFixed(2)}`;
   if (key !== coloursFor) { const all = W.light(app.day, 0, W.PAVED); colours = app.shade < 1 ? { rules: all.rules.map(({ from, to }) => ({ from, to: [16, 8, 0].reduce((n, s) => n + (Math.round(((to >> s) & 255) * app.shade) << s), 0) })) } : all; coloursFor = key; }
-  dress(cam); fit();
+  dress(cam); fit(); app.cam = cam;
   const { target, dist, yaw, pitch, fov, ortho } = cam, world = app.base.world;
   // the outline goes where the depth breaks. The renderer has 256 steps for the depth, over twice this radius, and rounding alone can add up
   // to two steps: with less than that and a little for the ground's own bumps, there are lines all over it
-  world.radius = reach(cam); world.outline.edge = Math.max(0.26, (2 * 2 * world.radius) / 256) + 0.14 + 0.1 * rise(-4, 5, G.AREA.dunes(target[0], target[2]));   // the dunes are round themselves, so more there
+  world.radius = reach(cam); const steps = (2 * 2 * world.radius) / 256; world.outline.edge = (app.shot ? steps + 0.07 : Math.max(0.26, steps)) + 0.14 + 0.1 * rise(-4, 5, G.AREA.dunes(target[0], target[2]));   // the dunes are round themselves, so more there
   const starry = app.day < 0.6; if (starry !== app.starry || (starry && Math.abs(cam.px / app.starSize - 1) > 0.12)) { app.starry = starry; app.starSize = cam.px; app.rows = [...app.rows, ...stars(app.base, starry, cam.px)]; }
   app.frame = { ...size(), time: t, instances: app.group, ...(!fresh && { changedRows: app.rows }), paletteRemap: colours, outline: app.outline, dither: 0.2, damp: false, colored: false, camera: { target, dist, yaw, pitch, fov, ortho } };
   renderer.render(world, app.frame); fresh = false; if (app.rows.length) app.rows = [];
@@ -132,52 +140,95 @@ function bury() { if (app.dist < 90) return; const { bones } = app.base.world.an
 // one step of everything that moves
 const aim = () => { const { at } = onGround(), k = rise(60, 160, app.dist); return [at[0], at[1] + 0.8, at[2]].map((v, i) => v + (WHOLE.middle[i] - v) * k); };
 export function step(t, dt) {
-  walker.update(t, dt, app.yaw); app.base.world.anim.update(dt, t); bury(); small(t); crumble(t);
+  walker.brim.holds = stage.giver ? null : save.state.story.holds; walker.update(t, dt, app.yaw); stage.tick(t); if (app.ready) story.update(); inHands(); app.base.world.anim.update(dt, t); bury(); small(t); crumble(t);
   const ease = (from, to, k) => from + (to - from) * Math.min(1, dt * k), to = aim();
-  const { falls } = walker.brim; app.shade = Math.max(0, Math.min(1, app.shade + dt * 3 * (falls && t - falls.since > 0.25 ? -1 : 1)));
+  const { falls } = walker.brim; app.shade = Math.max(0, Math.min(1, app.shade + dt * 3 * (app.dark || (falls && t - falls.since > 0.25) ? -1 : 1)));
   if (falls && !app.shade && !app.gone) { app.gone = 'shortcut'; if (!app.stay) location.href = `/cave?at=shortcut&day=${app.toDay}`; }   // down to the bench
-  if (Math.hypot(...to.map((v, i) => v - app.target[i])) > 25 && app.dist < 60) { app.shade = 0; app.target = to; }   // a short black moment, and it's somewhere else
-  app.target = app.target.map((v, i) => ease(v, to[i], i === 1 ? 4 : 5)); app.yaw = ease(app.yaw, app.toYaw, 7); app.dist = ease(app.dist, app.toDist, 5);
+  if (app.shot || app.back) {   // a scene has the camera, or play is just getting it back
+    const at = app.shot?.() ?? { target: to, dist: app.toDist, yaw: app.toYaw, pitch: PLAY }; if (app.cut) { lens.cut(at); app.cut = false; } else lens.go(at, dt); Object.assign(app, { target: [...lens.now.target], dist: lens.now.dist, yaw: lens.now.yaw, pitch: lens.now.pitch });
+    if (!app.shot && lens.there(at)) { app.back = false; app.pitch = PLAY; }
+  } else {
+    if (Math.hypot(...to.map((v, i) => v - app.target[i])) > 25 && app.dist < 60) { app.shade = 0; app.target = to; }   // a short black moment, and it's somewhere else
+    app.target = app.target.map((v, i) => ease(v, to[i], i === 1 ? 4 : 5)); app.yaw = ease(app.yaw, app.toYaw, 7); app.dist = ease(app.dist, app.toDist, 5);
+  }
   app.day = Math.abs(app.toDay - app.day) < dt / 9 ? app.toDay : app.day + Math.sign(app.toDay - app.day) * (dt / 9);   // nine seconds from the afternoon to the night
 }
 app.step = step;
+app.beside = () => (innerHeight <= 520 && innerWidth / innerHeight >= 4 / 3 ? innerWidth / innerHeight : 0);   // the same as in index.html: how wide the picture is for its height, when the choices stand at the side
+const lens = makeCamera(app);   // the scene camera. shot: a function that says where it should be, or null: back to play
+app.look = (shot, cut = false) => { if (!app.shot && !app.back) lens.cut(app); if (!shot && app.shot) app.toYaw = app.yaw + Math.atan2(Math.sin(app.toYaw - app.yaw), Math.cos(app.toYaw - app.yaw)); app.back = !shot && !!(app.shot || app.back); app.shot = shot; app.cut = cut; };
+
+// ---- what somebody has in their hands: in Brim's, in Candela's after it has given it to her, or on the ground where it put it down ----
+function inHands() {
+  if (!app.things.has('held')) return; const { holds, laid } = save.state.story, giver = stage.giver, w = giver ? walker[giver] : walker.brim, HOLD = (giver ? candela : brim).HOLD, moves = giver ? ['take', 'holding'] : ['pick', 'carry', 'carry_walk', 'carry_run', 'put', 'give'];
+  if (!holds && !(giver && moves.includes(w.move))) { app.group.update('held', laid ? { visible: true, position: [laid[0], G.surface(laid[0], laid[1]) + 0.05, laid[1]], rotation: [1, 0, 0, 0, 0.2, 0.98, 0, -0.98, 0.2] } : { visible: false }); return; }
+  const spot = HOLD.at(moves.includes(w.move) ? w.move : moves[1], app.clock - (w.since ?? 0)); if (!spot) { app.group.update('held', { visible: false }); return; }
+  const low = !giver && w.move === 'sit' ? 0.05 : 0;   // on its chest while it sits, or an eye is covered
+  const [x, y, z] = spot, a = w.turn * G.DEG, c = Math.cos(a), s = Math.sin(a);
+  app.group.update('held', { visible: true, position: [w.at[0] + x * c + z * s, w.at[1] + y - low + (w.lift || 0), w.at[2] + z * c - x * s], rotation: [c, 0, s, 0, 1, 0, -s, 0, c] });
+}
 app.settle = () => { app.dist = app.toDist; app.yaw = app.toYaw; app.day = app.toDay; app.shade = 1; app.target = aim(); };   // for pictures: as if a few seconds had passed
 
 const frames = [], working = []; let before = 0; app.frames = frames;
+function once(dt, seen = true) { app.clock += dt; try { step(app.clock, dt); talk.write(); if (seen) { paint(app.clock); offer(); } app.error = ''; } catch (err) { app.error = err.message; console.error(err); } }
+app.play = async (secs) => { app.busy = true; const n = Math.round(secs * 60); for (let i = 1; i <= n; i++) { once(1 / 60, i === n); for (let k = 0; k < 6; k++) await null; } };   // by hand, for checks and pictures: a page that isn't in front gets no pictures of its own
 function draw(ms) {
   requestAnimationFrame(draw);
   if (app.busy) { before = 0; return; }
   if (before) { frames.push(ms - before); if (frames.length > 240) frames.shift(); }
-  const dt = Math.min(0.05, (ms - before) / 1000 || 0), t0 = performance.now(); before = ms; app.clock += dt;
-  try { step(app.clock, dt); paint(app.clock); app.error = ''; } catch (err) { app.error = err.message; console.error(err); }
+  const dt = Math.min(0.05, (ms - before) / 1000 || 0), t0 = performance.now(); before = ms; once(dt);
   working.push(performance.now() - t0); if (working.length > 240) working.shift();
 }
 
 // ---- what's said, and the buttons ----
 const say = (text) => { $('numbers').textContent = text; }; let open = false;
+const HOW = matchMedia('(pointer: coarse)').matches ? '' : 'Arrows or WASD to run, Shift to walk slowly, Space to jump, Enter to talk or pick something up. Q and E turn the view, the wheel zooms';
 function tell() {
   if (app.busy) return;
   const sorted = [...frames].sort((a, b) => b - a), mean = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), s = size();
   window.trial = { fps: 1000 / mean(frames), slowest: sorted[0], working: mean(working), splats: app.splats(), first: app.first, ready: app.ready, error: app.error, art: [s.width, s.height], brim: walker.brim };
-  const near = !slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 3, hint = near && (ways.climbed ? 'X: strike the slab' : walker.brim.struck === 'shut' ? "not a scratch. It only gives way once you've climbed up here from the bench" : 'a slab lies over a hole. It opens after the long climb up from the bench');
-  const up = ways.climbed && !slab.broken() && Math.hypot(walker.brim.at[0] - G.MOUTH.x, walker.brim.at[2] - G.MOUTH.z) < 7 && "you're up. The slab at the closed passage gives way now", down = slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 1 && 'walk in to drop down to the bench';
-  say([hint || up || down, !open ? 'arrows or WASD to walk, Shift to run, Space to jump, X to strike, Q and E to turn, wheel to zoom' : frames.length ? `${(1000 / mean(frames)).toFixed(0)} pictures a second, the slowest took ${(sorted[0] || 0).toFixed(0)} ms. ${(app.splats() / 1000).toFixed(0)}k splats, ${s.width} x ${s.height} pixels` : 'waiting for this page to be in front', app.left ? `${app.left} fine models still to come` : '', app.error, app.measure.text()].filter(Boolean).join('\n'));
+  const near = !slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 3, hint = near && (ways.climbed ? 'X: strike the slab' : walker.brim.struck === 'shut' ? "Not a scratch. It only gives way once you've climbed up here from the bench" : 'A slab lies over a hole. It opens after the long climb up from the bench');
+  const up = ways.climbed && !slab.broken() && Math.hypot(walker.brim.at[0] - G.MOUTH.x, walker.brim.at[2] - G.MOUTH.z) < 7 && "You're up. The slab at the closed passage gives way now", down = slab.broken() && beside(walker.brim.at[0], walker.brim.at[2]).far < 1 && 'Walk in to drop down to the bench';
+  const played = story.s.flag('scene: the torn cloth'); talk.tell(story.busy ? '' : app.trouble || hint || (played && up) || down || (played ? '' : HOW));
+  say(!open ? '' : [frames.length ? `${(1000 / mean(frames)).toFixed(0)} pictures a second, the slowest took ${(sorted[0] || 0).toFixed(0)} ms. ${(app.splats() / 1000).toFixed(0)}k splats, ${s.width} x ${s.height} pixels` : 'waiting for this page to be in front', app.left ? `${app.left} fine models still to come` : '', app.error, app.measure.text()].filter(Boolean).join('\n'));
+  const { at: [x, , z], turn } = walker.brim, was = save.state.at; if (!story.busy && !walker.brim.falls && (!was || Math.hypot(was[0] - x, was[1] - z) > 1)) save.set({ at: [+x.toFixed(2), +z.toFixed(2), Math.round(turn)] });   // so that one comes back to where one was
+}
+
+// ---- what's near enough to do something with: a small box over it says what, and Enter does it ----
+const talk = makeTalk({ now: () => app.clock });
+function offer() {
+  const it = story.busy || talk.open || app.shade < 1 ? null : nearby(); if (!it) return talk.offer(null);
+  const { cam } = app, p = app.pixel ?? (SMALL ? 2 : PIXEL), d = it.at.map((v, i) => v - cam.target[i]), to = (axis) => (d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]) / cam.px * p; talk.offer({ name: it.name, act: it.act, x: innerWidth / 2 + to(cam.right), y: innerHeight / 2 - to(cam.up) });
+}
+function nearby() {
+  const { brim: b } = walker, { holds, taken = {}, laid } = save.state.story, far = (x, z) => Math.hypot(x - b.at[0], z - b.at[2]); if (b.lift > 0.02 || b.falls) return null;
+  const who = story.near(); if (who) { const w = walker[who.id]; return { name: who.name, at: [w.at[0], w.at[1] + 1.12, w.at[2]], act: () => story.talk(who.id) }; }
+  if (holds) return b.move === 'carry' ? { name: 'Put it down', at: [b.at[0], b.at[1] + 0.8, b.at[2]], act: () => walker.act('put', { secs: brim.HOLD.over.put, at: [[brim.HOLD.lets, () => { const a = b.turn * G.DEG; save.set({ story: { holds: null, laid: [b.at[0] + Math.sin(a) * 0.3, b.at[2] + Math.cos(a) * 0.3] } }); }]] }) } : null;
+  const pick = (x, z, more) => ({ name: 'Pick it up', at: [x, G.surface(x, z) + 0.8, z], act: () => { walker.look('brim', [x, 0, z]); walker.act('pick', { secs: brim.HOLD.over.pick, at: [[brim.HOLD.takes, () => save.set({ story: { holds: 'flower', ...more } })]] }); } });
+  if (laid && far(...laid) < 0.8) return pick(...laid, { laid: null }); const f = G.FLOWERS.find((f) => !taken[f.id] && far(f.x, f.z) < 0.8); return f ? { ...pick(f.x, f.z, { taken: { [f.id]: true } }), name: 'Pick the flower' } : null;
+}
+// the scene at the garden as if nobody had been there yet, to look at it again
+function evening() {
+  if (story.busy) return; save.set({ story: { flags: { 'scene: coming out': true, 'scene: the torn cloth': false, 'cloth mended': false, 'flower by the door': false }, picked: { '1.1': 0, '1.2': 0, '1.3': 0 } } });
+  const { mend } = stage.PLACES; walker.put(walker.candela, mend.at[0], mend.at[2], mend.turn); stage.usual(); walker.put(walker.brim, -18, 3.6, 80); app.whom = 'brim'; app.toDay = EVENING;
 }
 const row = (name, ...buttons) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: name }), ...buttons.map(([label, on, act]) => { const b = document.createElement('button'); b.textContent = label; b.className = on() ? 'on' : ''; b.onclick = () => { act(); show(); canvas.focus?.(); }; return b; })); return d; };
 export function show() {
   const not = () => false;
   $('buttons').replaceChildren(
     ...(open ? [
+      row('story', [sure ? 'really start over?' : 'start over', not, async () => { if (!sure) { sure = true; setTimeout(() => { sure = false; show(); }, 4000); return; } await save.again(); location.href = '/'; }], ['the first evening again', not, evening]),
       row('draw', ...[3, 4, 6].map((p) => [`${p} px`, () => (app.pixel ?? (SMALL ? 2 : PIXEL)) === p, () => { app.pixel = p; }]), ['outline', () => app.outline, () => { app.outline = !app.outline; }], ['mist', () => app.mist, () => { app.mist = !app.mist; }], ['see through', () => app.through, () => { app.through = !app.through; }]),
       row('shortcut', ['not climbed yet', () => !ways.climbed, () => { ways.set({ climbed: false, shortcut: false }); slab.again(); }], ['climbed', () => ways.climbed && !ways.shortcut, () => { ways.set({ climbed: true, shortcut: false }); slab.again(); }], ['open', () => ways.shortcut, () => { ways.set({ climbed: true, shortcut: true }); slab.again(); }]),
-      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]), ] : []),
-    row('light', ['afternoon', () => app.toDay === 1, () => { app.toDay = 1; }], ['night', () => app.toDay === 0, () => { app.toDay = 0; }]),
+      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]),
+    row('light', ['afternoon', () => app.toDay === 1, () => { app.toDay = 1; }], ['evening', () => app.toDay === EVENING, () => { app.toDay = EVENING; }], ['night', () => app.toDay === 0, () => { app.toDay = 0; }]),
     row('follow', ['Brim', () => app.whom === 'brim', () => { app.whom = 'brim'; }], ['Candela', () => app.whom === 'candela', () => { app.whom = 'candela'; }]),
     row('go to', ...Object.keys(PLACES).map((k) => [k, not, () => { app.whom = 'brim'; walker.visit(k); app.toDist = Math.min(app.toDist, 24); }])),
-    row('view', ['turn', not, () => { app.toYaw += EIGHTH; }], ['closer', not, () => { app.toDist = Math.max(6, app.toDist / 1.5); }], ['back', not, () => { app.toDist = Math.min(WHOLE.dist, app.toDist * 1.6); }], ['all of it', () => app.toDist === WHOLE.dist, () => { app.toDist = app.toDist === WHOLE.dist ? 11 : WHOLE.dist; }], ['into the cave', not, () => { location.href = `/cave?day=${app.toDay}`; }], ['full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }], [open ? 'less' : 'more', () => open, () => { open = !open; }]));
+    row('view', ['turn', not, () => { app.toYaw += EIGHTH; }], ['closer', not, () => { app.toDist = Math.max(6, app.toDist / 1.5); }], ['back', not, () => { app.toDist = Math.min(WHOLE.dist, app.toDist * 1.6); }], ['all of it', () => app.toDist === WHOLE.dist, () => { app.toDist = app.toDist === WHOLE.dist ? 11 : WHOLE.dist; }], ['into the cave', not, () => { location.href = `/cave?day=${app.toDay}`; }], ['full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }]) ] : []),
+    row('', [open ? 'close the tools' : 'tools', () => open, () => { open = !open; tell(); }]));
 }
 app.show = show;
-addEventListener('keydown', (e) => { if (!walker || e.metaKey || e.ctrlKey) return; if (e.key === 'q' || e.key === 'e') { app.toYaw += e.key === 'q' ? EIGHTH : -EIGHTH; return; } if (/^[xj]$/i.test(e.key)) { if (!e.repeat) walker.strike(); app.whom = 'brim'; return; } if (walker.key(e.key, true)) { e.preventDefault(); app.whom = 'brim'; } });
+addEventListener('keydown', (e) => { if (!walker || e.metaKey || e.ctrlKey || story?.busy) return; if (e.key === 'q' || e.key === 'e') { app.toYaw += e.key === 'q' ? EIGHTH : -EIGHTH; return; } if (/^[xj]$/i.test(e.key)) { if (!e.repeat) walker.strike(); app.whom = 'brim'; return; } if (walker.key(e.key, true)) { e.preventDefault(); app.whom = 'brim'; } });
 addEventListener('keyup', (e) => walker?.key(e.key, false)); addEventListener('blur', () => walker?.still());
 addEventListener('wheel', (e) => { app.toDist = Math.min(WHOLE.dist, Math.max(5, app.toDist * Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * 0.004))); }, { passive: true });
 if (asked.has('bare')) document.body.classList.add('bare');
@@ -187,8 +238,9 @@ async function begin() {
   const inTown = (name) => { const m = /^(land|grass)_(-?\d+)_(-?\d+)\./.exec(name), T = m?.[1] === 'grass' ? 8 : G.TILE; return !m || Math.hypot((+m[2] + 0.5) * T, (+m[3] + 0.5) * T) < 40; };
   for (;;) { try { await fetchModels(/\.far$|^grass_.*\.mid$/, (n) => say(`fetching the land: ${n} pieces to go`)); break; } catch { say('the land is being baked, a moment'); await new Promise((r) => setTimeout(r, 1200)); } }
   walker = app.walker = makeWalker(makeGround(index.solids), slab); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
+  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name] }); story = app.story = makeStory({ save, stage, parts: [arrival] }); save.onTrouble = (text) => { app.trouble = text; };
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
-  regroup(); const from = asked.get('at'); if (PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut') app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
-  try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; }
+  regroup(); const from = asked.get('at'); if (PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
+  try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; app.ready = performance.now(); }
 }
 window.app = app; begin();

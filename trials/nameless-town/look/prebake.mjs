@@ -26,7 +26,7 @@ for (const [model, s] of new Map(THINGS.map((s) => [s.model, s]))) {
   const turn = Number(model.split('--')[1]) * G.DEG, looks = THINGS.filter((o) => o.model === model).flatMap((o) => o.looks || (o.house ? ['near', 'mid', 'far', 'cut'] : /^shell/.test(o.id) ? ['near', 'mid', 'far'] : ['near']));
   for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece] }) }) });
 }
-for (const model of G.SHARDS) jobs.push({ name: `${model}.near`, work: () => bakePiece(model.split('--')[0]) });
+for (const model of [...G.SHARDS, ...G.HELD]) jobs.push({ name: `${model}.near`, work: () => bakePiece(model.split('--')[0]) });
 for (const model of ['thorns', 'bench']) jobs.push({ name: `${model}.near`, work: () => bake(model, { dim: true }) });   // the trial's stand-ins, which the side test still uses
 for (const [name, { piece, with: how }] of Object.entries(ROOMS)) jobs.push({ name: `room_${name}.near`, work: () => bakePiece(piece, how) });   // the cave, seen from the side
 for (let i = Math.floor((SEA.x - SEA.far) / SEA.size); i * SEA.size < SEA.x + SEA.far; i++) for (let j = Math.floor((SEA.z - SEA.far) / SEA.size); j * SEA.size < SEA.z + SEA.far; j++) jobs.push({ name: `sea_${i}_${j}.far`, work: () => bakeSea(i, j) });

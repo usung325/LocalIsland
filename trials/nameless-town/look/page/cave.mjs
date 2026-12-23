@@ -13,6 +13,7 @@ import * as R from '/page/rooms.mjs';
 import { START, makeBody } from '/page/body.mjs';
 import { RULES, makeLife } from '/page/life.mjs';
 import { makeShells } from '/page/shells.mjs';
+import { openSave } from '/page/save.mjs';
 import { makeWays } from '/page/ways.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
@@ -24,9 +25,9 @@ const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m'
 const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers', numbers = { ...FIRST };
 try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
-const ways = makeWays(); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
-export const app = { ways, clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
-window.app = app;
+const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
+export const app = { ways, save, trouble: '', clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
+window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said with the rest, in the corner
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')); app.body = body; app.life = life; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
 // ---- what Brim does, as the model shows it ----
@@ -149,7 +150,7 @@ function draw(ms) {
 const secs = (v) => `${v.toFixed(1)} s`;
 function tell() {
   const { run } = app, mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1);
-  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'the slab lies on the hole. It only breaks from above, in the town' : 'a slab lies on the hole. It only opens from above, once you have been up there the long way'), run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
+  $('say').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'the slab lies on the hole. It only breaks from above, in the town' : 'a slab lies on the hole. It only opens from above, once you have been up there the long way'), run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.trouble, app.error].filter(Boolean).join('\n');
 }
 const round = (v, by) => v.toFixed(by < 0.1 ? 2 : by < 1 ? 1 : 0), shows = {};
 function told() { const { run, high, up, fall } = numbers, down = Math.sqrt((high * up * up) / high / fall), air = up + down; $('far').textContent = `a full jump: ${air.toFixed(2)} s in the air, ${(run * air).toFixed(1)} m far`; for (const [k, [, , , by]] of Object.entries(SLIDERS)) { shows[k].input.value = numbers[k]; shows[k].output.textContent = round(numbers[k], by); } }

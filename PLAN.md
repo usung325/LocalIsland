@@ -25,9 +25,10 @@ Everything runs on the Mac mini.
 | Step 1, one town to walk through | **Built** (2026-12-23). Brim walks, runs and jumps from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture took under 16.7 ms on the mini. Yoo Sung has walked it: the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
-| **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options. **Nothing of it is in the game yet** |
+| **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.0, the arrival** | **Round a, the first evening, is there to play** (2026-12-24): Brim comes out of the cave mouth, Candela mends her cloth, and all 7 options of interactions 1 and 2 work. The game is saved on the mini |
 
-**Waiting for Yoo Sung:** a yes to the steps in section 2, and the eight questions in section 5. Each has a recommendation, so "all as recommended" is an answer. Then step 4.0 can begin.
+**Waiting for Yoo Sung:** playing the first evening. Two things to say about it: is the camera in the scene close enough, or too close, and is it too quick or too slow? Then a yes to round b (interactions 3 to 8).
 
 ## 2. The steps to a finished game
 One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. Yoo Sung plays it and says what's off before the next one begins.
@@ -72,11 +73,11 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.0
+### Step 4. The story, way by way ← start here, with 4.0, round b
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
-- **Round a, the first evening** (1, 2). Brim comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
+- **Round a, the first evening** (1, 2). **Built, and there to play** (2026-12-24). Brim comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
   - **Choosing what Brim does:** next to somebody or something, a small box shows the options. Arrows and Enter, a number, or a click.
   - **What the others say,** in a box of its own, one line after the other.
   - **Scenes:** who stands where, and the scene's own time of day.
@@ -84,7 +85,8 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
   - **A save on the mini,** with a log of what happened. Until now each browser keeps its own. Only the mini itself can write to it.
   - **A test that knows the story:** it checks that every line and every option in Yoo Sung's file is in the game word for word, and plays the story from the beginning to the end without a page.
   - To make: the garden with its frame and cloth, torn and mended. Moves for mending (Candela), and for picking up, carrying and putting down (Brim).
-  - All ten houses are dark at the start. Three have lit lamps now.
+  - All ten houses are dark at the start. Three had lit lamps before.
+  - Brim's speed and jump from the cave, in the town too.
 - **Round b, the rest of the evening** (3 to 8). Her room to go into, with the shelf and the torn drawing. The decaying house, where Lilt sings and the ornament drops. Lilt to listen to, sit by and walk with. Skrills that stand still when one comes slowly. Imobas that drift toward a closed passage. The bench.
   - To make: the drawing. The room, the shelf, the ornament and the pale shapes are there already, but the room isn't in the town yet.
 - **Done when** all 27 options work, and the shelf remembers the ornament.
@@ -107,7 +109,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 **4.4 Way 4, under the town** (22 to 25)
 - **Round a, the place.** Old steps behind Candela's house, a room 12.5 m down, and the stone with the empty groove. Behind the stone the tunnel leads to the hollow and to the bench. The steps are new: the layout only has the two other ends.
 - **Round b, calling Umbel.** He comes only when Lilt's chime rings. (Now he comes for anybody.) He traces the groove with a root, Brim walks the part that the light hasn't reached, and the stone sinks. Nobody comes home. Brim carries up माधवी.
-- If there's to be sound (section 5), the chime is where it starts.
+- The sound starts here, with the chime (section 3).
 
 **4.5 Way 5, the deep gallery** (26 to 30)
 - **Round a, the place, and Brim alone.** 20 x 9 m, seen from the side like the cave, with about six lamps along पुनः. Lit from the outside in, each stays. A wrong one goes out, and so do the ones before it.
@@ -147,12 +149,12 @@ What it takes is in section 7. Ask before each round, and before the real 9B is 
 **Not in this plan, for later:** the townsfolk who come up from below (they need models), and whatever comes with more dungeons. Clay, breaking planks, cords, blankets and water in a bowl stay set aside.
 
 **Small things that can go into any step**
+- **Brim's eyes don't really shut** when it blinks or is hurt, they only get smaller, because its face has holes behind them. Close up one can see that. A dark patch behind them puts it right, but it changes the blink at normal size a little, too. Yoo Sung decides.
+- When Candela begins or stops mending, her sword swings through her for a moment, and in the ground its hilt is lit from the wrong side.
 - Moves the two players don't have yet: sleeping, and for Candela swinging a sword and falling. Brim can do both, but the blow is only for the slab so far.
 - Candela's lamps could get brighter while the AI is thinking.
 
-**Backlog,** from Yoo Sung's walk through the town (2026-12-23). None of it is started, and Yoo Sung says when:
-- **The jump answers too slowly.** Brim crouches for 0.22 s before leaving the ground. It should leave the ground at once, as in the cave.
-- **Brim is a little slow.** Sliders for walking and running speed, and a test run to try them on. The cave's numbers feel great to Yoo Sung (3.0 m/s, and a jump that leaves the ground at once), so start from those.
+**Backlog,** from Yoo Sung's walk through the town (2026-12-23). The jump and the speed are done, with 4.0. The rest isn't started, and Yoo Sung says when:
 - **The ground's texture is too coarse next to the models.** Fine if that's what the speed needs, so first measure what a finer ground costs.
 - **The ground looks higher than where the feet touch it.** Find out whether it's the ground's dots, the grass or the shadow, and fix that.
 - **Grass:** try the technique in https://threejsresources.com/guides/grass for speed. In short: one blade, drawn thousands of times in one go, bent by the wind on the graphics chip with a wave that runs through the field, in tiles, and fewer blades further away. It's written for triangles in three.js, and Ink Studio draws dots, so it needs either a pass of its own next to Ink Studio's or the same idea with dots. The town has the tiles, the wind and the fewer blades already, but not the one blade drawn many times.
@@ -169,6 +171,15 @@ Sent by Yoo Sung on 2026-12-24 as what should happen in the game. The two files 
 - **The ornament is found in the decaying house,** and Candela can put it on her shelf. It carries the whole name, too small to read until the end.
 - **The ending is the open road:** the way down is open and lit, and the townsfolk below can come up, however long it takes. They aren't shown, because they have no models. Yoo Sung marked this ending as a maybe.
 - **Brim never speaks.** The player chooses what Brim does from written options, and the replies are written, too. Some results are silent on purpose.
+- **The eight questions about it are answered** (2026-12-24, "using recommended answers"):
+  - You're always Brim. Where an option says "as Candela" (the thread on way 3, the line on way 6), Brim shows her the place and she does it herself.
+  - The word in the gallery (way 5) is on the back wall, with the lamps on ledges along it, so lighting them in order is running and jumping along the writing.
+  - Umbel is called under the town, in front of his stone, and his mushrooms move there from the cave mouth.
+  - The clasp belongs to the one who looked back, who is still below. Tavi keeps it for them.
+  - In the story one picks from written options. Typing is for outside of it (5.5).
+  - There are a few small sounds and one tune of our own, made in code, from way 4 on.
+  - The gallery doesn't wait for the dungeon brief. Later dungeons do.
+  - Brim gets the cave's jump and speed in the town, with 4.0.
 - **Candela speaks in one or two short sentences,** formal, no contractions, no exclamation marks. She never says that Brim spoke.
 
 ### The world
@@ -240,6 +251,14 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 
 ## 4. Proposed, not answered yet
 
+**The first evening, as it's built.** Claude's picks, to look at while playing:
+- **The scene begins** when Brim comes within 4.4 m of the garden. Until then Candela stands there and mends.
+- **Leaving is always possible.** If Brim leaves without watching her mend, she sews the corner on anyway, and the scene ends. After that she goes on her round.
+- **Flowers to pick grow in six places** along the way from the cave mouth. Brim carries one at a time and can put it down. The one it gives her stands by her door from then on.
+- **What can't be done yet is shown in grey,** with the reason: "no flower yet. They grow along the way". These few words are Claude's, and so are the names of the buttons that aren't in the file ("Pick the flower", "Put it down", "Leave").
+- **It stays evening** until the story says otherwise.
+- **Only the mini saves.** Anyone else can play in their own tab from where the mini's game is, and that's gone when the tab is closed.
+
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.
 - **Way 2, the lookout.** In the layout, ways 1, 2, 3 and 7 can be seen from up there. The tunnel, the gallery and the bridge can't, because the town lies in between or on top. So the camera rises, and each way gets a small light, the ones below as well.
@@ -288,19 +307,6 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - The clouds have no outline.
 
 ## 5. Open
-
-**Eight questions for the story.** Each has a recommendation. Only 5 and 8 are needed for step 4.0, and the others before the way they belong to.
-
-| | Question | Recommended |
-|---|---|---|
-| 1 | **Who plays Candela in the puzzles?** Two options say "as Candela" (laying the thread on way 3, throwing the line on way 6), but the file also says that the player picks what Brim does | You're always Brim. Brim shows her the place, and she does it herself |
-| 2 | **Is the word in the gallery on the floor or on the wall?** The story says the floor. Seen from the side, nobody could read it there | On the back wall, with the lamps on ledges along it. Then lighting them in order is running and jumping along the writing |
-| 3 | **Where is Umbel called?** Interaction 22 says by the cave mouth, but the stone he lights is under the town, 40 to 50 m away, and it's one scene | Under the town, in front of the stone. His mushrooms move there from the cave mouth |
-| 4 | **Whose clasp is it?** Candela says "so this is whose it was", and Tavi says "one of them looked back" | It belongs to the one who looked back, who is still below. Tavi keeps it for them. No line has to change |
-| 5 | **Is typing gone?** The story has written options. Before, one typed and she sensed what was meant | Options in the story, typing outside of it (5.5) |
-| 6 | **Is there sound?** There's none so far, and the story has a chime, a hum and a song that matter | A few small sounds and one tune of our own, made in code, with nothing downloaded. From way 4 on |
-| 7 | **Does the gallery have to wait for the dungeon brief?** The plan said to wait for it before any dungeon | No, the story says enough for this one. Later dungeons wait |
-| 8 | **Brim's jump and speed in the town,** from the backlog: now, or later? | With 4.0, using the cave's numbers. The story has a lot of walking |
 
 **Small things in the texts.** Yoo Sung's words stay as they are until there's a yes:
 - Arrival: "They have been still for as long as I have lived here." In that scene nobody has named the caves, so "they" is unclear. Suggested: "The caves have been still for as long as I have lived here."
@@ -390,6 +396,8 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 | What was done, newest first | `CHANGELOG.md` |
 | **The story,** as sent: what happens, and why | `trials/nameless-town/specs/nameless-town-storyline-v6.md` |
 | **Every interaction,** as sent: what one can do, and every reply | `trials/nameless-town/specs/nameless-town-interactions.md` |
+| **The story in the game:** its words, its scenes, and what each option does | `trials/nameless-town/look/page/story/`. The words come out of Yoo Sung's file by themselves (`look/words-from-spec.mjs`) |
+| **The saved game,** its log, and old games | `trials/nameless-town/saves/`, only on the mini, not in Git. Each checkout has its own |
 | Yoo Sung's spec sheets, player briefs and dungeon notes, as sent | `trials/nameless-town/specs/` |
 | Pictures of what's built | `trials/nameless-town/pictures/` |
 | Who is who: the names in the sheets and ours | `trials/nameless-town/CAST.md` |

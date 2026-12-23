@@ -86,9 +86,9 @@ export function onPath(x, z) {   // above 0: on one
 // how much grass: 1 in the town, less and less towards the dunes, patches of it on the ridge, and none on the wasteland edge
 export const green = (x, z) => { const up = rise(0, 4, AREA.ridge(x, z)), bald = rise(0.62, 0.74, rough(x * 0.16 + 11, z * 0.16)); return rise(-80, -48, x + (rough(x * 0.1, z * 0.1 + 2) - 0.5) * 30) * (1 - rise(42, 46, x)) * mix(1 - bald * 0.85 * rise(6, -6, AREA.town(x, z)), 0.42, up); };
 
-// ---- what stands where. way: which way it looks, in degrees (0 is south, 90 is east). The kinds, the ways and who has a light on are
-// Claude's pick. The places are the layout's. size: the layout has some small ones, but a door has to stay high enough for her ----
-const TOWN = [['c', 25, 1, true], ['a', 330, 0.95, true], ['b', 60, 0.95], ['d', 345, 0.95, true], ['b', 320, 0.9], ['a', 12, 1.05], ['d', 340, 0.95], ['c', 50, 0.92], ['a', 40, 0.9], ['c', 345, 0.95]];
+// ---- what stands where. way: which way it looks, in degrees (0 is south, 90 is east). All ten houses are dark when the story begins, and
+// whoever comes home lights one of them (PLAN.md, step 4). The kinds and the ways are Claude's pick. The places are the layout's. size: the layout has some small ones, but a door has to stay high enough for her ----
+const TOWN = [['c', 25, 1], ['a', 330, 0.95], ['b', 60, 0.95], ['d', 345, 0.95], ['b', 320, 0.9], ['a', 12, 1.05], ['d', 340, 0.95], ['c', 50, 0.92], ['a', 40, 0.9], ['c', 345, 0.95]];
 export const DEG = Math.PI / 180, turned = ([x, z], deg, size = 1) => { const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG); return [(x * c + z * s) * size, (z * c - x * s) * size]; };
 const home = { id: 'home', model: 'home_outside--36', piece: 'home_outside', x: HOME[0], z: HOME[1], way: 36, r: 4.2, tall: 6.4, house: true, solid: true };
 export const STUFF = [
@@ -97,6 +97,7 @@ export const STUFF = [
   { id: 'broken', model: 'decaying_house--0', piece: 'decaying_house', x: BROKEN[0], z: BROKEN[1], way: 0, r: 6.4, tall: 7.2, house: true, solid: true, open: true },
   { id: 'mouth', model: 'cave_mouth--0', piece: 'cave_mouth', x: MOUTH.x, z: MOUTH.z, y: -MOUTH.deep, way: 0, r: 3.4, tall: 2.6, solid: true, open: true, looks: ['near', 'mid', 'far'] },
   { id: 'spring', model: 'spring--30', piece: 'spring', x: -10.7, z: -1.1, way: 30, r: 1.3, tall: 1.7, solid: true, open: true },
+  { id: 'garden', model: 'garden--0', piece: 'garden', x: -9.6, z: 6.3, way: 0, r: 1.6, tall: 1.1, solid: true, open: true, looks: ['near', 'mid', 'far'] },   // across the lane from her door, on the side of the cave mouth
   { id: 'workbench', model: 'workbench--20', piece: 'workbench', x: 4.5, z: -5, way: 20, r: 0.7, tall: 0.9, solid: true },
   { id: 'stool', model: 'stool--20', piece: 'stool', x: 4.75, z: -3.1, way: 20, r: 0.3, tall: 0.5, solid: true },
 ];
@@ -117,10 +118,14 @@ for (let i = 0; i < 120; i++) {
   const x = -110 + chance(i, 1) * 152, z = -24 + chance(i, 2) * 46, rim = rimSurface(x, z); if (rim < 1.6 || AREA.ridge(x, z) > -2 || (AREA.town(x, z) > 0 && chance(i, 5) > 0.4) || onPath(x, z) > -0.9 || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1)) continue;
   const old = chance(i, 6) > 0.62; STUFF.push({ id: `${old ? 'shards' : 'leaves'}_${i}`, model: old ? 'old_shards--0' : 'dark_leaves--0', piece: old ? 'old_shards' : 'dark_leaves', x, z, way: Math.round(chance(i, 3) * 360), size: 0.75 + chance(i, 4) * 0.5, r: 0.3, tall: 1.6, small: true });
 }
+// flowers that Brim can pick, along the way from the cave mouth to the garden. The one by her door is there once she has got it
+export const FLOWERS = [[-52.4, 5.2], [-44.2, 3.6], [-37, 2.9], [-29.4, 5.6], [-19.6, 5.7], [-13.4, 5]].map(([x, z], i) => ({ id: `flower_${i}`, model: 'flower--0', piece: 'flower', x, z, way: i * 67, r: 0.2, tall: 0.35, small: true, flower: true }));
+STUFF.push(...FLOWERS); { const [x, z] = turned([-0.78, 4.12], home.way); STUFF.push({ id: 'flower_door', model: 'flower--0', piece: 'flower', x: home.x + x, z: home.z + z, way: 100, r: 0.2, tall: 0.35, small: true }); }
+export const HELD = ['flower_picked--0'];   // what somebody can have in their hands
 // what a closed way looks like once it's open. It stands where the closed one stood, and only one of the two is ever there (page/slab.mjs)
 export const OPENED = STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })), SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
-export const FIRE = { x: 3, z: -2.6 }, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken');
+export const FIRE = { x: 3, z: -2.6 }, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 
 // where lamplight and firelight fall on the ground: [x, z, how far, how strong]
 const LANTERN = turned([0.95, 5.2], 36);

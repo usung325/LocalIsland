@@ -5,6 +5,8 @@
 // For the last two, work is the processor's part, and wait is how long the graphics chip is still at it after that.
 // view: close (the camera in play), far (as far back as it goes in play), wide (as far back as the fine models are drawn: the heaviest),
 // or all (the whole land). at: one of the places in walker.mjs
+import { BRIM } from '/page/walker.mjs';
+
 export function makeMeasure(app) {
   const table = [], pixel = new Uint8Array(4), sort = (l) => [...l].sort((a, b) => a - b), mid = (l) => +sort(l)[l.length >> 1].toFixed(1), most = (l) => +Math.max(...l).toFixed(1), late = (l) => +sort(l)[Math.floor(l.length * 0.95)].toFixed(1);
   const done = () => app.gl.readPixels(0, 0, 1, 1, app.gl.RGBA, app.gl.UNSIGNED_BYTE, pixel), rest = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,7 +62,7 @@ export function makeMeasure(app) {
     await new Promise((stop) => {
       let last = 0; const start = performance.now(), beat = (t) => {
         if (last) gaps.push(t - last); const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t; steps++;
-        if (!way) app.toYaw += 0.004; else { const dx = way[n][0] - brim.at[0], dz = way[n][1] - brim.at[2], d = Math.hypot(dx, dz); if (d < 0.3) n++; else { const to = app.walker.ground.step(brim.at, dx / d, dz / d, Math.min(d, 1.78 * dt)); if (to) app.walker.put(brim, to[0], to[1], (Math.atan2(dx, dz) * 180) / Math.PI); app.walker.pose('run'); } }
+        if (!way) app.toYaw += 0.004; else { const dx = way[n][0] - brim.at[0], dz = way[n][1] - brim.at[2], d = Math.hypot(dx, dz); if (d < 0.3) n++; else { const to = app.walker.ground.step(brim.at, dx / d, dz / d, Math.min(d, BRIM.run * dt)); if (to) app.walker.put(brim, to[0], to[1], (Math.atan2(dx, dz) * 180) / Math.PI); app.walker.pose('run'); } }
         if (performance.now() - start < seconds * 1000 && !(way && n >= way.length)) requestAnimationFrame(beat); else stop();
       }; requestAnimationFrame(beat);
     });
@@ -74,7 +76,7 @@ export function makeMeasure(app) {
       const { brim, ground } = app.walker, both = [], work = []; let n = 0, i = 0, splats = 0, worst = null; app.walker.pose('run');
       for (; n < way.length && i < 9000; i++) {
         const dx = way[n][0] - brim.at[0], dz = way[n][1] - brim.at[2], d = Math.hypot(dx, dz); if (d < 0.3) { n++; continue; }
-        const to = ground.step(brim.at, dx / d, dz / d, Math.min(d, 1.78 / 60)); if (to) app.walker.put(brim, to[0], to[1], (Math.atan2(dx, dz) * 180) / Math.PI);
+        const to = ground.step(brim.at, dx / d, dz / d, Math.min(d, BRIM.run / 60)); if (to) app.walker.put(brim, to[0], to[1], (Math.atan2(dx, dz) * 180) / Math.PI);
         const [a, b] = one(i, 1 / 60, 'close', { dist, turn: 0 }), ms = a + b; if (i > 12) { both.push(ms); work.push(a); splats = Math.max(splats, app.splats()); if (!worst || ms > worst.ms) worst = { ms: +ms.toFixed(1), x: +brim.at[0].toFixed(1), z: +brim.at[2].toFixed(1) }; } if (i % 12 === 11) await rest(0);
       }
       const row = { how: 'flat out', at: 'the whole way', view: 'close', reached: n >= way.length, frames: both.length, usual: mid(both), late: late(both), slowest: most(both), over: both.filter((v) => v > 1000 / 60).length, work: mid(work), most: splats, worst }; table.push(row); return row;

@@ -17,7 +17,7 @@ Done on 2026-12-23. Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 s
 trials/nameless-town/start.command
 ```
 starts it (it says so if it's running already), and `stop` after it stops it. Then `http://127.0.0.1:7180` on the mini, or `http://100.91.17.19:7180` from another device on Tailscale. It has nothing private on it, and needs no key.
-- **Town:** it's the one with the real pieces now. Arrows or WASD to walk Brim, Shift to run, space to jump, Q and E to turn. Candela goes round by herself. **more → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
+- **Town:** it's the one with the real pieces now. Arrows or WASD to run, Shift to walk slowly, Space to jump, Enter to talk or pick something up, Q and E to turn. **tools → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
 - **Seen from the side,** a test: `/side`. Arrows, space, Shift to dash. After 20 key presses it writes down how long they took to reach the screen.
 
 ---
@@ -227,16 +227,28 @@ Measured flat out at 1920 x 1080. In the town beside the slab: 6.2 to 6.6 ms usu
 - **Something sculpted inside something else is left out,** because nobody could see it. Brim's blade was in its sheath, so it was missing when drawn. `S0.bake()` in between keeps both.
 - **A piece that has to break** is cut from the same shape: each part is a flat prism (`look/models/plate.cjs`) with corners that bulge outwards, coloured where it lay in the whole.
 
+## The first evening (step 4.0, round a, 2026-12-24)
+Measured flat out at 1440 x 900, while other work was running on the mini. In play next to the garden: 9 to 13 ms usual, the slowest 15.9. With the camera close to Candela, and the two of them drawn finer (`res` 0.010): 8.0 usual, and one of 120 pictures over 16.7 (17.1).
+
+- **The camera close and low works** with the models as they are. That was the first of the five risks in the plan.
+- **A page that isn't in front gets no pictures of its own.** `await app.play(3)` in the console moves the game on by 3 seconds, for checks and for pictures.
+- **The outline has to get finer when the camera comes close,** or a face has none. In a scene its edge is the two steps of depth and 0.21 m on top. With 0.14 m there were dark specks on the ground while the camera moved in, because it looks along the ground there.
+
 ## Files
 | | |
 |---|---|
 | `start.command` | starts and stops the page |
 | `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
+| `look/story-test.mjs`, `words-test.mjs`, `save-test.mjs` | check without a page that the story can be played, that every word in the game is the one in Yoo Sung's file, and that the save keeps what it should |
+| `look/words-from-spec.mjs` | makes `look/page/story/words.mjs` out of Yoo Sung's file. Run it again when that file changes |
+| `look/page/story/` | the story: `story` (what's possible right now, and what was picked), `arrival` (the first evening: its scenes, and what each option does), `words` (made by the script above, never by hand) |
+| `look/page/stage.mjs`, `shot.mjs`, `talk.mjs` | what a scene can do (go there, look at that, give this), the scene camera, and the boxes with the words and the choices |
+| `look/page/save.mjs` | the saved game: kept on the mini, and in the tab for a guest |
 | `look/walk-test.mjs`, `look/cave-test.mjs` | check without a page who can walk where in the town, and whether the cave can be climbed |
 | `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of, what's solid and what pricks, and how Brim moves, with every number |
-| `look/page/slab.mjs`, `ways.mjs` | the slab over the shortcut: what a blow does to it, and where its pieces are. And which ways are open, kept in the browser |
+| `look/page/slab.mjs`, `ways.mjs` | the slab over the shortcut: what a blow does to it, and where its pieces are. And which ways are open, kept in the save |
 | `look/page/life.mjs`, `shells.mjs` | Brim's health: its rules, with every number, and how it's drawn |
-| `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
+| `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does, by themselves or in a scene), `paths` (how somebody finds the way), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
 | `look/models/` | our own models, and `rig.cjs`, which moves any of them |
 | `look/shot.cjs` | draws a model without a browser |
 | `look/shape.mjs` | physics shapes out of the same models, checked in Rapier |
