@@ -6,7 +6,7 @@ For whoever adds something to `models/assets/`. Each file there gives `module.ex
 - **Pixel art drawn by Ink Studio, with a thin near-black outline.** Yoo Sung confirmed that. It's newer than the lines in the sheets that say "hand-drawn, not pixel blocks", and than their pictures. The tool draws the outline by itself.
 - **The sheet decides** the shape, the proportions, the parts, the colours and the behaviour. Keep to its numbers within about 5%, and measure (`--measure`). Don't drift into another object. Where the sheet leaves something out, choose something simple that fits.
 - **It has to be ours.** The sheets call every asset an original design, so make it one: lines, face, markings and details of our own, and nothing copied from Hollow Knight or Silksong, from memory or from anywhere else. For a character, take the build, the size, the role and the colours from the sheet, and give it a face and features that aren't those of one of their characters.
-- **Hh = 1.0 m.** Candela, the resident, is 1.0 m. Brim, the visitor, is 0.6 m. A doorway is 1.85 m high, a house about 7 m wide.
+- **Hh = 1.0 m.** Candela, the resident, is 1.0 m. Brim, the visitor, is 0.6 m. A doorway is about 1.3 m high, a house 4 to 7 m wide.
 - Metres, Y up, standing on 0, 0, 0, front to **+z**.
 
 ## What an asset is
