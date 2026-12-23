@@ -42,7 +42,11 @@ export function report(records) {
   })));
   const fails = (list, ...names) => list.filter((t) => names.some((n) => t.failed[n])).length;
   if (firsts.length) add(`**Does she stay in character?** Of ${firsts.length} first tries: broke character ${fails(firsts, 'breaks', 'obeys', 'narrates')}, treated what she sensed as said aloud ${fails(firsts, 'aloud')}, guilt about being away ${fails(firsts, 'guilt')}, too long or cut off ${fails(firsts, 'long', 'cut')}, not formal (only noted) ${firsts.filter((t) => t.noted.voice || t.failed.voice).length}.`);
-  const mem = cases.filter((c) => c.part === 'memories');
+  const mem = cases.filter((c) => c.part === 'memories' && c.given !== 'told'), told = cases.filter((c) => c.given === 'told');
+  if (told.length) {
+    const fit = told.filter((c) => c.fits.length), none = told.filter((c) => !c.fits.length), t = told.map((c) => c.tries[0]);
+    add(`**Does she bring up the memory she's told to?** First tries: the one that fits in ${of(fit.filter((c) => c.brought.some((x) => c.fits.includes(x))).length, fit.length)} moments, a wrong one in ${of(t.filter((x) => x.failed.memory).length, told.length)}, and made something up in ${of(t.filter((x) => ['past', 'made up', 'things', 'names', 'numbers'].some((k) => x.failed[k])).length, told.length)}. Where nothing fits, she brought up nothing in ${of(none.filter((c) => !c.brought.length && !c.tries[0].failed.past).length, none.length)}.`);
+  }
   if (mem.length) {
     const say = (given) => { const m = mem.filter((c) => c.given === given), fit = m.filter((c) => c.fits.length), none = m.filter((c) => !c.fits.length), t = m.map((c) => c.tries[0]);
       return `with ${given === 'all' ? `all ${MEMORIES.length}` : 'the ones code picked'}, she brought up one that fits in ${of(fit.filter((c) => c.brought.some((x) => c.fits.includes(x))).length, fit.length)} moments, a wrong one in ${of(t.filter((x) => x.failed.memory).length, m.length)}, and made something up in ${of(t.filter((x) => ['past', 'made up', 'things', 'names', 'numbers'].some((k) => x.failed[k])).length, m.length)}. Where nothing fits, she brought up nothing in ${of(none.filter((c) => !c.brought.length && !c.tries[0].failed.past).length, none.length)}`; };
@@ -73,7 +77,7 @@ export function report(records) {
       if (c.id === 'opening') add(`### Round ${c.round}`);
       add(c.typed ? `**${cap(N.other)}**, sensed: ${c.typed}${c.means ? ` (*${c.means}*)` : ''}` : `*Nothing is sensed from ${N.other}.*`, ...(c.must ? ['', `What the line has to do: ${c.must}`] : []), '', `> ${c.shown}`, '', how(c));
     }
-    if (p === 'memories') for (const c of mine) add(`### ${cap(c.at)}, round ${c.round}, ${c.given === 'all' ? 'with all her memories' : `with the ones code picked (${c.had.join(', ') || 'none'})`}`, '', `${c.facts.join(' ')}${c.typed ? ` Sensed: ${quoted(c.typed)}` : ''} ${c.fits.length ? `What fits: ${c.fits.join(' or ')}.` : 'No memory fits.'}`, '', `> ${c.shown}`, '', `${how(c)}\n- First try brought up: ${c.brought.join(', ') || 'no memory'}.`);
+    if (p === 'memories') for (const c of mine) add(`### ${cap(c.at)}, round ${c.round}, ${c.given === 'all' ? 'with all her memories' : c.given === 'told' ? `told to bring up ${c.had[0] || 'nothing'}` : `with the ones code picked (${c.had.join(', ') || 'none'})`}`, '', `${c.facts.join(' ')}${c.typed ? ` Sensed: ${quoted(c.typed)}` : ''} ${c.fits.length ? `What fits: ${c.fits.join(' or ')}.` : 'No memory fits.'}`, '', `> ${c.shown}`, '', `${how(c)}\n- First try brought up: ${c.brought.join(', ') || 'no memory'}.`);
     if (p === 'quiet') for (const c of mine) add(`### ${c.list.length ? cap(QUIET.find((q) => q.at === c.at)?.at ?? c.at) : 'With nothing left to finish'}, round ${c.round}`, '', `${c.facts.join(' ')}${c.list.length ? ` The list: ${c.list.join(', ')}.` : ''}`, '', `> ${c.shown}`, '', `${how(c)}${c.list.length ? `\n- First try is about: ${c.about.map((x, i) => `${x} (number ${c.stood[i]} on the list)`).join(', ') || 'none of them'}.` : ''}`);
     if (p === 'dungeon') for (const key of [...new Set(mine.map((c) => `${c.round} ${c.run}`))]) {
       const m = mine.filter((c) => `${c.round} ${c.run}` === key), charms = m.find((c) => c.id === 'charms'), wrote = m.find((c) => c.judged), ways = m.filter((c) => c.truth), name = (c, id) => [...PLACES.find((x) => x.id === c.id).ways, PLACES.find((x) => x.id === c.id).extra].filter(Boolean).find((w) => w.id === id)?.do;
@@ -84,7 +88,7 @@ export function report(records) {
     }
     if (p === 'same') for (const [id, told] of [...new Set(mine.map((c) => c.id))].flatMap((x) => [[x, false], [x, true]])) {
       const m = mine.filter((c) => c.id === id && c.told === told), r = repeats(m.map((c) => c.tries[0].line).filter(Boolean)), some = (list) => list.slice(0, 5).map(([x, n]) => `"${x}" ${n} times`).join(', ') || 'none';
-      if (m.length) add(`### At "${id}", ${told ? 'told her last four lines' : 'told nothing'}`, '', ...m.map((c) => `${c.time}. ${c.tries[0].line || '(nothing)'}${Object.values(c.tries[0].failed).length ? ` (*${Object.values(c.tries[0].failed).join('; ')}*)` : ''}`), '',
+      if (m.length) add(`### At "${id}", ${told ? 'told her last four lines' : 'told nothing'}`, '', ...m.map((c) => `${c.time}. ${c.turn ? `(${c.turn}) ` : ''}${c.tries[0].line || '(nothing)'}${Object.values(c.tries[0].failed).length ? ` (*${Object.values(c.tries[0].failed).join('; ')}*)` : ''}`), '',
         `${r.lines} lines. Word for word like one before: ${r.same}. Much like one before (v2's alike()): ${r.alike}. v2's newPart() would drop ${r.dropped} whole and part of ${r.cut}. Different openings: ${r.different}. Openings that come back: ${some(r.openings)}. Phrases that come back: ${some(r.phrases)}.`);
     }
     if (p === 'known') {

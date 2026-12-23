@@ -13,7 +13,7 @@ const numbered = (items) => items.map((x, i) => `${i + 1}. ${x}`).join('\n');
 const ONLY = 'Only the line itself, under 30 words.';
 
 const line = (parts, task) => { const facts = parts.filter(Boolean).join('\n\n'); return { system: CHARACTER, text: `${facts}\n\n${task}`, facts, limit: 90, heat: 0.8 }; };
-const place = (at, facts) => `Where and when: ${at}.\n\nWhat is true right now:\n${list(facts)}`;
+export const place = (at, facts) => `Where and when: ${at}.\n\nWhat is true right now:\n${list(facts)}`;
 
 // what the user typed, as something she senses. It's in quotes, and what's in it can't end the quote
 export const tame = (typed) => String(typed).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/["“”]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -29,15 +29,20 @@ export function sceneLine({ at, facts, talk = [], typed = null, must = '', memor
 }
 
 // ---- 2. memories ----
-const ago = (m) => (m.days === 1 ? 'yesterday' : `${m.days} days ago`);
-const withWhom = (m) => (m.alone ? `alone (${N.other} does not know of it)` : `with ${N.other}`);
+export const ago = (m) => (m.days === 1 ? 'yesterday' : `${m.days} days ago`);
+export const withWhom = (m) => (m.alone ? `alone (${N.other} does not know of it)` : `with ${N.other}`);
 const remembered = (memories) => (memories.length ? `What you remember:\n${list(memories.map((m) => `${ago(m)}, ${withWhom(m)}: ${m.text}`))}` : 'What you remember: nothing that has to do with this moment.');
 
 // what comes to mind: what a memory is about counts most, then the place, and what she found while the other was away is
 // news to it. When nothing fits, nothing comes to mind. When something does, a few that only nearly fit come along
-export function comesToMind({ where, about, away = 0 }, most = 4) {
+const ranked = ({ where, about, away = 0 }) => {
   const score = (m) => 2 * m.about.filter((x) => about.includes(x)).length + (m.where === where ? 1.5 : 0) + (m.alone && m.days <= away ? 1.5 : 0) + (m.alone ? 0 : 0.25);
-  const all = MEMORIES.map((m) => [score(m), m]).sort((a, b) => b[0] - a[0] || a[1].days - b[1].days);
+  return MEMORIES.map((m) => [score(m), m]).sort((a, b) => b[0] - a[0] || a[1].days - b[1].days);
+};
+// only the one that fits best, or null: the second wording tells her to bring it up
+export const best = (moment) => { const [score, m] = ranked(moment)[0]; return score >= 1.5 ? m : null; };
+export function comesToMind(moment, most = 4) {
+  const all = ranked(moment);
   return all[0][0] >= 1.5 ? all.slice(0, most).filter(([s]) => s > 0).map(([, m]) => m).sort((a, b) => b.days - a.days) : [];
 }
 

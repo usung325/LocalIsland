@@ -60,13 +60,13 @@ export class Trial {
   }
   transcript() { if (this.file) fs.writeFileSync(this.file.replace(/\.jsonl$/, '.md'), report(this.records)); }
 
-  async run(plan = PLAN) {
+  async run(plan = PLAN, parts = PARTS) {
     let ended = 'everything was asked', broke = null;
     try {
       for (const step of plan) {
         const from = this.n;
         this.write({ type: 'part', at: this.now(), part: step.part, title: step.title, more: !!step.more });
-        await PARTS[step.part](this, ...step.args);
+        await parts[step.part](this, ...step.args);
         this.tell(`${minSec(this.now()).padStart(6)}  ${step.title}: ${this.n - from} questions`);
       }
     } catch (err) {

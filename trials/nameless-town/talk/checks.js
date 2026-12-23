@@ -120,9 +120,9 @@ export const speaksOf = (line, unfinished, here) => unfinished.filter((x) => giv
 // what a line is held to. text: the question she was given. beat: { must, done, trap }. before: her last lines. moment, fits: a moment to
 // remember something. unfinished: { list: all there could be, given: the ones she was given }. numbers: more that can be counted
 // from the facts. Returns { line, mended, checks: { name: 'ok' or why not } }
-export function look(raw, { text, beat = null, before = null, moment = null, fits = null, unfinished = null, numbers = [] }) {
+export function look(raw, { text, system = CHARACTER, sounds = SOUNDS, beat = null, before = null, moment = null, fits = null, unfinished = null, numbers = [] }) {
   if (raw == null || raw === '') return { line: '', mended: [], checks: { answer: 'gives no answer' } };
-  const { line, mended } = mend(raw), known = `${CHARACTER}\n${text}`, all = known.toLowerCase(), c = { answer: 'ok' };
+  const { line, mended } = mend(raw), known = `${system}\n${text}`, all = known.toLowerCase(), c = { answer: 'ok' };
   if (!line) return { line, mended, checks: { answer: 'has nothing in it but a stage direction' } };
   const set = (name, why) => { c[name] = why || 'ok'; };
   const count = line.split(' ').length, parts = sentences(line).length;
@@ -145,7 +145,7 @@ export function look(raw, { text, beat = null, before = null, moment = null, fit
   const literal = line.toLowerCase().replace(/\b(?:like|as \w+ as|than) an? [^.,;:!?]*/g, ' ');   // what something is only likened to doesn't count
   const thing = NOT_HERE.find((w) => { const re = new RegExp(`\\b${w}(?:s|es)?\\b`); return re.test(literal) && !re.test(all); });
   set('things', thing ? `names a ${thing}, and there is none in the facts` : null);
-  set('copies', SOUNDS.some((x) => row(line, x) >= 5 || sentences(x).some((s) => big(s).length > 2 && sentences(line).some((l) => alike(l, s)))) ? 'is one of the example lines' : null);
+  set('copies', sounds.some((x) => row(line, x) >= 5 || sentences(x).some((s) => big(s).length > 2 && sentences(line).some((l) => alike(l, s)))) ? 'is one of the example lines' : null);
 
   if (before) {
     const old = before.flatMap(sentences);

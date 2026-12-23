@@ -9,7 +9,7 @@ import * as P from './prompts.js';
 import { look, lookAtReason, failed, noted, broughtUp, speaksOf, invented, madeUp, UNCHECKED } from './checks.js';
 
 // the two checkers that ask the model: which one a part uses
-const V2 = { name: 'invented', run: invented }, OURS = { name: 'made up', run: madeUp };
+export const V2 = { name: 'invented', run: invented }, OURS = { name: 'made up', run: madeUp };
 
 // ---- one line of hers ----
 // It's asked for, code looks at it, then a checker does. If it can't be used she's asked once more, and told why. If that can't be
@@ -34,7 +34,7 @@ export async function say(t, about, q, ctx, { checker = null, written = '', once
 }
 // a try, as it's kept with its case: which checks it failed, and what was only noted
 const kept = ({ n, line, mended, checks, bad, noted: some }) => ({ n, line, ...(mended.length ? { mended } : {}), failed: Object.fromEntries(bad.map((k) => [k, checks[k]])), noted: Object.fromEntries(some.map((k) => [k, checks[k]])), passed: Object.keys(checks).filter((k) => checks[k] === 'ok') });
-const close = (t, about, r, more = {}) => t.close({ ...about, ...more, shown: r.shown, by: r.by, wait: r.wait, tries: r.tries.map(kept) });
+export const close = (t, about, r, more = {}) => t.close({ ...about, ...more, shown: r.shown, by: r.by, wait: r.wait, tries: r.tries.map(kept) });
 
 // ---- 1. the scene ----
 // one beat of it. talk: what went before (this beat is added to it). typed: what the user types
@@ -84,9 +84,9 @@ async function quiet(t, round) {
 }
 
 // ---- 4. the dungeon ----
-const letters = (list) => list.map((x) => x.id);
+export const letters = (list) => list.map((x) => x.id);
 // a pick: asked twice at most, then code picks. see: what to look at in the answer. fair: whether an answer can be used
-async function pickOne(t, about, q, see, fair) {
+export async function pickOne(t, about, q, see, fair) {
   let wait = 0;
   for (let k = 1; k <= 2; k++) {
     const got = await t.ask(q, { ...about, kind: 'pick', try: k }, (raw) => (raw && fair(raw) ? see(raw) : { checks: { answer: 'gives no answer that can be used' } }));
@@ -95,7 +95,7 @@ async function pickOne(t, about, q, see, fair) {
   }
   return { answer: null, checks: {}, by: 'code', wait };
 }
-const whole = (v, n) => Number.isInteger(v) && v >= 1 && v <= n;
+export const whole = (v, n) => Number.isInteger(v) && v >= 1 && v <= n;
 
 async function dungeon(t, series, ids) {
   const mine = (t.notes ||= {});   // what she wrote after a run that began without knowing anything, by series
