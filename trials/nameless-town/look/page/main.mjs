@@ -97,7 +97,7 @@ export function paint(t, more = {}) {
   if (key !== coloursFor) { colours = paletteAt(app.take, app.day, deep, app.shade); coloursFor = key; }
   dress(cam);
   const { target, dist, yaw, pitch, fov, ortho } = cam, world = app.base.world;
-  if (app.starry !== app.day < 0.6) { app.starry = app.day < 0.6; app.rows = [...app.rows, ...stars(app.base, app.starry)]; }
+  const starry = app.day < 0.6; if (starry !== app.starry || (starry && Math.abs(cam.px / app.starSize - 1) > 0.12)) { app.starry = starry; app.starSize = cam.px; app.rows = [...app.rows, ...stars(app.base, starry, cam.px)]; }
   app.frame = { ...size(), time: t, instances: app.group, ...(!fresh && { changedRows: app.rows }), paletteRemap: colours, outline: app.outline ?? take.outline, dither: take.dither, camera: { target, dist, yaw, pitch, fov, ortho } };
   renderer.render(world, app.frame); fresh = false; if (app.rows.length) app.rows = [];
 }

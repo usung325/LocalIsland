@@ -16,20 +16,19 @@ export async function fetchModels(look, done, only = () => true) {   // look: '.
   await Promise.all(want.map(async (m) => { const got = await fetch(`/baked/${m.name}.bin?${made}`); if (!got.ok) throw new Error(`${m.name} did not arrive`); const data = new Float32Array(await got.arrayBuffer()); models[m.name] = { ...m, data, pal: COLOURS }; done?.(--left); }));
 }
 
-// she, and the stars. They're the only things that aren't copies
+// she, and the stars. They're the only things that aren't copies. (Ink Studio draws nothing that's lower than -30: what's put
+// away goes there. So the stars are just above that, under the clouds)
 export function base({ fine = 0.016 } = {}) {
   const B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B)), { chance } = G;
-  const star = S.template((T) => T.ball([0, 0, 0], 0.09, { r: [STAR], em: true }, { res: 0.18 }));
-  for (let i = 0; i < 520; i++) { const a = chance(i, 1) * Math.PI * 2, r = 125 + Math.pow(chance(i, 2), 0.8) * 90; S.place(star, [-40 + Math.cos(a) * r, -37 + chance(i, 3) * 5, 5 + Math.sin(a) * r], { scale: 0.7 + chance(i, 4) * 2.2 }); }
-  S.bake();
   S.sun = SUN; const ids = KIT.deform.tags(S); character.sculpt(shift(S, AT.character), { res: fine }); S.bake();
   const world = B.finish({ cam: { target: [0, 0.6, 0], dist: 16, pitch: 0.55, yaw: 0.6 }, detail: 14, dither: 0.2, radius: 48, atmosphere: [] });
   // and room at the end for things that change their shape while it runs: splats that are there already, and hidden
-  const from = Math.ceil(world.count / 512) * 512, meadow = from + ROOM, count = meadow + ROWS * 512, data = new Float32Array(count * 16); data.set(world.data.subarray(0, world.count * 16));
-  for (let i = world.count; i < count; i++) data[i * 16 + 1] = -36;
-  return { ids, from, meadow, used: new Array(ROWS).fill(null), world: { ...world, data, count, renderMetadata: undefined } };
+  const sky = world.count, from = Math.ceil((sky + STARS) / 512) * 512, meadow = from + ROOM, count = meadow + ROWS * 512, data = new Float32Array(count * 16); data.set(world.data.subarray(0, world.count * 16));
+  for (let i = sky + STARS; i < count; i++) data[i * 16 + 1] = -36;
+  for (let i = 0; i < STARS; i++) { const a = chance(i, 1) * Math.PI * 2, r = 125 + Math.pow(chance(i, 2), 0.8) * 90; data.set([-40 + Math.cos(a) * r, -29.9 + chance(i, 3) * 0.1, 5 + Math.sin(a) * r, 0, 1e-4, 0, 0, COLOURS[STAR], 1e-4, 0, 1e-4, 32], (sky + i) * 16); }
+  return { ids, sky, from, meadow, used: new Array(ROWS).fill(null), world: { ...world, data, count, renderMetadata: undefined } };
 }
-const ROOM = 512 * 24, ROWS = 300, EMPTY = new Float32Array(512 * 16); for (let i = 0; i < 512; i++) EMPTY[i * 16 + 1] = -36;
+const STARS = 520, ROOM = 512 * 24, ROWS = 300, EMPTY = new Float32Array(512 * 16); for (let i = 0; i < 512; i++) EMPTY[i * 16 + 1] = -36;
 // grass that sways can't be a copy, so the squares in view have theirs in the base world, in rows of 512 splats that are written
 // over as she goes along. want: the names of the squares. Says which rows changed
 export function mow({ world, meadow, used }, want, most = 4) {
@@ -73,9 +72,9 @@ export function mists([x, y, z], layer, t, reach = 15) {   // the patches around
   }
   return out.sort((a, b) => a.d - b.d);
 }
-// the stars go in by day. Says which rows changed
-export function stars({ world, from }, on) {
-  const rows = new Set(), { data } = world; for (let i = 0; i < from; i++) if (data[i * 16 + 7] === 0xff00ff) { data[i * 16 + 3] = on ? 3 : 0; rows.add(i >> 9); }
+// the stars go in by day, and stay about a pixel (px metres) wide however near the camera is. Says which rows changed
+export function stars({ world: { data }, sky }, on, px) {
+  const rows = new Set(); for (let i = 0; i < STARS; i++) { const q = (sky + i) * 16; data[q + 3] = on ? 3 : 0; data[q + 4] = data[q + 8] = data[q + 10] = (px * (0.32 + 0.4 * G.chance(i, 4))) ** 2; rows.add((sky + i) >> 9); }
   return [...rows];
 }
 
