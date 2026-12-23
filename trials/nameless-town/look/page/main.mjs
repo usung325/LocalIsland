@@ -1,127 +1,147 @@
-// The look trial's page: a piece of Kilnhollow drawn live by Ink Studio, with Pell walking through it, and what it costs.
+// The look trial's page: a dark town drawn live by Ink Studio, with a character walking through it, and what it costs.
 /* global KIT, PixelLook, makeBuilder, makeSculpt */
 import { createRenderer } from '/ink/src/webgl/renderer.mjs';
-import { createSplatInstances } from '/ink/src/webgl/instances.mjs';
-import house from '/models/house.cjs';
-import pell from '/models/pell.cjs';
+import { COLOURS, MOTE, town as townFile } from '/page/slots.mjs';
+import { TAKES, paletteAt } from '/page/sky.mjs';
+import { land, mists, copies, bakeFar, bakeNear, splatsOf, puppet } from '/page/town.mjs';
+import { bake } from '/page/bake.mjs';
+import { makeWalker } from '/page/walker.mjs';
+import { makeMeasure } from '/page/measure.mjs';
+import { makeTry } from '/page/try.mjs';
 
-const canvas = document.getElementById('view'), numbers = document.getElementById('numbers'), buttons = document.getElementById('buttons');
-const state = { size: 15, pixel: 4, outline: true, opaque: false, grass: true, yaw: 0.6, dist: 16 };
-// one palette for everything that's drawn together, 64 colours at most. Pell's come first, because her parts count from 0
-const COLOURS = [...pell.PALETTE, ...house.PALETTE], GRASS = { r: [23, 24, 25] }, BLADES = { blade: { h: 0.16, w: 0.03 } };
+const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), EIGHTH = Math.PI / 4, FOV = (38 * Math.PI) / 180, PITCH = 0.55, FAR = 42;   // further back than this, the light models are drawn
+export const app = { size: Number(asked.get('size')) || 45, take: TAKES[asked.get('take')] ? asked.get('take') : 'slate', day: Number(asked.get('day')) || 0, toDay: Number(asked.get('day')) || 0, grass: true, mist: true, sink: true, outline: null, pixel: null, opaque: false,
+  yaw: 0.62, toYaw: 0.62, dist: Number(asked.get('dist')) || 11, toDist: Number(asked.get('dist')) || 11, target: [0, 0.8, 0], clock: 0, busy: false, error: '', first: 0, near: -1, bakeMs: 0, extra: {}, things: new Map(), sortless: false };
+const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), gl = canvas.getContext('webgl2');
+Object.assign(app, { renderer, gl, canvas });
 
-// every house is the same baked kiln, put down many times: the graphics card holds it once
-function bakeHouse(res) {
-  const B = makeBuilder(4, house.PALETTE), S = KIT.sculpt(makeSculpt(B));
-  house.house(S, { res }); S.bake();
-  return B.finish({ cam: { target: [0, 2.7, 0], dist: 24, pitch: 0.42, yaw: 0 }, detail: 14, radius: 7 });
+// ---- the town, and what's in it besides buildings ----
+const walker = makeWalker(() => app.built.list); app.walker = walker;
+let fresh = true, shownAs = new Map(), there = new Set();   // there: which ways of drawing a building are among the copies
+const has = (b, look) => there.has(`${b.id}.${look}`);
+export function regroup() {   // a new set of copies: when something is added, or a finer model is ready
+  const made = copies(app.built.list, [...app.things].map(([id, x]) => ({ id, ...x })), app.extra);
+  app.group = made.group; there = made.ids; shownAs = new Map();
 }
+export function rebuild() {
+  const small = app.size <= 16;
+  app.built = land(app.size, { grass: app.grass });
+  puppet(app.built.world, app.built.ids, (t) => ({ ...walker.her, at: walker.her.at }));
+  if (small) { walker.her.at = [0.9, 0, 2.3]; }
+  fresh = true; regroup(); frames.length = 0;
+}
+app.regroup = regroup; app.rebuild = rebuild;
 
-function buildTown(size) {
-  const t0 = performance.now(), B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B));
-  S.ground({ ...GRASS, ...(state.grass && BLADES) }, { rad: size / 2, res: size > 60 ? 0.2 : 0.14 }); S.bake();
-  const ids = KIT.deform.tags(S); pell.sculpt(S); S.bake();
-  const world = B.finish({ cam: { target: [0, 0.8, 0], dist: 16, pitch: 0.55, yaw: 0.6 }, detail: 14, dither: 0.2, radius: size / 2 });
-  // houses about 9 m apart, a little out of line, none where she walks
-  const places = [], n = Math.floor(size / 9 / 2);
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
-    const x = i * 9 + Math.sin(i * 12.9 + j * 78.2) * 1.4, z = j * 9 - 4.5 + Math.sin(i * 39.3 + j * 11.1) * 1.4;
-    if (Math.hypot(x, z) > size / 2 - 3 || Math.hypot(x, z) < 3.4) continue;
-    const a = Math.sin(i * 5.1 + j * 3.7) * 0.7, c = Math.cos(a), s = Math.sin(a);
-    const spot = { position: [x, 0, z], rotation: [c, 0, s, 0, 1, 0, -s, 0, c], scale: 0.9 + 0.2 * Math.abs(Math.sin(i + j * 2)) };
-    places.push({ id: `near-${i + n}-${j + n}`, prototype: 'near', ...spot }, { id: `far-${i + n}-${j + n}`, prototype: 'far', visible: false, ...spot });
+// the drip, the rings it makes, and specks of light that drift about
+const one = (build, res) => { const B = makeBuilder(4, COLOURS), S = KIT.sculpt(makeSculpt(B)); build(S, res); S.bake(); return B.finish({ cam: { target: [0, 0, 0], dist: 5, pitch: 0.4, yaw: 0 }, detail: 14, radius: 1 }); };
+app.extra.mote = one((S) => S.ball([0, 0, 0], 0.028, { r: [MOTE], em: true }, { res: 0.03 }));
+for (const name of ['drop', 'ring', 'stone', 'crate', 'plank', 'clay']) app.extra[name] = bake(name);
+const MOTES = 34, SPOUT = townFile.SPOUT, SPRING = [0, 0, -0.9], EVERY = 1.7, FALL = Math.sqrt((2 * (SPOUT[1] - 0.05)) / 9.81);
+for (let i = 0; i < MOTES; i++) app.things.set(`mote_${i}`, { prototype: 'mote', position: [0, 1, 0], scale: 1 });
+app.things.set('drip', { prototype: 'drop', position: [0, 1, 0] });
+for (let i = 0; i < 3; i++) app.things.set(`ring_${i}`, { prototype: 'ring', position: [0, 0.05, 0], scale: 0.2, opacity: 0.99 });
+function small(t) {
+  const poses = [], [x, , z] = app.target;
+  for (let i = 0; i < MOTES; i++) {
+    const a = i * 2.4 + t * (0.05 + 0.03 * Math.sin(i)), r = 2 + ((i * 1.7) % 9), up = 0.4 + (((i * 0.37 + t * 0.09) % 1) * 3.2);
+    poses.push({ id: `mote_${i}`, position: [x + Math.cos(a) * r + Math.sin(t * 0.6 + i) * 0.3, up, z + Math.sin(a) * r], scale: Math.max(0.05, Math.sin(((up - 0.4) / 3.2) * Math.PI)) });
   }
-  const houses = places.length ? createSplatInstances({ near: kiln, far: farKiln }, places) : null;
-  const walk = (t) => { const a = t * 0.3, r = 2.6; return { move: t % 24 < 16 ? 'walk' : t % 24 < 20 ? 'look' : 'sit', at: [Math.sin(a) * r, 0, Math.cos(a) * r], turn: (a * 180) / Math.PI + 90 }; };
-  let stopped = 0, last = 0;   // she only gets on while she's walking
-  const now = (t) => { const w = walk(t); if (w.move !== 'walk') stopped += Math.max(0, t - last); last = t; return { ...walk(t - stopped), move: w.move }; };
-  pell.animate(KIT, world, ids, now);
-  return { world, houses, now, base: world.count, places: places.length / 2, ids: places.map((p) => p.id), far: false, baked: performance.now() - t0 };
+  const u = t % EVERY, px = SPRING[0] + SPOUT[0], pz = SPRING[2] + SPOUT[2] + 0.12, y0 = SPOUT[1];
+  poses.push({ id: 'drip', position: u < FALL ? [px, y0 - 4.905 * u * u, pz] : [px, y0 - 0.02, pz], scale: u < FALL ? 1 : Math.max(0.05, (u - FALL) / (EVERY - FALL)) });
+  for (let i = 0; i < 3; i++) { const age = (u - FALL + EVERY) % EVERY - i * 0.16, k = Math.min(1, Math.max(0, age / 1.1)); poses.push({ id: `ring_${i}`, position: [px, k > 0 && k < 1 ? 0.055 : -3, pz], scale: 0.12 + k * 1.15 }); }
+  app.group.updateTransforms(poses);
 }
 
-const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), kiln = bakeHouse(0.075), farKiln = bakeHouse(0.2), FAR = 30;   // further back than this, the light one is drawn
-let town, first = 0, target = [0, 0.8, 0], error = '';
-function rebuild() { town = buildTown(state.size); frames.length = 0; fresh = true; }
-
-const frames = [], drawing = []; let fresh = true, before = 0, measuring = false, sortless = false;
-const splats = () => town.base + town.places * (town.far ? farKiln : kiln).count;
-function paint(t, more = {}) {
-  const far = (more.camera?.dist ?? state.dist) > FAR;
-  if (far !== town.far) { for (const id of town.ids) town.houses.update(id, { visible: id.startsWith('far') === far }); town.far = far; }
-  renderer.render(town.world, { width: Math.ceil(innerWidth / state.pixel), height: Math.ceil(innerHeight / state.pixel), time: t, ...(town.houses && { instances: town.houses }), ...(!fresh && { changedRows: [] }),
-    outline: state.outline, opaque: state.opaque, opaqueReport: ({ active }) => { sortless = active; }, camera: { target, dist: state.dist, yaw: state.yaw, pitch: 0.55, ortho: true }, ...more });
-  fresh = false;
+// ---- the camera ----
+export function camera(more = {}) {
+  const yaw = more.yaw ?? app.yaw, dist = more.dist ?? app.dist, h = more.height ?? size().height, at = more.target ?? app.target, px = (2 * Math.tan(FOV / 2) * dist) / h;
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-Math.sin(yaw) * Math.sin(PITCH), Math.cos(PITCH), -Math.cos(yaw) * Math.sin(PITCH)], back = [Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH)];
+  // it only moves by whole pixels, or everything that stands still would crawl
+  const off = (axis) => { const v = at[0] * axis[0] + at[1] * axis[1] + at[2] * axis[2]; return Math.round(v / px) * px - v; }, a = off(right), b = off(up);
+  return { target: at.map((v, i) => v + right[i] * a + up[i] * b), dist, yaw, pitch: PITCH, fov: FOV, ortho: true, right, up, back, px };
 }
+export const size = () => { const p = app.pixel ?? TAKES[app.take].pixel; return { width: Math.ceil(innerWidth / p), height: Math.ceil(innerHeight / p) }; };
+app.camera = camera; app.view = size;
 
-// draws frames one after the other and waits for the graphics card after each, so it says what a frame costs even when
-// the browser holds the page back. She walks and the camera turns a little each time, as it would in play
-const table = [], gl = canvas.getContext('webgl2'), one = new Uint8Array(4);
-async function measure(sizes = [15, 45, 90, 180]) {
-  if (measuring) return table;
-  measuring = true; table.length = 0;
-  const was = { ...state };
-  for (const size of sizes) for (const whole of [false, true]) {
-    const dist = whole ? 16 * Math.max(1, size / 11) : 16;
-    Object.assign(state, { size, dist });
-    numbers.textContent = `measuring ${size} m${whole ? ', all of it in view' : ''}...`;
-    await new Promise((r) => setTimeout(r, 60));
-    const row = { size, view: whole ? 'all of it' : 'close' };
-    try {
-      if (!whole) rebuild();
-      const all = [];
-      for (let i = 0; i < 50; i++) {
-        const t0 = performance.now(), t = 100 + i / 30;
-        town.world.anim.update(1 / 30, t);
-        paint(t, { camera: { target: [Math.sin(i / 20) * 2, 0.8, 0], dist, yaw: state.yaw + i * 0.01, pitch: 0.55, ortho: true } });
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
-        if (i >= 10) all.push(performance.now() - t0);   // the first ten warm it up
-        if (i % 10 === 9) await new Promise((r) => setTimeout(r));
-      }
-      all.sort((a, b) => a - b);
-      Object.assign(row, { usual: all[20], slowest: all[39], splats: splats(), houses: town.places, baked: Math.round(town.baked) });
-    } catch (err) { row.failed = err.message; }
-    table.push(row);
+// close by, the fine models. From far away, the light ones. And a house between the camera and her sinks to its foot
+function dress(cam) {
+  const far = cam.dist > FAR, [x, , z] = walker.her.at;
+  for (const b of app.built.list) {
+    let look = far || !has(b, 'near') ? 'far' : 'near';
+    if (app.sink && has(b, 'cut')) {
+      const X = b.at[0] - x, Z = b.at[2] - z, side = Math.abs(X * cam.right[0] + Z * cam.right[2]), near = X * cam.back[0] + Z * cam.back[2], was = shownAs.get(b.id) === 'cut' ? 0.35 : 0;
+      if (near > 0 && side < 2.9 + was && near * Math.sin(PITCH) < (b.tall + 0.6 + was) * Math.cos(PITCH)) look = 'cut';
+    }
+    if (shownAs.get(b.id) === look) continue;
+    for (const l of ['near', 'far', 'cut']) if (has(b, l)) app.group.update(`${b.id}.${l}`, { visible: l === look });
+    shownAs.set(b.id, look);
   }
-  Object.assign(state, was); rebuild(); measuring = false; show();
-  return table;
 }
-window.measure = measure;
+app.splats = () => app.built.world.count + app.built.list.reduce((n, b) => n + splatsOf(b, shownAs.get(b.id) || 'far'), 0);
 
+let colours = null, coloursFor = '';
+export function paint(t, more = {}) {
+  const take = TAKES[app.take], cam = more.camera ?? camera(), key = `${app.take} ${app.day.toFixed(3)}`;
+  if (key !== coloursFor) { colours = paletteAt(app.take, app.day); coloursFor = key; }
+  dress(cam);
+  const { target, dist, yaw, pitch, fov, ortho } = cam;
+  app.built.world.atmosphere = app.mist ? mists(t, app.target, take.mist) : [];
+  app.frame = { ...size(), time: t, instances: app.group, ...(!fresh && { changedRows: [] }), paletteRemap: colours, outline: app.outline ?? take.outline, dither: take.dither, opaque: app.opaque, opaqueReport: ({ active }) => { app.sortless = active; }, camera: { target, dist, yaw, pitch, fov, ortho } };
+  renderer.render(app.built.world, app.frame); fresh = false;
+}
+app.paint = paint; app.stale = () => { fresh = true; };
+
+// one step of everything that moves
+export function step(t, dt) {
+  walker.update(t, dt, app.yaw); app.built.world.anim.update(dt, t); app.try.update(t, dt); small(t);
+  const [x, , z] = walker.her.at, ease = (from, to, k) => from + (to - from) * Math.min(1, dt * k);
+  app.target = [ease(app.target[0], x, 5), 0.8, ease(app.target[2], z, 5)]; app.yaw = ease(app.yaw, app.toYaw, 7); app.dist = ease(app.dist, app.toDist, 5);
+  app.day = Math.abs(app.toDay - app.day) < dt / 9 ? app.toDay : app.day + Math.sign(app.toDay - app.day) * (dt / 9);   // nine seconds from night to day
+}
+app.step = step;
+
+const frames = [], working = []; let before = 0;
 function draw(ms) {
   requestAnimationFrame(draw);
-  if (measuring) { before = 0; return; }
+  if (app.busy) { before = 0; return; }
   if (before) { frames.push(ms - before); if (frames.length > 240) frames.shift(); }
-  const dt = Math.min(0.05, (ms - before) / 1000 || 0); before = ms;
-  const t = ms / 1000, t0 = performance.now();
-  try {
-    town.world.anim.update(dt, t);
-    const at = town.world.anim.pup?.pose?.root?.pos || [0, 0, 0];
-    target = target.map((v, i) => v + ((at[i] + (i === 1 ? 0.8 : 0)) - v) * Math.min(1, dt * 4));
-    paint(t); error = '';
-  } catch (err) { error = `\n${err.message}`; }
-  drawing.push(performance.now() - t0); if (drawing.length > 240) drawing.shift();
-  if (!first) first = performance.now();
+  const dt = Math.min(0.05, (ms - before) / 1000 || 0), t0 = performance.now(); before = ms; app.clock += dt;
+  try { step(app.clock, dt); paint(app.clock); app.error = ''; } catch (err) { app.error = err.message; console.error(err); }
+  working.push(performance.now() - t0); if (working.length > 240) working.shift();
+  if (!app.first) app.first = performance.now();
 }
 
+// ---- what's said, and the buttons ----
 function tell() {
-  if (measuring) return;
-  const sorted = [...frames].sort((a, b) => b - a), mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1), cpu = drawing.reduce((a, b) => a + b, 0) / (drawing.length || 1);
-  const down = performance.getEntriesByType('resource').reduce((n, r) => n + (r.transferSize || 0), 0);
-  window.trial = { fps: 1000 / mean, slowest: sorted[0], slow1: sorted[Math.floor(sorted.length / 100)], cpu, splats: splats(), houses: town.places, baked: town.baked, load: first, down, error, state: { ...state }, art: [canvas.width, canvas.height] };
-  numbers.textContent = `${(1000 / mean).toFixed(0)} frames a second\nslowest frame ${(sorted[0] || 0).toFixed(0)} ms, working ${cpu.toFixed(1)} ms\n${(splats() / 1000).toFixed(0)}k splats, ${town.places} houses, ${state.size} m\n${canvas.width} x ${canvas.height} pixels\nfirst picture ${(first / 1000).toFixed(1)} s, town baked in ${(town.baked / 1000).toFixed(1)} s\n${(down / 1e6).toFixed(1)} MB downloaded${error}${table.length ? '\n\n size   splats  one frame  slowest' : ''}${table.map((r) => `\n${String(r.size).padStart(4)} m ${r.failed ? r.failed.slice(0, 40) : `${(r.splats / 1000).toFixed(0).padStart(6)}k ${r.usual.toFixed(1).padStart(7)} ms ${r.slowest.toFixed(1).padStart(5)} ms ${r.view}`}`).join('')}`;
+  if (app.busy) return;
+  const sorted = [...frames].sort((a, b) => b - a), mean = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), down = performance.getEntriesByType('resource').reduce((n, r) => n + (r.transferSize || 0), 0), s = size();
+  window.trial = { fps: 1000 / mean(frames), slowest: sorted[0], working: mean(working), splats: app.splats(), houses: app.built.list.length, baked: app.built.baked, first: app.first, near: app.near, bakeMs: app.bakeMs, down, error: app.error, art: [s.width, s.height], her: walker.her, tried: app.try.said };
+  $('numbers').textContent = [frames.length ? `${(1000 / mean(frames)).toFixed(0)} frames a second, the slowest took ${(sorted[0] || 0).toFixed(0)} ms` : 'waiting for this page to be in front', `${(app.splats() / 1000).toFixed(0)}k splats, ${s.width} x ${s.height} pixels, ${app.size} m`, app.near > 0 ? `${app.near} finer models still to come` : '', app.error, app.measure.text(), app.try.said].filter(Boolean).join('\n');
 }
+app.measure = makeMeasure(app); app.try = makeTry(app);
+Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
 
-const button = (label, on, act) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { act(); show(); }; b.className = on() ? 'on' : ''; buttons.append(b); };
-function show() {
-  buttons.textContent = '';
-  for (const m of [15, 45, 90, 180]) button(`${m} m`, () => state.size === m, () => { state.size = m; rebuild(); });
-  for (const p of [3, 4, 6]) button(`pixel ${p}`, () => state.pixel === p, () => { state.pixel = p; frames.length = 0; });
-  button('outline', () => state.outline, () => { state.outline = !state.outline; });
-  button('grass', () => state.grass, () => { state.grass = !state.grass; rebuild(); });
-  button('full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); });
-  button('no sorting', () => state.opaque, () => { state.opaque = !state.opaque; frames.length = 0; });
-  button('measure', () => measuring, () => { measure(); });
-  button('turn', () => false, () => { state.yaw += Math.PI / 4; });
-  button('back', () => false, () => { state.dist = state.dist > 60 ? 16 : state.dist * 1.6; });
+const row = (name, ...buttons) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: name }), ...buttons.map(([label, on, act]) => { const b = document.createElement('button'); b.textContent = label; b.className = on() ? 'on' : ''; b.onclick = () => { act(); show(); canvas.focus?.(); }; return b; })); return d; };
+let open = false;
+export function show() {
+  const not = () => false;
+  $('buttons').replaceChildren(
+    ...(open ? [
+      row('town', ...[15, 45, 90, 180].map((m) => [`${m} m`, () => app.size === m, () => { app.size = m; rebuild(); }])),
+      row('pixels', ...[3, 4, 6].map((p) => [String(p), () => size().width === Math.ceil(innerWidth / p), () => { app.pixel = p; }]), ['outline', () => app.outline ?? TAKES[app.take].outline, () => { app.outline = !(app.outline ?? TAKES[app.take].outline); }]),
+      row('without', ['grass', () => !app.grass, () => { app.grass = !app.grass; rebuild(); }], ['mist', () => !app.mist, () => { app.mist = !app.mist; }], ['sinking houses', () => !app.sink, () => { app.sink = !app.sink; }]),
+      row('try', ...app.try.buttons()),
+      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]),
+    ] : []),
+    row('look', ...Object.keys(TAKES).map((k) => [k, () => app.take === k, () => { app.take = k; app.pixel = app.outline = null; }]), [app.toDay ? 'day' : 'night', () => !!app.toDay, () => { app.toDay = app.toDay ? 0 : 1; }]),
+    row('view', ['turn', not, () => { app.toYaw += EIGHTH; }], ['back', not, () => { app.toDist = app.toDist > 100 ? 11 : app.toDist * 1.7; }], ['closer', not, () => { app.toDist = Math.max(6, app.toDist / 1.4); }], ['full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }], [open ? 'less' : 'more', () => open, () => { open = !open; }]));
 }
-rebuild(); show(); requestAnimationFrame(draw); setInterval(tell, 500);
+app.show = show;
+addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey) return; if (e.key === 'q' || e.key === 'e') { app.toYaw += e.key === 'q' ? EIGHTH : -EIGHTH; return; } if (walker.key(e.key, true)) e.preventDefault(); });
+addEventListener('keyup', (e) => walker.key(e.key, false)); addEventListener('blur', () => walker.still());
+addEventListener('wheel', (e) => { app.toDist = Math.min(400, Math.max(5, app.toDist * Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * 0.004))); }, { passive: true });
+canvas.addEventListener('pointerdown', (e) => { app.try.touch(e.clientX, e.clientY); });
+
+if (asked.has('bare')) document.body.classList.add('bare');
+bakeFar(); rebuild(); show(); requestAnimationFrame(draw); setInterval(tell, 500);
+bakeNear((left, ms, wrong) => { app.near = left; app.bakeMs += ms; if (wrong) app.error = wrong; if (left <= 0 || left % 6 === 0) regroup(); });

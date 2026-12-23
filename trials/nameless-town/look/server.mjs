@@ -1,5 +1,6 @@
 // Serves the look trial's page. It listens on this computer and on Tailscale only, never on the home network, and it has
 // nothing private on it, so it needs no key.   INK_STUDIO=<folder> node server.mjs [--port 7180]
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -12,9 +13,9 @@ if (!INK || !fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.js'))) { cons
 const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[at + 1]) : 7180;
 
 // what can be fetched, and from where. Nothing else can be reached
-const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
+const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/baked/', path.join(HERE, 'baked')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
 const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream' };
 
 function find(url) {
   if (FILES[url]) return FILES[url];
@@ -22,9 +23,21 @@ function find(url) {
   return null;
 }
 
+// what a page measured, one line each. Nothing else can be sent here
+const NUMBERS = path.join(HERE, 'numbers.jsonl');
+function takeNumbers(req, res, say) {
+  const parts = []; let size = 0;
+  req.on('data', (d) => { size += d.length; if (size > 20000) { say(413, 'too much'); req.destroy(); } else parts.push(d); });
+  req.on('end', () => {
+    if (size > 20000) return;
+    try { const got = JSON.parse(Buffer.concat(parts).toString('utf8')); if (!Array.isArray(got?.table)) throw 0; fs.appendFileSync(NUMBERS, JSON.stringify({ at: new Date().toISOString(), from: String(req.headers['user-agent'] || '').slice(0, 200), ...got }) + '\n'); say(200, 'written down'); } catch { say(400, 'bad request'); }
+  });
+}
+
 const zipped = new Map();   // a file is zipped once, and again when it has changed
 function handle(req, res) {
   const say = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(text); };
+  if (req.method === 'POST' && req.url === '/numbers' && req.headers['content-type'] === 'application/json') return takeNumbers(req, res, say);
   if (req.method !== 'GET' && req.method !== 'HEAD') return say(405, 'not allowed');
   let url; try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return say(400, 'bad request'); }
   const file = find(url), type = file && TYPES[path.extname(file)];
@@ -42,6 +55,10 @@ function handle(req, res) {
     'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
   res.end(req.method === 'HEAD' ? undefined : body);
 }
+
+// the fine models are baked here once, and again when a model or the baking has changed
+const age = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+if (age(path.join(HERE, 'baked', 'done')) < Math.max(...['models/town.cjs', 'models/dummy.cjs', 'models/things.cjs', 'page/slots.mjs', 'page/bake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
 
 const isTailscale = (a) => { const p = a.split('.').map(Number); return p.length === 4 && p[0] === 100 && p[1] >= 64 && p[1] <= 127; };
 const tailscale = Object.values(os.networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal && isTailscale(a.address)).map((a) => a.address);

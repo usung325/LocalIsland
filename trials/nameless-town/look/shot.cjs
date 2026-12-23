@@ -1,5 +1,5 @@
 // Draws a model as a picture, without a browser: node shot.cjs <model.cjs> <out.png> [--w 320] [--h 240] [--px 3]
-// [--yaw 0.4] [--pitch 0.4] [--dist 24] [--colored] [--ortho]. INK_STUDIO says where Ink Studio is (RESULTS.md has how to fetch it).
+// [--yaw 0.4] [--pitch 0.4] [--dist 24] [--colored] [--ortho] [--only house], for a file with several models in it. INK_STUDIO says where Ink Studio is (RESULTS.md has how to fetch it).
 const fs = require('node:fs'), path = require('node:path');
 const ink = process.env.INK_STUDIO;
 if (!ink) { console.error('Set INK_STUDIO to the folder Ink Studio was fetched into.'); process.exit(1); }
@@ -11,8 +11,18 @@ const num = (k, d) => (opt[k] === undefined ? d : Number(opt[k]));
 const w = num('w', 320), h = num('h', 240), px = num('px', 3);
 
 let t = performance.now();
-const kit = studio.load(), scene = require(path.resolve(model))(kit);
-let world = scene.build(scene.seed, opt);   // --do walk, for a model that has moves
+const kit = studio.load(), file = require(path.resolve(model)), rig = require('./models/rig.cjs');
+function build({ makeBuilder, makeSculpt, KIT: K }) {
+  const who = file.slot === 'character', n = file.PALETTE.length, B = makeBuilder(4, [...file.PALETTE, 0x141c1c, 0x24332f, 0x3c5247]), S = K.sculpt(makeSculpt(B));
+  S.ground({ r: [n, n + 1, n + 2] }, who ? { rad: 1.1, res: 0.035 } : { rad: 6, res: 0.12 });
+  if (who) S.bake();   // or there would be a hole in the grass where it stands
+  const ids = who && K.deform.tags(S);
+  (file.models ? file.models[opt.only || Object.keys(file.models)[0]] : file.sculpt)(S); S.bake();
+  const made = B.finish(who ? { cam: { target: [0, 0.6, 0], dist: 6, pitch: 0.38, yaw: 0.6 }, detail: 14, dither: 0.2, radius: 1.5 } : { cam: { target: [0, 4.6, 0], dist: 34, pitch: 0.42, yaw: 0.42 }, detail: 14, dither: 0.25, radius: 7 });
+  if (who) rig.animate(K, made, ids, () => ({ move: opt.do || 'stand' }), file);   // --do walk
+  return made;
+}
+let world = build(kit);
 const baked = performance.now() - t;
 // what moves is stepped up to its time, the way a page would
 if (world.anim) { const end = num('t', 0); world.anim.update(0, 0); for (let i = 1; i <= Math.round(end * 60); i++) world.anim.update(1 / 60, i / 60); }

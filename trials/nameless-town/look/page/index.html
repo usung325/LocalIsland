@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kilnhollow: the look trial</title>
+<title>The look trial</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14121c; color: #f3e6ac; font: 13px/1.4 ui-monospace, Menlo, monospace; overflow: hidden; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #08080c; color: #d9dce1; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; touch-action: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-  #numbers { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; background: #14121ccc; padding: 6px 9px; white-space: pre; pointer-events: none; }
-  #buttons { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-  button { font: inherit; color: inherit; background: #2c2a3aee; border: 1px solid #7a7180; padding: 9px 11px; }
-  button.on { background: #1f5a5c; border-color: #86c9ae; }
+  #numbers { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: calc(100vw - 32px); background: #08080cb8; padding: 6px 9px; white-space: pre-wrap; pointer-events: none; }
+  #buttons { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; display: grid; gap: 5px; pointer-events: none; }
+  #buttons div { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  #buttons span { width: 52px; text-shadow: 0 0 4px #08080c, 0 0 4px #08080c; }
+  button { font: inherit; color: inherit; background: #1b1c28e6; border: 1px solid #5c6078; padding: 8px 10px; pointer-events: auto; }
+  button.on { background: #651826; border-color: #cb4a4c; }
+  .bare #numbers, .bare #buttons { display: none; }
 </style>
 </head>
 <body>
-<canvas id="view"></canvas>
-<div id="numbers">baking the town...</div>
+<canvas id="view" tabindex="0"></canvas>
+<div id="numbers">building the town...</div>
 <div id="buttons"></div>
 <script src="/ink/dist/ink-studio.bake.js"></script>
 <script type="module" src="/page/main.mjs"></script>

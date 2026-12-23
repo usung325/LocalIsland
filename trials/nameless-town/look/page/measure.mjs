@@ -1,0 +1,70 @@
+// How fast it is, three ways:
+// - shown(): the frames that really reached the screen. It only says something on a page that's in front
+// - flat(): frame after frame, as fast as it goes. What a frame costs when the chip has nothing else to do
+// - paced(): 60 a second, like play, with clock times, to lay next to the times of the 9B's answers
+// For the last two, work is the processor's part, and wait is how long the graphics chip is still at it after that.
+export function makeMeasure(app) {
+  const table = [], pixel = new Uint8Array(4), sort = (l) => [...l].sort((a, b) => a - b), mid = (l) => +sort(l)[l.length >> 1].toFixed(1), most = (l) => +Math.max(...l).toFixed(1), late = (l) => +sort(l)[Math.floor(l.length * 0.95)].toFixed(1);
+  const done = () => app.gl.readPixels(0, 0, 1, 1, app.gl.RGBA, app.gl.UNSIGNED_BYTE, pixel), rest = (ms) => new Promise((r) => setTimeout(r, ms)), whole = (size) => Math.max(15, size * 1.45);
+  let clock = 0;
+  function one(i, dt, dist) {
+    const t0 = performance.now(); clock += dt; app.step(clock, dt);
+    app.paint(clock, { camera: app.camera({ dist, yaw: app.yaw + i * 0.006 }) }); const t1 = performance.now(); done();
+    return [t1 - t0, performance.now() - t1];
+  }
+  async function hold(size, work) {   // sets the page aside for a measurement, and puts everything back after it
+    if (app.busy) return null;
+    app.busy = true; const was = { size: app.size, dist: app.dist, toDist: app.toDist, yaw: app.yaw, toYaw: app.toYaw }; clock = app.clock;
+    try { if (size !== app.size) { app.size = size; app.rebuild(); } return await work(); }
+    finally { const again = was.size !== app.size; Object.assign(app, was); if (again) app.rebuild(); app.clock = clock; app.busy = false; app.show(); }
+  }
+  async function flat(sizes = [45, 90], frames = 60) {
+    const rows = [];
+    for (const size of sizes) for (const all of [false, true]) await hold(size, async () => {
+      document.getElementById('numbers').textContent = `measuring ${size} m${all ? ', all of it in view' : ''}...`; await rest(60);
+      const row = { how: 'flat out', size, view: all ? 'all' : 'close' }, work = [], wait = [];
+      try {
+        for (let i = 0; i < frames + 12; i++) { const [a, b] = one(i, 1 / 60, all ? whole(size) : 15); if (i >= 12) { work.push(a); wait.push(b); } if (i % 12 === 11) await rest(0); }
+        const both = work.map((v, i) => v + wait[i]);
+        Object.assign(row, { usual: mid(both), slowest: most(both), work: mid(work), wait: mid(wait), splats: app.splats() });
+      } catch (err) { row.failed = err.message; }
+      rows.push(row); table.push(row);
+    });
+    return rows;
+  }
+  // busy: keeps the graphics chip at work in between, to see whether it slows down when it has pauses
+  async function paced(seconds, { size = 45, all = false, busy = false } = {}) {
+    return hold(size, async () => {
+      const rows = [], start = performance.now(); let next = start, mark = start, work = [], wait = [];
+      for (let i = 0; performance.now() - start < seconds * 1000; i++) {
+        const [a, b] = one(i, 1 / 60, all ? whole(size) : 15); work.push(a); wait.push(b); next += 1000 / 60;
+        if (performance.now() - mark >= 1000) { const both = work.map((v, n) => v + wait[n]); rows.push({ at: new Date().toISOString(), frames: work.length, usual: mid(both), slowest: most(both), work: mid(work), wait: mid(wait) }); work = []; wait = []; mark = performance.now(); }
+        if (performance.now() > next) next = performance.now();
+        if (busy) while (performance.now() < next - 0.5) { app.gl.clear(app.gl.DEPTH_BUFFER_BIT); done(); }
+        await rest(Math.max(0, next - performance.now()));
+      }
+      return rows;
+    });
+  }
+  // what reaches the screen, from the page's own beat
+  async function shown(seconds, { size = app.size, all = false } = {}) {
+    if (document.hidden) return { how: 'on the screen', failed: 'the page is not in front' };
+    const was = { size: app.size, dist: app.dist, toDist: app.toDist }, gaps = [];
+    if (size !== app.size) { app.size = size; app.rebuild(); }
+    app.dist = app.toDist = all ? whole(size) : 15; await rest(500);
+    await new Promise((stop) => { let last = 0; const start = performance.now(), beat = (t) => { if (last) gaps.push(t - last); last = t; if (performance.now() - start < seconds * 1000) requestAnimationFrame(beat); else stop(); }; requestAnimationFrame(beat); });
+    const row = { how: 'on the screen', size, view: all ? 'all' : 'close', fps: +(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)).toFixed(1), usual: mid(gaps), late: late(gaps), slowest: most(gaps), splats: app.splats() };
+    const again = was.size !== app.size; Object.assign(app, was); if (again) app.rebuild(); table.push(row); return row;
+  }
+  async function all() {   // the button: everything, and the island's computer writes it down
+    table.length = 0;
+    for (const size of [45, 90]) for (const every of [false, true]) await shown(5, { size, all: every });
+    await flat([45, 90]);
+    const body = JSON.stringify({ table, screen: [innerWidth, innerHeight, devicePixelRatio], art: app.view(), take: app.take });
+    try { const got = await fetch('/numbers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); saved = got.ok ? 'written down on the mini' : 'could not be written down'; } catch { saved = 'could not be written down'; }
+    return table;
+  }
+  let saved = '';
+  const text = () => (table.length ? ['', ...table.map((r) => `${String(r.size ?? '').padStart(3)} m ${(r.view ?? '').padEnd(5)} ${r.failed ? r.failed.slice(0, 44) : r.fps ? `${r.fps} a second, slowest ${r.slowest} ms` : `${r.usual} ms a frame, slowest ${r.slowest}`} (${r.how})`), saved].filter((x, i) => x || !i).join('\n') : '');
+  return { flat, paced, shown, all, text, table };
+}
