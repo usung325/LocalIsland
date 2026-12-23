@@ -27,6 +27,12 @@ Everything here is marked as **decided** (by Yoo Sung), **proposed** (Claude's p
 - You can enter the world as the Knight. The Knight can't speak: you type, and Hornet senses what the Knight means.
 - One person plays, and there's one save. Several people can be logged in and watch at the same time, but only one can be the Knight.
 - Hornet starts with no memory of the first island.
+- The campaign is played on the Mac mini itself: "natively on the mac mini only for now". Other devices are for watching.
+- No hunger, apples or fruit tree. Eating is something she enjoys, not a need.
+- No glowing thing across a gap. Dungeons and locked areas are the goals now.
+- She's reserved, formal and a little dry, with rare warmth, and she can worry or disagree. The rule that her thoughts are always content goes. "Never make anyone feel guilty for being away" stays.
+- The simulation runs on the real clock, but a scene sets its own time of day, and her bedtime doesn't stop a chapter.
+- In god mode, nothing that belongs to a puzzle can be moved while its chapter is on. Gifts and whispers stay.
 - Anything from v2 can be scrapped. Ask about what doesn't fit.
 
 **The dungeon loop** (Yoo Sung's words)
@@ -35,27 +41,28 @@ Everything here is marked as **decided** (by Yoo Sung), **proposed** (Claude's p
 
 So: a solo run as the Knight, which gathers a map, ideas for charms, and journal notes. Then tips for Hornet. Then her own runs, learning after each one, until she clears it.
 
-## Proposed, waiting for a yes
-1. No hunger, apples or fruit tree. Eating is something she enjoys, not a need.
-2. No glowing thing across a gap. Dungeons and locked areas are the goals now.
-3. She's reserved, formal and a little dry, with rare warmth, and she can worry or disagree. The rule that her thoughts are always content goes. "Never make anyone feel guilty for being away" stays.
-4. The simulation runs on the real clock, but a scene sets its own time of day, and her bedtime doesn't stop a chapter.
-5. In god mode, nothing that belongs to a puzzle can be moved while its chapter is on. Gifts and whispers stay.
+**The dungeons** (Claude's picks, which Yoo Sung agreed to)
+- They're made of climbing, traps and physics puzzles, with a creature or two to outwit, "in close reference to the gameplay of the hollow knight".
+- At first she can't clear them because she doesn't know the place. She's as strong as ever, and what she lacks is what a map, a journal and a tip can give her.
+- You choose what to share with her: a typed tip, the map, a charm, or a journal note.
+- When a run fails, she keeps everything she learned.
+- When she clears one, the area behind it opens, in a scene that waits until you're there.
 
-**For the dungeons**
-- **Why she can't clear them at first:** she doesn't know the place. She's as strong as ever, and what she lacks is what a map, a journal and a tip can give her.
+## Proposed, not answered yet
 - **How she runs one:** an answer from the 9B takes about 2 seconds, so code moves her body (runs, jumps, dodges), and the 9B decides at the forks and obstacles: which way, how to take it, which charm, go on or turn back.
 - **How she learns:** each obstacle has a few true things to find out about it, and each one she knows makes it easier. She finds them out by failing, from a tip, from the map or from the journal. Code keeps what's true, and she says it in her own words. That way she really gets better, and always gets there in the end.
-- **What the first one is made of:** climbing, traps and physics puzzles, with a creature or two to outwit. No fighting at first: it's the hardest thing to do well over Tailscale, and v2 has none of it.
-- **When she clears it,** the area behind it opens. She may run it while nobody is there, but the scene that opens the area waits for you.
-- She keeps what she learned when a run fails. You choose what to share with her.
-
-**For the story:** each chapter opens one area and brings one lost resident home, so the town fills up as you play.
+- **For the story:** each chapter opens one area and brings one lost resident home, so the town fills up as you play.
 
 ## Open
-- Is there fighting in the dungeons? (The brief says peaceful.)
-- Where will you play the Knight: with a keyboard on the MacBook, with fingers on the iPhone, or both?
-- The camera: the look trial tries a fixed tilt that follows, turns in steps and pulls back.
+**For the dungeon brief.** Yoo Sung is having one made, from a prompt that Claude wrote (2026-12-23). Wait for it before designing a dungeon. It has to settle:
+- Whether dungeons are seen from the side, as in Hollow Knight, while the town is seen from above. Claude's pick: yes.
+- How much fighting there is. "No fighting at first" was agreed to, but the main reason for it was playing over Tailscale, and that's gone now that the campaign is played on the mini. Claude's pick now: simple nail fights, and no boss in the first one.
+- The Knight's moves with their numbers, health, benches, what failing costs, and keyboard or controller.
+- When Hornet runs one: when you ask, by herself while nobody is there, or both.
+- The first dungeon, room by room, and what she can find out about each obstacle in it.
+
+**Besides that:**
+- The camera in the town: the look trial tries a fixed tilt that follows, turns in steps and pulls back.
 - Which areas are locked, in which order, and what's in them.
 
 ## What it takes, from the review
@@ -65,6 +72,7 @@ So: a solo run as the Knight, which gathers a map, ideas for charms, and journal
 - **The drawing and the land** are replaced: 23 files, about a fifth of the code.
 - **More than one creature.** The code takes for granted that there's only Hornet, in 21 files.
 - **Playing.** Pages are told what moved 10 times a second. The Knight has to move at once on the screen of whoever plays.
+- **One computer for everything.** On the mini, the drawing and the 9B share one graphics chip and 16 GB of memory. What that does to the picture while she's thinking isn't known yet: the look trial measures it.
 - **Memory.** 80 events and 48 memories stay in mind, and nothing ever reads back what's older. Every talk has to be kept word for word, with short memories that can be found by person, place and subject, and a list of unfinished things.
 - **Talking** is new. v1's was cut back because it felt like "a chatbot attached to a screensaver", so she talks in scenes, at resting points, and when she walks up with a question. There's no chat box that's always open.
 - **Actions.** Of the brief's 29, 12 exist, 9 exist in part, and 8 are new: sharpen, mend, sew, cut, cook, talk, emote and use.
