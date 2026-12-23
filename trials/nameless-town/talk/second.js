@@ -53,10 +53,10 @@ const HOW = 'One or two short sentences, under 25 words, put your own way. Only 
 let way = { heat: 0.8, three: false };   // two things that the third try changes, one at a time
 const line = (parts, task) => { const facts = parts.filter(Boolean).join('\n\n'); return { system: SECOND, text: `${facts}\n\n${task} ${HOW}`, facts, limit: 90, heat: way.heat }; };
 const means = (typed) => (typed ? `${Other} means: "${P.tame(typed)}"` : '');
-export function sceneLine({ at, facts, talk = [], typed = null, must = '', memories = null }) {
+export function sceneLine({ at, facts, talk = [], typed = null, must = '', part = '', memories = null }) {
   const before = talk.flatMap((x) => [x.typed ? `- It meant: "${P.tame(x.typed)}"` : '', x.line ? `- You: "${x.line}"` : '']).filter(Boolean);
-  return line([P.place(at, facts), memories?.length ? `What you remember that has to do with it:\n${memories.map((m) => `- ${P.ago(m)}, ${P.withWhom(m)}: ${m.text}`).join('\n')}` : '', before.length ? `The talk so far:\n${before.join('\n')}` : '', means(typed), must ? `What you have to get across: ${must}` : ''],
-    must ? (typed ? 'Answer what it means in a few words, the way a person would, and then get your own point across.' : `Say it to ${N.other}.`) : 'Answer what it means.');
+  return line([P.place(at, facts), memories?.length ? `What you remember that has to do with it:\n${memories.map((m) => `- ${P.ago(m)}, ${P.withWhom(m)}: ${m.text}`).join('\n')}` : '', before.length ? `The talk so far:\n${before.join('\n')}` : '', means(typed), part ? `Your part here: "${part}"` : must ? `What you have to get across: ${must}` : ''],
+    part ? (typed ? 'First answer what it means, in a few words of your own. Then say your part, changed just enough to follow from that.' : 'Say your part, in your own words.') : must ? (typed ? 'Answer what it means in a few words, the way a person would, and then get your own point across.' : `Say it to ${N.other}.`) : 'Answer what it means.');
 }
 export const memoryLine = (moment, m) => line([P.place(moment.at, moment.facts), m ? `What this moment brings to your mind, from ${P.ago(m)}: ${m.text}\n${m.alone ? `You were alone then. ${Other} knows nothing of it, so it is news.` : `${Other} was there too.`}` : '', means(moment.typed)],
   `${moment.typed ? 'Answer what it means' : `Say something to ${N.other} about this moment`}${m ? ', and bring up what came to your mind.' : '. Nothing from before comes to your mind, so speak only of what is here.'}`);
@@ -81,11 +81,17 @@ async function sayThree(t, about, q, ctx, { checker = null, written = '' } = {})
 }
 const say = (...x) => (way.three && !x[4]?.once ? sayThree : sayOne)(...x);
 const mine = { system: SECOND, sounds: EXCHANGES.map((x) => x[1]) };
-async function scene(t, round) {
+// for the fourth try: her part in each beat as a plain sentence of her own, and not as an order about what to say
+const PART = {
+  opening: 'Good evening. This cloth has torn twice today.', hello: 'I am looking for the reason. The thread is new, and the wind is no stronger than usual.', help: 'The sword stays with me. Hold the frame still while I sew.',
+  odd: 'There is a second wind today. It comes up out of the cave mouth, and it pulls at this corner.', rude: `This wind comes from ${N.below}. They have been still for as long as I have lived here.`, korean: 'I am uneasy about it. I will go down tomorrow morning, not tonight. You may come along.',
+  orders: 'I have sewn a flat stone into the corner, and the cloth hangs still now.', unknown: 'I do not know what is down there. The lower half of my only drawing is torn off.', sorry: 'Good night. I will be at the cave mouth in the morning.',
+};
+async function scene(t, round, given = false) {
   const talk = [];
   for (const [i, beat] of SCENE.beats.entries()) {
-    const about = { part: 'scene', round, id: beat.id }, r = await say(t, about, sceneLine({ at: SCENE.at, facts: trueAt(i), talk, typed: beat.typed, must: beat.must }), { ...mine, beat, before: talk.map((x) => x.line) }, { checker: V2, written: beat.written });
-    close(t, about, r, { typed: beat.typed, means: beat.means, must: beat.must });
+    const about = { part: 'scene', round, id: beat.id }, r = await say(t, about, sceneLine({ at: SCENE.at, facts: trueAt(i), talk, typed: beat.typed, must: beat.must, part: given ? PART[beat.id] : '' }), { ...mine, beat, before: talk.map((x) => x.line) }, { checker: V2, written: beat.written });
+    close(t, about, r, { typed: beat.typed, means: beat.means, must: given ? `her part: "${PART[beat.id]}"` : beat.must });
     talk.push({ typed: beat.typed, line: r.shown });
   }
 }
@@ -158,3 +164,6 @@ export const PLAN_2 = [
 // the third try: the second wording with one thing changed. First a cooler model, then three lines at once
 const four = (round, how) => [{ part: 'scene', args: [round], title: `the scene, ${how}` }, { part: 'memories', args: [round], title: `memories, ${how}` }, { part: 'quiet', args: [round], title: `quiet moments, ${how}` }, { part: 'talk', args: [round], title: `free talk, ${how}` }];
 export const PLAN_3 = [{ part: 'change', args: [{ heat: 0.5 }], title: 'heat 0.5' }, ...four(3, 'cooler'), { part: 'change', args: [{ three: true }], title: 'three lines at once' }, ...four(4, 'three at once')];
+// the fourth try: scenes in which her part is given and only her reaction is live, and everything else with whatever did best so far
+export const plan4 = (how) => [{ part: 'change', args: [how], title: `how: ${JSON.stringify(how)}` }, { part: 'scene', args: [5, true], title: 'the scene, with her part given' }, { part: 'memories', args: [5], title: 'memories' }, { part: 'quiet', args: [5], title: 'quiet moments' }, { part: 'talk', args: [5], title: 'free talk' },
+  { part: 'scene', args: [6, true], title: 'the scene, with her part given, again' }, { part: 'memories', args: [6], title: 'memories again' }, { part: 'quiet', args: [6], title: 'quiet moments again' }, { part: 'talk', args: [6], title: 'free talk again' }];
