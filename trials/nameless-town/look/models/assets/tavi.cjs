@@ -3,8 +3,8 @@
 // Our own: the hat is one big seashell with ribs, tied on with a bridge keeper's cord through its two holes; the heavy eyelids; the two
 // feelers with pale tips that hang out from under the brim; and the cord around the grip. 0.95 m tall to the top of the hat, faces +z, metres, Y up.
 const { SHADE } = require('../palette.cjs');
-const SHELL = [47, 48, 48, 49, 49], RIM = { r: [44, 45, 46] }, HOLE = { r: [3, 44], line: false }, CORD = { r: [40, 41, 42, 43] }, FACE = { r: [48, 49, 49, 49], b: 0.16 }, EYE = { r: [3, 49], line: false }, LID = { r: [47, 48, 48, 49], line: false }, CAP = { r: [44, 45, 46, 46] };
-const FRONT = [46, 6, 47, 47, 47, 48], PLATE = [44, 45, 46, 6, 6], LIMB = { r: [3, 44, 45] }, FEELER = { r: [45, 46, 47] }, BLADE = { r: [47, 48, 48, 49] }, GRIP = { r: [44, 45, 46] };
+const SHELL = [42, 43, 43, 49, 49], RIM = { r: [50, 51, 52] }, HOLE = { r: [3, 44], line: false }, CORD = { r: [54, 55, 56, 56] }, FACE = { r: [48, 49, 49, 49], b: 0.16 }, EYE = { r: [3, 49], line: false }, LID = { r: [47, 48, 48, 49], line: false }, CAP = { r: [50, 50, 51, 51] };
+const FRONT = [33, 34, 61, 61, 61], PLATE = [50, 33, 34, 34, 61], LIMB = { r: [44, 45, 33] }, FEELER = { r: [50, 51, 52] }, BLADE = { r: [47, 48, 48, 49] }, GRIP = { r: [50, 51, 52] };
 
 // what can be changed without touching the shapes: 1 is as drawn, and all is how tall Tavi is next to Candela (she is 1.0 m)
 const SIZES = { all: 0.95, hat: 1, head: 1, body: 1, blade: 1 };
@@ -80,7 +80,7 @@ function model(sizes = {}) {
       S.ball(c, [0.041 * w, 0.049 * w, 0.026], { ...EYE, mod: (x, y, d) => (Math.hypot(x - spot[0], y - spot[1], d - spot[2]) < 0.0105 ? 1 : -1) }, eye);
       S.join('cut', S.ball([c[0], c[1] + 0.003, c[2] + 0.001], [0.046 * w, 0.052 * w, 0.03], LID, held), S.box([c[0], c[1] - 0.022 * w, c[2]], [0.09, 0.0585 * w, 0.09], LID, { ...held, ax: [[0.98, -s * 0.2, 0], [s * 0.2, 0.98, 0], [0, 0, 1]] }), { ...part('head', 0.5), r: 0 });   // heavy lids: calm, and attentive
       const from = [s * 0.12 * w, MID + 0.1, -0.01]; const feel = [[0, 0, 0], [0.03, 0.008, 0.006], [0.056, 0.0, 0.01], [0.074, -0.024, 0.012], [0.082, -0.056, 0.012], [0.085, -0.09, 0.01], [0.09, -0.123, 0.01], [0.099, -0.15, 0.012]].map(([x, y, d]) => [from[0] + s * x, from[1] + y, from[2] + d]), tag = `feeler${s > 0 ? 'L' : 'R'}`;
-      S.tube(feel, 0.0125, 0.0105, FEELER, { ...part(tag, 0.55), ...light }); S.ball(feel[7], 0.0185, { r: [47, 48, 48] }, { ...part(tag, 0.55), ...light });
+      S.tube(feel, 0.0125, 0.0105, FEELER, { ...part(tag, 0.55), ...light }); S.ball(feel[7], 0.0185, { r: [56, 57, 57] }, { ...part(tag, 0.55), ...light });
     }
 
     // ---- the hat: one big shell, wide and flat, tipped back and a little to one side, with ribs that run out from the back ----
