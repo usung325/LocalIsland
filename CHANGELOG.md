@@ -2,6 +2,12 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The town's writing (step 4.1, round a, 2026-12-24)
+- The six words of the name as strokes of our own (`look/models/letters.cjs`), hanging from one line that curves. No font is in the game.
+- As marks on the ground, on a stone each, and as the whole name winding in (`look/models/assets/writing.cjs`). Each can be dark, lit, or lit as far as it has been drawn. The light is a pale, warm one.
+- **Measured:** at the size of the game a word on the ground can be read from about 0.8 m high, and on a leaning stone from 0.42 m. So the camera doesn't have to come closer for it. The picture is `trials/nameless-town/pictures/writing.png`.
+- Yoo Sung gave a yes for all the rounds that are left. Each way gets its own commit and tag.
+
 ### The rest of the first evening (step 4.0, round b, 2026-12-24)
 
 **Why:** Yoo Sung has played the first part ("looks good") and said yes to the rest. The scene camera and Brim's blink stay as they are.

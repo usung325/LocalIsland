@@ -28,10 +28,12 @@ Everything runs on the Mac mini.
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
 | **Step 4.0, the arrival** | **Both rounds are there to play** (2026-12-24). Round a: Brim comes out of the cave mouth, and Candela mends her cloth. Round b: her room with the shelf and the drawing, the decaying house with the ornament, Lilt, the skrills, the imoba that leads to the slab, and the bench. The game is saved on the mini |
 
-**Waiting for Yoo Sung:** playing the rest of the first evening, and saying what's off. Then a yes to step 4.1 (way 1), which begins with a picture of the six words.
+**Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
+
+**Waiting for Yoo Sung:** nothing. Playing what's there, and saying what's off, is welcome at any time.
 
 ## 2. The steps to a finished game
-One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. Yoo Sung plays it and says what's off before the next one begins.
+One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. They go on without waiting for a yes in between (Yoo Sung, 2026-12-24), and what's off gets fixed as Yoo Sung says so.
 
 | Step | What's there after it | Rounds |
 |---|---|---|
@@ -92,7 +94,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Done when** all 27 options work, and the shelf remembers the ornament.
 
 **4.1 Way 1, the shortcut** (9 to 11)
-- **Round a, the writing.** The six words as strokes of our own, dark, half lit and lit, on stone, on the ground and as light. First as a picture for Yoo Sung, because five more ways are made of them.
+- **Round a, the writing.** **Built** (2026-12-24, `pictures/writing.png`). The six words as strokes of our own, dark, half lit and lit, on stone, on the ground and as light. First as a picture for Yoo Sung, because five more ways are made of them.
 - **Round b.** Candela comes along to the slab. Under it is the first mark. The stone with यावत् has fallen down to the bench, and Brim brings it up to the fire.
 - **Done when** the first stone stands by the fire and Candela has something to say about it.
 
