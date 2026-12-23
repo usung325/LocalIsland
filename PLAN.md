@@ -22,7 +22,7 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Step 4, the closed ways | **Way 1, the shortcut, is there to play** (2026-12-24): climb to the town, break the slab over the closed passage with X, and drop down to the bench. The hole stays open, and one can climb back up. Yoo Sung: "looks fine" (2026-12-24). The other six aren't started |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung:** how the hollow looks and opens (step 4, way 3), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
+**Waiting for Yoo Sung:** how the hollow opens and what's in it (step 4, way 3), round 2 of the cave, to play and to say what's off, the questions about the cave's layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
@@ -58,6 +58,7 @@ Step 1, one town to walk through, is built (section 1).
   - **It opens from the town side, after the long climb.** The slab lies on top of the hole, so it can't be opened from the bench below. It stays shut until the climb to the town is done. Then Brim strikes or pushes it from above, it breaks or slides aside, and the hole stays open for good. From then on one can drop down to the bench.
   - **The slab keeps its height** (2026-12-24), although Brim can't be seen behind it from the lane.
   - **Ledges** to climb up, like the shaft but easier. Going down is one free drop, since falling costs nothing.
+- **Way 3, the hollow** (being settled with Yoo Sung, 2026-12-24). Decided: it's **overgrown and misty**, with tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town. Open: how the rubble opens, and what and who is in it.
 
 **Step 5. The game**
 - Only when Yoo Sung says so. It's the campaign, her memory and talking, her dungeon runs, and moving v2's server and brain into the new world (section 7).
