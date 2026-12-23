@@ -6,9 +6,9 @@ import house from '/models/house.cjs';
 import pell from '/models/pell.cjs';
 
 const canvas = document.getElementById('view'), numbers = document.getElementById('numbers'), buttons = document.getElementById('buttons');
-const state = { size: 15, pixel: 4, outline: true, opaque: false, yaw: 0.6, dist: 16 };
+const state = { size: 15, pixel: 4, outline: true, opaque: false, grass: true, yaw: 0.6, dist: 16 };
 // one palette for everything that's drawn together, 64 colours at most. Pell's come first, because her parts count from 0
-const COLOURS = [...pell.PALETTE, ...house.PALETTE], GRASS = { r: [23, 24, 25] };
+const COLOURS = [...pell.PALETTE, ...house.PALETTE], GRASS = { r: [23, 24, 25] }, BLADES = { blade: { h: 0.16, w: 0.03 } };
 
 // every house is the same baked kiln, put down many times: the graphics card holds it once
 function bakeHouse(res) {
@@ -19,7 +19,7 @@ function bakeHouse(res) {
 
 function buildTown(size) {
   const t0 = performance.now(), B = makeBuilder(2, COLOURS), S = KIT.sculpt(makeSculpt(B));
-  S.ground(GRASS, { rad: size / 2, res: size > 60 ? 0.2 : 0.14 }); S.bake();
+  S.ground({ ...GRASS, ...(state.grass && BLADES) }, { rad: size / 2, res: size > 60 ? 0.2 : 0.14 }); S.bake();
   const ids = KIT.deform.tags(S); pell.sculpt(S); S.bake();
   const world = B.finish({ cam: { target: [0, 0.8, 0], dist: 16, pitch: 0.55, yaw: 0.6 }, detail: 14, dither: 0.2, radius: size / 2 });
   // houses about 9 m apart, a little out of line, none where she walks
@@ -117,6 +117,8 @@ function show() {
   for (const m of [15, 45, 90, 180]) button(`${m} m`, () => state.size === m, () => { state.size = m; rebuild(); });
   for (const p of [3, 4, 6]) button(`pixel ${p}`, () => state.pixel === p, () => { state.pixel = p; frames.length = 0; });
   button('outline', () => state.outline, () => { state.outline = !state.outline; });
+  button('grass', () => state.grass, () => { state.grass = !state.grass; rebuild(); });
+  button('full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); });
   button('no sorting', () => state.opaque, () => { state.opaque = !state.opaque; frames.length = 0; });
   button('measure', () => measuring, () => { measure(); });
   button('turn', () => false, () => { state.yaw += Math.PI / 4; });
