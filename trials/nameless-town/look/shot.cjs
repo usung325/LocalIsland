@@ -11,12 +11,24 @@ const num = (k, d) => (opt[k] === undefined ? d : Number(opt[k]));
 const w = num('w', 320), h = num('h', 240), px = num('px', 3);
 
 let t = performance.now();
-const scene = require(path.resolve(model))(studio.load()), world = scene.build(scene.seed);
+const kit = studio.load(), scene = require(path.resolve(model))(kit);
+let world = scene.build(scene.seed, opt);   // --do walk, for a model that has moves
 const baked = performance.now() - t;
+// what moves is stepped up to its time, the way a page would
+if (world.anim) { const end = num('t', 0); world.anim.update(0, 0); for (let i = 1; i <= Math.round(end * 60); i++) world.anim.update(1 / 60, i / 60); }
+// a puppet's parts turn on the graphics card. For a picture the splats have to be put where the bones say
+let moved = '';
+if (world.anim?.bones) {
+  const rest = world.data, data = kit.KIT.bones.posed({ ...world, posedBuf: undefined });
+  let far = 0, n = 0;
+  for (let i = 0; i < world.count * 16; i += 16) { const d = Math.hypot(data[i] - rest[i], data[i + 1] - rest[i + 1], data[i + 2] - rest[i + 2]); if (d > 1e-4) n++; far = Math.max(far, d); }
+  moved = `, ${n} splats moved by up to ${far.toFixed(3)} m`;
+  world = { ...world, data, rest: undefined, anim: undefined };
+}
 const camera = {}; for (const k of ['yaw', 'pitch', 'dist']) if (opt[k] !== undefined) camera[k] = num(k);
 if (opt.ortho) camera.ortho = true;
 t = performance.now();
-const got = studio.render(world, { w, h, t: num('t', 0), colored: !!opt.colored, ...(Object.keys(camera).length && { camera }) });
+const got = studio.render(world, { w, h, px: 1, t: num('t', 0), colored: !!opt.colored, ...(Object.keys(camera).length && { camera }) });
 const drawn = performance.now() - t;
 
 // the art's pixels, each drawn px times as big with hard edges
@@ -26,4 +38,4 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   for (let c = 0; c < 3; c++) big[to + c] = got.rgb[from + c];
 }
 fs.writeFileSync(out, PNG.encode(W, H, big, 4));
-console.log(`${path.basename(out)}: ${world.count} splats, baked in ${baked.toFixed(0)} ms, drawn in ${drawn.toFixed(0)} ms, ${got.w}x${got.h} (${got.rgb.constructor.name}, ${n} a pixel), ${(world.count * 64 / 1e6).toFixed(2)} MB of splats`);
+console.log(`${path.basename(out)}: ${world.count} splats, baked in ${baked.toFixed(0)} ms, drawn in ${drawn.toFixed(0)} ms, ${got.w}x${got.h} (${got.rgb.constructor.name}, ${n} a pixel), ${(world.count * 64 / 1e6).toFixed(2)} MB of splats${moved}`);
