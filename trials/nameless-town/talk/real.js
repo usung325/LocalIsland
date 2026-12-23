@@ -1,0 +1,28 @@
+// The real run: half an hour of questions to the real 9B, one at a time, through brain/model.js as it is.
+//   ../tools/node/bin/node trials/nameless-town/talk/real.js           says what it would ask, and asks nothing
+//   ../tools/node/bin/node trials/nameless-town/talk/real.js --real    does it
+// Ctrl-C ends it cleanly. Everything is saved as it goes, in out/.
+
+import path from 'node:path';
+import { Trial, OUT, MINUTES, counted, realModel, realClock, stamp, stopByHand } from './run.js';
+import { Pretend } from './stand-in.js';
+
+if (!process.argv.includes('--real')) {
+  // counted with the stand-in: when every line is good at once, and when it goes wrong as often as the stand-in's do
+  const count = async (bad, quiet) => { const ai = new Pretend({ bad, quiet }), t = new Trial({ ai, clock: ai.clock, minutes: 1000 }); await t.run(); return counted(t.records); };
+  const least = await count(0, 0), usual = await count(0.32, 0.025), sum = (list, more) => list.filter((x) => x.more === more).reduce((n, x) => n + x.questions, 0);
+  console.log(`What the real run would ask, in this order. It stops by itself after ${MINUTES} minutes.\n`);
+  for (const more of [false, true]) {
+    console.log(more ? '\nThen more of the same, for as long as there is time:' : 'Every part once:');
+    least.forEach((x, i) => x.more === more && console.log(`  ${`${x.questions}`.padStart(3)} to ${`${usual[i].questions}`.padEnd(3)}  ${x.title}`));
+    console.log(`  ${`${sum(least, more)}`.padStart(3)} to ${`${sum(usual, more)}`.padEnd(3)}  altogether`);
+  }
+  console.log('\nNothing was asked. To start it, add --real');
+} else {
+  const { ai, free, why } = await realModel();
+  if (!ai) { console.log(why); process.exit(1); }
+  const trial = new Trial({ ai, clock: realClock, folder: OUT, name: `real-${stamp()}`, real: true, tell: console.log }), md = trial.file.replace(/\.jsonl$/, '.md');
+  stopByHand(trial, free);
+  console.log(`Asking ${ai.name}. To read along: ${path.relative(process.cwd(), md)}`);
+  try { console.log(`${trial.n} questions. How it ended: ${await trial.run()}.\n${md}`); } finally { free(); }
+}

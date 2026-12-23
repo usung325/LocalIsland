@@ -7,6 +7,9 @@
 export function makeMeasure(app) {
   const table = [], pixel = new Uint8Array(4), sort = (l) => [...l].sort((a, b) => a - b), mid = (l) => +sort(l)[l.length >> 1].toFixed(1), most = (l) => +Math.max(...l).toFixed(1), late = (l) => +sort(l)[Math.floor(l.length * 0.95)].toFixed(1);
   const done = () => app.gl.readPixels(0, 0, 1, 1, app.gl.RGBA, app.gl.UNSIGNED_BYTE, pixel), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  // waits for a moment to the tenth of a millisecond. Timers alone are late by some milliseconds, and later on a page nobody sees
+  const line = new MessageChannel(); let woken = null; line.port1.onmessage = () => { const w = woken; woken = null; w?.(); };
+  const until = async (t) => { if (t - performance.now() > 9) await rest(t - performance.now() - 8); while (performance.now() < t) await new Promise((r) => { woken = r; line.port2.postMessage(0); }); };
   const VIEWS = ['close', 'wide', 'all'], far = (view, size) => (view === 'all' ? app.SIZES[size].dist : view === 'wide' ? 41 : 13), name = (size) => app.SIZES[size].name;
   let clock = 0;
   function one(i, dt, view) {
@@ -41,10 +44,10 @@ export function makeMeasure(app) {
       const rows = [], start = performance.now(); let next = start, mark = start, work = [], wait = [];
       for (let i = 0; performance.now() - start < seconds * 1000; i++) {
         const [a, b] = one(i, 1 / 60, view); work.push(a); wait.push(b); next += 1000 / 60;
-        if (performance.now() - mark >= 1000) { const both = work.map((v, n) => v + wait[n]); rows.push({ at: new Date().toISOString(), frames: work.length, usual: mid(both), slowest: most(both), work: mid(work), wait: mid(wait) }); work = []; wait = []; mark = performance.now(); }
+        if (performance.now() - mark >= 1000) { const both = work.map((v, n) => v + wait[n]); rows.push({ at: new Date().toISOString(), frames: +(work.length * 1000 / (performance.now() - mark)).toFixed(1), usual: mid(both), late: late(both), slowest: most(both), over: both.filter((v) => v > 1000 / 60).length, work: mid(work), wait: mid(wait) }); work = []; wait = []; mark = performance.now(); }
         if (performance.now() > next) next = performance.now();
         if (busy) while (performance.now() < next - 0.5) { app.gl.clear(app.gl.DEPTH_BUFFER_BIT); done(); }
-        await rest(Math.max(0, next - performance.now()));
+        await until(next);
       }
       return rows;
     });
@@ -56,6 +59,7 @@ export function makeMeasure(app) {
     if (size !== app.size) { app.size = size; app.rebuild(); }
     app.walker.visit('town'); app.walker.pose('walk'); app.toDist = far(view, size); app.settle(); await rest(500);
     await new Promise((stop) => { let last = 0; const start = performance.now(), beat = (t) => { if (last) gaps.push(t - last); last = t; app.toYaw += 0.004; if (performance.now() - start < seconds * 1000) requestAnimationFrame(beat); else stop(); }; requestAnimationFrame(beat); });
+    if (gaps.length < seconds * 5) { Object.assign(app, was); app.rebuild(); app.walker.resume(); app.settle(); const row = { how: 'on the screen', size, view, failed: 'the page is hidden, so it gets no frames' }; table.push(row); return row; }
     const row = { how: 'on the screen', size, view, fps: +(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)).toFixed(1), usual: mid(gaps), late: late(gaps), slowest: most(gaps), splats: app.splats() };
     Object.assign(app, was); app.rebuild(); app.walker.resume(); app.settle(); table.push(row); return row;
   }
