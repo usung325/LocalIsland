@@ -60,6 +60,7 @@ Light is baked in and turns with the model, so what turns is lit from above: `co
 - **Small things on the ground** go at y 0.03, so that their foot isn't lost and they get an outline all around.
 - **What closes a way** is in `closed.cjs`: `closed_gate`, `closed_rubble` and `closed_slab`. The way goes through them along z.
 - **The caves:** climbs go on top of each other every 6 m, every second one with `with: { mirror: true }`. The last one gets `with: { last: true }`, and the shaft goes on it at x +1.45, y +6. The shaft repeats every 8 m, and so does the mouth on it. In the town, `cave_mouth` is at y -2.55, over a hole in the ground.
+- **From the side** (`look/page/rooms.mjs`): `SOLID(how)` on a cave piece says what one can stand on (`ledges`: from, to, height, which one can jump up through) and what's shut (`blocks`: from, to, bottom, top). Change it together with the shape. `cave_strip` is the ground outside, and `cave_backing` the rock behind it all.
 - **The decaying house:** `SPOTS` says where the ornament, the pale shapes and the feathers go. Its floor is about 0.1 m high. Leave the ground out under it.
 - **Candela's room:** `PLACES` and `HANG` say where everything is. Furniture by itself in the empty room gets `with: { indoors: true }`.
 

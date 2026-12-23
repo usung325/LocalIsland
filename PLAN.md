@@ -17,19 +17,23 @@ Hornet's next world: a peaceful town of shell houses on floating land, drawn as 
 | Trial 2, the talk | Done (2026-12-23). The 9B can be her, with code around it |
 | The two player models | Done. Yoo Sung: "they look great" |
 | All other models and places | First versions done, from Yoo Sung's sheets: 2 visitors, 2 creatures, 4 houses, her home, the decaying house, the cave pieces, the spring, grass and flowers, the things to pick up, and a small model of the whole world |
-| Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has seen pictures, and hasn't walked it yet |
+| Step 1, one town to walk through | **Built** (2026-12-23), out of the real pieces. Brim walks, runs and jumps with the keyboard from the cave mouth through the town to the decaying house, by day and at night, and Candela walks around by herself. Every picture on that way took under 16.7 ms on the mini. Yoo Sung has walked it (2026-12-23): the camera feels snappy, and the gate, rubble and slab look great. What should change is in the backlog, at the end of section 2 |
+| Step 2, the cave from the side | **Round 1 is there to play** (2026-12-23), at `/cave`: from the bench up two rooms and the shaft, out of the mouth and on into the town. Brim runs, jumps, drops through ledges and sits on the bench, with sliders for the numbers. Yoo Sung hasn't played it yet |
 | Anything of the game | Not started |
 
-**Waiting for Yoo Sung to look at:** the town, on the mini's own screen and on an iPhone (nobody has yet: it was measured in a hidden browser pane), and Claude's picks for it in section 4.
+**Waiting for Yoo Sung:** round 1 of the cave, to play and to say what's off, the questions about its layout (section 5), and Claude's picks for the town in section 4 that aren't answered yet.
 
 ## 2. Next steps, in this order
 One at a time. Each ends with something to look at, an entry in `CHANGELOG.md`, and a commit.
 
-Step 1, one town to walk through, is built (section 1). What Yoo Sung says after walking it comes before step 2.
+Step 1, one town to walk through, is built (section 1).
 
 **Step 2. The cave, played from the side** ← start here
 - The bench cave, the shaft and the climb as a place to run and jump through, seen from the side, with the real cave pieces.
-- Settle Brim's numbers: running speed, how high and far a jump goes. The ledges are 0.45 to 1.05 m apart for now, which nobody has tried.
+- **Made from scratch, with the new models only** (Yoo Sung, 2026-12-23). Nothing from the look trial's side test (`/side`) goes into it, neither its stand-in nor how it moved.
+- **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. Yoo Sung gives the details of the layout when Claude asks.
+- Settle Brim's numbers: running speed, how high and far a jump goes. Sliders on the page change them while playing, and a button saves them for Claude (`look/numbers.jsonl`). They start in `look/page/body.mjs`.
+- **Round 1** (built 2026-12-23): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. At the town's 1.78 m/s the shaft can't be climbed. The shaft's jumps are the hardest: from standing, they only work from the last quarter of a ledge.
 - The vines are the soft ones.
 - **Done when** Yoo Sung can climb from the bottom to the cave mouth and come out on the strip.
 
@@ -46,8 +50,15 @@ Step 1, one town to walk through, is built (section 1). What Yoo Sung says after
 - The dungeons wait for the dungeon brief that Yoo Sung is having made (section 5).
 
 **Small things that can go into any step**
-- Moves the two players don't have yet: picking up, sleeping, falling, and swinging a sword.
+- Moves the two players don't have yet: picking up, sleeping, and swinging a sword. Candela can't fall yet either, and Brim can.
 - Candela's lamps could get brighter while the AI is thinking.
+
+**Backlog,** from Yoo Sung's walk through the town (2026-12-23). None of it is started, and Yoo Sung says when:
+- **The jump answers too slowly.** Brim crouches for 0.22 s before leaving the ground. It should leave the ground at once, as in the cave.
+- **Brim is a little slow.** Sliders for walking and running speed, and a test run to try them on. What gets settled in the cave (step 2) is the place to start from.
+- **The ground's texture is too coarse next to the models.** Fine if that's what the speed needs, so first measure what a finer ground costs.
+- **The ground looks higher than where the feet touch it.** Find out whether it's the ground's dots, the grass or the shadow, and fix that.
+- **Grass:** try the technique in https://threejsresources.com/guides/grass for speed. In short: one blade, drawn thousands of times in one go, bent by the wind on the graphics chip with a wave that runs through the field, in tiles, and fewer blades further away. It's written for triangles in three.js, and Ink Studio draws dots, so it needs either a pass of its own next to Ink Studio's or the same idea with dots. The town has the tiles, the wind and the fewer blades already, but not the one blade drawn many times.
 
 ## 3. Decided
 
@@ -74,6 +85,7 @@ Step 1, one town to walk through, is built (section 1). What Yoo Sung says after
 The town, the strip, the dunes and the decaying house are open from the start. Sizes, heights and walking times are in `AREAS.md`.
 
 ### The look
+- **The dark outline stays on everything,** houses and rocks too (2026-12-23). **Lamps may be lit by day,** and **the gate, the rubble and the slab stay as they are** (2026-12-23).
 - Pixel art, "just the way ink studio draws it", with a thin, dark outline on the characters. Not cel shading, and not hand-drawn. This is newer than the lines about it in the sheets and in the first brief.
 - **The sheets are measurements.** Models keep their proportions, so that testing with them is right. A model never drifts into another object. Yoo Sung sees each piece as it's made.
 - Faces, headgear, markings and names are our own. Nothing is copied from Team Cherry's games: no designs, no pictures, no lines of dialogue.
@@ -118,15 +130,20 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **For the look** (from the trial): build on Ink Studio's renderer, pinned to the version we have, with a thin layer of our own around it so that it can still be swapped.
 - **Dungeons are seen from the side,** and the town from above.
 - **Simple sword fights,** and no boss in the first dungeon.
+- **For the cave** (step 2), Claude's picks for round 1:
+  - One jumps up through ledges from below, and the down key drops through them. Floors and walls let nothing through.
+  - Brim always runs in front of everything, so that nothing hides it.
+  - It's shorter than in the layout: 30 m from the bench to the top, where the layout has 56.
+  - The bench is in the lowest room, and whoever falls out of the bottom is back at the bench.
+  - Three imobas drift in the shaft, and look at Brim when it comes near.
 - **For the town** (step 1), where the sheets and the layout leave it open. All of it is quick to change:
-  - Lamps are lit by day too, at her home and in three of the ten houses. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
+  - Three of the ten houses have lit lamps, and her home. Which kind of house stands where is Claude's pick, and none is smaller than 0.9 of its full size, so that the doors stay high enough.
   - Where the spring, the fire, the workbench and the stool are: around the square, near her home.
-  - How the closed ways look: a gate of three wound posts with bars between them, round boulders for rubble, a carved stone slab for the closed passage.
   - The foot of the ridge is steep, and there's a narrow gap in the land east of the decaying house. Otherwise one could walk around the gate and the rubble.
   - The ridge and the wasteland edge are only bare land to look at, behind the closed ways. The hollow, the far shelf and everything underground aren't there yet.
   - Umbel is buried next to the cave mouth, and two imobas drift in its shaft, until their caves are built.
   - The ornament is in the decaying house for now (open, section 5).
-  - The outline is on houses and rocks too, not only on the characters, as in the pictures of the pieces. The clouds have none.
+  - The clouds have no outline.
 
 ## 5. Open
 **What the dungeon brief has to settle.** Yoo Sung is having it made. Wait for it before designing a dungeon.
@@ -135,9 +152,15 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - When she runs one: when you ask, by herself while nobody is there, or both.
 - The first dungeon, room by room, and what she can find out about each obstacle in it.
 
+**The cave's layout** (step 2), for Yoo Sung:
+- How long is the way? The layout has 29 m of climb and 27 m of shaft. Round 1 has 12 and 16.
+- Where is the bench: at the start, as in round 1, or halfway up, next to the shaft, as in the layout? There it's a cave of its own, 18 m wide and 8 m high, and its shortcut goes up to the town. What's in that cave?
+- Does Brim get more moves here, such as climbing walls or a dash, or only running and jumping?
+- What does falling cost: nothing, as now, or something?
+
 **The world**
 - What's in each closed area and how it opens (step 4).
-- How many houses are lived in, and whether house lamps are off by day. The models can do both.
+- How many houses are lived in.
 - Whether the ornament is on her shelf from the start, or only once it's found in the decaying house.
 - The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.
 - The camera in the town: it's still the trial's. It follows at a fixed tilt, turns in steps and pulls back.

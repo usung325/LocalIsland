@@ -1,5 +1,6 @@
 // Bakes everything that stands still, once, on this computer, so that no page has to: node prebake.mjs
 // The server runs this by itself when a model or the land has changed. It goes into baked/, which stays out of Git.
+// node prebake.mjs --only room_ bakes only what's called that again, and leaves the rest as it is (the cave takes 4 seconds).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,9 +9,9 @@ import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE, 'baked'), at = process.argv.indexOf('--part'), t0 = performance.now();
+const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE, 'baked'), at = process.argv.indexOf('--part'), some = process.argv.indexOf('--only'), ONLY = some < 0 ? null : process.argv[some + 1], t0 = performance.now();
 Object.assign(globalThis, createRequire(import.meta.url)(path.resolve(process.env.INK_STUDIO || path.join(import.meta.dirname, 'ink-studio'))).load());
-const G = await import('./page/geo.mjs'), { bakePiece, LOOKS } = await import('./page/pieces.mjs'), { bakeSquare, bakeGrass, bakeSea, solids, SEA, PATCH } = await import('./page/land.mjs'), { bake } = await import('./page/bake.mjs');
+const G = await import('./page/geo.mjs'), { bakePiece, LOOKS } = await import('./page/pieces.mjs'), { bakeSquare, bakeGrass, bakeSea, solids, SEA, PATCH } = await import('./page/land.mjs'), { bake } = await import('./page/bake.mjs'), { ROOMS } = await import('./page/rooms.mjs');
 
 // nobody sees a thousandth of a millimetre, and those digits don't zip: places are kept to 2 mm, and a splat's shape to 1 part in 128
 const F = new Float32Array(1), U = new Uint32Array(F.buffer), short = (v) => { F[0] = v; U[0] = (U[0] + 0x8000) & 0xffff0000; return F[0]; };
@@ -26,16 +27,18 @@ for (const [model, s] of new Map(G.STUFF.map((s) => [s.model, s]))) {
   for (const look of new Set(looks)) jobs.push({ name: `${model}.${look}`, work: () => bakePiece(s.piece, { ...LOOKS[look], ...s.with, turn, ...(look === 'far' && { coarse: COARSE[s.piece] }) }) });
 }
 for (const model of ['thorns', 'bench']) jobs.push({ name: `${model}.near`, work: () => bake(model, { dim: true }) });   // the trial's stand-ins, which the side test still uses
+for (const [name, { piece, with: how }] of Object.entries(ROOMS)) jobs.push({ name: `room_${name}.near`, work: () => bakePiece(piece, how) });   // the cave, seen from the side
 for (let i = Math.floor((SEA.x - SEA.far) / SEA.size); i * SEA.size < SEA.x + SEA.far; i++) for (let j = Math.floor((SEA.z - SEA.far) / SEA.size); j * SEA.size < SEA.z + SEA.far; j++) jobs.push({ name: `sea_${i}_${j}.far`, work: () => bakeSea(i, j) });
 
+if (ONLY) jobs.splice(0, jobs.length, ...jobs.filter((j) => j.name.startsWith(ONLY)));
 if (at < 0) {   // the first one hands the work out
-  fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-  const n = Math.max(1, Math.min(6, os.cpus().length - 2)), index = [];
+  const before = ONLY ? JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')) : null; if (!ONLY) fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
+  const n = Math.max(1, Math.min(6, os.cpus().length - 2, jobs.length)), index = before ? before.models.filter((m) => !m.name.startsWith(ONLY)) : [];
   await Promise.all(Array.from({ length: n }, (_, k) => new Promise((stop, fail) => {
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', `${k}/${n}`], { stdio: ['ignore', 'pipe', 'inherit'] }); let said = '';
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', `${k}/${n}`, ...(ONLY ? ['--only', ONLY] : [])], { stdio: ['ignore', 'pipe', 'inherit'] }); let said = '';
     p.stdout.on('data', (d) => { said += d; }); p.on('exit', (code) => { if (code) return fail(new Error('the baking stopped')); index.push(...said.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))); stop(); });
   })));
-  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index, solids: solids() }));
+  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index, solids: before ? before.solids : solids() }));
   const sum = (f) => index.filter(f).reduce((a, m) => a + m.count, 0), near = sum((m) => m.name.endsWith('.near')), far = sum((m) => m.name.endsWith('.far'));
   console.log(`${index.length} pieces baked in ${((performance.now() - t0) / 1000).toFixed(1)} s by ${n} at a time: ${near} splats for close by, ${far} for far away, ${((sum(() => true) * 64) / 1e6).toFixed(1)} MB, or ${(index.reduce((a, m) => a + m.zip, 0) / 1e6).toFixed(1)} MB zipped`);
 } else {

@@ -2,6 +2,19 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The cave from the side, round 1, and Yoo Sung's notes on the town (2026-12-23)
+
+**Why:** step 2 of the plan. Yoo Sung wants the cave made from scratch with the new models, and settled by playing it.
+
+- **There's a cave to climb** at `/cave`: from the bench up two rooms and the shaft, out of the mouth into the daylight, and on into the town. The town has a button for it. It's Brim and the real cave pieces, and nothing of the look trial's side test, which has no link any more (`/side` still opens it).
+- **The jump leaves the ground in the very next picture.** Holding the key makes it higher. It also counts a moment too early or too late, and Brim slips past a corner over its head.
+- **Sliders** for speed, jump and falling, next to the cave, and a clock from the first ledge to the outside. A button saves the numbers for Claude.
+- **Brim has three new moves:** on the way up, on the way down, and landing.
+- **A test plays the climb** (`look/cave-test.mjs`). It found gaps that were too wide for the first numbers, a ledge under a roof, and a corner to get stuck on. All three are fixed.
+- **Decided by Yoo Sung after walking the town:** the dark outline stays on everything, lamps may be lit by day, and the gate, rubble and slab stay. The camera feels right. What should change is a backlog in `PLAN.md`, section 2: a faster jump, Brim's speed, the ground's texture and height, and grass by a technique Yoo Sung found.
+
+**To undo it:** `git revert` this commit. The town isn't touched, except for the button.
+
 ### One town to walk through (2026-12-23)
 
 **Why:** step 1 of the plan. The real pieces had only been seen one at a time, and never together, and nobody knew whether the mini could draw them all.

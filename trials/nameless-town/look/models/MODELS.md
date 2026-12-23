@@ -28,7 +28,7 @@ Measured on the models. The shares are of each one's own height.
 One list of 17 for both (`PALETTE`, the same in both files): dark blue for faces and legs, steel and pale cloth, plum for her robe, copper for the visitor's helmet and her crown, lamplight for the globes and all four eyes, and one for their shadows. The lamplight colours stay bright at night (`GLOWS`). In the shared list (`palette.cjs`) they start at 44.
 
 ## Moves
-Both have stand, walk, run, jump, sit and look. Each is a function of seconds, in `MOVES`. To add one, add a function there.
+Both have stand, walk, run, jump, sit and look. Each is a function of seconds, in `MOVES`. To add one, add a function there. Brim also has rise, fall and land, for the cave from the side, where the page moves it up and down: `lift` is how high it is over its shadow, and `ease` how many seconds it takes from one move to the next (`figures.cjs`).
 
 ## Putting them into the town
 - **In the town** both are in `cast()` in `page/main.mjs`, and `page/walker.mjs` moves them.

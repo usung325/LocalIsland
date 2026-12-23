@@ -210,12 +210,21 @@ At 60 a second for 11 seconds each: 60 close by and 60 from 30 m, with no pictur
 
 **Known and left:** a pixel of cloud shows through a cliff here and there. In the view of all the land, a few pink pixels show at the edges of the clouds.
 
+## The cave from the side, round 1 (step 2, 2026-12-23)
+Measured in the same way, at 1920 x 1080. Standing at six places on the way up, 220 pictures each and twice: 3.4 to 5.1 ms usual, the slowest 12.0, with 207,000 to 279,000 splats. Climbed from the bench to the outside with real key presses: 2,425 pictures, 7.9 ms usual, and 3 over 16.7 (the slowest 19.8). Other apps were busy then, and it didn't come back.
+
+- **The first numbers were too slow for the shaft.** At 2.6 m/s its widest gaps can't be crossed, at 3.0 they can, and at 3.4 it's easy. `look/cave-test.mjs` says so for any numbers, in a second.
+- **One ledge of the climb was under the roof,** so the jump from it only worked from 7% of its length. It reaches out from under it now (`LEDGES` in `caves.cjs`).
+- **Edges that lie before nothing leave a line of grey specks,** because the two dark colours blend into a third. So the rock behind the cave goes further than the picture.
+- **A long plate has gaps along its rim,** and something dark right under a plate shows through it. Short plates next to each other, and 12 cm in between, are clean.
+
 ## Files
 | | |
 |---|---|
 | `start.command` | starts and stops the page |
 | `look/server.mjs`, `look/prebake.mjs` | serve the page on this computer and Tailscale only, and bake the land and the pieces |
-| `look/walk-test.mjs` | checks who can walk where, without a page |
+| `look/walk-test.mjs`, `look/cave-test.mjs` | check without a page who can walk where in the town, and whether the cave can be climbed |
+| `look/page/cave.mjs`, `rooms.mjs`, `body.mjs` | the cave from the side: the page with its sliders, which pieces it's made of and what's solid, and how Brim moves, with every number |
 | `look/page/` | the town's page: `geo` (the shape of the land, and what stands where), `land` (its ground, cliffs, shadows and grass), `pieces` (baking the real models, and what they cover), `town` (what's drawn), `walker` (Brim's keys, and what everyone else does), `main`, `measure`. Left from the trial: `side` (the side test) with `bake`, `slots` and `sky`, and `try`, which isn't loaded any more |
 | `look/models/` | our own models, and `rig.cjs`, which moves any of them |
 | `look/shot.cjs` | draws a model without a browser |

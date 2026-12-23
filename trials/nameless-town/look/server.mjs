@@ -1,4 +1,4 @@
-// Serves the town's page. It listens on this computer and on Tailscale only, never on the home network, and it has
+// Serves the town's page (/), and the cave seen from the side (/cave). It listens on this computer and on Tailscale only, never on the home network, and it has
 // nothing private on it, so it needs no key.   node server.mjs [--port 7180], or ../start.command
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ const at = process.argv.indexOf('--port'), PORT = at > 0 ? Number(process.argv[a
 
 // what can be fetched, and from where. Nothing else can be reached
 const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/baked/', path.join(HERE, 'baked')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
-const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/side': path.join(HERE, 'page', 'side.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
+const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/cave': path.join(HERE, 'page', 'cave.html'), '/side': path.join(HERE, 'page', 'side.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream', '.json': 'application/json; charset=utf-8' };
 
 function find(url) {
@@ -65,7 +65,7 @@ function handle(req, res) {
 // the land and its houses are baked here once, and again when a model or the baking has changed
 const age = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 const PIECES = ['houses', 'home', 'decaying', 'caves', 'closed', 'spring', 'props', 'layout'].map((f) => `models/assets/${f}.cjs`);
-if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...[...PIECES, 'models/palette.cjs', 'models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/pieces.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
+if (age(path.join(HERE, 'baked', 'index.json')) < Math.max(...[...PIECES, 'models/palette.cjs', 'models/town.cjs', 'page/geo.mjs', 'page/land.mjs', 'page/pieces.mjs', 'page/rooms.mjs', 'page/slots.mjs', 'page/bake.mjs', 'prebake.mjs'].map((f) => age(path.join(HERE, f))))) spawn(process.execPath, [path.join(HERE, 'prebake.mjs')], { stdio: 'inherit', env: { ...process.env, INK_STUDIO: INK } });
 
 const isTailscale = (a) => { const p = a.split('.').map(Number); return p.length === 4 && p[0] === 100 && p[1] >= 64 && p[1] <= 127; };
 const tailscale = Object.values(os.networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal && isTailscale(a.address)).map((a) => a.address);

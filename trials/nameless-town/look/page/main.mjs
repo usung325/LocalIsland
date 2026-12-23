@@ -151,12 +151,11 @@ export function show() {
   $('buttons').replaceChildren(
     ...(open ? [
       row('draw', ...[3, 4, 6].map((p) => [`${p} px`, () => (app.pixel ?? (SMALL ? 2 : PIXEL)) === p, () => { app.pixel = p; }]), ['outline', () => app.outline, () => { app.outline = !app.outline; }], ['mist', () => app.mist, () => { app.mist = !app.mist; }], ['see through', () => app.through, () => { app.through = !app.through; }]),
-      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]), row('a test', ['seen from the side', not, () => { location.href = '/side'; }]),
-    ] : []),
+      row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]), ] : []),
     row('light', ['afternoon', () => app.toDay === 1, () => { app.toDay = 1; }], ['night', () => app.toDay === 0, () => { app.toDay = 0; }]),
     row('follow', ['Brim', () => app.whom === 'brim', () => { app.whom = 'brim'; }], ['Candela', () => app.whom === 'candela', () => { app.whom = 'candela'; }]),
     row('go to', ...Object.keys(PLACES).map((k) => [k, not, () => { app.whom = 'brim'; walker.visit(k); app.toDist = Math.min(app.toDist, 24); }])),
-    row('view', ['turn', not, () => { app.toYaw += EIGHTH; }], ['closer', not, () => { app.toDist = Math.max(6, app.toDist / 1.5); }], ['back', not, () => { app.toDist = Math.min(WHOLE.dist, app.toDist * 1.6); }], ['all of it', () => app.toDist === WHOLE.dist, () => { app.toDist = app.toDist === WHOLE.dist ? 11 : WHOLE.dist; }], ['full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }], [open ? 'less' : 'more', () => open, () => { open = !open; }]));
+    row('view', ['turn', not, () => { app.toYaw += EIGHTH; }], ['closer', not, () => { app.toDist = Math.max(6, app.toDist / 1.5); }], ['back', not, () => { app.toDist = Math.min(WHOLE.dist, app.toDist * 1.6); }], ['all of it', () => app.toDist === WHOLE.dist, () => { app.toDist = app.toDist === WHOLE.dist ? 11 : WHOLE.dist; }], ['into the cave', not, () => { location.href = `/cave?day=${app.toDay}`; }], ['full screen', () => !!document.fullscreenElement, () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }], [open ? 'less' : 'more', () => open, () => { open = !open; }]));
 }
 app.show = show;
 addEventListener('keydown', (e) => { if (!walker || e.metaKey || e.ctrlKey) return; if (e.key === 'q' || e.key === 'e') { app.toYaw += e.key === 'q' ? EIGHTH : -EIGHTH; return; } if (walker.key(e.key, true)) { e.preventDefault(); app.whom = 'brim'; } });
@@ -171,6 +170,6 @@ async function begin() {
   walker = app.walker = makeWalker(makeGround(index.solids)); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
   regroup(); if (PLACES[asked.get('at')]) walker.visit(asked.get('at')); app.busy = false; show(); step(0, 0); app.settle(); paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
-  try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; }
+  try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; }
 }
 window.app = app; begin();

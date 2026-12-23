@@ -74,7 +74,7 @@ const inside = (S, keep, draw) => { S.bake(); S.clip = keep; draw(); S.bake(); S
 
 // ---- the climb: 7 m wide, 6 m high. In through a gap in the floor on the left, out through one at the top right. The next piece on top
 // of it is the same one mirrored, so the way winds. LEDGES: from, to, height
-const FLOOR = 0.3, LEDGES = [[-1.35, -0.1, 1.15], [-3.2, -1.75, 2.1], [-0.95, 0.4, 2.95], [1.15, 3.2, 3.4], [0.15, 1.3, 4.35], [2.2, 3.2, 5.3]];
+const FLOOR = 0.3, LEDGES = [[-1.35, -0.1, 1.15], [-3.2, -1.75, 2.1], [-0.95, 0.4, 2.95], [1.15, 3.2, 3.4], [0.6, 1.9, 4.3], [2.3, 3.2, 5.25]];   // the fifth has to reach out from under the roof, or one hits one's head there
 function climb(S, { res = 0.07, mirror = false, last = false, dim } = {}) {   // last: the shaft comes next, so its roof is a floor. dim(x, y, z): how much of the light from above gets there
   const m = mirror ? -1 : 1, across = (a, b, y) => (mirror ? [-b, -a, y] : [a, b, y]); S.bake(); if (dim) S.mask = dim;
   inside(S, (x, y, z) => Math.abs(x) <= (z < -1.2 ? 3.5 : 3.46) && y >= 0 && y < 6, () => {
@@ -90,7 +90,7 @@ function climb(S, { res = 0.07, mirror = false, last = false, dim } = {}) {   //
     lit(S, DOWN, () => {
       const [a, b] = across(-1.5, 3.4); plate(S, [(a + b) / 2, FLOOR - 0.06, -0.35], [(b - a) / 2, 0.06, 1.18], oblong((b - a) / 2, 1.18, 0.3, 0.04), { ...TOP, mod: (x, y, z, ny) => (ny > 0.5 ? (z < -0.8 ? -0.6 : -0.4) : 0.5) }, { res: res * 0.72 });
       const [c, d] = across(-1.4, 3.1); rubble(S, [c, d, FLOOR], 13, { seed: 3, big: 0.17, z: [-1.2, -0.7] }); rubble(S, [c, d, FLOOR], 7, { seed: 6, big: 0.1, z: [0.5, 0.7] });
-      if (last) { const [e, f] = across(-3.4, 1.5); ledge(S, [e, f, 5.99], { res: res * 0.9, flat: true }); }
+      if (last) { const [e, f] = across(-0.45, 1.5); ledge(S, [e, f, 5.99], { res: res * 0.9, flat: true }); S.box([m * -1.95, 5.97, -0.35], [1.5, 0.02, 1.25], CORE, { res }); }   // and beside the shaft it's shut
       LEDGES.forEach((l, i) => { const at = across(...l); ledge(S, at, { res: res * 0.72 }); rubble(S, [at[0] + 0.15, at[1] - 0.15, at[2]], 3, { seed: i + 11, big: 0.07 }); });
     });
   });
@@ -221,13 +221,38 @@ function scene(S, { res = 0.07, soft = false } = {}) {
   thorns(S, 'a', [-2.8, 2.75, -0.9], { soft }); thorns(S, 'b', [2.5, 3.4, -0.1], { size: 0.72, soft }); thorns(S, 'a', [-1.5, 3.7, -1.1], { mirror: true, tilt: -0.35, size: 0.8, soft });
 }
 
+// ---- the open strip above, from the side: bare ground with bits of shell on it, and rock below, for both sides of the mouth ----
+const LONG = 12, DEEP = 8;
+function strip(S, { res = 0.07 } = {}) {
+  lit(S, DOWN, () => {
+    S.box([LONG / 2, -DEEP / 2 - 0.13, -0.3], [LONG / 2, DEEP / 2, 1.2], CORE, { res: res * 2.4 });
+    for (let i = 0; i < 6; i++) plate(S, [i * 2 + 1, -0.07, -0.3], [1.01, 0.07, 1.33], oblong(1.01, 1.33, 0.02),   // in pieces, because a long plate has gaps along its rim
+      { ...TOP, mod: (x, y, z, ny) => (ny > 0.5 ? -0.4 : 0.5) }, { res: res * 0.7 });
+    rubble(S, [0.2, LONG - 0.2, 0], 22, { seed: 31, big: 0.14, z: [-1.4, -0.7] }); rubble(S, [0.2, LONG - 0.2, 0], 12, { seed: 37, big: 0.08, z: [0.85, 0.95] });
+    for (const [x, r] of [[2.2, 0.5], [2.95, 0.34], [7.4, 0.62], [10.3, 0.4]]) fan(S, [x, 0, -1.2], r, { r: [4, 5, 6], g: LIT }, { res: res * 0.6 }, 0.26);
+  });
+}
+
+// the rock behind all of it, from the ground down, so that the sky doesn't show beside the shaft. Its edges are never in the picture:
+// where they blend with what's behind them, they'd leave a line of grey specks
+const BACK = [11, 9], backing = (S, { res = 0.25 } = {}) => S.box([0, -BACK[1], -2.4], [...BACK, 0.1], { ...CORE, fl: { nd: true } }, { res });
+
+// ---- what's solid, for whoever runs and jumps through it from the side (page/rooms.mjs). ledges: [from, to, height], which one can jump
+// up through and stand on. blocks: [from, to, bottom, top], which let nothing through ----
+const FAR = 9, TALL = 6, WALL_X = 3.05, SIDE_X = 1.6, UNDER_ROOF = 5.64;
+const climbSolid = ({ mirror = false } = {}) => { const turn = ([a, b, ...rest]) => (mirror ? [-b, -a, ...rest] : [a, b, ...rest]); return { ledges: LEDGES.map(turn), blocks: [[-FAR, -WALL_X, 0, TALL], [WALL_X, FAR, 0, TALL], ...[[-1.5, 3.5, -0.1, FLOOR], [-3.5, 1.5, UNDER_ROOF, TALL - 0.01]].map(turn)] }; };
+const shaftSolid = (n = LANDINGS.length, tall = 8) => ({ ledges: LANDINGS.slice(0, n).map((l) => landing(l)), blocks: [[-FAR, -SIDE_X, 0, tall], [SIDE_X, FAR, 0, tall]] });
+const mouthSolid = () => { const [hx, hy, R] = HOOD, { ledges, blocks } = shaftSolid(2, OUT), roof = []; for (let x = hx - R; x < 0.9; x += 0.2) { const up = hy + Math.sqrt(Math.max(0, R * R - Math.min(Math.abs(x - hx), Math.abs(x + 0.2 - hx)) ** 2)); roof.push([x, x + 0.2, up, up + 0.3]); } return { ledges, blocks: [...blocks, [-FAR, hx - R + 0.1, OUT, OUT + 3], ...roof] }; };
+
 const deep = { sheet: 'env-caves-spec.md', deep: 1, ground: false };
 module.exports = {
-  cave_climb: { ...deep, beside: [0.6, 0.3, 0], name: 'Cave: the climb', sculpt: climb },
-  cave_shaft: { ...deep, beside: [-1.0, 6.65, 0], name: 'Cave: the shaft', sculpt: shaft },
-  cave_mouth: { ...deep, deep: 0, beside: [2.2, 2.55, 0], name: 'Cave: the mouth', sculpt: mouth },
-  cave_scene: { ...deep, beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene },
-  cave_scene_soft: { ...deep, beside: [1.6, 3.4, 0], name: 'Cave: the climb, in peace', sculpt: (S, o) => scene(S, { ...o, soft: true }) },
+  cave_climb: { ...deep, SOLID: climbSolid, beside: [0.6, 0.3, 0], name: 'Cave: the climb', sculpt: climb },
+  cave_shaft: { ...deep, SOLID: () => shaftSolid(), beside: [-1.0, 6.65, 0], name: 'Cave: the shaft', sculpt: shaft },
+  cave_mouth: { ...deep, deep: 0, SOLID: mouthSolid, beside: [2.2, 2.55, 0], name: 'Cave: the mouth', sculpt: mouth },
+  cave_strip: { ...deep, deep: 0, ground: false, beside: [4, 0, 0], name: 'Above the cave, from the side', sculpt: strip, SOLID: () => ({ ledges: [], blocks: [[0, LONG, -DEEP, 0]] }) },
+  cave_backing: { ...deep, name: 'Rock behind the shaft', sculpt: backing, SOLID: () => ({ ledges: [], blocks: [] }) },
+  cave_scene: { ...deep, SOLID: climbSolid, SEAT: [1.5, FLOOR + 0.6, -0.6], beside: [1.6, 3.4, 0], name: 'Cave: the climb, lived in', sculpt: scene },
+  cave_scene_soft: { ...deep, SOLID: climbSolid, SEAT: [1.5, FLOOR + 0.6, -0.6], beside: [1.6, 3.4, 0], name: 'Cave: the climb, in peace', sculpt: (S, o) => scene(S, { ...o, soft: true }) },
   shell_wall: { ...deep, name: 'Shells in a wall', sculpt: (S, { res = 0.05 } = {}) => lit(S, RAKE, () => relief(S, { z: 0, res, mat: { r: [32, 13, 10, 10, 11, 11], g: SOFT }, fans: [[-0.75, 0.45, 0.5], [0.1, 0.36, 0.44], [0.86, 0.5, 0.46], [0.8, 1.3, 0.52], [0.5, 2.0, 0.46], [-0.95, 1.95, 0.36], [0.4, 0.86, 0.42]], coils: [[-0.32, 1.38, 0.74]] })) },
   cave_bench: { ...deep, name: 'Cave: the bench', sculpt: (S, o) => resting(S, [0, 0, 0], o) },
   thorns_a: { ...deep, name: 'Thorns, up a wall', sculpt: (S, o) => thorns(S, 'a', [0, 0, 0], o) },
