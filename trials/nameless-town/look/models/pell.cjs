@@ -16,13 +16,14 @@ const FUR = [1, 2, 3, 4], CREAM = [5, 6, 7], COAT = [8, 9, 10, 11], OCHRE = [12,
 
 // where each part turns, and what it hangs from
 const PARTS = {
-  body: { pivot: [0, 0.3, 0] }, head: { pivot: [0, 0.66, 0], parent: 'body' }, tail: { pivot: [0, 0.36, -0.13], parent: 'body' },
+  root: { pivot: [0, 0, 0] }, body: { pivot: [0, 0.3, 0], parent: 'root' }, head: { pivot: [0, 0.66, 0], parent: 'body' }, tail: { pivot: [0, 0.36, -0.13], parent: 'body' },
   armL: { pivot: [0.13, 0.57, 0], parent: 'body' }, armR: { pivot: [-0.13, 0.57, 0], parent: 'body' }, pole: { pivot: [-0.27, 0.42, 0.13], parent: 'armR' },
-  legL: { pivot: [0.075, 0.3, 0] }, legR: { pivot: [-0.075, 0.3, 0] },
+  legL: { pivot: [0.075, 0.3, 0], parent: 'root' }, legR: { pivot: [-0.075, 0.3, 0], parent: 'root' },
 };
 
 function sculpt(S, res = 0.02) {
   const part = (tag, fine = 1) => ({ tag, res: res * fine });
+  S.ball([0, 0.01, 0], 0.02, { r: PAW }, part('root'));
   // the coat: narrow at the neck, wide at the hem, with stitched rows and two patches
   const quilt = (x, y, z) => (((y * 14) % 1) + 1) % 1 < 0.2 ? -0.22 : 0;
   S.lathe([0, 0.25, 0], 0.37, (t) => 0.2 - 0.09 * t ** 1.2, { r: COAT, mod: quilt }, part('body'));
@@ -75,6 +76,18 @@ const MOVES = {
   look: (t) => ({ head: { rot: [wave(t, 5, 8, 0.25), wave(t, 5, 52), 0] }, body: { rot: [0, wave(t, 5, 10), 0] }, tail: { rot: [0, wave(t, 5, -12), 0] } }),
 };
 
+// makes the baked parts move. now(t) says what she's doing: { move, at: [x, y, z], turn (degrees) }
+function animate(K, world, ids, now) {
+  return K.puppet(world, {
+    parts: Object.fromEntries(Object.entries(PARTS).map(([name, p]) => [name, { ids: ids[name], ...p }])),
+    pose(t, dt, puppet) {
+      const { move, at = [0, 0, 0], turn = 0 } = now(t);
+      puppet.pose.root = { pos: at, rot: [0, turn, 0] };
+      for (const [name, p] of Object.entries(MOVES[move](t))) puppet.pose[name] = p;
+    },
+  });
+}
+
 module.exports = ({ makeBuilder, makeSculpt, KIT: K }) => ({
   id: 'pell', name: 'Pell', seed: 2,
   build(seed, { do: move = 'stand' } = {}) {
@@ -85,11 +98,8 @@ module.exports = ({ makeBuilder, makeSculpt, KIT: K }) => ({
     sculpt(S);
     S.bake();
     const world = B.finish({ cam: { target: [0, 0.6, 0], dist: 6, pitch: 0.38, yaw: 0.6 }, detail: 14, dither: 0.2, radius: 1.5 });
-    K.puppet(world, {
-      parts: Object.fromEntries(Object.entries(PARTS).map(([name, p]) => [name, { ids: ids[name], ...p }])),
-      pose(t, dt, puppet) { for (const [name, p] of Object.entries(MOVES[move](t))) puppet.pose[name] = { ...puppet.pose[name], ...p }; },
-    });
+    animate(K, world, ids, () => ({ move }));
     return world;
   },
 });
-Object.assign(module.exports, { PALETTE, PARTS, MOVES, sculpt });
+Object.assign(module.exports, { PALETTE, PARTS, MOVES, sculpt, animate });
