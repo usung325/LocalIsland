@@ -37,7 +37,7 @@ Everything runs on the Mac mini.
 
 **Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
 
-**Waiting for Yoo Sung:** nothing. Playing what's there, and saying what's off, is welcome at any time.
+**Waiting for Yoo Sung:** playing all seven ways. "After all Ways r done stop n let me test game" (2026-12-24), so 4.8 and everything after it wait until Yoo Sung has played and says to go on. What's off gets fixed first.
 
 ## 2. The steps to a finished game
 One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. They go on without waiting for a yes in between (Yoo Sung, 2026-12-24), and what's off gets fixed as Yoo Sung says so.
