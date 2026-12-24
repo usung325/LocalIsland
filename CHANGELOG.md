@@ -2,6 +2,14 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Two faults from Yoo Sung's playtest (2026-12-24)
+
+- **Everything was see-through while the camera turned,** in Safari and in Chrome. Ink Studio sorts by depth in 65536 steps over everything there is, hidden things too. The six pieces of the slab over the shortcut never stopped falling: with a save where it's broken already, they were 59 km down as soon as the page had loaded. So a step was 47 cm instead of 0.7, and what was nearer than that to something else was drawn in the wrong order, in stripes that move with the camera. That's why it only began once the slab was broken, on the laptop back then too. The pieces now stay where they're out of sight (`page/slab.mjs`). The dark dashes on the ground at some angles came from the same thing.
+- **From the side Brim only looked to the right** and showed none of its moves (since way 5). In `page/cavestage.mjs` a value and a function had the same name, `act`, so the page always thought a scene was on. The value is called `doing` now.
+- **Tests:** the pieces stay near, however long ago the slab broke (`walk-test.mjs`), and Brim is only told what to do while a scene does it (`gallery-test.mjs`). All together: 539 checks. Before and after were compared on the page in Chrome: the porch of her house from twelve sides, and left, right and jumping by the bench and in the gallery.
+
+**Keep in mind:** what's hidden still counts for the depth. Put it away near the town, never far off, and never let it move on.
+
 ### Way 7, the wasteland edge (step 4.7, 2026-12-24, tag `way-7`)
 
 **There to play:** interactions 35 to 39, and the scenes "the edge", "Bram" and "the name". With it all seven ways are open.

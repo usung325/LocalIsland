@@ -4,7 +4,7 @@ import * as G from './geo.mjs';
 import closed from '../models/assets/closed.cjs';
 
 export const BLOWS = 3, OPENS = 0.8;   // how many it takes, and how many seconds after the last one the hole is free
-const { x: X, z: Z } = G.SHORT, { chance } = G, SINK = [0, 0.05, 0.13], GONE = 2.4;   // how far the pieces have sunk after each blow, and when the last one is out of sight
+const { x: X, z: Z } = G.SHORT, { chance } = G, SINK = [0, 0.05, 0.13], GONE = 2.4, DEEP = -9;   // how far the pieces have sunk after each blow, when the last one is out of sight, and where they stay then. They can't go on falling: Ink Studio sorts by depth in 65536 steps over everything there is, hidden or not, and with these 59 km down a step was half a metre and everything was see-through
 const middles = G.SHARDS.map((name) => closed[name.split('--')[0]].MIDDLE), rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 // a turn by `far` around a level line across the way (x, z)
 const tilt = (x, z, far) => { const l = Math.hypot(x, z) || 1, a = z / l, b = -x / l, c = Math.cos(far), s = Math.sin(far), k = 1 - c; return [c + a * a * k, -b * s, a * b * k, b * s, c, -a * s, a * b * k, a * s, c + b * b * k]; };
@@ -26,7 +26,7 @@ export function makeSlab(ways) {
     const jolt = Math.max(0, 1 - (now - s.last) / 0.25) * Math.sin(now * 90) * 0.02;
     return middles.map(([a, h, b], i) => {
       const lean = (i % 2 ? 1 : -1) * 0.02 * s.blows; if (s.broke === null) return { there: s.blows > 0, at: [X + a, h - SINK[s.blows] * (0.7 + 0.3 * (i % 3)) + jolt, Z + b], turn: tilt(a, b, lean) };
-      const late = 0.05 * i, u = now - s.broke - late, out = Math.max(0, Math.abs(b) - 1), slide = 0.18 + out * 0.2, k = Math.min(1, Math.max(0, u / slide)), in_ = k * k, down = Math.max(0, u - slide * 0.55), y = h - SINK[2] - 6 * down * down;   // it slides to the hole, tips over its edge, and falls
+      const late = 0.05 * i, u = now - s.broke - late, out = Math.max(0, Math.abs(b) - 1), slide = 0.18 + out * 0.2, k = Math.min(1, Math.max(0, u / slide)), in_ = k * k, down = Math.max(0, Math.min(GONE, u) - slide * 0.55), y = Math.max(DEEP, h - SINK[2] - 6 * down * down);   // it slides to the hole, tips over its edge, and falls
       return { there: u < GONE - 0.4 && y > -7, at: [X + a + (a * 0.3 - a) * in_, y, Z + b + (b * 0.15 - b) * in_], turn: tilt(-a, -b, lean + rise(0, slide, u) * 0.7 + down * (1.2 + chance(i, 3, 55))) };
     });
   }

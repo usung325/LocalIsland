@@ -75,7 +75,7 @@ const talk = makeTalk({ now: () => app.clock }), stage = makeCaveStage(app, talk
 const him = { move: 'stand', since: 0, turn: 70, stride: 0, idle: 0, sits: false, air: 0 };
 function act(t, dt) {
   const carries = save.state.story.holds, go = (now) => { const move = (carries && { stand: 'carry', look: 'carry', run: 'carry_run' }[now]) || now; if (him.move !== move) { him.move = move; him.since = t; } }, fast = Math.abs(body.vx);
-  if (stage.act) { him.idle = 0; go(stage.act); return; }
+  if (stage.doing) { him.idle = 0; go(stage.doing); return; }
   if ((him.trip && !him.trip.moved) || body.lock) { him.idle = 0; go('hurt'); return; }
   if (him.sits) { go('sit'); him.turn = ease(him.turn, 0, dt * 14); return; }
   him.turn = ease(him.turn, body.side * 70, dt * 26);

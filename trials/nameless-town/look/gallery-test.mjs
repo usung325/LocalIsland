@@ -2,6 +2,7 @@
 // from her head? Does the order hold? Does Candela find her way from everywhere, and take her turns?
 import * as R from './page/rooms.mjs';
 import { START, makeBody } from './page/body.mjs';
+import { makeCaveStage } from './page/cavestage.mjs';
 import { ALONE, HEAD, MANY, arc, makeLamps, makePartner, makeWalkers, makeWays } from './page/gallery.mjs';
 let bad = 0; const check = (what, ok, more = '') => { console.log(`${ok ? 'ok ' : 'NO '} ${what}${more ? `: ${more}` : ''}`); if (!ok) bad++; };
 const H = R.HALL, DT = 1 / 60, name = (k) => (k.y1 ?? k.y).toFixed(2), top = (k) => k.y1 ?? k.y;
@@ -47,5 +48,10 @@ const ways = makeWays({ ledges: H.ledges, floor: { ...H.floor } });
   p.on = true; sim(3); check('  and then waits for Brim to begin', lamps.lit === 0); for (const i of [0, 2, 4]) { lamps.light(i); who.push(i); sim(i < 4 ? 14 : 0.1, () => lamps.lit === i + 2); if (i < 4) { check(`  Brim lights ${i + 1}, and she lights ${i + 2}`, lamps.lit === i + 2); sim(4); check('    and no more than that', lamps.lit === i + 2); } }
   check('under the last one she stands still', sim(14, () => p.lifts) && Math.abs(her.x - H.from[5][0]) < 0.1 && lamps.lit === ALONE); lamps.light(5); sim(0.1); check('  and with that the word is whole', lamps.lit === MANY && !p.lifts);
   lamps.dark(); her.put(...H.in); sim(1); lamps.light(0); sim(0.5); lamps.light(4); sim(1.2); check('when Brim takes the wrong one, all is dark, and it begins again', lamps.lit === 0); lamps.light(0); check('  she goes on with it', sim(14, () => lamps.lit === 2)); lamps.light(2); lamps.light(3); lamps.light(4); check('  and when Brim takes hers too, she goes on to the last', sim(14, () => p.lifts));
+}
+// ---- what a scene has Brim do, as the page asks for it ----
+{
+  const said = { say: async () => {}, choose: async () => {}, bars() {} }, stage = makeCaveStage({ body: { x: 0, y: 0 }, guests: {} }, said, { save: { state: { story: { flags: {} } }, set() {} }, dropped() {} });
+  check('Brim turns and runs by itself while no scene has it do something', !stage.doing, String(stage.doing)); const done = stage.take('stone yavat'); check('  and in a scene it does what the scene says', stage.doing === 'pick', String(stage.doing)); for (let t = 0; t < 6; t += 0.1) { stage.tick(t); await null; await null; } await done; check('  and is free again afterwards', !stage.doing, String(stage.doing));
 }
 console.log(bad ? `${bad} didn't hold.` : 'All of it holds.'); process.exit(bad ? 1 : 0);

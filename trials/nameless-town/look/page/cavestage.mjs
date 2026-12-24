@@ -30,7 +30,7 @@ export function makeCaveStage(app, talk, { save, dropped }) {
   const him = (name) => (name === 'brim' ? app.body : app.guests?.[name]), spot = (id) => (him(id) ? [him(id).x, him(id).y] : PLACES[id].at), fade = async () => { app.leaves = 0.4; await wait(0.42); };
   const moves = { brim: { light: 'give' }, candela: { light: 'take' } };
   const stage = {
-    PLACES, wait, scene: () => scene, get act() { return act; }, get shot_() { return shot; }, tick(t) { clock = t; for (const w of [...waiting]) if (w.ready() || clock - w.since > w.most) { waiting.splice(waiting.indexOf(w), 1); w.done(); } },
+    PLACES, wait, scene: () => scene, get doing() { return act; }, get shot_() { return shot; }, tick(t) { clock = t; for (const w of [...waiting]) if (w.ready() || clock - w.since > w.most) { waiting.splice(waiting.indexOf(w), 1); w.done(); } },
     tip(id) { if (him(id)) return [him(id).x, him(id).y + TALL[id] + 0.25]; const { at: [x, y], tip, x: over } = PLACES[id]; return [over ?? x, y + tip]; }, stays: (id) => !!him(id),
     far(id) { const p = him(id) || PLACES[id] ? spot(id) : null; return p ? Math.hypot(p[0] - app.body.x, (p[1] - app.body.y) * 1.5) : 99; },
     say: (name, words) => talk.say(name, words), choose: (list, how) => talk.choose(list, how), bars(is) { scene = is; talk.bars(is); },
