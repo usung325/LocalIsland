@@ -33,6 +33,7 @@ If there's none left, `RESULTS.md` says how to fetch the same version again. Ask
 | **The town,** to walk through | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` (the trial's side test) |
 | **The cave,** from the side, to run and jump through (step 2), and the shortcut back to the bench (step 4). In the town, X strikes the slab at the closed passage | the same | port 7180: `/cave` |
 | **The story,** from the first evening on. It's part of the town's page. **tools → start over** begins a new game, and the old one goes into the archive | the same | port 7180: `/` |
+| **Every test of the town,** at the same time, in about 10 seconds | `node trials/nameless-town/look/tests.mjs` (after the page has run once, or `look/prebake.mjs`) | |
 | Whether the story, its words and the save hold, without a page | `node trials/nameless-town/look/story-test.mjs`, and the same with `ways-test.mjs` (the ways out), `words-test.mjs` and `save-test.mjs` | |
 | Whether the cave can be climbed with the numbers Brim has | `node trials/nameless-town/look/cave-test.mjs`, or with others: `cave-test.mjs run=3.4 high=1.3` | |
 | Whether one can walk where one should, without a page | `node trials/nameless-town/look/walk-test.mjs` (after the page has run once, or `look/prebake.mjs`) | |

@@ -40,7 +40,7 @@ if (at < 0) {   // the first one hands the work out
     const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', `${k}/${n}`, ...(ONLY ? ['--only', ONLY] : [])], { stdio: ['ignore', 'pipe', 'inherit'] }); let said = '';
     p.stdout.on('data', (d) => { said += d; }); p.on('exit', (code) => { if (code) return fail(new Error('the baking stopped')); index.push(...said.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))); stop(); });
   })));
-  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index, solids: before ? before.solids : solids() }));
+  index.sort((a, b) => (a.name < b.name ? -1 : 1)); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ made: Date.now(), models: index, solids: before && ONLY !== 'solids' ? before.solids : solids() }));   // --only solids: just what one can't walk through
   const sum = (f) => index.filter(f).reduce((a, m) => a + m.count, 0), near = sum((m) => m.name.endsWith('.near')), far = sum((m) => m.name.endsWith('.far'));
   console.log(`${index.length} pieces baked in ${((performance.now() - t0) / 1000).toFixed(1)} s by ${n} at a time: ${near} splats for close by, ${far} for far away, ${((sum(() => true) * 64) / 1e6).toFixed(1)} MB, or ${(index.reduce((a, m) => a + m.zip, 0) / 1e6).toFixed(1)} MB zipped`);
 } else {

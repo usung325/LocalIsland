@@ -7,7 +7,8 @@ import caves from '../models/assets/caves.cjs';
 // each way of baking a piece. What's baked is called room_<name>
 export const ROOMS = { scene: { piece: 'cave_scene_soft' }, thorny: { piece: 'cave_scene' }, climb: { piece: 'cave_climb_soft' }, shaft: { piece: 'cave_shaft' }, mouth: { piece: 'cave_mouth' }, strip: { piece: 'cave_strip' }, strip_8: { piece: 'cave_strip', with: { long: 8 } }, backing: { piece: 'cave_backing' },
   tunnel: { piece: 'cave_tunnel' }, foot: { piece: 'cave_shortcut', with: { foot: true } }, short: { piece: 'cave_shortcut' }, hatch: { piece: 'cave_hatch' }, hatch_open: { piece: 'cave_hatch', with: { open: true } }, lid: { piece: 'cave_lid' }, lid_open: { piece: 'cave_lid', with: { open: true } },
-  mark: { piece: 'mark_yavat', with: { wall: false } }, small_yavat: { piece: 'small_yavat' }, small_madhavi: { piece: 'small_madhavi' }, small_punah: { piece: 'small_punah' } };
+  mark: { piece: 'mark_yavat', with: { wall: false } }, small_yavat: { piece: 'small_yavat' }, small_madhavi: { piece: 'small_madhavi' }, small_punah: { piece: 'small_punah' },
+  door: { piece: 'tunnel_door' }, door_open: { piece: 'tunnel_door', with: { open: true } } };
 export const STONES = { 'stone yavat': 'small_yavat', 'stone madhavi': 'small_madhavi', 'stone punah': 'small_punah' };   // what Brim can carry through the caves
 const SHAFT = -1.45, TOP = 28, OUT = TOP + 2.55, SHORT = 14;   // where the two shafts are, and how high the ground is
 export const STACK = [
@@ -20,7 +21,7 @@ export const STACK = [
   ...[SHAFT, SHORT].flatMap((x) => [OUT - 0.2, OUT - 18.1].map((y) => ({ room: 'backing', x, y, tall: 0, low: 18, wide: [-11, 11] }))),
 ];
 const seat = caves.cave_scene_soft.SEAT;
-export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, HATCH = { x: SHORT, half: 1.6 }; export { SHAFT };
+export const SEAT = { x: seat[0], y: seat[1], z: seat[2], floor: 0.3 }, START = { x: 0.5, y: 0.3 }, EXIT = SHAFT + 11, GROUND = OUT, LOWEST = -3.5, HATCH = { x: SHORT, half: 1.6 }, PASSAGE = { x: 7.6, y: 0.3 }; export { SHAFT };
 // which part of the cave a spot is in, and where the camera's middle is there. In the shafts and rooms it follows Brim a little less than half of the way, and in the tunnel it gets from the one to the other
 const ROOM = 3.05, FOOT = SHORT - 1.6, LEAN = 0.45, near = (middle, x) => middle + (x - middle) * LEAN;
 export const part = (x, y) => (x > FOOT - 1e-6 ? 'shortcut' : x > ROOM && y < 3 ? 'tunnel' : y > 11 ? 'shaft' : 'climb');

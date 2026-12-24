@@ -21,6 +21,7 @@ import { makeTalk } from '/page/talk.mjs';
 import { makeCaveStage, THINGS } from '/page/cavestage.mjs';
 import { makeStory } from '/page/story/story.mjs';
 import caveWay1 from '/page/story/cave-way1.mjs';
+import caveWay4 from '/page/story/cave-way4.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const LOOK = { near: 38 };   // how many of the picture's pixels a metre is
@@ -33,9 +34,9 @@ try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) 
 
 const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
 export const app = { ways, save, trouble: '', clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
-window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said with the rest, in the corner
+app.day = DAY; window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said with the rest, in the corner
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), body = makeBody(R, numbers), life = makeLife(), shells = makeShells($('life')), quiet = makeQuiet(R, makeSeen(save)); app.body = body; app.life = life; app.quiet = quiet; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
-const talk = makeTalk({ now: () => app.clock }), stage = makeCaveStage(app, talk, { save, dropped: () => DROPS }), story = makeStory({ save, stage, parts: [caveWay1] }); Object.assign(app, { stage, story });
+const talk = makeTalk({ now: () => app.clock }), stage = makeCaveStage(app, talk, { save, dropped: () => DROPS }), story = makeStory({ save, stage, parts: [caveWay1, caveWay4] }); Object.assign(app, { stage, story });
 
 // ---- what Brim does, as the model shows it ----
 const him = { move: 'stand', since: 0, turn: 70, stride: 0, idle: 0, sits: false, air: 0 };
@@ -153,7 +154,7 @@ export function step(t, dt) {
     const mends = life.mend(dt, down.has('mend') && body.on && !body.lock && Math.abs(body.vx) < 0.3);
     body.step(dt, mends || story.busy ? {} : { x: (down.has('right') ? 1 : 0) - (down.has('left') ? 1 : 0), jump: down.has('jump') || down.has('up') }); look();
   }
-  if (app.dark > 0) { app.dark = Math.max(0, app.dark - dt); $('dark').style.opacity = Math.ceil((app.dark / 0.45) * 5) / 5; }
+  if (app.leaves > 0) { app.leaves = Math.max(0, app.leaves - dt); $('dark').style.opacity = Math.ceil((1 - app.leaves / 0.4) * 5) / 5; } else if (app.dark > 0) { app.dark = Math.max(0, app.dark - dt); $('dark').style.opacity = Math.ceil((app.dark / 0.45) * 5) / 5; }
   const { run } = app, long = body.x < R.EXIT + 1 && R.part(body.x, body.y) !== 'tunnel';   // the long way up, and not the shortcut
   if (!run.on && long && body.y > 1 && body.on) { if (!run.done) run.on = true; } if (body.y <= 0.31 && !run.on) run.done = false;
   if (run.on) run.time += dt; if (run.on && body.on && body.y > R.GROUND - 0.05) { run.on = false; run.done = true; run.last = { time: run.time, jumps: body.jumps, falls: run.falls }; run.best = Math.min(run.best ?? 1e9, run.time); }
@@ -206,6 +207,6 @@ async function begin() {
   const who = (f) => ({ now: f });
   base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, ...quiet.drifters.list.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
   group = createSplatInstances(Object.fromEntries(Object.keys(R.ROOMS).map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; }).concat(Object.entries(small()).map(([k, m]) => [k, { data: m.data, count: m.count, pal: m.pal }]))), [...THINGS({ flag: () => false, clock: 0 }).map((t) => ({ id: `thing_${t.id}`, prototype: t.prototype, position: [0, -9, 0], visible: false })), ...CARRIED.map((w) => ({ id: carriedId(w), prototype: R.STONES[w], position: [0, -9, 0], visible: false })), ...parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false })), ...AIR.flatMap(([name, many]) => Array.from({ length: many }, (_, i) => ({ id: `${name}_${i}`, prototype: looks(name, i), position: [0, -9, 0], visible: false })))]); app.group = group;
-  again(); back(); if (DROPS) drop(); app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
+  again(); back(); if (DROPS) drop(); if (asked.get('at') === 'tunnel') { body.put(R.PASSAGE.x, R.PASSAGE.y); him.safe = { x: R.PASSAGE.x, y: R.PASSAGE.y }; app.dark = 0.45; } app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();

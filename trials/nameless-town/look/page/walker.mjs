@@ -27,7 +27,8 @@ export function makeGround(solids) {
   const DOORSTEP = G.ROOM.z + 2.45;   // Candela's room ends in its doorway. What's beyond that is only the outside of the model
   // what's true for Brim alone: it fits through the gap under the gate, once it may (tight). But not on past the marks while the gate is shut
   let tight = () => false; const news = [], shut = () => !gone('closed_2'), behind = ([x, , z]) => shut() && z < G.GATE.z && ((x > -1.2 && x < 5.6) || (G.AREA.ridge(x, z) > 0 && G.surface(x, z) > 1.5)), low = (x, z) => shut() && Math.abs(x - G.GATE.gap) < 0.8 && Math.abs(z - G.GATE.z) < 0.8, PAST = -23.2;
-  const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x)) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
+  const sealed = (x, z) => G.indoors(x) === 2 && z < G.GROOVE.z + 0.42 && Math.abs(x - G.GROOVE.x) < 1.7 && !gone('groove_stone');   // the stone with the groove, while it closes the passage
+  const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x) === 1) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && G.steps(x, z) > 0.12 && !sealed(x, z) && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
   // the cliffs beside the gate. How steep the spot itself is has to count, or many small steps would add up to a way over them
   const cliff = (x, z) => (G.AREA.ridge(x, z) > -4 || (z > 8 && z < 74 && G.rimDeep(x, z) > -4 && (G.rimTop(x, z) < 2 || (x > 12 && z > 17)))) && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
   const stand = (x, z) => free(x, z) && !cliff(x, z);
@@ -55,7 +56,7 @@ export const ROUND = [
 const { shapes: [SX, , SZ] } = PIECES.decaying_house.SPOTS, INTO = [...EAST, [34.4, 4.3], [34.5, 1.2]], TRIPS = 3;
 const LILT = [stop(4.4, 5.2, 'walk', 'look', 5, 30), stop(4.4, 5.2, 'walk', 'sing', 22, 30), stop(-1.6, 4.4, 'walk', 'wave', 3, 30), stop(-1.6, 4.4, 'walk', 'sing', 20, 30), stop(-6.4, 4.8, 'walk', 'nap', 40, 60), stop(-6.4, 4.8, 'walk', 'look', 4, 200), stop(0.6, 6.2, 'run', 'stand', 4, 30),
   ...[...INTO.map(([x, z]) => stop(x, z, 'walk')), stop(G.RUIN.x + SX - 0.3, G.RUIN.z + SZ + 1.1, 'walk', 'look', 30, 175), ...[...INTO].reverse().map(([x, z]) => stop(x, z, 'run'))].map((s) => ({ ...s, trip: true }))];
-export const PLACES = { town: [1.6, 3, 20], home: [HX + 1.2, HZ + 1.4, 215], 'the gate': [2, -14.6, 180], 'cave mouth': [-57.6, 8.8, 270], dunes: [-88, -5.6, 270], 'closed passage': [-25.4, 5.4, 0], 'decaying house': [35.8, 5.2, 180], 'the rubble': [38.2, 4.4, 90] };
+export const PLACES = { town: [1.6, 3, 20], home: [HX + 1.2, HZ + 1.4, 215], 'the gate': [2, -14.6, 180], 'cave mouth': [-57.6, 8.8, 270], dunes: [-88, -5.6, 270], 'closed passage': [-25.4, 5.4, 0], 'decaying house': [35.8, 5.2, 180], 'the rubble': [38.2, 4.4, 90], 'the old steps': [G.STEPS.x - 1.6, G.STEPS.z - 1.9, 36], tunnel: [G.GROOVE.x, G.GROOVE.z - 0.75, 0], 'the hollow': [G.TUNNEL_END.x + 0.7, G.TUNNEL_END.z + 1.7, 20] };
 
 const LILTS = { walk: 0.52, run: 1.05, carry: 0.36 }, FLOATS = { walk: 0.6, run: 1.2 };   // Lilt's metres a second, and Umbel's: he has no legs, so he floats
 // whoever comes home in the course of the story: how fast they are, and what they do in the town. Until then they're where the page says (waits)
@@ -68,9 +69,10 @@ const NEAR = 0.42, MOVING = /walk|run|fly/, CARRY = { stand: 'carry', walk: 'car
 const LEGS = { walk: 1 / SPEED.walk, run: 0.36 / 0.86 };   // seconds of the move for each metre, so that its legs go as far as it goes. The one for running is the cave's
 const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] : at) : at.at);
 
+const DEN = (({ at: [x, , z] }) => [G.UNDER.x + x, G.UNDER.z + z])(PIECES.under_room.SPOTS.umbel);   // where Umbel is, under the town
 export function makeWalker(ground, slab = null) {
   let now = 0, view = 0.62;   // view: which way the camera looks
-  const brim = { ...person(1.6, 3, 20), lift: 0, holds: null }, candela = { ...person(HX, HZ, 36), i: 0, until: 4 }, lilt = { ...person(4.4, 5.2, 30), i: 0, until: 0 }, umbel = { ...person(-54.6, 12.6, 20), move: 'bury', since: -60, calm: 0 };
+  const brim = { ...person(1.6, 3, 20), lift: 0, holds: null }, candela = { ...person(HX, HZ, 36), i: 0, until: 4 }, lilt = { ...person(4.4, 5.2, 30), i: 0, until: 0 }, umbel = { ...person(...DEN, 15), move: 'bury', since: -60, calm: 0 };
   const others_ = Object.fromEntries(Object.entries(RESIDENTS).map(([name, { round: [s] }]) => [name, { ...person(s.x, s.z, s.turn), i: 0, until: 0 }]));
   const people = { brim, candela, lilt, umbel, ...others_ }, paces = new Map([[brim, BRIM], [candela, SPEED], [lilt, LILTS], [umbel, FLOATS], ...Object.entries(RESIDENTS).map(([name, r]) => [others_[name], r.paces])]), den = [umbel.at[0], umbel.at[2]], paths = makePaths(ground);
   const down = new Set(); let idle = 0, posed = false, quiet = false;   // quiet: the keyboard has no say, because of a scene
@@ -150,7 +152,7 @@ export function makeWalker(ground, slab = null) {
   // back to what they do by themselves, from where they are: to the stop that's nearest on foot, or one a little further where there's something to do
   function release(name) {
     const who = people[name], job = jobs.get(who); if (!job && !walks.has(who)) return; drop(who); walks.delete(who); if (who === brim) { idle = 0; return; }
-    if (walker.waits(name)) return; if (G.indoors(who.at[0])) { who.stays = job && { ...job, told: {} }; return; }   // there's no way out of the room on foot: they go on with what they were told last
+    if (walker.waits(name)) return; if (who !== umbel && G.indoors(who.at[0])) { who.stays = job && { ...job, told: {} }; return; }   // there's no way out of the room on foot: they go on with what they were told last
     rejoin(name);
   }
   function rejoin(name) {
@@ -171,7 +173,7 @@ export function makeWalker(ground, slab = null) {
     if (!whom) { if (walks.has(who)) release(name); return; } const was = walks.get(who); if (was?.whom === o) { was.gap = gap; was.move = move; return; }   // told the same again: they just go on
     drop(who); who.stays = who.m = null; who.until = 0; walks.set(who, { whom: o, gap, move, m: null, how: 'walk', wait: 0, going: false, began: 0, moves: false, aside: 0, side: 1, on: -9, lost: 0, pace: 0, dx: 0, dz: 0, was: [...o.at], phase: 0 });
   }
-  const DOORWAYS = [...Object.values(G.DOORS), [G.ROOM.x, G.ROOM.z + 2.4]], byDoor = (x, z) => DOORWAYS.some(([X, Z]) => Math.hypot(X - x, Z - z) < 1);
+  const DOORWAYS = [...Object.values(G.DOORS), [G.ROOM.x, G.ROOM.z + 2.4], [G.UNDER.x - 3.02, G.UNDER.z - 2.7]], byDoor = (x, z) => DOORWAYS.some(([X, Z]) => Math.hypot(X - x, Z - z) < 1);
   const between = (a, x, z) => { const l = Math.hypot(x - a[0], z - a[2]), n = Math.ceil(l / 0.2); for (let i = 1; i < n; i++) if (!ground.free(a[0] + ((x - a[0]) * i) / n, a[2] + ((z - a[2]) * i) / n)) return false; return true; };
   const goodSpot = (who, x, z) => ground.stand(x, z) && !byDoor(x, z) && others(who).every((o) => Math.hypot(o.at[0] - x, o.at[2] - z) > NEAR + 0.15);
   const roomy = (x, z) => ground.stand(x + 0.3, z) && ground.stand(x - 0.3, z) && ground.stand(x, z + 0.3) && ground.stand(x, z - 0.3);
@@ -226,12 +228,12 @@ export function makeWalker(ground, slab = null) {
   function stepTo(who, x, z, long, dt) { const l = Math.hypot(x, z) || 1, to = ground.step(who.at, x / l, z / l, long, apart(who)); if (!to || Math.hypot(to[0] - who.at[0], to[1] - who.at[2]) < long * 0.2) return false; face(who, degrees(to[0] - who.at[0], to[1] - who.at[2]), dt); who.at = [to[0], who.at[1], to[1]]; settle(who, dt); return true; }
   function strides(who, w, fast, dt, was) { w.on = now; if (!MOVING.test(who.move)) return; w.phase = was ? w.phase + (dt * fast) / paces.get(who)[who.move === 'run' ? 'run' : 'walk'] : 0; who.since = now - w.phase; }
 
-  // ---- Umbel: in the ground near the cave mouth, with only small caps to see. Comes up when somebody stands there, and goes back when they leave ----
+  // ---- Umbel: in the ground under the town, with only small caps to see. He comes up when Lilt's chime has called him, and nobody else can do that ----
   function rare(u, dt) {
     const d = Math.min(far(brim.at, u.at), far(candela.at, u.at) + 1), t = now - u.since; u.calm = d < 6 ? 0 : u.calm + dt;
-    if (u.move === 'bury') { if (d < 2.6 && t > 3) go(u, 'emerge', now); return; }
+    if (u.move === 'bury') { if (walker.called() && t > 0.2) go(u, 'emerge', now); return; }
     if (u.move === 'emerge') { if (t > 2.7) go(u, 'stand', now); return; }
-    if (u.calm > 4) { go(u, 'bury', now); return; }
+    if (!walker.called()) { go(u, 'bury', now); return; }
     face(u, d < 6 ? degrees(brim.at[0] - u.at[0], brim.at[2] - u.at[2]) : u.turn, dt, 2); if (t > 5) go(u, { stand: 'speak', speak: 'look', look: 'stand' }[u.move], now);
   }
 
@@ -274,6 +276,7 @@ export function makeWalker(ground, slab = null) {
   const walker = {
     brim, candela, lilt, umbel, ...others_, ground, paths,
     push: null, stones: null, leaning: null,   // for the page to set: Brim walks against something that can be pushed (from, x, z), what of it is in the way, and whether it's pushing right now
+    called: () => false,   // for the page to set: has Umbel been called, and not left again?
     waits: () => null,   // for the page to set: where somebody is who hasn't come home yet, by name: { at, turn, move }, or null once they live in the town
     lit: () => [], saw: () => {},   // for the page to set: which doors have a lamp on because somebody has come home ('house_3', ...), and who wants to know what a skrill did because of Brim ('6.1' to '6.4', the options of interaction 6)
     key(k, on) { const n = k.length === 1 ? k.toLowerCase() : k; if (on) { if (n === ' ' && !down.has(n)) b.wanted = 0; down.add(n); } else down.delete(n); return !!KEYS[n] || n === ' '; }, still() { down.clear(); },   // holding the key is one jump, not one after the other
@@ -303,7 +306,7 @@ export function makeWalker(ground, slab = null) {
         const who = others_[name], spot = walker.waits(name); if (jobs.has(who)) { obey(who, jobs.get(who), dt); if (spot && far(who.at, spot.at) < 0.1) who.at = [...spot.at]; continue; } if (walks.has(who)) { accompany(who, walks.get(who), dt); continue; }   // at: still on the seat they were found on
         if (spot) { who.at = [...spot.at]; who.turn = spot.turn; go(who, spot.move, now); who.waited = true; } else { if (who.waited) { who.waited = false; rejoin(name); } follow(who, RESIDENTS[name].round, dt); }
       }
-      const told = jobs.get(umbel); if (told) { obey(umbel, told, dt); if (told.home && told.told.done) { drop(umbel); umbel.calm = 0; } } else if (walks.has(umbel)) accompany(umbel, walks.get(umbel), dt); else if (G.indoors(umbel.at[0])) stay(umbel, dt); else { if (umbel.stays) rejoin('umbel'); umbel.ease = undefined; rare(umbel, dt); }
+      const told = jobs.get(umbel); if (told) { obey(umbel, told, dt); if (told.home && told.told.done) { drop(umbel); umbel.calm = 0; } } else if (walks.has(umbel)) accompany(umbel, walks.get(umbel), dt); else { umbel.ease = undefined; rare(umbel, dt); }
       animals.update(t, dt);
     },
   };

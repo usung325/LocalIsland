@@ -14,8 +14,9 @@ import writing from '../models/assets/writing.cjs';
 import glow from '../models/assets/glow.cjs';
 import way2 from '../models/assets/way2.cjs';
 import way3 from '../models/assets/way3.cjs';
+import way4 from '../models/assets/way4.cjs';
 
-export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden, ...writing, ...glow, ...way2, ...way3 }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
+export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden, ...writing, ...glow, ...way2, ...way3, ...way4 }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
 export const LOOKS = { near: {}, mid: { res: 0.15 }, far: { res: 0.4 }, cut: { below: 0.95 } };   // from close by, from further back, from far away, and cut off low when it's in the way
 const CAM = { cam: { target: [0, 2, 0], dist: 24, pitch: 0.4, yaw: 0 }, detail: 14, radius: 7 };
 
@@ -48,6 +49,7 @@ export function fewer(made, cell) {
 }
 
 // ---- what a piece takes up on the ground, seen from above, in its own metres. from, to: only what's between these heights counts ----
+// inside: a spot in a room that's closed all around, or it would count as filled
 // shut: gaps this wide are closed, such as a doorway. grow: how much is added around it, or taken off below 0
 const spots = new Map();   // the places of a piece's splats, sculpted once
 function placesOf(name, opt) {
@@ -55,14 +57,14 @@ function placesOf(name, opt) {
   return spots.get(key);
 }
 export const STEP = 0.1;
-export function footprint(name, { from = -0.2, to = 0.5, shut = 0, grow = 0, with: opt = {} } = {}) {
+export function footprint(name, { from = -0.2, to = 0.5, shut = 0, grow = 0, inside, with: opt = {} } = {}) {
   const p = placesOf(name, opt), pad = 1.2; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= from && p[i + 1] <= to) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); }
   if (x0 > x1) return null; x0 -= pad; z0 -= pad; const w = Math.ceil((x1 + pad - x0) / STEP), d = Math.ceil((z1 + pad - z0) / STEP); let on = new Uint8Array(w * d);
   for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= from && p[i + 1] <= to) on[Math.floor((p[i + 2] - z0) / STEP) * w + Math.floor((p[i] - x0) / STEP)] = 1;
   const spread = (map, far, what) => { const out = map.slice(), n = Math.ceil(far / STEP), round = []; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) if (Math.hypot(a, b) * STEP <= far) round.push([a, b]); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) if (map[j * w + i] === what) for (const [a, b] of round) { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < w && z < d) out[z * w + x] = what; } return out; };
   on = spread(on, 0.12 + shut / 2, 1);   // no holes between the splats, and no gaps
-  const free = new Uint8Array(w * d), go = [0]; free[0] = 1; while (go.length) { const k = go.pop(), i = k % w, j = (k - i) / w; for (const [x, z] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (x >= 0 && z >= 0 && x < w && z < d && !on[z * w + x] && !free[z * w + x]) { free[z * w + x] = 1; go.push(z * w + x); } }
+  const free = new Uint8Array(w * d), go = [0]; if (inside) go.push(Math.floor((inside[1] - z0) / STEP) * w + Math.floor((inside[0] - x0) / STEP)); for (const k of go) free[k] = 1; while (go.length) { const k = go.pop(), i = k % w, j = (k - i) / w; for (const [x, z] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (x >= 0 && z >= 0 && x < w && z < d && !on[z * w + x] && !free[z * w + x]) { free[z * w + x] = 1; go.push(z * w + x); } }
   on = free.map((v) => 1 - v); const by = grow - 0.12 - shut / 2; on = by > 0 ? spread(on, by, 1) : by < 0 ? spread(on, -by, 0) : on;   // nobody gets in where nobody can walk to
   return { x0: +x0.toFixed(3), z0: +z0.toFixed(3), w, d, on };
 }

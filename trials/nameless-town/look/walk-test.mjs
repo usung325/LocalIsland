@@ -9,14 +9,16 @@ import { makeSlab, BLOWS } from './page/slab.mjs';
 import { makeWays } from './page/ways.mjs';
 
 const { solids } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'baked', 'index.json'), 'utf8')), ground = makeGround(solids); let bad = 0;
-const check = (what, ok, more = '') => { console.log(`${ok ? 'ok ' : 'NO '} ${what}${more ? `: ${more}` : ''}`); if (!ok) bad++; };
+// part=2 runs only the second of its six parts, for tests.mjs, which runs them at the same time. They don't depend on each other
+const ONLY = Number(process.argv.find((a) => a.startsWith('part='))?.slice(5)) || 0; let mine = ONLY < 2; const part = (n) => (mine = !ONLY || ONLY === n);
+const check = (what, ok, more = '') => { if (!mine) return; console.log(`${ok ? 'ok ' : 'NO '} ${what}${more ? `: ${more}` : ''}`); if (!ok) bad++; };
 
 // every spot that can be reached from the middle of the town, 25 cm at a time
 const K = 0.25, key = (i, j) => i * 4096 + j, seen = new Set([key(4, 12)]), go = [[4, 12]];
 while (go.length) { const [i, j] = go.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + a, j + b); if (!seen.has(k) && ground.may(i * K, j * K, (i + a) * K, (j + b) * K)) { seen.add(k); go.push([i + a, j + b]); } } }
 const reached = (x, z, r = 0.5) => { for (let a = -r; a <= r; a += K) for (let b = -r; b <= r; b += K) if (seen.has(key(Math.round((x + a) / K), Math.round((z + b) / K)))) return true; return false; };
 console.log(`${seen.size} spots, about ${Math.round(seen.size * K * K)} square metres to walk on`);
-for (const [name, [x, z]] of Object.entries(PLACES)) check(`one gets to: ${name}`, reached(x, z));
+for (const [name, [x, z]] of Object.entries(PLACES)) if (!['tunnel', 'the hollow'].includes(name)) check(`one gets to: ${name}`, reached(x, z));
 for (const [id, [x, z]] of Object.entries(G.DOORS)) check(`one gets to the door of ${id}`, reached(x, z, 0.75));
 check('one gets into the decaying house', reached(G.RUIN.x + 0.6, G.RUIN.z + 1.4));
 // past the closed ways: the ridge behind the gate, the wasteland edge behind the rubble, and the stairs down
@@ -29,6 +31,8 @@ let edge = 0; for (const k of seen) { const i = Math.round(k / 4096), j = k - i 
 
 // the rounds: every stop is free, and the way there isn't through anything
 for (const [who, round] of Object.entries(ROUNDS)) { const stuck = round.filter((s) => !ground.free(s.x, s.z)); check(`${who}: every stop can be stood on`, !stuck.length, stuck.map((s) => `${s.x.toFixed(1)}, ${s.z.toFixed(1)}`).join(' | ')); }
+function far(p, q) { return Math.hypot(p[0] - q[0], p[2] - q[2]); }
+if (part(1)) {
 const w = makeWalker(ground); let t = 0; const laps = { candela: 0, lilt: 0 }, was = { candela: 0, lilt: 0 }, slow = []; let last = 0, wet = 0;
 w.put(w.brim, 12, 10);
 for (; t < 900; t += 1 / 30) {
@@ -40,11 +44,12 @@ check('Candela gets all the way around', laps.candela >= 1, `${laps.candela} tim
 const b = makeWalker(ground), WAY = [[-56.2, 8.8], [-56.2, 6.6], [-56.8, 1.6], [-54, 2], [-40, -0.6], [-24, 3.8], [-9, 2], [1, 2.4], [9, 2.2], [20, 4], [33, 5], [35.8, 5.2]]; b.visit('cave mouth'); t = 0; let n = 0, y = 0;
 while (n < WAY.length && t < 200) { const [x, , z] = b.brim.at, dx = WAY[n][0] - x, dz = WAY[n][1] - z; if (Math.hypot(dx, dz) < 0.4) { n++; continue; } for (const k of ['a', 'd', 'w', 's']) b.key(k, false); if (Math.abs(dx) > 0.12) b.key(dx > 0 ? 'd' : 'a', true); if (Math.abs(dz) > 0.12) b.key(dz > 0 ? 's' : 'w', true); b.update(t, 1 / 60, 0); y = Math.max(y, Math.abs(b.brim.at[1] - G.surface(b.brim.at[0], b.brim.at[2]))); t += 1 / 60; }
 check('Brim runs from the cave mouth to the decaying house', n === WAY.length, `${t.toFixed(0)} s at ${BRIM.run} m/s, never more than ${(y * 100).toFixed(0)} cm off the ground`);
-for (const k of ['a', 'd', 'w', 's', 'Shift']) b.key(k, false); const did = new Set(); function far(p, q) { return Math.hypot(p[0] - q[0], p[2] - q[2]); }
-const u = b.umbel; b.put(b.brim, u.at[0] + 1.4, u.at[2] + 0.6); did.clear(); for (let i = 0; i < 60 * 20; i++) { b.update(t, 1 / 60, 0); t += 1 / 60; did.add(u.move); } const up = u.move; b.put(b.brim, 10, 3); for (let i = 0; i < 60 * 12; i++) { b.update(t, 1 / 60, 0); t += 1 / 60; }
-check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bury' && u.move === 'bury', [...did].join(', '));
+for (const k of ['a', 'd', 'w', 's', 'Shift']) b.key(k, false); const did = new Set();
+const u = b.umbel, wait_ = (secs) => { for (let i = 0; i < 60 * secs; i++) { b.update(t, 1 / 60, 0); t += 1 / 60; did.add(u.move); } }; b.put(b.brim, u.at[0] + 1.4, u.at[2] + 0.6); did.clear(); wait_(12); check('Umbel sleeps on when only Brim is there', did.size === 1 && u.move === 'bury', [...did].join(', '));
+b.called = () => true; wait_(20); const up = u.move; check('the chime has called: he comes up', did.has('emerge') && up !== 'bury' && far(u.at, [G.UNDER.x - 0.95, 0, G.UNDER.z - 1.9]) < 0.1, [...did].join(', ')); b.called = () => false; wait_(4); check('and goes back into the ground', u.move === 'bury'); b.put(b.brim, 10, 3);
+}
 // the slab over the shortcut: it holds until the climb is done, then it takes three blows from above, and the hole behind it is one Brim falls into and nobody else
-{
+if (part(1)) {
   const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, ways = makeWays(store), slab = makeSlab(ways), g = makeGround(solids, slab), p = makeWalker(g, slab), { x: X, z: Z } = G.SHORT; let now = 0;
   const run = (secs, ...keys) => { for (const k of keys) p.key(k, true); for (let i = 0; i < secs * 60; i++) { p.update(now, 1 / 60, 0); now += 1 / 60; } for (const k of keys) p.key(k, false); }, blow = () => { p.strike(); run(0.6); return p.brim.struck; };
   p.visit('closed passage'); run(3, 's'); const [, , before] = p.brim.at; check('one walks up to the slab and no further', before > Z - G.SLAB - 0.6 && before < Z - G.SLAB, `${(Z - G.SLAB - before).toFixed(2)} m from it`);
@@ -55,7 +60,7 @@ check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bur
   let near = 0; for (let a = 0; a < 6.28; a += 0.2) { const r = makeWalker(h, again); r.put(r.brim, X + Math.sin(a) * 1.9, Z + Math.cos(a) * 1.9); let [x, , z] = r.brim.at; for (let i = 0; i < 200; i++) { const to = h.step([x, 0, z], -Math.sin(a), -Math.cos(a), 0.03); if (!to) break; [x, z] = to; } if (G.hatch(x, z) < 0) near++; } check('nobody else ever walks into it', !near);
 }
 // ---- the gate to the ridge: only Brim fits under it, only on foot, and not on past the marks until it's open ----
-{
+if (part(1)) {
   const g = makeGround(solids), p = makeWalker(g), flags = { met: false, open: false }; let now = 0, high = 0; g.gone = (id) => (id === 'closed_2' ? flags.open : id === 'open_2' && !flags.open); g.tight = () => flags.met; const { gap: X, z: Z } = G.GATE;
   const run = (secs, ...keys) => { for (const k of keys) p.key(k, true); for (let i = 0; i < secs * 60; i++) { p.update(now, 1 / 60, 0); now += 1 / 60; if (p.brim.at[2] < Z + 0.7 && p.brim.at[2] > Z - 0.7) high = Math.max(high, p.brim.lift); } for (const k of keys) p.key(k, false); }, from = (x, z) => { p.put(p.brim, x, z); run(0.1); };
   p.put(p.candela, -20, 4); from(X, Z + 2); run(2, 'w'); check('the gap is no way until Candela has been there', p.brim.at[2] > Z); flags.met = true; from(X, Z + 2); run(2.5, 'w'); check('then Brim runs through under the gate', p.brim.at[2] < Z - 1.5 && p.brim.at[2] > -23.6, `to ${p.brim.at[2].toFixed(1)}`);
@@ -65,7 +70,7 @@ check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bur
   run(8); check('Brim runs all the way up to the lookout, and she comes along', up.done && up.missed < 0.1 && far(p.candela.at, p.brim.at) < 3, `she is ${far(p.candela.at, p.brim.at).toFixed(1)} m away`); const seat = [G.LOOKOUT.x, G.LOOKOUT.z]; check('one stands in the middle of it', g.stand(seat[0] + 0.1, seat[1] + 0.15) && g.stand(seat[0] + 0.75, seat[1] - 0.55) && !g.stand(seat[0] - 1.04, seat[1] - 1.66));
 }
 // ---- Brim runs, walks and jumps with the cave's numbers. One walker for all of it, with a clock of its own ----
-{
+if (part(2)) {
   const p = makeWalker(ground), { brim } = p; let now = 0, yaw = 0; const tick = () => { p.update((now += 1 / 60), 1 / 60, yaw); }, run = (secs, each) => { for (let i = 0; i < Math.round(secs * 60); i++) { tick(); each?.(i); } }, toward = (dx, dz) => { yaw = Math.atan2(-dx, -dz); };   // so that W goes there
   p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); const pace = (...keys) => { p.visit('town'); toward(-1, 0); for (const k of keys) p.key(k, true); run(0.3); const [x, , z] = brim.at; run(1); const by = Math.hypot(brim.at[0] - x, brim.at[2] - z), { move } = brim; for (const k of keys) p.key(k, false); run(0.2); return [by, move]; };
   const [fast, a] = pace('w'), [slow, c] = pace('w', 'Shift'); check('Brim runs by itself, and walks slowly with Shift', Math.abs(fast - START.run) < 0.05 && Math.abs(slow - 0.9) < 0.02 && a === 'run' && c === 'walk', `${fast.toFixed(2)} and ${slow.toFixed(2)} m/s`);
@@ -94,8 +99,8 @@ check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bur
   p.visit('town'); p.key(' ', true); run(0.15); p.hold(true); run(1.5); check('held in the air, it lands first', brim.lift === 0 && brim.move === 'stand'); p.key(' ', false); p.hold(false); run(9); const bored = brim.move; run(8); check('left alone it looks about, and sits', bored === 'look' && brim.move === 'sit');
 }
 
-// ---- finding the way ----
-{
+// ---- finding the way. It's timed, so tests.mjs runs it by itself, after all the others ----
+if (part(6)) {
   const FROM = [['the cave mouth', [-55.4, 8.3], [35.8, 5.2]], ['the ruin', [35.8, 5.2], [-10.9, 7.6]], ['the dunes', [-88, -5.6], [2, -14.6]], ['the gate', [2, -14.6], [35.6, 5.6]], ['the slab', [-25.4, 5.4], [35.8, 5.2]]], times = [];
   for (const [name, a, b] of FROM) {
     let first = 1e9, again = 1e9, long = 0, way; for (let i = 0; i < 3; i++) { const fresh = makePaths(ground), t0 = performance.now(); way = fresh.find(a, b); const t1 = performance.now(); fresh.find(a, b); first = Math.min(first, t1 - t0); again = Math.min(again, performance.now() - t1); long = way && fresh.long(a, way); }   // the best of three, or whatever else the mini is doing would count
@@ -107,7 +112,7 @@ check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bur
 }
 
 // ---- told what to do, by a scene ----
-{
+if (part(3)) {
   const p = makeWalker(ground), { brim, candela, lilt, umbel } = p; let now = 0, solid = 0, close = 9; const tick = () => { p.update((now += 1 / 60), 1 / 60, 0); for (const w of [brim, candela, lilt]) if (!ground.free(w.at[0], w.at[2])) solid++; for (const [q, r] of [[brim, candela], [brim, lilt], [candela, lilt]]) close = Math.min(close, far(q.at, r.at)); }, run = (secs) => { for (let i = 0; i < secs * 60; i++) tick(); }, until = (ready, most = 200) => { const t0 = now; while (!ready() && now - t0 < most) tick(); return now - t0; };
   const turned = (who, to) => Math.abs(((((to - who.turn) % 360) + 540) % 360) - 180), aim = (who, at) => (Math.atan2(at[0] - who.at[0], at[2] - who.at[2]) * 180) / Math.PI, by = (who, x, z) => Math.hypot(who.at[0] - x, who.at[2] - z), GARDEN = [-10.9, 7.6];
   p.put(brim, 12, 10); const starts = [[1.6, 3], [2, -14.6], [-9.3, 1.5], [9, 2.2], [20, 3.9], [35.8, 5.2], [G.RUIN.x + 0.6, G.RUIN.z + 1.4], [-24, 3.8], [-56.2, 8.8], [7.6, 19.4], ...Object.values(G.DOORS).slice(1)].filter(([x, z]) => reached(x, z, 0.5)); let there = 0; const took = [];
@@ -124,7 +129,7 @@ check('Umbel comes up for Brim, and goes back', did.has('emerge') && up !== 'bur
   const on = p.direct('candela', { to: [5, 9] }), s1 = until(() => on.done, 30); check('and moves it aside if it stands where she has to be', on.done && by(candela, 5, 9) < 0.03 && far(brim.at, candela.at) > 0.38, `${s1.toFixed(1)} s, Brim ${far(brim.at, candela.at).toFixed(2)} m beside her`);
   p.put(brim, 12, 14); close = 9; const l = p.direct('lilt', { to: [5.35, 11], turn: 0 }), c = p.direct('candela', { to: [4.65, 11], turn: 0 }); until(() => l.done && c.done, 40); check('two of them side by side, 0.7 m apart', l.done && c.done && Math.abs(far(lilt.at, candela.at) - 0.7) < 0.04 && close > 0.4, `never nearer than ${close.toFixed(2)} m`);
   const l2 = p.direct('lilt', { to: [4.65, 7], how: 'run' }), c2 = p.direct('candela', { to: [5.35, 15] }), x0 = until(() => l2.done && c2.done, 40); const l3 = p.direct('lilt', { to: [5, 15] }), c3 = p.direct('candela', { to: [5, 7] }); until(() => l3.done && c3.done, 60); check('they pass each other', l3.done && c3.done && close > 0.4, `${x0.toFixed(1)} s, never nearer than ${close.toFixed(2)} m`); const was = p.directed('lilt'); p.release('lilt'); check('a scene hears that something else was told', was.off && c2.off && !c3.off); until(() => lilt.until > 0, 60); check('Lilt goes back to his round too', lilt.until > 0);
-  const u1 = p.direct('umbel', { to: [-50, 9], turn: 90, move: 'speak' }), s2 = until(() => u1.done, 60); run(0.2); check('Umbel comes out of the ground and floats there', u1.done && by(umbel, -50, 9) < 0.03 && umbel.move === 'speak', `${s2.toFixed(0)} s`); p.release('umbel'); until(() => umbel.move === 'bury', 60); check('and back home, and into the ground', by(umbel, -54.6, 12.6) < 0.35 && umbel.move === 'bury'); check('still nobody walked through anything', !solid, `${solid} pictures`);
+  const [ux, uz] = [G.UNDER.x + 0.4, G.UNDER.z + 1.4], u1 = p.direct('umbel', { to: [ux, uz], turn: 90, move: 'speak' }), s2 = until(() => u1.done, 60); run(0.2); check('Umbel comes out of the ground and floats there', u1.done && by(umbel, ux, uz) < 0.03 && umbel.move === 'speak', `${s2.toFixed(0)} s`); p.release('umbel'); until(() => umbel.move === 'bury', 60); check('and back home, and into the ground', by(umbel, G.UNDER.x - 0.95, G.UNDER.z - 1.9) < 0.35 && umbel.move === 'bury'); check('still nobody walked through anything', !solid, `${solid} pictures`);
   const none = p.direct('candela', { to: [G.RUIN.x + 14, G.RUIN.z] }); until(() => none.done, 150); check("told to go where one can't get, she goes as near as one can, and it says so", none.done && none.missed > 1, `${none.missed} m away`);
 }
 // ---- the animals, somebody who walks along, Lilt's evening, and Candela's room. Brim is steered along ways that are found, and the clock is a pretend one ----
@@ -136,7 +141,7 @@ function play(hz = 60) {   // a walker, with what it takes to play it: tick(), r
   p.saw = (key) => s.saw.push(key); p.paths.learn = () => true; return s;   // (getting to know the ground ahead of time is most of the work, and a walker that lives for a minute doesn't need it)
 }
 const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.direct('candela', {}); p.direct('lilt', {}); };   // out of the way, and they stay there
-{
+if (part(4)) {
   // ---- skrills. On one's way there from every side, slowly and quickly, wherever there are any ----
   const spots = [[-43, 2.8], [-33, 9.5], [9.8, 8.4], [-72, 7], [3.2, 13.4], [5.2, -10.5], [-15.5, -2.6], [22, 10.5]], sum = { slow: 0, calm: 0, near: 0, fast: 0, gone: 0, long: 0, first: 9 }, wrong = [];
   const start = (x, z, a, r) => { const X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r; for (let k = 0; k <= 1; k += 0.02) if (!ground.stand(x + (X - x) * k, z + (Z - z) * k)) return null; return [X, Z]; };
@@ -165,7 +170,7 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
   { const s = play(30); let least = 99, most = 0; const line = own.find([-55.4, 8.3], [-12, 7.2]); const { skrills } = s.p; s.p.put(s.brim, -55.4, 8.3); s.p.put(s.p.candela, -10.9, 7.6); s.p.direct('candela', {}); for (const [x, z] of line) s.go([x, z], { slow: true, stop: () => { least = Math.min(least, ...skrills.map((k) => far(k.at, s.brim.at))); return false; } }); most = doors.reduce((a, [, [x, z]]) => Math.min(a, ...skrills.map((k) => Math.hypot(k.at[0] - x, k.at[2] - z))), 99); check('on the first evening one is met on the way to the garden, and one is by the houses', least < 5.2 && most < 6, `${least.toFixed(1)} m from Brim, ${most.toFixed(1)} m from a door`); }
   { const { s, k } = meet(9.8, 8.4, [12, 6]); k.is = 'free'; s.go([9.8, 8.4], { stop: () => k.move === 'burrow' }); const hole = [...k.at]; s.p.put(s.brim, -40, 3); s.run(13); const there = far(hole, k.at) < 1e-6 && k.move === 'burrow'; s.run(12); check('its mound is left, and when nobody is around there is one somewhere else', there && k.move !== 'burrow' && far(hole, k.at) > 5 && far(s.brim.at, k.at) > 14); }
 }
-{
+if (part(4)) {
   // ---- walking along: for three minutes each through the town, into the decaying house and back ----
   const TOUR = [[9, 2.2], [-3, 11.5], [12, 7], G.DOORS.house_8, [-1, 1], [-9, 2], [2, 17], G.DOORS.house_4, [1.7, -3.4], [1.2, -12], [9, -11], G.DOORS.house_1, [20, 3.9], [33.5, 4], [34.5, 1.2], [34.7, -3], [37, -5], [33, -5], [34.5, 1.2], [20, 3.9], G.DOORS.home, [1.6, 3]];
   for (const [name, title] of [['lilt', 'Lilt'], ['candela', 'Candela'], ['umbel', 'Umbel']]) {
@@ -185,7 +190,7 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
   { const s = play(), { p, brim } = s, { lilt } = p; let ok = 0, hidden = 0; p.along('lilt'); s.run(3); const to = [[-88, -5.6], [1.6, 3], [35.8, 5.2], [2, -14.6], [-57.6, 8.8], [-25.4, 5.4], [6, 11], [-40, 0]]; for (const at of to) { p.put(brim, ...at); s.run(0.6); const d = far(lilt.at, brim.at); if (d > 2.5) hidden++; if (d < 14 && ground.stand(lilt.at[0], lilt.at[2])) { s.run(14); if (far(lilt.at, brim.at) < 1.9) ok++; else console.log(`   not at ${at}: ${lilt.at.map((v) => v.toFixed(1))}, Brim ${brim.at.map((v) => v.toFixed(1))}`); } } check('he catches up after Brim has been put somewhere else', ok === to.length, `${ok} of ${to.length}, ${hidden} times from behind a house`);
     p.along('lilt', 'brim', { move: 'sing' }); s.run(3); const sings = lilt.move === 'sing' && p.lilts === 'along', w1 = JSON.stringify(p.with); p.along('lilt', null); const w2 = JSON.stringify(p.with); s.run(2); const back = !p.directed('lilt') && p.lilts !== 'along'; p.along('lilt'); p.release('lilt'); const w3 = JSON.stringify(p.with); p.along('lilt'); const told = p.direct('lilt', { move: 'nap' }), w4 = JSON.stringify(p.with); s.run(1); check('it ends with along(name, null), release() and direct()', sings && w1 === '{"lilt":"brim"}' && back && [w2, w3, w4].every((x) => x === '{}') && told.done && lilt.move === 'nap'); }
 }
-{
+if (part(5)) {
   // ---- Lilt's evening ----
   const s = play(30), { p, brim } = s, { lilt } = p; let word = null, since = 0, solid = 0; const had = {}, first = {}, inside = []; p.put(brim, 14, 12); s.each = () => { if (!ground.free(lilt.at[0], lilt.at[2])) solid++; const w = p.lilts; if (w === 'at the ruin') inside.push([lilt.at[0] - G.RUIN.x, lilt.at[2] - G.RUIN.z, lilt.move]); if (w !== word) { if (word) (had[word] ??= []).push(s.now - since); first[w] ??= s.now; word = w; since = s.now; } };
   s.run(1500); const least = (w) => Math.min(...(had[w] ?? [0])), stood = inside.filter(([, , m]) => m === 'look'); check('Lilt sings for 20 s, naps for 40, and looks at the decaying house for half a minute', least('singing') > 19 && least('napping') > 39 && least('at the ruin') > 30 && stood.length > 800 && stood.every(([x, z]) => Math.hypot(x, z - 1) < 0.7) && !solid, Object.entries(had).map(([w, l]) => `${w} ${l.length} x ${(l.reduce((a, b) => a + b) / l.length).toFixed(0)} s, first after ${first[w].toFixed(0)}`).join(', '));
@@ -193,7 +198,7 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
   s.until(() => p.lilts === 'at the ruin' && lilt.move === 'look', 900); p.put(p.candela, 34.4, 4.3); solid = 0; let close = 9, wall = 0; s.each = () => { close = Math.min(close, far(p.candela.at, lilt.at)); if (!ground.free(p.candela.at[0], p.candela.at[2])) wall++; }; const [x, z] = [G.RUIN.x, G.RUIN.z], in_ = p.direct('candela', { to: [x - 0.3, z - 2.6] }), t1 = s.until(() => in_.done, 25), out_ = p.direct('candela', { to: [35.6, 5.6] }), t2 = s.until(() => out_.done, 25); check('Candela gets past him in there, in and out', in_.done && out_.done && !in_.missed && !wall && close > 0.4, `${t1.toFixed(0)} and ${t2.toFixed(0)} s, never nearer than ${close.toFixed(2)} m`);
   s.each = null; const held = []; for (const move of ['sing', 'nap', 'look', 'carry', 'hold']) { const told = p.direct('lilt', { to: [3, 7 + held.length * 0.8], turn: 40, move }); s.until(() => told.done, 90); s.run(12); held.push(told.done && lilt.move === move && off(lilt, 40) < 3.1); } check('told to sing, nap, look or carry, he goes there and does it until he hears something else', held.every(Boolean)); const w = p.direct('lilt', { to: [-3, 7], how: 'carry' }); s.run(1); const carries = lilt.move === 'carry'; s.until(() => w.done, 60); check('and he can carry something there', carries && w.done);
 }
-{
+if (part(5)) {
   // ---- Candela's room: ways of its own, and none to the town ----
   const { x: RX, z: RZ } = G.ROOM, s = play(), { p, brim } = s, { candela, lilt } = p, seen_ = new Set(), go = [[0, 5]], k = 0.125; while (go.length) { const [i, j] = go.pop(), id = `${i} ${j}`; if (seen_.has(id) || !ground.stand(RX + i * k, RZ + j * k)) continue; seen_.add(id); go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } const spots = [...seen_].map((id) => id.split(' ').map((v, n) => (n ? RZ : RX) + v * k)), inside = (at) => ground.free(at[0], at[2]) && Math.hypot(at[0] - RX, at[2] - RZ) < 2.75;
   check('one can walk about in her room, and not out of it', spots.length > 300 && spots.every(([x, z]) => Math.hypot(x - RX, z - RZ) < 2.75) && seen_.has('0 19') === ground.stand(RX, RZ + 19 * k), `${(spots.length * k * k).toFixed(1)} square metres`);
@@ -205,9 +210,9 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
   s.each = null; check('Lilt comes along into the room, and is never in the way for good', came && !wall && close > 0.4 && ok >= 38, `${ok} of 40 walks, never nearer than ${close.toFixed(2)} m`); p.put(brim, ...G.DOORS.home); s.run(6); check('and out of it again', !G.indoors(lilt.at[0]) && far(lilt.at, brim.at) < 14 && ground.stand(lilt.at[0], lilt.at[2]), `${far(lilt.at, brim.at).toFixed(1)} m from Brim`);
 }
 // Lilt keeps out of the garden, 2.6 x 1.8 m around -9.5, 6.4: at his stops, and on the way from one to the next
-{ const round = ROUNDS.lilt, out = (x, z) => Math.hypot(Math.max(0, Math.abs(x + 9.5) - 1.3), Math.max(0, Math.abs(z - 6.4) - 0.9)); let least = 9; round.forEach((s, i) => { const o = round[(i + 1) % round.length]; for (let k = 0; k <= 1; k += 0.02) least = Math.min(least, out(s.x + (o.x - s.x) * k, s.z + (o.z - s.z) * k)); }); check('Lilt stays 1.6 m out of the garden', least >= 1.6, `${least.toFixed(2)} m`); }
+if (part(5)) { const round = ROUNDS.lilt, out = (x, z) => Math.hypot(Math.max(0, Math.abs(x + 9.5) - 1.3), Math.max(0, Math.abs(z - 6.4) - 0.9)); let least = 9; round.forEach((s, i) => { const o = round[(i + 1) % round.length]; for (let k = 0; k <= 1; k += 0.02) least = Math.min(least, out(s.x + (o.x - s.x) * k, s.z + (o.z - s.z) * k)); }); check('Lilt stays 1.6 m out of the garden', least >= 1.6, `${least.toFixed(2)} m`); }
 // way 3: the stones before the rubble, pushed back by walking against them, and the way down when it's open
-{
+if (part(5)) {
   const { makeRow } = await import('./page/row.mjs'), { ROW } = G, said = [], row = makeRow({ free: (x, z) => ground.free(x, z), on: (what, n) => said.push(`${what} ${n}`) }), slots = ROW.slots;
   check('the row: Brim can stand all around the three stones', ROW.away.every((n) => { const [x, z] = ROW.loose[n]; return [0, 60, 120, 180, 240, 300].filter((d) => ground.free(x + Math.sin(d * G.DEG) * 0.62, z + Math.cos(d * G.DEG) * 0.62)).length >= 4; }));
   const shove = (n, k) => { const at = said.length; for (let i = 0; i < 1500 && said.length === at; i++) { const s = row.stones[n]; if (s.is === 'loose') { const dx = slots[k][0] - s.at[0], dz = slots[k][1] - s.at[1], l = Math.hypot(dx, dz) || 1, f = [s.at[0] - (dx / l) * 0.62, 0, s.at[1] - (dz / l) * 0.62]; row.push(f, f[0] + (dx / l) * 0.03, f[2] + (dz / l) * 0.03); } row.tick(1 / 60); } for (let i = 0; i < 240; i++) row.tick(1 / 60); return said.slice(at).join(); };
@@ -217,5 +222,17 @@ const aside = (p) => { p.put(p.candela, 60, -60); p.put(p.lilt, 60, -50); p.dire
   while (queue.length) { const [i, j] = queue.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = key(i + a, j + b); if (!done.has(q) && open.may(i * K, j * K, (i + a) * K, (j + b) * K)) { done.add(q); queue.push([i + a, j + b]); } } }
   const gets = (x, z, r = 0.75) => { for (let a = -r; a <= r; a += K) for (let b = -r; b <= r; b += K) if (done.has(key(Math.round((x + a) / K), Math.round((z + b) / K)))) return true; return false; };
   check('with the rubble open one gets down the stairs, and to the garden', gets(35, 23) && gets(G.WILD.x, G.WILD.z + 1.9), `from ${from[0]}`); check('  and nobody walks off the stairs or up the cliff', ![...done].some((q) => { const i = Math.round(q / 4096), x = i * K, z = (q - i * 4096) * K; return Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.6; }));
+}
+// ---- under the town: the steps down, the room, the stone that closes the passage, and where it comes out ----
+if (part(5)) {
+  const { STAGE_PLACES } = await import('./page/stage.mjs').then((m) => ({ STAGE_PLACES: m.PLACES })), at = (name) => { const { at: [x, , z] } = STAGE_PLACES[name]; return [x, z]; }, shut = makeGround(solids), open = makeGround(solids), gone = (more) => (id) => more.includes(id) || id.startsWith('by_') || id.startsWith('stone_') || ['closed_3', 'open_2'].includes(id); shut.gone = gone([]); open.gone = gone(['groove_stone', 'steps_cover']);
+  const flood = (g, [x0, z0], k = 0.125) => { const seen = new Map(), go = [[0, 0]]; while (go.length && seen.size < 60000) { const [i, j] = go.pop(), id = `${i} ${j}`, x = x0 + i * k, z = z0 + j * k; if (seen.has(id) || !g.stand(x, z)) continue; seen.set(id, [x, z]); go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } return [...seen.values()]; }, near = (spots, [x, z], r = 0.2) => spots.some(([a, b]) => Math.hypot(a - x, b - z) < r);
+  const foot = at('foot of the steps'), a = flood(shut, foot), b_ = flood(open, foot), ROOM = ['candela below', 'lilt below', 'lilt rings', 'brim watches', 'groove edge', 'in the groove', 'candela by the groove'], END = ['stone madhavi below', 'in the passage', 'candela in the passage', 'lilt in the passage', 'passage'];
+  check('one can walk about in the room under the town, and not out of it', a.length > 400 && ROOM.every((n) => near(a, at(n))) && b_.every(([x, z]) => Math.abs(x - G.UNDER.x) < 4.5 && z < G.UNDER.z + 3.6 && z > G.UNDER.z - 4.8), `${(a.length / 64).toFixed(0)} square metres; not: ${ROOM.filter((n) => !near(a, at(n))).join(', ')}`);
+  check('  the stone closes the passage, until it has sunk', !near(a, at('passage')) && !near(a, at('in the passage')) && END.every((n) => near(b_, at(n))), `not: ${END.filter((n) => !near(b_, at(n))).join(', ')}`);
+  check('  the whole of the groove can be walked', G.GROOVED.every((q) => near(a, q)), G.GROOVED.map((q, i) => (near(a, q) ? '' : i)).join(' '));
+  for (const [names, g] of [[['before the steps', 'candela at the steps', 'lilt at the steps'], open], [['out of the tunnel', 'candela out of the tunnel', 'lilt out of the tunnel'], open]]) { const s = flood(g, at(names[0]), 0.25); check(`  one can stand ${names[0]}, and get away from there`, s.length > 5000 && names.every((n) => g.stand(...at(n))), `${s.length}; not: ${names.filter((n) => !g.stand(...at(n))).join(', ')}`); }
+  check('  and nobody falls into the hole with the steps', !open.free(G.STEPS.x, G.STEPS.z) && !shut.free(G.STEPS.x, G.STEPS.z));
+  const { makeWord } = await import('./page/word.mjs'), w = makeWord('madhavi', G.MADHAVI), P = G.GROOVED; let lit = G.LIT_UNTIL, steps = 0; w.follow([0, 0, 0], lit, 1); for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 30; k++) { lit = w.follow([P[i][0] + ((P[i + 1][0] - P[i][0]) * k) / 30, 0, P[i][1] + ((P[i + 1][1] - P[i][1]) * k) / 30], lit, 1); steps++; } lit = w.follow([P[P.length - 1][0], 0, P[P.length - 1][1]], lit, 1); check('  walking along the groove once finishes the word', lit >= 1, `${((lit - G.LIT_UNTIL) / (1 - G.LIT_UNTIL) * 100).toFixed(0)} %`);
 }
 console.log(bad ? `${bad} didn't hold.` : 'All of it holds.'); process.exit(bad ? 1 : 0);

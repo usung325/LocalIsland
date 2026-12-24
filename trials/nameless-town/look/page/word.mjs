@@ -6,7 +6,8 @@ const { drawn, lay } = writing.KIT;
 export const PIECE = 0.13, REACH = 0.5;   // metres: how long a piece is, and how near Brim has to come to one
 
 // on(x, y): from a spot of the word (x along its line, y down from it, in letters) to [x, y, z] in the world. size: how high a letter is
-export function makeWord(key, { on, size }) {
+// reach: how near Brim has to come to a piece of this word, if its strokes swing further out than REACH
+export function makeWord(key, { on, size, reach: near = REACH }) {
   const bits = [], far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
   for (const { p, dot, line, from, to } of drawn(key).all) {
     if (dot) { bits.push({ at: on(...dot), way: [1, 0, 0], t: from, dot: true, x: dot[0] }); continue; }
@@ -22,7 +23,7 @@ export function makeWord(key, { on, size }) {
     span(name, from, to) { let s = w.spans.find((o) => o.name === name); if (!s) w.spans.push((s = { name })); if (s.from !== from || s.to !== to) { s.from = from; s.to = to; w.fresh = true; } },
     dark() { w.spans.length = 0; w.fresh = true; }, lit: (b) => w.spans.some((s) => b.t >= s.from && b.t < s.to), fresh: true,
     // where the light has got to when somebody walks on from t, up to `end`. It goes on for as long as the next piece is near them
-    follow([x, , z], t, end, most = 4, reach = REACH) { for (const b of path) { if (b.t < t || b.t >= end) continue; if (!most-- || Math.hypot(b.at[0] - x, b.at[2] - z) > reach) return b.t; } return path.some((b) => b.t >= t && b.t < end) && most >= 0 ? end : t >= end ? end : t; },
+    follow([x, , z], t, end, most = 4, reach = near) { for (const b of path) { if (b.t < t || b.t >= end) continue; if (!most-- || Math.hypot(b.at[0] - x, b.at[2] - z) > reach) return b.t; } return path.some((b) => b.t >= t && b.t < end) && most >= 0 ? end : t >= end ? end : t; },
     next: (t, end) => path.find((b) => b.t >= t && b.t < end) ?? null,
     split: (x) => Math.min(...path.filter((b) => b.x >= x).map((b) => b.t)),   // the t at which the strokes right of x begin
   };

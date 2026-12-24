@@ -50,7 +50,7 @@ export function makeStory({ save, stage, parts }) {
   }
 
   // who's near enough to do something with, the nearest first: { id, name, at }
-  const near = () => (busy ? null : people.filter((p) => (p.when?.(s) ?? true)).map((p) => ({ ...p, far: stage.far(p.id), last: stage.along?.(p.id) ? 1 : 0 })).filter((p) => p.far < (p.near ?? 1.3) && (p.play || options(p.talks).some((o) => !o.off))).sort((a, b) => a.last - b.last || a.far - b.far)[0] ?? null);   // whoever walks along is always near, and comes after what one walks up to
+  const near = () => (busy ? null : people.filter((p) => (p.when?.(s) ?? true)).map((p) => ({ ...p, far: stage.far(p.id), last: stage.along?.(p.id) || stage.follows?.(p.id) ? 1 : 0 })).filter((p) => p.far < (p.near ?? 1.3) && (p.play || options(p.talks).some((o) => !o.off))).sort((a, b) => a.last - b.last || a.far - b.far)[0] ?? null);   // whoever walks along is always near, and comes after what one walks up to
   const hints = parts.map((p) => p.hint).filter(Boolean);
   return {
     hint: () => { for (let i = hints.length - 1; i >= 0; i--) { const text = hints[i](s); if (text) return text; } return null; },   // a line at the top about what one can do now. The later parts come first

@@ -24,6 +24,8 @@ import evening_ from '/page/story/evening.mjs';
 import way1 from '/page/story/way1.mjs';
 import way2 from '/page/story/way2.mjs';
 import way3 from '/page/story/way3.mjs';
+import way4 from '/page/story/way4.mjs';
+import { makeSound } from '/page/sound.mjs';
 import { homes as done } from '/page/story/how-far.mjs';
 import { makeRow } from '/page/row.mjs';
 import thatch from '/models/assets/thatch.cjs';
@@ -46,7 +48,8 @@ function cast(walker) {
   return [
     { model: brim, by: F, now: who(walker.brim), res: 0.01 }, { model: candela, by: F, now: who(walker.candela), res: 0.01 },   // their first two places: the story moves them
     { model: PIECES.garden_cloth, by: 0, now: () => ({ move: story?.s.flag('cloth mended') ? 'mended' : walker.candela.move === 'mend' ? 'held' : 'stand', at: [G.GARDEN.x, G.GARDEN.y, G.GARDEN.z], turn: G.GARDEN.way, since: 0 }), res: 0.018 },
-    { model: friend.friend, by: 0, now: who(walker.lilt), res: 0.017 }, { model: mushroom.mushroom, by: 0, now: who(walker.umbel), res: 0.02 },
+    { model: friend.friend, by: 0, now: who(walker.lilt), res: 0.017 }, { model: mushroom.mushroom, by: 0, now: () => { const u = walker.umbel, k = stage && stage.rings < 1.7 ? 0.022 * Math.sin(app.clock * 46) : 0; return save.state.story.flags['umbel left'] ? { ...u, move: 'stand', at: [u.at[0], -80, u.at[2]] } : k && u.move === 'bury' ? { ...u, at: [u.at[0] + k, u.at[1], u.at[2]] } : u; }, res: 0.02 },   // his small caps shake when the chime rings
+    { model: PIECES.groove_stone, by: 0, now: () => ({ at: [G.GROOVE.x, 0.05, G.GROOVE.z], turn: 0, ...(save.state.story.flags['way 4 open'] && stage?.moved.groove.move !== 'sink' ? { move: 'sink', since: -99 } : stage?.moved.groove ?? { move: 'stand', since: 0 }) }), res: 0.05 },
     ...walker.skrills.map((s) => ({ model: creatures.skrill, by: 0, now: who(s), res: 0.022 })), ...walker.imobas.map((m) => ({ model: creatures.imoba, by: 0, now: who(m), res: 0.018, with: { shadow: false } })),
     { model: oddle.oddle, by: 0, now: who(walker.oddle), res: 0.017 }, { model: thatch.thatch, by: 0, now: who(walker.thatch), res: 0.019 }, { model: PIECES.ridge_gate, by: 0, now: () => (stage?.moved.gate.move === 'lift' ? { at: [G.GATE.x, 0, G.GATE.z], turn: 0, ...stage.moved.gate } : { move: 'stand', at: [G.GATE.x, -80, G.GATE.z], turn: 0, since: 0 }), res: 0.09 },
     { model: PIECES.fire, by: 0, now: still([G.FIRE.x, G.surface(G.FIRE.x, G.FIRE.z) + 0.03, G.FIRE.z], 20), res: 0.016 }, { model: PIECES.spring_water, by: 0, now: still(spot(G.SPRING), G.SPRING.way, 'drip'), res: 0.013 },
@@ -84,16 +87,16 @@ const CHIPS = 28, DUST = 3; let crumbled = false; app.extra.chip = one((S) => S.
 for (let i = 0; i < CHIPS; i++) app.things.set(`chip_${i}`, { prototype: 'chip', position: [0, -9, 0], visible: false });
 for (let i = 0; i < DUST; i++) app.things.set(`dust_${i}`, { prototype: 'dust', position: [0, -9, 0], visible: false, opacity: 0.99 });
 // ---- the words on the ground, and what one sees from the lookout ----
-app.words = { kalam: makeWord('kalam', G.KALAM) }; app.map = null; app.heaven = false;
+app.words = { kalam: makeWord('kalam', G.KALAM), madhavi: makeWord('madhavi', G.MADHAVI) }; app.sound = makeSound(); for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => app.sound.wake(), true); app.map = null; app.heaven = false;
 const BEAD = 0.1, tube = (r) => one((S) => S.tube([[-0.065, 0, 0], [0.065, 0, 0]], BEAD, BEAD, r, { res: 0.05 })), DOT = 2; app.extra.bead = tube({ r: [7, 8] }); app.extra.bead_lit = tube({ r: [2], em: true });
-for (const [name, w] of Object.entries(app.words)) w.bits.forEach((b, i) => { for (const lit of ['', '_lit']) app.things.set(`word${lit}_${name}_${i}`, { prototype: `bead${lit}`, position: b.at, rotation: b.turn, scale: (G[name.toUpperCase()].size * 0.05 * (b.dot ? DOT : 1)) / BEAD, visible: !lit }); });
+for (const [name, w] of Object.entries(app.words)) w.bits.forEach((b, i) => { for (const lit of ['', '_lit']) app.things.set(`word${lit}_${name}_${i}`, { prototype: `bead${lit}`, position: b.at, rotation: b.turn, scale: (G[name.toUpperCase()].size * 0.05 * (b.dot ? DOT : 1)) / BEAD, visible: !lit && !G[name.toUpperCase()].empty }); });
 app.extra.spark = one((S) => S.ball([0, 0, 0], 0.09, { r: [1], em: true, fl: { nd: true } }, { res: 0.05 })); app.things.set('spark', { prototype: 'spark', position: [0, -9, 0], visible: false });
 app.extra.beacon = one((S) => S.ball([0, 0, 0], 1.25, { r: [2], em: true, fl: { nd: true } }, { res: 0.4 })); app.extra.trail = one((S) => S.ball([0, 0, 0], 0.42, { r: [28], em: true, fl: { nd: true } }, { res: 0.25 })); app.extra.still = one((S) => S.ball([0, 0, 0], 0.05, { r: [1], em: true, fl: { nd: true } }, { res: 0.05 }));
 const SKY = 60; G.LIGHTS.forEach((p, i) => app.things.set(`beacon_${i}`, { prototype: 'beacon', position: p, visible: false })); G.CURVE.forEach((p, i) => app.things.set(`trail_${i}`, { prototype: 'trail', position: p, visible: false })); for (let i = 0; i < SKY; i++) app.things.set(`sky_${i}`, { prototype: 'still', position: [0, -9, 0], visible: false });
 let mapped = false, starred = false;
 function inscribe(t) {
   for (const [name, w] of Object.entries(app.words)) {
-    if (w.fresh || fresh) { w.fresh = false; w.bits.forEach((b, i) => { const on = w.lit(b); if (on === b.on && !fresh) return; b.on = on; app.group.update(`word_${name}_${i}`, { visible: !on }); app.group.update(`word_lit_${name}_${i}`, { visible: on }); }); }
+    if (w.fresh || fresh) { w.fresh = false; w.bits.forEach((b, i) => { const on = w.lit(b); if (on === b.on && !fresh) return; b.on = on; app.group.update(`word_${name}_${i}`, { visible: !on && !G[name.toUpperCase()].empty }); app.group.update(`word_lit_${name}_${i}`, { visible: on }); }); }
   }
   const at = Object.values(app.words).find((w) => w.spot)?.spot.at; app.group.update('spark', at ? { visible: true, position: [at[0], at[1] + 0.32 + 0.07 * Math.sin(t * 4), at[2]], scale: 1 + 0.25 * Math.sin(t * 6) } : { visible: false });   // where the light waits for Brim
   const { map } = app; if (map || mapped) { mapped = !!map; const u = map ? t - map.since : 0;
@@ -118,7 +121,7 @@ function roll(t, dt) {
 }
 const patch3 = () => { const s = save.state.story.flags, n = !s['thatch home'] ? -1 : !s['seed by the door'] ? 0 : s['stone madhavi by the fire'] ? 2 : 1; return ['by_thatch', 'by_thatch_1', 'by_thatch_2'].filter((_, i) => i !== n); };
 const homes = () => Object.entries(G.HOMES).flatMap(([name, h]) => (save.state.story.flags[`${name} home`] ? [there.has(`lit_${name}.near`) ? h.house : `lit_${name}`] : [`lit_${name}`, `glow_${name}`, `by_${name}`])), gate = () => (stage?.moved.gate.move === 'lift' ? ['closed_2', 'open_2'] : [save.state.story.flags['way 2 open'] && there.has('open_2.near') ? 'closed_2' : 'open_2']);
-const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', ...gate(), ...homes(), ...patch3(), flags['way 3 open'] && there.has('open_3.near') ? 'closed_3' : 'open_3', flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door']), ...G.WORDS.filter((w) => !flags[`stone ${w} by the fire`]).map((w) => `stone_${w}`), ...(slab.broken() ? [] : ['mark'])]); };
+const missing = () => { const { taken = {}, flags } = save.state.story; return new Set([slab.whole() || !there.has('open_1.near') ? 'open_1' : 'closed_1', ...gate(), ...homes(), ...patch3(), flags['way 3 open'] && there.has('open_3.near') ? 'closed_3' : 'open_3', ...(flags['old steps found'] ? ['steps_cover'] : []), ...(flags['way 4 open'] && !flags['stone madhavi found'] ? [] : ['below_madhavi']), flags['ornament found'] && there.has('broken_dark.near') ? 'broken' : 'broken_dark', ...Object.keys(taken).filter((k) => taken[k]), ...(flags['flower by the door'] ? [] : ['flower_door']), ...G.WORDS.filter((w) => !flags[`stone ${w} by the fire`]).map((w) => `stone_${w}`), ...(slab.broken() ? [] : ['mark'])]); };
 function crumble(t) {
   const { state } = slab, still = slab.broken() && t - state.broke > 3 && !state.chips.length; if (still && crumbled) return; crumbled = still || (slab.whole() && !state.chips.length);   // nothing moves, so nothing has to be told
   slab.shards(t).forEach((s, i) => { if (app.things.has(`shard_${i}`)) app.group.update(`shard_${i}`, { visible: s.there, position: s.at, rotation: s.turn }); });
@@ -131,10 +134,10 @@ function drift(t) {
   for (const p of list) { let i = held.indexOf(p.key); if (i < 0) { i = held.indexOf(null); if (i < 0) continue; held[i] = p.key; } const c = Math.cos(p.way), s = Math.sin(p.way); app.group.update(`mist_${i}`, { visible: true, position: p.at, rotation: [c, 0, s, 0, 1, 0, -s, 0, c], opacity: Math.max(0.02, Math.min(1, p.thick * strong)) }); }
 }
 function small(t) {
-  const poses = [], home = within(), [x, y, z] = home ? [G.ROOM.x, 0.9, G.ROOM.z] : app.target;   // in her room there are only a few, in the light of the lamp
+  const poses = [], home = within(), [x, y, z] = home ? [G.ROOMS[home].x, 0.9, G.ROOMS[home].z] : app.target;   // in her room there are only a few, in the light of the lamp
   for (let i = 0; i < MOTES; i++) {
-    const a = i * 2.4 + t * (0.05 + 0.03 * Math.sin(i)), r = home ? 0.2 + ((i * 1.7) % 9) * 0.12 : 1.5 + ((i * 1.7) % 9), tall = home ? 1.9 : 3.2, up = ((i * 0.37 + t * (home ? 0.05 : 0.09)) % 1) * tall;
-    poses.push({ id: `mote_${i}`, position: [x + Math.cos(a) * r + Math.sin(t * 0.6 + i) * 0.3, y - 0.5 + up, z + Math.sin(a) * r], scale: Math.max(0.05, Math.sin((up / tall) * Math.PI)) * Math.min(1, 0.2 + app.dist / 12) * (home && i > 6 ? 0.01 : 1) });
+    const a = i * 2.4 + t * (0.05 + 0.03 * Math.sin(i)), r = home ? (0.2 + ((i * 1.7) % 9) * 0.12) * (home === 2 ? 2.6 : 1) : 1.5 + ((i * 1.7) % 9), tall = home ? 1.9 : 3.2, up = ((i * 0.37 + t * (home ? 0.05 : 0.09)) % 1) * tall;
+    poses.push({ id: `mote_${i}`, position: [x + Math.cos(a) * r + Math.sin(t * 0.6 + i) * 0.3, y - 0.5 + up, z + Math.sin(a) * r], scale: Math.max(0.05, Math.sin((up / tall) * Math.PI)) * Math.min(1, 0.2 + app.dist / 12) * (home && i > (home === 2 ? 16 : 6) ? 0.01 : 1) });
   }
   app.group.updateTransforms(poses); drift(t);
 }
@@ -180,8 +183,8 @@ function reach({ target, right, up, back, px, yaw, pitch }) {
 const DARK = 0x10111f;   // around her room, where there's nothing: as dark as an outline, so the lamp is what's bright
 let colours = null, coloursFor = '';
 export function paint(t, more = {}) {
-  const cam = more.camera ?? camera(), home = within(), key = `${home ? 'home' : app.day.toFixed(3)} ${app.shade.toFixed(2)}`;
-  if (key !== coloursFor) { const all = W.light(home ? 1 : app.day, 0, W.PAVED); if (home) all.rules = all.rules.map((o) => (o.from === 0 ? { ...o, to: DARK } : o)); colours = app.shade < 1 ? { rules: all.rules.map(({ from, to }) => ({ from, to: [16, 8, 0].reduce((n, s) => n + (Math.round(((to >> s) & 255) * app.shade) << s), 0) })) } : all; coloursFor = key; }
+  const cam = more.camera ?? camera(), home = within(), key = `${home ? `home ${home}` : app.day.toFixed(3)} ${app.shade.toFixed(2)}`;
+  if (key !== coloursFor) { const all = W.light(home ? 1 : app.day, home === 2 ? 0.8 : 0, W.PAVED); if (home) all.rules = all.rules.map((o) => (o.from === 0 ? { ...o, to: DARK } : o)); colours = app.shade < 1 ? { rules: all.rules.map(({ from, to }) => ({ from, to: [16, 8, 0].reduce((n, s) => n + (Math.round(((to >> s) & 255) * app.shade) << s), 0) })) } : all; coloursFor = key; }
   dress(cam); fit(); app.cam = cam;
   const { target, dist, yaw, pitch, fov, ortho } = cam, world = app.base.world;
   // the outline goes where the depth breaks. The renderer has 256 steps for the depth, over twice this radius, and rounding alone can add up
@@ -197,9 +200,9 @@ app.paint = paint; app.stale = () => { fresh = true; };
 function bury() { if (app.dist < 90) return; const { bones } = app.base.world.anim; for (let i = 10; i < bones.length; i += 12) if (bones[i] < -40) bones[i] = -900; }
 
 // one step of everything that moves
-const within = () => !!walker && G.indoors(walker[app.whom].at[0]), ROOM_VIEW = { dist: 8.4, yaw: 0.3 };   // her room is seen as a whole, always from the side it's cut open on
-const wants = () => (within() ? ROOM_VIEW : { dist: app.toDist, yaw: app.toYaw });
-const aim = () => { if (within()) { const [x, , z] = walker[app.whom].at; return [G.ROOM.x + (x - G.ROOM.x) * 0.22, 0.95, G.ROOM.z + (z - G.ROOM.z) * 0.22]; } const { at } = onGround(), k = rise(60, 160, app.dist); return [at[0], at[1] + 0.8, at[2]].map((v, i) => v + (WHOLE.middle[i] - v) * k); };
+const within = () => (walker ? G.indoors(walker[app.whom].at[0]) : 0), VIEWS = { 1: { dist: 8.4, yaw: 0.3 }, 2: { dist: 11, yaw: 0.16 } };   // her room is seen as a whole, always from the side it's cut open on
+const wants = () => (within() ? VIEWS[within()] : { dist: app.toDist, yaw: app.toYaw });
+const aim = () => { if (within()) { const [x, , z] = walker[app.whom].at; const { x: X, z: Z } = G.ROOMS[within()], k = within() === 2 ? 0.42 : 0.22; return [X + (x - X) * k, 0.95, Z + (z - Z) * k]; } const { at } = onGround(), k = rise(60, 160, app.dist); return [at[0], at[1] + 0.8, at[2]].map((v, i) => v + (WHOLE.middle[i] - v) * k); };
 export function step(t, dt) {
   walker.brim.holds = stage.giver ? null : save.state.story.holds; walker.update(t, dt, app.yaw); stage.tick(t); if (app.ready) story.update(); inHands(); app.base.world.anim.update(dt, t); bury(); small(t); crumble(t); inscribe(t); roll(t, dt);
   const ease = (from, to, k) => from + (to - from) * Math.min(1, dt * k), to = aim();
@@ -294,6 +297,7 @@ export function show() {
       row('draw', ...[3, 4, 6].map((p) => [`${p} px`, () => (app.pixel ?? (SMALL ? 2 : PIXEL)) === p, () => { app.pixel = p; }]), ['outline', () => app.outline, () => { app.outline = !app.outline; }], ['mist', () => app.mist, () => { app.mist = !app.mist; }], ['see through', () => app.through, () => { app.through = !app.through; }]),
       row('shortcut', ['not climbed yet', () => !ways.climbed, () => { ways.set({ climbed: false, shortcut: false }); slab.again(); }], ['climbed', () => ways.climbed && !ways.shortcut, () => { ways.set({ climbed: true, shortcut: false }); slab.again(); }], ['open', () => ways.shortcut, () => { ways.set({ climbed: true, shortcut: true }); slab.again(); }]),
       row('speed', ['measure', () => app.busy, () => { app.measure.all(); }]),
+    row('sound', ['on', () => !app.sound.off, () => { app.sound.off = false; }], ['off', () => app.sound.off, () => { app.sound.off = true; }]),
     row('light', ['afternoon', () => app.toDay === 1, () => { app.toDay = 1; }], ['evening', () => app.toDay === EVENING, () => { app.toDay = EVENING; }], ['night', () => app.toDay === 0, () => { app.toDay = 0; }]),
     row('follow', ['Brim', () => app.whom === 'brim', () => { app.whom = 'brim'; }], ['Candela', () => app.whom === 'candela', () => { app.whom = 'candela'; }]),
     row('go to', ...Object.keys(PLACES).map((k) => [k, not, () => { app.whom = 'brim'; walker.visit(k); app.toDist = Math.min(app.toDist, 24); }])),
@@ -311,9 +315,9 @@ async function begin() {
   const inTown = (name) => { const m = /^(land|deep|grass)_(-?\d+)_(-?\d+)\./.exec(name), T = m?.[1] === 'grass' ? 8 : G.TILE; return !m || Math.hypot((+m[2] + 0.5) * T, (+m[3] + 0.5) * T) < 40; };
   for (;;) { try { await fetchModels(/\.far$|^grass_.*\.mid$/, (n) => say(`fetching the land: ${n} pieces to go`)); break; } catch { say('the land is being baked, a moment'); await new Promise((r) => setTimeout(r, 1200)); } }
   walker = app.walker = makeWalker(makeGround(index.solids), slab); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
-  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => { const { flags } = save.state.story; return id.startsWith('stone_') ? !flags[`stone ${id.slice(6)} by the fire`] : id === 'closed_2' ? !!flags['way 2 open'] : id === 'open_2' ? !flags['way 2 open'] : id === 'closed_3' ? !!flags['way 3 open'] : id === 'open_3' ? !flags['way 3 open'] : id.startsWith('by_') && !flags[`${id.slice(3)} home`]; }; walker.ground.tight = () => !!save.state.story.flags['scene: the gate']; walker.waits = stage.waits; walker.lit = () => Object.entries(G.HOMES).filter(([name]) => save.state.story.flags[`${name} home`]).map(([, h]) => h.house); story = app.story = makeStory({ save, stage, parts: [arrival, evening_, way1, way2, way3] }); restore(); app.restore = restore; walker.push = (from, x, z) => app.row.push(from, x, z); walker.leaning = () => app.row.pushing; walker.stones = (x, z) => !save.state.story.flags['way 3 open'] && app.row.blocks(x, z); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
+  stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => { const { flags } = save.state.story; return id.startsWith('stone_') ? !flags[`stone ${id.slice(6)} by the fire`] : id === 'closed_2' ? !!flags['way 2 open'] : id === 'open_2' ? !flags['way 2 open'] : id === 'closed_3' ? !!flags['way 3 open'] : id === 'open_3' ? !flags['way 3 open'] : id === 'steps_cover' ? !!flags['old steps found'] : id === 'groove_stone' ? !!flags['way 4 open'] : id.startsWith('by_') && !flags[`${id.slice(3)} home`]; }; walker.ground.tight = () => !!save.state.story.flags['scene: the gate']; walker.waits = stage.waits; walker.lit = () => Object.entries(G.HOMES).filter(([name]) => save.state.story.flags[`${name} home`]).map(([, h]) => h.house); story = app.story = makeStory({ save, stage, parts: [arrival, evening_, way1, way2, way3, way4] }); walker.called = () => { const { flags } = save.state.story; return !!flags['umbel called'] && !flags['umbel left']; }; restore(); app.restore = restore; walker.push = (from, x, z) => app.row.push(from, x, z); walker.leaning = () => app.row.pushing; walker.stones = (x, z) => !save.state.story.flags['way 3 open'] && app.row.blocks(x, z); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
-  regroup(); const from = asked.get('at'); if (PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
+  regroup(); const from = asked.get('at'); if (from === 'tunnel' ? story.s.flag('way 4 open') : PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
   try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; app.ready = performance.now(); }
 }
 window.app = app; begin();

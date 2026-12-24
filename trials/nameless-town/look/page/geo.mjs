@@ -5,6 +5,7 @@
 import layout from '../models/assets/layout.cjs';
 import houses from '../models/assets/houses.cjs';
 import way3 from '../models/assets/way3.cjs';
+import way4 from '../models/assets/way4.cjs';
 
 export const chance = (i, j = 0, k = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
 export const smooth = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (chance(i, j) * (1 - a) + chance(i + 1, j) * a) * (1 - b) + (chance(i, j + 1) * (1 - a) + chance(i + 1, j + 1) * a) * b; };
@@ -53,11 +54,18 @@ const ragged = (x, z) => (smooth(x * 0.075 + 3, z * 0.075) - 0.5) * 8 + (rough(x
 const GAP = [[47, 0, -24], [46.6, 0, -6], [43.4, 0, 0], [43.4, 0, 5], [45, 0, 18]], gap = road(GAP, 1.9);   // Claude's: a cleft, so that the rubble really closes the way to the wasteland edge
 // Candela's room, the inside of her house, stands in the same world, so far away that nobody ever sees it from the town, nor the town from
 // there. Its floor is level, and what's solid in it comes from the model, like everywhere else. Whoever goes in is simply somewhere else then
-export const ROOM = { id: 'room', model: 'home_furnished--0', piece: 'home_furnished', x: 300, y: 0, z: 0, way: 0, r: 3.6, tall: 2.8, solid: true, open: true, looks: ['near'], with: { kept: false } }, indoors = (x) => x > 250;
+export const ROOM = { id: 'room', model: 'home_furnished--0', piece: 'home_furnished', x: 300, y: 0, z: 0, way: 0, r: 3.6, tall: 2.8, solid: true, open: true, looks: ['near'], with: { kept: false } }, indoors = (x) => (x > 330 ? 2 : x > 250 ? 1 : 0);   // 0: outside, 1: her room, 2: under the town
+// Umbel's room under the town (way 4) is the second such place. GROOVE: where the stone with the empty groove stands in it, and what goes on behind it
+export const UNDER = { id: 'under', model: 'under_room--0', piece: 'under_room', inside: [0, 1], x: 360, y: 0, z: 0, way: 0, r: 5.6, tall: 2.8, solid: true, open: true, looks: ['near'] }, ROOMS = { 1: ROOM, 2: UNDER };
+const { stone: { at: BEFORE }, umbel: { at: PLINTH } } = way4.under_room.SPOTS; export const GROOVE = { x: UNDER.x + BEFORE[0], z: UNDER.z + BEFORE[2] };
+const inUnder = (x, z) => { const a = x - UNDER.x, b = z - UNDER.z; return Math.max((1 - Math.pow((a / 4.35) ** 4 + (b / 3.4) ** 4, 0.25)) * 3.4, Math.min(1.35 - Math.abs(x - GROOVE.x), b + 4.6, 0.5 - b), Math.min(0.6 - Math.abs(a + 3.02), b + 3.6, 0.5 - b)) + 0.45; };   // the room, the passage on, and the foot of the steps
+// the old steps down to it, behind Candela's house: a hole in the ground, with steps in it
+export const STEPS = { x: -9.5, z: -12.5, way: 36 }; const [SX0, SX1, SZ0, SZ1] = way4.under_steps.SPOTS.hole;
+export const steps = (x, z) => { const a = x - STEPS.x, b = z - STEPS.z; if (Math.abs(a) > 5 || Math.abs(b) > 5) return 9; const [p, q] = turned([a, b], -STEPS.way); return inBox(p, q, [SX0, SX1, SZ0, SZ1]); };
 let lastX = NaN, lastZ = NaN, lastTop = 0;   // the last spot asked for: it's asked for several times in a row
 export function rimTop(x, z) { if (x !== lastX || z !== lastZ) { lastTop = topAt(x, z); lastX = x; lastZ = z; } return lastTop; }
 function topAt(x, z) {   // the upper land, with the stairs, which run down to the hollow on a spur of its rock
-  if (indoors(x)) return ROOM.r - Math.hypot(x - ROOM.x, z - ROOM.z);
+  if (indoors(x)) return indoors(x) === 1 ? ROOM.r - Math.hypot(x - ROOM.x, z - ROOM.z) : inUnder(x, z);
   let v = -60; for (const id in AREA) if (id !== 'hollow') v = either(v, AREA[id](x, z), 4); v += ragged(x, z);
   const d = along(ROAD.down, x, z).far; if (d < 5) v = Math.max(v, 2.5 - d);
   const g = along(gap, x, z).far; if (g < 8) v = Math.min(v, Math.max(g - gap.half - (rough(x * 0.5, z * 0.5) - 0.5) * 1.6, 2.5 - along(ROAD.waste, x, z).far));
@@ -71,7 +79,7 @@ export function rimBody(x, z) {
   return u > -3 && Math.abs(topSurface(x, z) - deepSurface(x, z)) < 0.5 ? Math.max(u, d) : u > 0 ? u : Math.min(d, -u);
 }
 export const hole = (x, z) => inBox(x - MOUTH.x, z - MOUTH.z, [-3.2, 4.4, -1.4, 0.85]);
-export const holes = (x, z) => Math.min(hole(x, z), hatch(x, z)), rimSurface = (x, z) => Math.min(rimBody(x, z), holes(x, z));
+export const holes = (x, z) => Math.min(hole(x, z), hatch(x, z), steps(x, z)), rimSurface = (x, z) => Math.min(rimBody(x, z), holes(x, z));
 export const below = (x, z) => rimDeep(x, z) > 0 && rimTop(x, z) <= 0;   // is this spot in the hollow?
 
 // ---- the heights ----
@@ -87,7 +95,7 @@ export function wild(x, z) {   // the ground before there were ways and houses
 export const OVER = { high: null };   // for the page to set: how much higher somebody stands than the ground, where something flat lies on it
 export const surface = (x, z) => (below(x, z) ? deepSurface(x, z) : topSurface(x, z));
 export function topSurface(x, z) {
-  if (indoors(x)) return ROOM.y; let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
+  if (indoors(x)) return indoors(x) === 1 ? ROOM.y : Math.hypot(x - UNDER.x - PLINTH[0], z - PLINTH[2]) < 0.84 ? PLINTH[1] : UNDER.y; let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
   for (const p of ROADS) { const { far, y } = along(p, x, z); if (far < p.half + p.soft) h = mix(y, h, rise(p.half + 0.2, p.half + p.soft, far)); }
   if (z > 18 && x > 13) { const { far, y } = along(ROAD.down, x, z); if (far < 5) h = mix(h, y, rise(-0.6, -1.8, y)); }   // the spur is as high as its stairs, out to its edges
   return h;
@@ -135,10 +143,13 @@ export const STUFF = [
 for (const [n, piece, look, turn] of [[1, 'closed_slab', 'slab', 0], [3, 'closed_rubble', 'rubble', 40], [7, 'closed_rubble', 'rubble', 90]]) {
   const [x, y, z] = lock(n).at; STUFF.push({ id: `closed_${n}`, model: `${piece}--${turn}`, piece, x, y, z: look === 'slab' ? z - 1 : z, way: turn, r: look === 'slab' ? 2.9 : 2.6, tall: look === 'slab' ? 1 : 3.6, solid: true, ...(n === 3 && { cuts: 1.75 }), looks: ['near', 'mid', 'far', ...(n === 3 ? ['cut'] : [])] });   // cuts: like a house it's drawn low, up to this high, when it hides Brim, or the stones behind it couldn't be read
 }
+// the old steps, and what grew over them until Brim clears it away. TUNNEL_END: where the passage under the town comes out in the hollow
+STUFF.push({ id: 'steps', model: `under_steps--${STEPS.way}`, piece: 'under_steps', x: STEPS.x, z: STEPS.z, way: STEPS.way, r: 2.3, tall: 0.8, solid: true, open: true, looks: ['near', 'mid', 'far'] }, { id: 'steps_cover', model: `steps_cover--${STEPS.way}`, piece: 'steps_cover', x: STEPS.x, z: STEPS.z, way: STEPS.way, r: 2.2, tall: 0.7, solid: true, looks: ['near', 'mid', 'far'] });
+export const TUNNEL_END = { id: 'tunnel_end', model: 'tunnel_end--20', piece: 'tunnel_end', x: 7.6, z: 30.2, y: DEEP, way: 20, r: 3.1, tall: 3.8, solid: true, open: true, looks: ['near', 'mid', 'far'] }; FLAT.push([TUNNEL_END.x, TUNNEL_END.z, 3.6, 7]);
 // the gate to the ridge. gap: only Brim fits through there (makeGround in walker.mjs). Closed and open are the same piece, with its bar down or up
 const [GX, GY, GZ] = lock(2).at; export const GATE = { x: GX, z: GZ, gap: GX + 1.4, wide: 0.6, high: 0.75 };
 STUFF.push({ id: 'closed_2', model: 'ridge_gate--0', piece: 'ridge_gate_open', with: { up: 0 }, x: GX, y: GY, z: GZ, way: 0, r: 3.4, tall: 5.6, solid: true, house: true, gap: { from: 0.14, to: 0.7, shut: 0.3, grow: 0.2 } });
-for (const s of STUFF) if (s.id !== 'mouth') { const tight = AREA.ridge(s.x, s.z) > -6; if (s.id !== 'closed_2') LEVEL.push([s.x, s.z, 0, s.r + (tight ? 0 : 0.6), s.r + (tight ? 1.2 : 3.4)]); } LEVEL.push([MOUTH.x + 0.6, MOUTH.z, 0, 5.4, 9]);
+for (const s of STUFF) if (!['mouth', 'steps_cover'].includes(s.id)) { const tight = AREA.ridge(s.x, s.z) > -6; if (s.id !== 'closed_2') LEVEL.push([s.x, s.z, 0, s.r + (tight ? 0 : 0.6), s.r + (tight ? 1.2 : 3.4)]); } LEVEL.push([MOUTH.x + 0.6, MOUTH.z, 0, 5.4, 9]);
 // where one stands in front of a door, and from there a lane to the nearest path
 const nearest = (x, z) => { let best = [1e9]; for (const p of [...ROADS.slice(0, 5), ...LANES.slice(0, 3)]) for (let i = 1; i < p.line.length; i++) { const [ax, , az] = p.line[i - 1], [bx, , bz] = p.line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), X = ax + dx * t, Z = az + dz * t, d = Math.hypot(X - x, Z - z); if (d < best[0]) best = [d, X, Z]; } return best; };
 export const DOORS = {};
@@ -174,12 +185,12 @@ export const GROWS = [];
   for (const [side, from, step] of [[1.15, 0.02, 0.034], [-1.1, 0.05, 0.047]]) for (let t = from, i = 0; t < 0.93; t += step * (1 + t * 0.9), i++) { const [x, z] = spiral(t, side + (chance(i, 63, side) - 0.5) * 0.3); if (near(x, z, 0.6) || Math.hypot(x - WILD.x, z - WILD.z) < 2.2) continue; put(chance(i, 64, side) > 0.42 ? 'flower_cup' : 'flower_bells', x, z, { tall: 1.9, size: 0.86 + chance(i, 65, side) * 0.24, way: Math.round((chance(i, 66, side) - 0.5) * 40) }); }
   // the meadow around it: tall grass in families, ferns, more flowers here and there, and soft thorns in bloom towards the edges
   for (let i = 0; i < 1500; i++) {
-    const x = -15 + chance(i, 67) * 78, z = 16 + chance(i, 68) * 54, rim = rimDeep(x, z), d = Math.min(along(TRAIL, x, z).far - TRAIL.half, along(LANE, x, z).far - LANE.half); if (rim < 1.2 || !below(x, z) || rimTop(x, z) > -1.4 || d < 0.75 || Math.hypot(x - WILD.x, z - WILD.z) < 3.4 || near(x, z, 0.85)) continue;
+    const x = -15 + chance(i, 67) * 78, z = 16 + chance(i, 68) * 54, rim = rimDeep(x, z), d = Math.min(along(TRAIL, x, z).far - TRAIL.half, along(LANE, x, z).far - LANE.half); if (rim < 1.2 || !below(x, z) || rimTop(x, z) > -1.4 || d < 0.75 || Math.hypot(x - WILD.x, z - WILD.z) < 3.4 || Math.hypot(x - TUNNEL_END.x - 0.6, z - TUNNEL_END.z - 1.4) < 3.9 || near(x, z, 0.85)) continue;
     const lush = rough(x * 0.13 + 2, z * 0.13 + 9), k = chance(i, 69), edge = rim < 5; if (chance(i, 70) > 0.12 + rise(0.4, 0.62, lush) * 0.8) continue;
     const piece = edge && k < 0.3 ? 'thorns_creeping' : k < 0.72 ? ['grass_tall_a', 'grass_tall_b', 'grass_tall_c'][Math.floor(chance(i, 74) * 3)] : k < 0.88 ? 'fern' : k < 0.95 ? 'flower_cup' : 'flower_bells';
     put(piece, x, z, { size: 0.8 + chance(i, 75) * 0.4, way: Math.round((chance(i, 76) - 0.5) * 50), tall: /^flower/.test(piece) ? 1.9 : /^fern|^thorns/.test(piece) ? 0.5 : 1.1 });
   }
-  STUFF.push(...GROWS);
+  STUFF.push(TUNNEL_END, ...GROWS);
 }
 
 // ---- the scratched stones, before the rubble on the stairs: in a line across the way, so that they can be read from where play begins ----
@@ -210,6 +221,8 @@ export const MARK = { id: 'mark', model: 'mark_yavat--0', piece: 'mark_yavat', x
 // the second word on the ground: it runs through under the gate from the town to the ridge. Its line goes through the gap, and what's left of
 // CUT is on the town's side. There's nothing but the line where the gate is
 const CUT = 1.58, LETTER = 1.9; export const KALAM = { key: 'kalam', size: LETTER, cut: CUT, on: (x, y) => { const Z = x < CUT + 1e-6 ? -16.9 + (CUT - x) * LETTER : -19.15 - (x - CUT) * LETTER, X = 2.8 + y * LETTER + (Z + 18) ** 2 / 44; return [X, surface(X, Z) + 0.03, Z]; } };
+// the fourth word: it winds in on the floor before the stone in Umbel's room. Until light runs in it there's nothing in the groove (empty)
+export const MADHAVI = { key: 'madhavi', size: way4.groove_stone.WORD.size, reach: 0.95, empty: true, on: (x, y) => { const [a, b] = way4.groove_stone.WORD.map(x, y); return [GROOVE.x + a, UNDER.y + 0.11, GROOVE.z + b]; } }, GROOVED = way4.groove_stone.SPOTS.walk.map(([a, , b]) => [GROOVE.x + a, GROOVE.z + b]), LIT_UNTIL = way4.groove_stone.SPOTS.lit_until;
 // the seven closed ways as seen from the lookout: a small light over each, also over the ones that lie below, and the curve they make, from the outside in
 export const LIGHTS = [1, 2, 3, 4, 5, 6, 7].map((n) => { const [x, , z] = lock(n).at; return [x, (rimBody(x, z) > 0 ? surface(x, z) : 0) + 8, z]; });
 export const CURVE = (() => { const p = [5, 6, 7, 2, 1, 4, 3].map((n) => LIGHTS[n - 1]), out = [], P = (i) => p[Math.max(0, Math.min(p.length - 1, i))]; for (let i = 0; i < p.length - 1; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)], n = Math.round(Math.hypot(c[0] - b[0], c[2] - b[2]) / 2.6); for (let k = 1; k < n; k++) { const t = k / n; out.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } } return out; })();
@@ -220,7 +233,7 @@ export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({
   ...STUFF.filter((s) => s.id === 'closed_3').map((s) => ({ ...s, id: 'open_3', model: `rubble_open--${s.way}`, piece: 'rubble_open', r: 4.6, tall: 2.2, open: true })),
   ...[1, 2].map((grown) => ({ ...STUFF.find((s) => s.id === 'by_thatch'), id: `by_thatch_${grown}`, model: `garden_patch_${grown}--${STUFF.find((s) => s.id === 'by_thatch').way}`, with: { grown } })),
   ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
-STUFF.push(ROOM);
+STUFF.push(ROOM, UNDER, { id: 'below_madhavi', model: 'small_madhavi--0', piece: 'small_madhavi', x: GROOVE.x - 0.75, y: 0.04, z: GROOVE.z + 0.1, way: 0, r: 0.4, tall: 0.4, open: true, looks: ['near'] });   // the last one is the fourth stone, until Brim takes it
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
 export const FIRE = FIRE_AT, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 

@@ -2,6 +2,22 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 4, under the town (step 4.4, 2026-12-24, tag `way-4`)
+
+**There to play:** interactions 22 to 25, their part of 40, and the scene "calling Umbel".
+
+- **The old steps** behind Candela's house. Brim clears the grass off them, and they lead down to a room with a ring of small glowing mushrooms, and a stone that closes the way on.
+- **Umbel** sleeps there until Lilt rings his chime. He floats along the groove in the floor, and the light comes after his root. Brim walks the rest of माधवी, the big stone sinks into the ground, and he leaves.
+- **The fourth stone** lies behind it. Brim carries it up the steps and sets it by the fire.
+- **The passage** leads on to the hollow and to the tunnel by the bench in the cave, and back.
+- **The first sounds** (`page/sound.mjs`), all made in code: the chime, Lilt's tune, light running along a word, the stone, the grass, Umbel leaving. A browser only lets them begin after a key or a click. On and off is under "tools".
+- **Changed:** what Brim walks up to is offered before whoever walks along with it. Candela, right behind it, used to be in the way of everything else.
+- **Tests:** `look/tests.mjs` runs all of them at the same time, 416 checks in about 10 s, and the one that measures milliseconds alone after the others. For that, `walk-test.mjs` comes in six parts (`part=1` to `part=6`), and without a part it runs all of them as before. A picture in the room takes 11.8 ms on the mini, the slowest of 150 took 14.9 ms. By the old steps one of 150 took 22.4 ms.
+
+**Known and left:** the pieces of way 5 (`way5.cjs`) are in this commit already, because way 4's are drawn with its tools. Nothing in the game uses them yet. And nobody has listened to the sounds yet. The checks only say that each is played at the right moment.
+
+**To undo it:** `git revert` the commit with the tag `way-4`.
+
 ### Way 3, the hollow (step 4.3, 2026-12-24, tag `way-3`)
 
 **There to play:** interactions 18 to 21, their part of 40, and four scenes.

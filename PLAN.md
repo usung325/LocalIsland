@@ -26,6 +26,7 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.4, way 4** | **There to play** (2026-12-24, tag `way-4`). Old steps lead down behind Candela's house. Lilt's chime calls Umbel, who lights part of माधवी, Brim walks the rest, the stone sinks, and a passage leads to the hollow and to the bench. With it come the first sounds |
 | **Step 4.3, way 3** | **There to play** (2026-12-24, tag `way-3`). Candela lays her thread over the scratched stones, Brim gets three of them down from the rubble and pushes them back until तावत् is whole, the stairs open, and Thatch comes home from the garden in the hollow |
 | **Step 4.2, way 2** | **There to play** (2026-12-24, tag `way-2`). Brim and Candela write कालं from both sides of the gate, it lifts, all seven ways can be seen from the lookout, and Oddle comes home |
 | **Step 4.1, way 1** | **There to play** (2026-12-24, tag `way-1`). Candela comes along to the slab, the first mark is under it, and Brim carries the stone with यावत् from the bench up to the fire |
@@ -78,7 +79,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.4
+### Step 4. The story, way by way ← start here, with 4.5
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -114,6 +115,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Round c, Thatch.** The garden, the seed that can be planted, and coming home, with a garden patch by the door.
 
 **4.4 Way 4, under the town** (22 to 25)
+- **All of it is built, and there to play** (2026-12-24, tag `way-4`). What Claude picked is in section 4.
 - **Round a, the place.** Old steps behind Candela's house, a room 12.5 m down, and the stone with the empty groove. Behind the stone the tunnel leads to the hollow and to the bench. The steps are new: the layout only has the two other ends.
 - **Round b, calling Umbel.** He comes only when Lilt's chime rings. (Now he comes for anybody.) He traces the groove with a root, Brim walks the part that the light hasn't reached, and the stone sinks. Nobody comes home. Brim carries up माधवी.
 - The sound starts here, with the chime (section 3).
@@ -299,6 +301,16 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Thatch's house** is the one nearest to the stairs. Its garden patch grows once the seed has been given back, and again after way 4.
 - **The seed** can be planted anywhere in the grass, once. It grows a little with every later way. Or Brim keeps it and gives it back to Thatch.
 - **A scene happens as a whole or not at all.** When the page is closed in the middle of one, it comes again the next time.
+
+**Way 4, as it's built.** Claude's picks:
+- **The old steps** lie behind Candela's house under grass that has grown over them. They're found once Thatch is home: Brim clears the grass away with its weapon.
+- **Lilt has to be there** for the chime, so Brim asks him to walk along (5.4). Down there he stays until Umbel has come and gone. Candela always comes along.
+- **Umbel's place** is in the room under the town now, not at the cave mouth. Nobody but the chime gets him out of the ground.
+- **The word** is lit up to three fifths by Umbel. Brim walks the rest, and has to come within 0.95 m of a stroke, because they swing out far. A pale dot shows the next piece.
+- **The small stone** with माधवी lies in the passage behind the big one that sank.
+- **The passage** has two ends, and one picks: the hollow, where it comes out behind the garden's palms, and the bench in the cave. From both one gets back.
+- **Sounds** are made by the page itself: the chime, Lilt's tune, the light, the stone, the grass. They're switched off under "tools".
+- **Whoever walks along** is offered last. The first thing Brim can do is always what it walked up to.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

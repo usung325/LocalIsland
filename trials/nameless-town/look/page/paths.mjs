@@ -5,7 +5,7 @@ import * as G from './geo.mjs';
 
 const DEAR = [3, 1.7, 1.2, 1], ROOM = DEAR.length - 1;   // what a metre costs with a wall right beside it, and with one, two and three free spots in between
 const steep = (from, to, far) => Math.abs(to - from) >= 0.1 + far * 1.25;   // as in walker.mjs, over the same distance
-const INSIDE = { x0: G.ROOM.x - 4, x1: G.ROOM.x + 4, z0: G.ROOM.z - 4, z1: G.ROOM.z + 4 };
+const INSIDE = { x0: G.ROOM.x - 4, x1: G.ROOM.x + 4, z0: G.ROOM.z - 4, z1: G.ROOM.z + 4 }, BELOW = { x0: G.UNDER.x - 5, x1: G.UNDER.x + 5, z0: G.UNDER.z - 5, z1: G.UNDER.z + 4 };
 
 function grid(ground, { x0, x1, z0, z1 }, K) {
   const W = Math.round((x1 - x0) / K), D = Math.round((z1 - z0) / K), N = W * D, MORE = 0.25 / K;   // MORE: how many steps of this grid are one of 25 cm
@@ -101,10 +101,10 @@ function grid(ground, { x0, x1, z0, z1 }, K) {
 }
 
 export function makePaths(ground) {
-  const town = grid(ground, G.BOUNDS, 0.25), room = grid(ground, INSIDE, 0.0625), of = (x) => (G.indoors(x) ? room : town);
+  const town = grid(ground, G.BOUNDS, 0.25), room = grid(ground, INSIDE, 0.0625), under = grid(ground, BELOW, 0.125), of = (x) => [town, room, under][G.indoors(x)];
   return {
     find: (a, b, how) => (G.indoors(a[0]) === G.indoors(b[0]) ? of(a[0]).find(a, b, how) : null),   // whoever has to get to the other side is put there
-    learn: (ms, x, z) => town.learn(ms, x, z) && room.learn(ms, G.ROOM.x, G.ROOM.z + 0.6), forget: (x, z, r) => of(x).forget(x, z, r), get looked() { return town.looked + room.looked; },
+    learn: (ms, x, z) => town.learn(ms, x, z) && room.learn(ms, G.ROOM.x, G.ROOM.z + 0.6) && under.learn(ms, G.UNDER.x, G.UNDER.z + 0.6), forget: (x, z, r) => of(x).forget(x, z, r), get looked() { return town.looked + room.looked + under.looked; },
     long: (from_, way) => way.reduce(([sum, a], b) => [sum + Math.hypot(b[0] - a[0], b[1] - a[1]), b], [0, from_])[0],
   };
 }
