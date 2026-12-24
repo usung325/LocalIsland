@@ -16,8 +16,9 @@ import way2 from '../models/assets/way2.cjs';
 import way3 from '../models/assets/way3.cjs';
 import way4 from '../models/assets/way4.cjs';
 import way5 from '../models/assets/way5.cjs';
+import way6 from '../models/assets/way6.cjs';
 
-export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden, ...writing, ...glow, ...way2, ...way3, ...way4, ...way5 }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
+export const PIECES = { ...houses, ...home, ...decaying, ...caves, ...closed, ...spring, ...props, ...garden, ...writing, ...glow, ...way2, ...way3, ...way4, ...way5, ...way6 }, COLOURS = W.COLOURS, SUN = W.SUN, light = W.light;
 export const LOOKS = { near: {}, mid: { res: 0.15 }, far: { res: 0.4 }, cut: { below: 0.95 } };   // from close by, from further back, from far away, and cut off low when it's in the way
 const CAM = { cam: { target: [0, 2, 0], dist: 24, pitch: 0.4, yaw: 0 }, detail: 14, radius: 7 };
 

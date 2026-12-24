@@ -2,6 +2,20 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 6, the far shelf (step 4.6, 2026-12-24, tag `way-6`)
+
+**There to play:** interactions 31 to 34, what the others say about Tavi, and the scenes "the bridge" and "Tavi".
+
+- **New land:** the bridge with its gap, the far shelf behind it, 4 m further down, and the stair into the cloud.
+- **The line** (`line.mjs`): 104 short pieces that hang, get thrown, get tied and bend into the word. Brim's feet follow the same curve while it crosses.
+- **The gate** opens from behind. Brim fits under it, Candela doesn't.
+- **Tavi** waits behind the gate, says so when the line is tied, shows the two the stair, gets the clasp back and walks home over the bridge with them. The sixth stone stands by the fire.
+- **Tests:** a block for way 6 in `ways-test.mjs` (every option, word for word, and the line itself) and one in `walk-test.mjs` (the gap and the gate keep everybody where they should be, and open they don't). All tests together: 498 checks in about 13 s. A picture at the bridge takes 9 ms on the mini.
+
+**Known and left:** once Brim is across with the line, there's no way back before the bridge is whole. It can always go on from there. Nobody has listened to the sounds yet.
+
+**To undo it:** `git revert` the commit with the tag `way-6`.
+
 ### Way 5, the deep gallery (step 4.5, 2026-12-24, tag `way-5`)
 
 **There to play:** interactions 26 to 30, what the others say about Pip, and the scene "Pip".

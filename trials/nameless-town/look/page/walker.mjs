@@ -27,10 +27,11 @@ export function makeGround(solids) {
   const DOORSTEP = G.ROOM.z + 2.45;   // Candela's room ends in its doorway. What's beyond that is only the outside of the model
   // what's true for Brim alone: it fits through the gap under the gate, once it may (tight). But not on past the marks while the gate is shut
   let tight = () => false; const news = [], shut = () => !gone('closed_2'), behind = ([x, , z]) => shut() && z < G.GATE.z && ((x > -1.2 && x < 5.6) || (G.AREA.ridge(x, z) > 0 && G.surface(x, z) > 1.5)), low = (x, z) => shut() && Math.abs(x - G.GATE.gap) < 0.8 && Math.abs(z - G.GATE.z) < 0.8, PAST = -23.2;
+  let low6 = false; const thin_ = (thin) => thin && low6;   // Brim slips under the gate of way 6 only when the story sends it there
   const sealed = (x, z) => G.indoors(x) === 2 && z < G.GROOVE.z + 0.42 && Math.abs(x - G.GROOVE.x) < 1.7 && !gone('groove_stone');   // the stone with the groove, while it closes the passage
-  const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x) === 1) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && G.steps(x, z) > 0.12 && !sealed(x, z) && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
+  const free = (x, z, thin = false) => !(z > DOORSTEP && G.indoors(x) === 1) && G.rimBody(x, z) > 0.45 && G.pit(x, z) > 0.12 && G.hatch(x, z) > 0.12 && G.steps(x, z) > 0.12 && !sealed(x, z) && !G.railing(x, z) && !(G.barred(x, z) && !thin_(thin) && !gone('far_gate')) && !blocked(x, z, thin && tight()) && !(thin && z < PAST && z > PAST - 1.5 && x > -4 && x < 9 && shut());   // nobody steps into a hole by themselves
   // the cliffs beside the gate. How steep the spot itself is has to count, or many small steps would add up to a way over them
-  const cliff = (x, z) => (G.AREA.ridge(x, z) > -4 || (z > 8 && z < 74 && G.rimDeep(x, z) > -4 && (G.rimTop(x, z) < 2 || (x > 12 && z > 17)))) && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
+  const cliff = (x, z) => (G.AREA.ridge(x, z) > -4 || (z > 8 && z < 122 && G.rimDeep(x, z) > -4 && (G.rimTop(x, z) < 2 || (x > 12 && z > 17)))) && Math.hypot(G.surface(x + 0.12, z) - G.surface(x - 0.12, z), G.surface(x, z + 0.12) - G.surface(x, z - 0.12)) > 0.24 * 1.5;
   const stand = (x, z) => free(x, z) && !cliff(x, z);
   // from one spot to the next: free, and not too steep. Whoever stands where nobody can stand may always get out, and down from a cliff
   const may = (x, z, X, Z, thin) => { if (!free(X, Z, thin)) return !free(x, z, thin); const up = G.surface(X, Z) - G.surface(x, z); return Math.abs(up) < 0.1 + Math.hypot(X - x, Z - z) * 1.25 && (!cliff(X, Z) || (up <= 0 && cliff(x, z))); };
@@ -40,7 +41,7 @@ export function makeGround(solids) {
     for (const t of TURNS) { const c = Math.cos(t), s = Math.sin(t), l = long * Math.max(0.12, c), X = x + (dx * c + dz * s) * l, Z = z + (dz * c - dx * s) * l; if (may(x, z, X, Z, thin) && also(X, Z)) return [X, Z]; }
     return null;
   }
-  return { behind, low, news, changed(...where) { news.push(where); }, set tight(f) { tight = f; }, free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; }, set gone(f) { gone = f; } };
+  return { behind, low, news, set slips(on) { low6 = on; }, changed(...where) { news.push(where); }, set tight(f) { tight = f; }, free, stand, may, step, blocked, height: G.surface, get opened() { return opened; }, set opened(on) { opened = on; }, set gone(f) { gone = f; } };
 }
 
 // ---- the rounds. A stop: where, how to get there, what to do there and for how many seconds, and which way to look ----
@@ -64,8 +65,9 @@ export const RESIDENTS = {
   oddle: { paces: { walk: 0.42, run: 0.8 }, round: [stop(6.2, -12.6, 'walk', 'look', 22, 195), stop(3, -11.6, 'walk', 'watch', 26, 182), stop(1.4, -8), stop(1.6, -4.4), stop(0.7, -1.4, 'walk', 'sit', 45, 105), stop(1.6, -4.4), stop(1.4, -8)] },
   thatch: { paces: { walk: 0.36, run: 0.7 }, round: [stop(7.1, 17.1, 'walk', 'tend', 34, 170), stop(5.6, 17.4, 'walk', 'hum', 24, 20), stop(2.2, 14.5), stop(1.7, 8.6), stop(-1.2, 1.9, 'walk', 'sit', 40, 110), stop(1.7, 8.6), stop(2.2, 14.5)] },
   pip: { paces: { walk: 0.5, run: 0.95 }, round: [stop(-2.9, -12.8, 'walk', 'hum', 24, 20), stop(-1.6, -8), stop(-1.9, -0.3, 'walk', 'light', 12, 215), stop(-1.5, 3), stop(-0.2, 11, 'walk', 'light', 12, 215), stop(-0.2, 6.4, 'walk', 'look', 16, 60), stop(-1.5, 3), stop(-1.6, -8)] },
+  tavi: { paces: { walk: 0.55, run: 1.1 }, round: [stop(-5.4, 19.6, 'walk', 'look', 26, 150), stop(-2.6, 17.4, 'walk', 'think', 22, 60), stop(0.4, 13.4), stop(1.2, 7.4), stop(2.4, 3.2, 'walk', 'look', 18, 170), stop(-1, 2.4, 'walk', 'sit', 40, 110), stop(1.2, 7.4), stop(0.4, 13.4)] },
 };
-const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9, thatch: 1.7, pip: 2.1 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
+const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9, thatch: 1.7, pip: 2.1, tavi: 2.2 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
 const NEAR = 0.42, MOVING = /walk|run|fly/, CARRY = { stand: 'carry', walk: 'carry_walk', run: 'carry_run' };   // nobody comes nearer to anybody than this, and what Brim does instead while it has something in its hands
 const LEGS = { walk: 1 / SPEED.walk, run: 0.36 / 0.86 };   // seconds of the move for each metre, so that its legs go as far as it goes. The one for running is the cave's
 const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] : at) : at.at);

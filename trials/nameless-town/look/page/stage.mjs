@@ -7,8 +7,9 @@ import brim from '../models/brim.cjs';
 import home from '../models/assets/home.cjs';
 import decaying from '../models/assets/decaying.cjs';
 import { PIECES } from './pieces.mjs';
+import { footing, linePoints, WALK, NEAR_TIE, FAR_TIE } from './line.mjs';
 
-const TALL = { brim: 0.6, candela: 1, lilt: 0.7, umbel: 1.5, oddle: 0.86, thatch: 0.8, pip: 0.62 }, BASE = 0.62;   // BASE: the side that scenes are seen from, the one play begins with
+const TALL = { brim: 0.6, candela: 1, lilt: 0.7, umbel: 1.5, oddle: 0.86, thatch: 0.8, pip: 0.62, tavi: 0.95 }, BASE = 0.62;   // BASE: the side that scenes are seen from, the one play begins with
 const TOGETHER = 360;   // seconds that Lilt walks along. Then he goes back to where he sings
 const INSIDE = home.home_furnished.SPOTS, RUIN = decaying.decaying_house.SPOTS, HANGS = 2.3;   // HANGS: how high the ornament is on its thread
 const inRoom = ([x, y, z]) => [G.ROOM.x + x, G.ROOM.y + y, G.ROOM.z + z], inRuin = ([x, y, z]) => { const [a, b] = G.turned([x, z], G.RUIN.way, G.RUIN.size); return [G.RUIN.x + a, G.RUIN.y + y * G.RUIN.size, G.RUIN.z + b]; }, of = ({ at, turn }) => ({ at: inRoom(at), turn });
@@ -54,6 +55,15 @@ Object.assign(PLACES, {
   'stone madhavi below': { at: [GX - 0.75, 0.15, GZ_ + 0.1], tip: 0.8 }, passage: { at: [GX + 0.25, 0, GZ_ - 0.75], tip: 1.3 }, 'in the passage': { at: [GX + 0.2, 0, GZ_ - 0.2], turn: 0 }, 'candela in the passage': { at: [GX - 0.7, 0, GZ_ + 0.9], turn: 0 }, 'lilt in the passage': { at: [GX + 0.95, 0, GZ_ + 1.0], turn: 0 },
   'tunnel end': { at: atEnd(0, 0.2), tip: 1.6 }, 'out of the tunnel': { at: atEnd(0, 1.5), turn: G.TUNNEL_END.way }, 'candela out of the tunnel': { at: atEnd(-0.95, 1.9), turn: G.TUNNEL_END.way }, 'lilt out of the tunnel': { at: atEnd(0.95, 1.9), turn: G.TUNNEL_END.way },
 });
+// way 6: the bridge and the far shelf. onSpan: a across it, b along it. way: which way one looks there, 0 is along it to the far side
+const onSpan = (a, b, way, y = 0) => { const [x, z] = G.spanned(a, b); return { at: [x, G.BRIDGE.y + y, z], ...(way !== undefined && { turn: G.BRIDGE.way + way }) }; }, atStair = (x, z, turn, y = 0) => ({ at: [G.STAIR.x + x, G.STAIR.y + y, G.STAIR.z + z], ...(turn !== undefined && { turn }) }), { gate: BARS } = G.BRIDGE, HERE = PIECES.far_stair.SPOTS.clasp;
+Object.assign(PLACES, {
+  'the gap': { ...onSpan(0, 0, undefined, 0.2) }, 'near post': { ...onSpan(-1.75, -3.35, undefined, 0.5), tip: 1.6 }, 'far post': { ...onSpan(1.75, 3.35, undefined, 0.5), tip: 1.6 }, 'far rim': { ...onSpan(-1.4, 4.4, undefined, 0.3), tip: 0.8 }, 'gate post': { ...onSpan(-1.3, BARS, undefined, 0.8), tip: 1.6 }, 'far gate': { ...onSpan(0, BARS, undefined, 1), tip: 1.5 },
+  'brim at the gap': onSpan(0.55, -4.3, -40), 'candela by the post': onSpan(-0.85, -3.95, -70), 'candela throws': onSpan(-0.75, -3.35, 0), 'before the line': onSpan(-1.0, -2.95, -30), 'at the far post': onSpan(1.05, 3.55, 85), 'at the far rim': onSpan(-1.0, 4.4, -90), 'at the gate post': onSpan(-0.85, BARS - 0.75, -40), 'before the gate': onSpan(0, BARS - 0.8, 0), 'behind the gate': onSpan(0, BARS + 0.95, 180),
+  'tavi waits': onSpan(0.7, BARS + 2.3, 190), 'brim meets tavi': onSpan(-0.35, BARS + 1.55, 50), 'candela meets tavi': onSpan(-1, BARS + 0.95, 40),
+  'the stair': atStair(0, 0.8, undefined, -0.6), 'down the stair': atStair(-0.3, 6, undefined, -4), clasp: { ...atStair(HERE[0], HERE[2], undefined, 0.1), tip: 0.55 }, 'by the clasp': atStair(HERE[0] + 0.05, HERE[2] - 0.36, 0), 'tavi at the stair': atStair(-0.85, -1.0, 20), 'brim at the stair': atStair(0.15, -1.75, 0), 'candela at the stair': atStair(1.45, -1.55, 340),
+  'tavi on the bridge': onSpan(0.1, 3.6, 180), 'brim on the bridge': onSpan(-0.85, 4.2, 180), 'candela on the bridge': onSpan(0.85, 4.7, 180), 'tavi over the bridge': onSpan(0.1, -0.6, 180), 'brim over the bridge': onSpan(-0.85, -0.2, 180), 'candela over the bridge': onSpan(0.85, 0.3, 180),
+});
 for (const [name, h] of Object.entries(G.HOMES)) {
   const s = G.STUFF.find((o) => o.id === h.house), [x, z] = G.DOORS[h.house], put = (a, b) => { const [p, q] = G.turned([a, b], s.way); return [x + p, 0, z + q]; }; Object.assign(PLACES, { [`${name} at the door`]: { at: put(-0.1, 0.45), turn: s.way + 180 }, [`brim at ${name}'s`]: { at: put(-0.75, 1.15), turn: s.way + 150 }, [`candela at ${name}'s`]: { at: put(0.75, 1.35), turn: s.way + 200 }, [`${name}'s house`]: { at: [x, 1.1, z] } });
 }
@@ -63,7 +73,7 @@ G.DOORLAMPS.slice(0, 2).forEach(({ of, lamp, stand, watch }, i) => { const n = [
 export function makeStage(app, talk, { flag, raise, hold, where = () => null }) {
   const { walker } = app, waiting = []; let clock = 0, scene = false, giver = null, since = 0;
   const who = (name) => ({ at: walker[name].at, turn: walker[name].turn, tall: TALL[name] }), spot = (name) => (walker[name] && TALL[name] ? who(name) : { ...PLACES[name], tall: 0 });
-  let perch = 0; const moved = { doors: 0, rubble: null, groove: { move: 'stand', since: 0 }, gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
+  let perch = 0; const moved = { line: null, halves: 0, middle: null, farGate: null, doors: 0, rubble: null, groove: { move: 'stand', since: 0 }, gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
   const EASE = { gather: 1, stand: 2.5, drift: 1.5 }, set = (what, move) => { if (moved[what].move !== move) moved[what] = { move, since: clock, ...(what === 'shapes' && { ease: EASE[move] }) }; }, indoors = (name) => G.indoors(walker[name].at[0]) === 1, under = (name) => G.indoors(walker[name].at[0]) === 2;   // in her room, and in Umbel's under the town
   const until = (ready, most = 60) => new Promise((done) => waiting.push({ ready, done, since: clock, most })), wait = (secs) => { const end = clock + secs; return until(() => clock >= end, secs + 1); };
 
@@ -171,7 +181,7 @@ export function makeStage(app, talk, { flag, raise, hold, where = () => null }) 
     map(more) { app.map = more ? { lights: [1, 2, 3, 4, 5, 6, 7], curve: false, ...app.map, ...more, since: clock } : null; }, heaven(on) { app.heaven = on; },
 
     // ---- coming home. waits: where somebody is until then ----
-    waits(name) { if (flag(`${name} home`)) return null; if (name === 'pip') return { at: [-5, -80, -16], turn: 0, move: 'stand' }; if (name === 'thatch') return { ...PLACES['in the garden'], move: Math.floor(clock / 14) % 2 ? 'tend' : 'hum' }; const up = flag('scene: the lookout'), { at, turn } = PLACES[up ? 'oddle stands' : 'oddle sits']; return { at, turn, move: up ? 'watch' : 'sit' }; },
+    waits(name) { if (flag(`${name} home`)) return null; if (name === 'pip') return { at: [-5, -80, -16], turn: 0, move: 'stand' }; if (name === 'tavi') { const met = flag('scene: Tavi'), { at, turn } = PLACES[met ? 'tavi at the stair' : 'tavi waits']; return { at, turn, move: met && Math.floor(clock / 9) % 2 ? 'think' : 'look' }; } if (name === 'thatch') return { ...PLACES['in the garden'], move: Math.floor(clock / 14) % 2 ? 'tend' : 'hum' }; const up = flag('scene: the lookout'), { at, turn } = PLACES[up ? 'oddle stands' : 'oddle sits']; return { at, turn, move: up ? 'watch' : 'sit' }; },
     arrive(places) { for (const [name, place] of Object.entries(places)) { const { at, turn } = PLACES[place]; walker.put(walker[name], at[0], at[2], turn); walker.direct(name, { turn }); } },
 
     // ---- the stones before the rubble, and the hollow ----
@@ -187,6 +197,29 @@ export function makeStage(app, talk, { flag, raise, hold, where = () => null }) 
     },
     rolled(what) { if (what === 'wrong') raise('pushed wrong'); }, async settles() { moved.rubble = { since: clock }; await wait(1.1); raise('way 3 open'); walker.ground.changed(G.lock(3).at[0], G.lock(3).at[2], 6); await wait(1.7); moved.rubble = null; },
     async gets(what) { walker.act('pick', { secs: brim.HOLD.over.pick, at: [[brim.HOLD.takes, () => hold(what)]] }); await wait(brim.HOLD.over.pick + 0.05); },   // something small that somebody has laid down for Brim
+
+    // ---- the bridge: Candela's line, and what the two do with it. What's in the save says how far they are, and line (below) where it is right now ----
+    across: () => { const [x, , z] = walker.brim.at; return !G.indoors(x) && z > 70 && G.acrossOf(x, z)[1] > 0; }, hauls: () => flag('line thrown') && !flag('line tied') && !scene && stage.across(),   // hauls: Brim has the end in its hands
+    get line() { return !flag('line thrown') && !moved.line ? null : moved.line ?? (flag('bridge whole') ? { how: 'drawn' } : flag('line tied') ? { how: 'tied' } : stage.across() ? { how: 'held' } : { how: 'loose' }); },
+    async throws() { moved.line = { how: 'fly', since: clock, secs: 1.5 }; app.sound?.play('grass'); await wait(1.6); moved.line = { how: 'loose' }; await wait(0.2); wait(0.5).then(() => { if (moved.line?.how === 'loose') moved.line = null; }); },
+    // up onto the line, along it with small steps, and down on the far side
+    async crosses() {
+      const b = walker.brim, set = ([a, y, l]) => { const [x, z] = G.spanned(a, l); b.at = [x, G.surface(x, z), z]; b.lift = perch = Math.max(0, y + G.BRIDGE.y - b.at[1]); };
+      const hop = async (to, secs, high) => { const [x, , z] = b.at, [a0, b0] = G.acrossOf(x, z), y0 = b.lift; const t0 = clock; walker.act('rise', { secs: secs * 0.55 }); walker.act('fall', { secs: secs * 0.45 }); walker.act('land', { secs: 0.18 }); await until(() => { const t = Math.min(1, (clock - t0) / secs); set([a0 + (to[0] - a0) * t, y0 + (to[1] - y0) * t + high * 4 * t * (1 - t), b0 + (to[2] - b0) * t]); return t >= 1; }, secs + 1); await wait(0.16); };
+      walker.look('brim', PLACES['far post'].at); await wait(0.3); await hop(footing(WALK[0]), 0.44, 0.35); await wait(0.25); const secs = 5.2, t0 = clock; let step = 0;
+      const [p, q] = WALK.map((t) => footing(t)), [px, pz] = G.spanned(p[0], p[2]), [qx, qz] = G.spanned(q[0], q[2]); walker.direct('brim', { move: 'walk', turn: Math.atan2(qx - px, qz - pz) / G.DEG });
+      await until(() => { const u = Math.min(1, (clock - t0) / secs), t = WALK[0] + (WALK[1] - WALK[0]) * u, sway = 0.035 * Math.sin((clock - t0) * 3.1) * Math.sin(u * Math.PI), [a, y, l] = footing(t); set([a + sway, y + 0.02, l]); moved.line = { how: 'loose', on: t }; if (Math.floor(u * 9) !== step) { step = Math.floor(u * 9); app.sound?.play('bit', { n: step }); } return u >= 1; }, secs + 1);
+      walker.direct('brim', {}); moved.line = null; await hop([-0.3, 0, 4.0], 0.36, 0.2); b.lift = perch = 0;
+    },
+    knot: () => { walker.act('give', { secs: 0.9 }); return wait(0.55); },
+    async knots(place) { await stage.knot(); const { at: [x, y, z] } = PLACES[place], [a, b] = G.acrossOf(x, z); moved.line = { how: 'held', to: [a, y - G.BRIDGE.y, b] }; app.sound?.play('bit', { n: 2 }); await wait(1.5); wait(1.2).then(() => { if (moved.line?.how === 'held') moved.line = null; }); },
+    async ties() { await stage.knot(); moved.line = { how: 'tied' }; app.sound?.play('bit', { n: 9 }); await wait(0.6); },
+    // both draw their ends, the line bends, and each half of the word lights up with it
+    async bends(secs) { const t0 = clock; moved.line = { how: 'bend', since: clock, secs }; app.sound?.play('light', { secs }); await until(() => { moved.halves = Math.min(G.HALVES, Math.floor(((clock - t0) / secs) * G.HALVES + 0.35)); return clock - t0 >= secs; }, secs + 1); moved.halves = G.HALVES; moved.line = { how: 'drawn' }; },
+    async closes() { moved.middle = { since: clock }; app.sound?.play('stone'); await wait(3.3); raise('bridge whole'); G.BRIDGE.whole = true; walker.ground.changed(G.BRIDGE.x, G.BRIDGE.z, 5); },
+    async slips() { const [x, , z] = walker.brim.at; if (G.acrossOf(x, z)[1] > G.BRIDGE.gate) return; await stage.go('brim', 'before the gate');   // (closed in the middle of it, Brim can be behind it already)
+      walker.ground.slips = true; const { at, turn } = PLACES['behind the gate'], way = walker.direct('brim', { to: [at[0], at[2]], turn, straight: true }); await until(() => way.done, 6); walker.ground.slips = false; },
+    async opensGate() { walker.act('give', { secs: 0.9 }); await wait(0.5); moved.farGate = { since: clock }; app.sound?.play('stone'); await wait(2.7); raise('way 6 open'); const { at: [x, , z] } = PLACES['far gate']; walker.ground.changed(x, z, 3); },
 
     // ---- Lilt ----
     lilt: () => walker.lilts, with: (name) => stage.far(name) < 7,

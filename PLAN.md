@@ -26,6 +26,7 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.6, way 6** | **There to play** (2026-12-24, tag `way-6`). The hollow goes on to a bridge with a gap. Candela throws her line across, Brim walks over on it and ties it, the two draw the word that's half on each post, the bridge closes, and Tavi comes home |
 | **Step 4.5, way 5** | **There to play** (2026-12-24, tag `way-5`). Brim finds the order of the six lamps in the deep gallery alone and leaves Candela a map, she tries it twice and learns, they light the last lamp together, and Pip comes home and lights a lamp at every door |
 | **Step 4.4, way 4** | **There to play** (2026-12-24, tag `way-4`). Old steps lead down behind Candela's house. Lilt's chime calls Umbel, who lights part of माधवी, Brim walks the rest, the stone sinks, and a passage leads to the hollow and to the bench. With it come the first sounds |
 | **Step 4.3, way 3** | **There to play** (2026-12-24, tag `way-3`). Candela lays her thread over the scratched stones, Brim gets three of them down from the rubble and pushes them back until तावत् is whole, the stairs open, and Thatch comes home from the garden in the hollow |
@@ -80,7 +81,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.6
+### Step 4. The story, way by way ← start here, with 4.7
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -129,6 +130,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - This is the first of the dungeon loop that Yoo Sung described (section 3): a solo run, what's shared, and her own runs. In step 5 the 9B takes over her side of it.
 
 **4.6 Way 6, the far shelf** (31 to 34)
+- **All of it is built, and there to play** (2026-12-24, tag `way-6`). What Claude picked is in section 4.
 - **Round a, the place.** A bridge with a gap in the middle, a post on each side, and the far shelf, 69 x 41 m, with the stair that goes down into the cloud.
 - **Round b, the line.** Candela throws it, Brim balances across and ties it to the far post. Both draw their end around their post, the line bends into a curve, and आगच्छति is whole. The gate opens from the far side.
 - **Round c, Tavi.** The clasp, the stair, and coming home, with a pale mask by the door.
@@ -323,6 +325,15 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Her tries:** the first time she gets one lamp right, the second time two. What she knows is in the save, for the 9B in 5.6. After that the two take turns.
 - **Pip's house** is the one next to the old steps. Pip's own lamp stays lit in the gallery.
 - **The doors:** all eleven get a small lamp, the empty houses too ("Just in case"). It's evening whenever the story goes on, so they're lit from then on. By day they're put away.
+
+**Way 6, as it's built.** Claude's picks:
+- **The way there** goes on past the garden, to the south edge of the hollow. The bridge is level, and the 4 m down to the shelf come behind its gate, as a slope.
+- **The line** is a thing of its own: it hangs loose, lies in Brim's hands, is tied, bends and gets drawn, and it's always drawn from where its ends really are.
+- **Brim crosses by itself** once one says so, in about 5 s. Nobody can fall off.
+- **Wrong places to tie it** are the edge of the bridge and the gate. The line comes loose again and Candela says where.
+- **The word** lights up in both halves at the same time, while the line bends. Then the middle of the bridge comes up, and the line stays there, glowing.
+- **The clasp** lies at the top of the stair. Tavi only walks home once they have it back. (Yoo Sung's file has it both in the scene and in 32.2: it's said once, when Brim picks it up.)
+- **Tavi's house** is the one in the north of the town. The pale mask hangs next to its door.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.
