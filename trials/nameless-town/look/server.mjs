@@ -1,6 +1,6 @@
 // Serves the town's page (/), and the cave seen from the side (/cave), and keeps the game's one save. It listens on this computer and on Tailscale only, never on
 // the home network, and it has nothing private on it, so it needs no key: everybody there can look, and only this computer can write to the save.
-//   node server.mjs [--port 7180] [--save <folder>] [--no-bake], or ../start.command.   For tests: a folder of their own, and nothing baked
+//   node server.mjs [--port 7180] [--save <folder>] [--sounds <folder>] [--no-bake], or ../start.command.   For tests: a folder of their own, and nothing baked
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,9 +14,11 @@ if (import.meta.main && !fs.existsSync(path.join(INK, 'dist', 'ink-studio.bake.j
 const option = (name, otherwise) => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : otherwise; }, PORT = Number(option('--port', 7180));
 
 // what can be fetched, and from where. Nothing else can be reached
-const MOUNTS = [['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/baked/', path.join(HERE, 'baked')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
+const SOUNDS = path.resolve(option('--sounds', path.join(HERE, 'sounds')));   // Yoo Sung's sound files, one for each cue (sounds/README.md)
+const MOUNTS = [['/sounds/', SOUNDS], ['/page/', path.join(HERE, 'page')], ['/models/', path.join(HERE, 'models')], ['/baked/', path.join(HERE, 'baked')], ['/ink/dist/', path.join(INK, 'dist')], ['/ink/src/', path.join(INK, 'src')]];
 const FILES = { '/': path.join(HERE, 'page', 'index.html'), '/cave': path.join(HERE, 'page', 'cave.html'), '/side': path.join(HERE, 'page', 'side.html'), '/ink/webgl.mjs': path.join(INK, 'webgl.mjs'), '/ink/webgpu.mjs': path.join(INK, 'webgpu.mjs'), '/ink/show-control.mjs': path.join(INK, 'show-control.mjs') };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream', '.ttf': 'font/ttf', '.json': 'application/json; charset=utf-8' };
+const HEARD = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.aac': 'audio/aac', '.flac': 'audio/flac' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.cjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream', '.ttf': 'font/ttf', '.json': 'application/json; charset=utf-8', ...HEARD };
 
 function find(url) {
   if (FILES[url]) return FILES[url];
@@ -100,7 +102,8 @@ function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return say(405, 'not allowed');
   let url; try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return say(400, 'bad request'); }
   if (url === '/save') return tellSave(req, res);
-  const file = find(url), type = file && TYPES[path.extname(file)];
+  if (url === '/sounds') { let files = []; try { files = fs.readdirSync(SOUNDS).filter((f) => !f.startsWith('.') && path.extname(f).toLowerCase() in HEARD).sort(); } catch { /* there are none */ } return sendJson(res, { code: 200, files }, req.method !== 'HEAD'); }
+  const file = find(url), type = file && TYPES[path.extname(file).toLowerCase()];
   if (!type) return say(404, 'not found');
   const ready = path.extname(file) === '.bin' ? `${file}.gz` : null;   // baked things are zipped already, and never change under the same address
   let st; try { st = fs.statSync(ready || file); } catch { return say(404, 'not found'); }

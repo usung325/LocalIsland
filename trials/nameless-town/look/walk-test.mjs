@@ -103,7 +103,7 @@ if (part(2)) {
 if (part(6)) {
   const FROM = [['the cave mouth', [-55.4, 8.3], [35.8, 5.2]], ['the ruin', [35.8, 5.2], [-10.9, 7.6]], ['the dunes', [-88, -5.6], [2, -14.6]], ['the gate', [2, -14.6], [35.6, 5.6]], ['the slab', [-25.4, 5.4], [35.8, 5.2]]], times = [];
   for (const [name, a, b] of FROM) {
-    let first = 1e9, again = 1e9, long = 0, way; for (let i = 0; i < 3; i++) { const fresh = makePaths(ground), t0 = performance.now(); way = fresh.find(a, b); const t1 = performance.now(); fresh.find(a, b); first = Math.min(first, t1 - t0); again = Math.min(again, performance.now() - t1); long = way && fresh.long(a, way); }   // the best of three, or whatever else the mini is doing would count
+    let first = 1e9, again = 1e9, long = 0, way; for (let i = 0; i < 8; i++) { const fresh = makePaths(ground), t0 = performance.now(); way = fresh.find(a, b); const t1 = performance.now(); fresh.find(a, b); first = Math.min(first, t1 - t0); again = Math.min(again, performance.now() - t1); long = way && fresh.long(a, way); }   // the best of eight, or whatever else the mini is doing would count
     times.push({ long, first, again }); if (!way || way.at(-1).some((v, i) => v !== b[i])) check(`there's a way from ${name}`, false);
   }
   const near = times.filter((x) => x.long < 65); check('a way of 60 m is found quickly, even where nobody has looked yet', near.every((x) => x.first < 15) && times.every((x) => x.again < 4), times.map((x) => `${x.long.toFixed(0)} m ${x.first.toFixed(1)} ms, then ${x.again.toFixed(1)}`).join(' | '));

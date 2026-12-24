@@ -246,7 +246,7 @@ Measured flat out at 1440 x 900, while other work was running on the mini. In pl
 | `look/page/gallery.mjs`, `look/gallery-test.mjs` | the deep gallery: its lamps and their order, how somebody finds a way from ledge to ledge, and Candela taking turns with Brim. And the test for it |
 | `look/page/line.mjs` | Candela's line over the gap in the bridge: where it is at every moment, and where Brim's feet are on it |
 | `look/page/row.mjs` | the scratched stones before the rubble: how they're pushed, and when one is in its gap |
-| `look/page/sound.mjs` | the sounds, made out of tones and noise, and whether they're on |
+| `look/page/sound.mjs` | which sound comes when, and whether they're on. The files are Yoo Sung's, in `look/sounds/`, one for each cue (`README.md` there) |
 | `look/page/stage.mjs`, `shot.mjs`, `talk.mjs` | what a scene can do (go there, look at that, give this), the scene camera, and the boxes with the words and the choices |
 | `look/page/save.mjs` | the saved game: kept on the mini, and in the tab for a guest |
 | `look/tests.mjs` | runs all the tests below and above at the same time |

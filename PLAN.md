@@ -37,7 +37,7 @@ Everything runs on the Mac mini.
 
 **Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
 
-**Waiting for Yoo Sung:** playing all seven ways. "After all Ways r done stop n let me test game" (2026-12-24), so 4.8 and everything after it wait until Yoo Sung has played and says to go on. What's off gets fixed first. Fixed so far (2026-12-24): everything being see-through while the camera turned (Yoo Sung: "its fixed"), and Brim only looking to the right from the side.
+**Waiting for Yoo Sung:** playing all seven ways. "After all Ways r done stop n let me test game" (2026-12-24), so 4.8 and everything after it wait until Yoo Sung has played and says to go on. What's off gets fixed first. Fixed so far (2026-12-24): everything being see-through while the camera turned (Yoo Sung: "its fixed"), and Brim only looking to the right from the side. **Yoo Sung has played all seven ways through** (2026-12-24), and what was missing is built: one can always ask Candela where to go next, tips say when somebody can be walked home, there's a way down at the cave mouth, 3 px is the default, and the sounds are Yoo Sung's own files now. 4.8 still waits for Yoo Sung's word.
 
 ## 2. The steps to a finished game
 One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. They go on without waiting for a yes in between (Yoo Sung, 2026-12-24), and what's off gets fixed as Yoo Sung says so.
@@ -191,7 +191,7 @@ Sent by Yoo Sung on 2026-12-24 as what should happen in the game. The two files 
   - Umbel is called under the town, in front of his stone, and his mushrooms move there from the cave mouth.
   - The clasp belongs to the one who looked back, who is still below. Tavi keeps it for them.
   - In the story one picks from written options. Typing is for outside of it (5.5).
-  - There are a few small sounds and one tune of our own, made in code, from way 4 on.
+  - The sounds come at eight moments, from way 4 on. **Their files are Yoo Sung's own** (2026-12-24), one for each cue in `look/sounds/`, and `README.md` there lists the cues. The sounds made in code are gone. A cue without a file is silent.
   - The gallery doesn't wait for the dungeon brief. Later dungeons do.
   - Brim gets the cave's jump and speed in the town, with 4.0.
 - **Candela speaks in one or two short sentences,** formal, no contractions, no exclamation marks. She never says that Brim spoke.
@@ -229,6 +229,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The players:** Candela, the resident, 1.0 m tall. Brim, the visitor, 0.6 m. Both are finished (2026-12-23).
 - **New characters get strong colours, like the two players** (2026-12-24): one main colour, one warm accent and one light, out of the shared 64. That's newer than the colours in the five residents' sheets. Sizes and shapes stay as in the sheets.
 - **Small things to pick up are twice as big as in the sheets** (2026-12-23).
+- **3 px is always the default** (2026-12-24): one of the picture's pixels is 3 of the screen's, in the town and from the side. Phones stay at 2, which is finer still.
 
 ### The game
 - **The base is v2's loop** (2026-12-23): Candela lives her life, mostly chilling and doing her routine, and the AI decides what she does, as it did for Hornet.
@@ -237,6 +238,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **What she does with things won't be the same as in v2** (2026-12-23), because a lot of it was scrapped: no hunger, apples or fruit tree, no glowing thing across a gap, no written details.
 - **Set aside for now** (2026-12-23): clay, planks that break, cords, blankets, and water in a bowl. They aren't part of the new world, and nothing gets built for them. Their code stays where it is, so they can come back later if they're needed.
 - **The story and the dungeons are something to do when you join** (2026-12-23). Her everyday life is the base.
+- **One can always ask Candela where to go next** (2026-12-24). She names an area, never the solution: "I feel like going to the rubble at the south side of town. Do you want to join me?" And a tip at the top says when somebody can be talked to again, or something has opened.
 - **In the important scenes the camera zooms in on the ones talking, Zelda style** (2026-12-24). These are the campaign's scenes, not the normal interactions, which keep the normal camera. **No special animations for emotions:** the camera's moves are enough, and the characters use the moves they have. **How close and how fast it is stays as built,** and so does Brim's blink (Yoo Sung, 2026-12-24).
 - A game with cutscenes and story arcs while the story is played. A simulation, with her living on her own, when it isn't.
 - **Outside of the story, dialogue is live,** from the local model: out of the situation, what happened between them before, and the personality she has gathered. At some points one can chat with her. (Until 2026-12-24 this was meant for the story as well. The interactions are written now.)
@@ -315,7 +317,7 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The word** is lit up to three fifths by Umbel. Brim walks the rest, and has to come within 0.95 m of a stroke, because they swing out far. A pale dot shows the next piece.
 - **The small stone** with माधवी lies in the passage behind the big one that sank.
 - **The passage** has two ends, and one picks: the hollow, where it comes out behind the garden's palms, and the bench in the cave. From both one gets back.
-- **Sounds** are made by the page itself: the chime, Lilt's tune, the light, the stone, the grass. They're switched off under "tools".
+- **Sounds** come with the chime, Lilt's tune, the light, the stone and the grass. (Until 2026-12-24 they were made in code. Now they're Yoo Sung's files, section 3.)
 - **Whoever walks along** is offered last. The first thing Brim can do is always what it walked up to.
 
 **Way 5, as it's built.** Claude's picks:
@@ -391,6 +393,13 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - The foot of the ridge is steep, and there's a narrow gap in the land east of the decaying house. Otherwise one could walk around the gate and the rubble.
 - Two imobas drift in the shaft of the cave mouth, until the caves are seen from the town.
 - The clouds have no outline.
+
+**Asking Candela, as it's built** (2026-12-24). Claude's picks:
+- **Her lines** for it are Claude's, in her way of talking, because the sheets have none: two at most for each of 30 steps, in `page/story/guide.mjs`. Yoo Sung can change them there.
+- **She comes along** after "Do you want to join me?", for six minutes or until it's done. Not to the cave mouth, the gallery or the gap, where Brim goes alone.
+- **Between two ways** a tip says "Candela might know where to go next", until she's been asked.
+- **The way down at the cave mouth:** Enter, next to the shaft. Before, only the tools led there, so a new game had no way to the bench. Brim needs empty hands for it.
+- **The same tip as for Oddle** also comes for Thatch and for Tavi, because it was the same trap.
 
 ## 5. Open
 

@@ -17,7 +17,7 @@ const [HX, HZ] = G.DOORS.home, { SPOTS } = PIECES.garden, inGarden = ([x, y, z])
 // places by name: where, and which way whoever stands there looks
 export const PLACES = {
   garden: { at: [G.GARDEN.x, G.GARDEN.y + 0.5, G.GARDEN.z] }, mend: { at: inGarden(SPOTS.mend.at), turn: SPOTS.mend.turn + G.GARDEN.way }, visitor: { at: inGarden(SPOTS.visitor.at), turn: SPOTS.visitor.turn + G.GARDEN.way }, corner: { at: inGarden(SPOTS.corner) },
-  puddle: { at: [G.SPRING.x, G.SPRING.y, G.SPRING.z] }, home: { at: [G.HOUSE.x, G.HOUSE.y + 1, G.HOUSE.z] }, door: { at: [HX, 0, HZ] }, mouth: { at: [G.MOUTH.x + 2.2, 0.4, G.MOUTH.z] }, 'cave mouth': { at: [G.MOUTH.x, 0, G.MOUTH.z] }, 'out of the cave': { at: [-55.4, 0, 8.3], turn: 75 }, town: { at: [1, 1.5, 0] },
+  puddle: { at: [G.SPRING.x, G.SPRING.y, G.SPRING.z] }, home: { at: [G.HOUSE.x, G.HOUSE.y + 1, G.HOUSE.z] }, door: { at: [HX, 0, HZ] }, mouth: { at: [G.MOUTH.x + 2.2, 0.4, G.MOUTH.z] }, 'cave mouth': { at: [G.MOUTH.x, 0, G.MOUTH.z], tip: 1.2 }, 'out of the cave': { at: [-55.4, 0, 8.3], turn: 75 }, town: { at: [1, 1.5, 0] },
   // her room. tip: how high over the ground the little box with the name is
   'her door': { at: [HX, 0, HZ], tip: 1.5 }, 'way out': { at: inRoom(INSIDE.out.at), tip: 0.7 }, 'just inside': of(INSIDE.door), shelf: { at: inRoom(INSIDE.shelf.at), tip: 1.05, from: INSIDE.ornament.turn }, 'shelf front': of(INSIDE.shelf), host: of(INSIDE.host), desk: of(INSIDE.desk),
   'shelf boards': { at: inRoom([INSIDE.ornament.at[0], 0.98, INSIDE.ornament.at[2]]) }, 'top board': { at: inRoom([INSIDE.ornament.at[0], INSIDE.ornament.at[1] + 0.12, INSIDE.ornament.at[2]]) }, look: of(INSIDE.look), drawing: { at: inRoom(INSIDE.drawing.at), stand: inRoom(INSIDE.look.at), tip: 1.82, from: Math.atan2(INSIDE.drawing.way[0], INSIDE.drawing.way[2]) / G.DEG },
@@ -83,7 +83,7 @@ G.DOORLAMPS.slice(0, 2).forEach(({ of, lamp, stand, watch }, i) => { const n = [
 export function makeStage(app, talk, { flag, raise, hold, where = () => null }) {
   const { walker } = app, waiting = []; let clock = 0, scene = false, giver = null, since = 0;
   const who = (name) => ({ at: walker[name].at, turn: walker[name].turn, tall: TALL[name] }), spot = (name) => (walker[name] && TALL[name] ? who(name) : { ...PLACES[name], tall: 0 });
-  let perch = 0; const moved = { heap: null, words: 0, road: 0, ring: null, hers: false, wind: null, umbel: false, curve: null, line: null, halves: 0, middle: null, farGate: null, doors: 0, rubble: null, groove: { move: 'stand', since: 0 }, gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
+  let perch = 0; const moved = { heap: null, words: 0, road: 0, ring: null, hers: false, wind: null, umbel: false, curve: null, line: null, halves: 0, middle: null, farGate: null, doors: 0, rubble: null, groove: { move: 'stand', since: 0 }, gate: { move: 'stand', since: 0 }, shapes: { move: 'stand', since: 0 }, dust: { move: 'stand', since: 0 }, ornament: { move: 'stand', since: 0 } }, inside = new Set(); let joins = null, company = false;   // what the things in the decaying house are doing, and whether Lilt walks along
   const EASE = { gather: 1, stand: 2.5, drift: 1.5 }, set = (what, move) => { if (moved[what].move !== move) moved[what] = { move, since: clock, ...(what === 'shapes' && { ease: EASE[move] }) }; }, indoors = (name) => G.indoors(walker[name].at[0]) === 1, under = (name) => G.indoors(walker[name].at[0]) === 2;   // in her room, and in Umbel's under the town
   const until = (ready, most = 60) => new Promise((done) => waiting.push({ ready, done, since: clock, most })), wait = (secs) => { const end = clock + secs; return until(() => clock >= end, secs + 1); };
 
@@ -260,6 +260,8 @@ export function makeStage(app, talk, { flag, raise, hold, where = () => null }) 
     lilt: () => walker.lilts, with: (name) => stage.far(name) < 7,
     follows: (name) => walker.with[name] === 'brim',   // walks along right now, for whatever reason
     along(name, on) { if (on !== undefined) { company = !!on; since = clock; } return company && name === 'lilt'; },
+
+    comes(id) { if (id !== undefined) joins = id && { id, since: clock }; return joins && clock - joins.since < TOGETHER ? joins.id : null; },   // Candela comes along to where she said she'd like to go. id: which step of guide.mjs it is
 
     async meet(name) { walker.hold(true); if (!walker[name]) { walker.look('brim', PLACES[name].at); return wait(0.2); }
       if (walker.lilts === 'napping' && name === 'lilt') { walker.direct(name, { move: 'nap' }); walker.look('brim', walker[name]); return wait(0.35); }

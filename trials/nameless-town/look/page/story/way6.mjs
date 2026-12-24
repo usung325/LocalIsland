@@ -43,7 +43,7 @@ export default {
   hint: (s) => {
     if (s.holds === 'clasp') return 'Tavi might know whose the clasp is'; if (!before(s) || home(s) || s.place() !== 'town') return null; if (s.hauls()) return 'Brim holds the end of the line. Enter ties it to what Brim stands next to';
     if (!s.below()) return s.far('row') < 7 && !met(s) ? 'The bridge lies at the far end of the hollow, past the garden' : null; if (!whole(s)) return tied(s) && s.across() ? 'Both ends are tied. By the post Brim can draw the line around it, as its half of the word goes' : !s.flag('scene: the bridge') ? 'The path goes on to the bridge, at the edge of the hollow' : null;
-    if (!open(s)) return s.across() ? 'The gate is barred from the far side. Brim fits under it' : 'The bridge is whole. Beyond it there is a gate'; return met(s) && !s.flag('clasp found') ? (s.holds ? 'Something small lies at the top of the stair, but Brim has its hands full' : 'Something small lies at the top of the stair') : null;
+    if (!open(s)) return s.across() ? 'The gate is barred from the far side. Brim fits under it' : 'The bridge is whole. Beyond it there is a gate'; if (s.flag('clasp back')) return 'You can walk Tavi back across the bridge now. Talk to Tavi again'; return met(s) && !s.flag('clasp found') ? (s.holds ? 'Something small lies at the top of the stair, but Brim has its hands full' : 'Something small lies at the top of the stair') : null;
   },
 
   labels: { '34.2': 'Talk about the road' },

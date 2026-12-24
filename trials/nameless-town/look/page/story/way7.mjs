@@ -50,7 +50,7 @@ export default {
 
   hint: (s) => {
     if (s.holds === STONE) return s.past() ? "Bram's stone goes into the hole in the middle of the rubble. Candela and the others wait on the other side" : "Bram's stone fits the hole in the middle of the rubble"; if (!before(s) || home(s) || !up(s)) return null;
-    if (there(s)) return s.times('36.4') ? 'Bram can come home now' : null; if (drawn(s) && !open(s)) return !s.past() ? 'The name has a hole in its middle. At the foot of the rubble there is a gap, and Brim fits through it' : met(s) ? 'Bram has kept something' : 'Somebody is out there, where the land ends';
+    if (there(s)) return s.times('36.4') ? 'Bram can come home now. Talk to Bram again' : s.times('36.3') ? 'Brim feels like sitting beside Candela for a while' : 'The road down is open. From its edge one can look down into the cloud'; if (drawn(s) && !open(s)) return !s.past() ? 'The gap at the foot of the rubble seems to have opened, just enough for Brim to fit inside' : met(s) ? 'Bram has kept something' : 'Somebody is out there, where the land ends';
     return !drawn(s) && s.far('heap') < 22 ? (tried(s) ? 'It takes everybody who came home' : 'Rubble closes the way to the wasteland edge') : null;
   },
 

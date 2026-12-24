@@ -3,14 +3,14 @@
 // the page has one (stage.mjs), and the test has one that only writes down what happens (story-test.mjs). No page is needed for this file.
 //
 // A part of the story (arrival.mjs, evening.mjs) is { notice(s), scenes: [{ id, when(s), play(s) }], people: [{ id, name, near, when(s), and either
-// talks: [numbers of interactions] or play(s) }], where: { candela: (s) => a place or null }, labels: { '11.1': 'words' }, asks: { '1.3': (s) => {} }, does: { '1.1': (s, option) => {} } }. people are places and things, too
+// talks: [numbers of interactions] or play(s) }], where: { candela: (s) => a place or null }, more: { candela: [{ key, text, when(s), play(s) }] } (what somebody's list has besides the sheets' options. When play gives back 'over', the talk ends there), labels: { '11.1': 'words' }, asks: { '1.3': (s) => {} }, does: { '1.1': (s, option) => {} } }. people are places and things, too
 import { SCENES, TALKS } from './words.mjs';
 import { makeSeen } from './seen.mjs';
 
 const capital = (words) => words[0].toUpperCase() + words.slice(1);   // where a condition stood in front, the rest begins with a small letter
 
 export function makeStory({ save, stage, parts }) {
-  const scenes = parts.flatMap((p) => p.scenes), people = parts.flatMap((p) => p.people), does = Object.assign({}, ...parts.map((p) => p.does)), asks = Object.assign({}, ...parts.map((p) => p.asks)), labels = Object.assign({}, ...parts.map((p) => p.labels)), where = parts.map((p) => p.where).filter(Boolean);
+  const scenes = parts.flatMap((p) => p.scenes), people = parts.flatMap((p) => p.people), does = Object.assign({}, ...parts.map((p) => p.does)), asks = Object.assign({}, ...parts.map((p) => p.asks)), labels = Object.assign({}, ...parts.map((p) => p.labels)), where = parts.map((p) => p.where).filter(Boolean), extra = parts.map((p) => p.more).filter(Boolean);
   const state = () => save.state.story, flag = (name) => !!state().flags[name], raise = (name, on = true) => { if (flag(name) !== on) { save.set({ story: { flags: { [name]: on } } }); if (on) save.note('flag', { name }); } }, times = (key) => state().picked[key] || 0;
   let busy = null, last = ''; const { saw } = makeSeen(save);
   // a scene happens as a whole or not at all. How things were when it began is kept in the save until it's over. When the page is closed in the
@@ -40,8 +40,10 @@ export function makeStory({ save, stage, parts }) {
     await (does[key] ? does[key](s, option) : s.replies(option));
   }
   // shows them until one is picked that ends it, or nothing is left, or somebody leaves. often: how many one can pick before it closes
-  async function menu(ids, { often = 1, leave = true, title } = {}) {
-    for (let k = 0; k < often; k++) { const list = options(ids); if (!list.some((o) => !o.off)) return; const got = await stage.choose(list, { leave: leave || k > 0, title }); if (!got) return; begins(); await pick(got); settled(); }
+  // more: what somebody's list has besides, at the end of it
+  const besides = (id) => extra.flatMap((m) => m[id] ?? []).filter((m) => m.when?.(s) ?? true).map((m) => ({ ...m, off: null }));
+  async function menu(ids, { often = 1, leave = true, title, more = () => [] } = {}) {
+    for (let k = 0; k < often; k++) { const own = more(), list = [...options(ids), ...own.map(({ key, text, off }) => ({ key, text, off }))]; if (!list.some((o) => !o.off)) return; const got = await stage.choose(list, { leave: leave || k > 0, title }); if (!got) return; const one = own.find((m) => m.key === got); begins(); if (one) { save.note('picked', { key: got, what: one.text }); if (await one.play(s) === 'over') { settled(); return; } } else await pick(got); settled(); }
   }
 
   async function run(what, work) {
@@ -50,7 +52,7 @@ export function makeStory({ save, stage, parts }) {
   }
 
   // who's near enough to do something with, the nearest first: { id, name, at }
-  const near = () => (busy ? null : people.filter((p) => (p.when?.(s) ?? true)).map((p) => ({ ...p, far: stage.far(p.id), last: stage.along?.(p.id) || stage.follows?.(p.id) ? 1 : 0 })).filter((p) => p.far < (p.near ?? 1.3) && (p.play || options(p.talks).some((o) => !o.off))).sort((a, b) => a.last - b.last || a.far - b.far)[0] ?? null);   // whoever walks along is always near, and comes after what one walks up to
+  const near = () => (busy ? null : people.filter((p) => (p.when?.(s) ?? true)).map((p) => ({ ...p, far: stage.far(p.id), last: stage.along?.(p.id) || stage.follows?.(p.id) ? 1 : 0 })).filter((p) => p.far < (p.near ?? 1.3) && (p.play || [...options(p.talks), ...besides(p.id)].some((o) => !o.off))).sort((a, b) => a.last - b.last || a.far - b.far)[0] ?? null);   // whoever walks along is always near, and comes after what one walks up to
   const hints = parts.map((p) => p.hint).filter(Boolean);
   return {
     hint: () => { for (let i = hints.length - 1; i >= 0; i--) { const text = hints[i](s); if (text) return text; } return null; },   // a line at the top about what one can do now. The later parts come first
@@ -58,7 +60,7 @@ export function makeStory({ save, stage, parts }) {
     s, near, options, pick: (key) => (busy ? null : run(`option ${key}`, () => pick(key))), get busy() { return busy; }, get last() { return last; },
     begin(id) { const scene = scenes.find((x) => x.id === id); return busy || !scene ? null : run(`scene: ${id}`, () => scene.play(s)); },
     // Brim goes up to somebody or something: the usual camera, no scene, unless what it does there asks for one. Only people look back
-    talk(id) { const p = people.find((x) => x.id === id && (x.when?.(s) ?? true)); if (busy || !p) return null; return run(`talk: ${id}`, async () => { if (p.play) return p.play(s); await stage.meet(id); await menu(p.talks, { often: stage.stays?.(id) === false ? 1 : 9, title: p.name }); }); },
+    talk(id) { const p = people.find((x) => x.id === id && (x.when?.(s) ?? true)); if (busy || !p) return null; return run(`talk: ${id}`, async () => { if (p.play) return p.play(s); await stage.meet(id); await menu(p.talks, { often: stage.stays?.(id) === false ? 1 : 9, title: p.name, more: () => besides(id) }); }); },
     // looks whether a scene begins now. Scenes come once
     update() { if (busy) return; for (const p of parts) p.notice?.(s); const next = scenes.find((x) => !flag(`scene: ${x.id}`) && x.when(s)); if (next) this.begin(next.id); },
   };

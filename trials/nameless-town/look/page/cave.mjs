@@ -29,12 +29,12 @@ import { HEAD, MANY, makeLamps, makePartner, makeWalkers, makeWays as makeLedgeW
 import { makeSound } from '/page/sound.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT, HALL: H } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
-const LOOK = { near: 38 };   // how many of the picture's pixels a metre is
+const PIXEL = 3, SMALL = Math.min(innerWidth, innerHeight) < 600, LOOK = { near: SMALL ? 38 : 51 };   // near: how many of the picture's pixels a metre is. PIXEL: how many of the screen's pixels one of them is wide. On a phone it's 2
 const rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 
 // ---- the numbers, and what's kept of them in this browser ----
 const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m', 0.8, 2.6, 0.05], up: ['jump, seconds to the top', 0.2, 0.6, 0.01], fall: ['falling, how much harder', 1, 2.4, 0.05], cut: ['tap, how much is left of it', 0, 1, 0.05], grip: ['getting to full speed, s', 0.01, 0.3, 0.01], air: ['the same in the air, s', 0.01, 0.5, 0.01], push: ['thrown back by a hit, m/s', 0, 9, 0.25], near: ['how close, pixels a metre', 24, 60, 1] };
-const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers', numbers = { ...FIRST };
+const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers 3', numbers = { ...FIRST };
 try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
 const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
@@ -155,7 +155,7 @@ addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) ret
 addEventListener('keyup', (e) => key(e.key, false), true); addEventListener('blur', () => down.clear());
 
 // ---- the picture ----
-const PIXEL = 4, size = () => { const p = Math.min(innerWidth, innerHeight) < 600 ? 2 : PIXEL; return { p, width: Math.ceil(innerWidth / p), height: Math.ceil(innerHeight / p) + 2 }; };   // two rows more, because the outline goes wrong in the outermost ones
+const size = () => { const p = Math.min(innerWidth, innerHeight) < 600 ? 2 : PIXEL; return { p, width: Math.ceil(innerWidth / p), height: Math.ceil(innerHeight / p) + 2 }; };   // two rows more, because the outline goes wrong in the outermost ones
 let fits = '';
 function fit({ p, width, height }) { const now = `${p} ${width} ${height}`; if (now === fits) return; fits = now; Object.assign(canvas.style, { left: '0', top: `${-p}px`, width: `${width * p}px`, height: `${height * p}px` }); }
 const SP = Math.sin(PITCH), CP = Math.cos(PITCH);

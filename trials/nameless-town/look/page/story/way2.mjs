@@ -48,7 +48,7 @@ export default {
   ],
 
   hint: (s) => {
-    if (s.on('ridge') && open(s) && !looked(s)) return 'The way goes on up, to the lookout'; if (!first(s) || open(s) || s.far('gate') > 9) return null;
+    if (s.on('ridge') && open(s) && !home(s)) return looked(s) ? 'You can walk Oddle to the tall house now. Talk to Oddle again' : 'The way goes on up, to the lookout'; if (!first(s) || open(s) || s.far('gate') > 9) return null;
     return s.beyond() && hers(s) ? 'Run along the marks. The light comes with you' : null;
   },
 

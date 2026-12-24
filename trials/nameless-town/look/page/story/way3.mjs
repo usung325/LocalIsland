@@ -32,6 +32,7 @@ export default {
   ],
 
   hint: (s) => {
+    if (met(s) && !home(s) && s.below() && (s.holds !== 'seed' || s.far('thatch') < 6)) return 'You can walk Thatch up the stairs now. Talk to Thatch again';
     if (s.holds === 'seed') return home(s) ? 'The seed can be planted in the grass, or given back to Thatch' : 'The seed can be planted anywhere in the grass'; if (!before(s) || home(s)) return null;
     if (down(s) && !open(s) && s.far('row') < 7) return 'Walk against a stone to push it back into its gap'; return open(s) && !met(s) && (s.below() || s.far('row') < 7) ? (s.below() ? 'Somebody is humming, where the flowers wind in' : 'The stairs lead down to the hollow') : null;
   },

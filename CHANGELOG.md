@@ -2,6 +2,18 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### What was missing in Yoo Sung's playthrough: where to go next, tips, 3 px, and sounds of one's own (2026-12-24)
+
+- **One can always ask Candela where to go next.** It's in her list in the town, from the first evening on. She names the area ("I feel like going to the rubble at the south side of town"), asks whether Brim wants to join her, and then comes along. There are 30 steps, from the cave mouth to the end. Between two ways a tip says that she might know. The lines are Claude's, in `page/story/guide.mjs`.
+- **Tips at the top:** the gap in the rubble that seems to have opened, just enough for Brim (way 7). Sitting beside Candela at the edge, looking down the road before it, and Bram after it (way 7). That Oddle can be walked to the tall house now (way 2), and the same for Thatch (way 3) and Tavi (way 6).
+- **A way down at the cave mouth.** Until the slab is broken, only the tools led to the bench, so a new game couldn't go on without them.
+- **3 px is the default,** in the town and from the side. The side view shows as much as before. Its sliders start from their first numbers again, because the closeness is counted in those pixels. Phones stay at 2. Both views hold 60 pictures a second on the mini at 1920 x 1080.
+- **The sounds made in code are gone,** and all eight cues stay. A file in `look/sounds/` with the cue's name plays instead (`chime.mp3`). The `README.md` there lists them. `server.mjs --sounds <folder>` takes them from somewhere else.
+- **Tests:** `guide-test.mjs` goes through the whole story step by step and asks her each time, and `sound-test.mjs` checks the cues and the files. In `walk-test.mjs` finding a way is timed eight times instead of three. The limit is the same, but it's near it (14 ms of 15), and it failed when the game was open next to it.
+- **Looked at on the page:** climbing down, asking her after way 2, and her coming along. The tips are only checked without a page.
+
+**To undo it:** `git revert` this commit.
+
 ### Two faults from Yoo Sung's playtest (2026-12-24)
 
 - **Everything was see-through while the camera turned,** in Safari and in Chrome. Ink Studio sorts by depth in 65536 steps over everything there is, hidden things too. The six pieces of the slab over the shortcut never stopped falling: with a save where it's broken already, they were 59 km down as soon as the page had loaded. So a step was 47 cm instead of 0.7, and what was nearer than that to something else was drawn in the wrong order, in stripes that move with the camera. That's why it only began once the slab was broken, on the laptop back then too. The pieces now stay where they're out of sight (`page/slab.mjs`). The dark dashes on the ground at some angles came from the same thing.
