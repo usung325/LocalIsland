@@ -26,6 +26,7 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.7, way 7** | **There to play** (2026-12-24, tag `way-7`). Everybody who came home draws their word on the rubble, Brim slips through a gap in it and gets the centre stone from Bram, the rubble opens like a flower, the name is said, Umbel leaves, the lamps along the road down light up, and Bram comes home |
 | **Step 4.6, way 6** | **There to play** (2026-12-24, tag `way-6`). The hollow goes on to a bridge with a gap. Candela throws her line across, Brim walks over on it and ties it, the two draw the word that's half on each post, the bridge closes, and Tavi comes home |
 | **Step 4.5, way 5** | **There to play** (2026-12-24, tag `way-5`). Brim finds the order of the six lamps in the deep gallery alone and leaves Candela a map, she tries it twice and learns, they light the last lamp together, and Pip comes home and lights a lamp at every door |
 | **Step 4.4, way 4** | **There to play** (2026-12-24, tag `way-4`). Old steps lead down behind Candela's house. Lilt's chime calls Umbel, who lights part of माधवी, Brim walks the rest, the stone sinks, and a passage leads to the hollow and to the bench. With it come the first sounds |
@@ -81,7 +82,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.7
+### Step 4. The story, way by way ← start here, with 4.8
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -136,6 +137,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - **Round c, Tavi.** The clasp, the stair, and coming home, with a pale mask by the door.
 
 **4.7 Way 7, the wasteland edge** (35 to 39)
+- **All of it is built, and there to play** (2026-12-24, tag `way-7`). What Claude picked is in section 4.
 - **Round a, the place.** The land is there and can be walked, but it's bare. To make: the rubble with the whole name on it, faint, and the road down with its lamps.
 - **Round b, drawn together.** Candela and Brim try, and it's too much for two. Then everyone who came home draws their word. Brim fetches the centre stone from Bram, sets it, and the rubble opens like a flower.
 - **Round c, the name.** Lilt sings, each says a word, Umbel says his and leaves into the sky. The ornament lights up. The road down is open. Bram comes home, and the six stones are set in a spiral in the square.
@@ -334,6 +336,14 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The word** lights up in both halves at the same time, while the line bends. Then the middle of the bridge comes up, and the line stays there, glowing.
 - **The clasp** lies at the top of the stair. Tavi only walks home once they have it back. (Yoo Sung's file has it both in the scene and in 32.2: it's said once, when Brim picks it up.)
 - **Tavi's house** is the one in the north of the town. The pale mask hangs next to its door.
+
+**Way 7, as it's built.** Claude's picks:
+- **The order at the rubble:** first Candela and Brim try alone, then everybody draws, and the light goes out again, because the middle is missing. Only then does one look for the stone.
+- **The gap** is at the foot of the rubble, and only Brim fits through. It goes through by itself once one says so.
+- **Bram** stands where the land ends, by the lamps, with the stone.
+- **The road down** goes into the cloud. One can walk a bit of it, and no further.
+- **The name in the square:** the six stones stay where they are. A curve of light runs past all of them and in to the fire. (Yoo Sung's file sets them in a spiral. Moving them would have closed the way to the fire.)
+- **Bram's house** is the fourth one, with the club leaning by its door.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.

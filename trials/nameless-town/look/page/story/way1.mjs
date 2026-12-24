@@ -24,7 +24,7 @@ export default {
     { id: 'slab', name: 'Strike the slab', near: 4.3, when: (s) => met(s) && s.way('climbed') && !s.way('shortcut') && !s.holds, play: (s) => s.strike() },
     { id: 'slab', name: 'The hole', near: 3.6, when: (s) => open(s) && s.place() === 'town' && !s.holds, talks: [9] },
     { id: 'fire', name: 'Set the stone by the fire', near: 4.2, when: (s) => s.holds === 'stone yavat', play: (s) => s.pick('10.2') },
-    { id: 'stones', name: 'The name stones', near: 1.5, when: (s) => stones(s) > 0 && !s.holds, play: (s) => s.pick(`40.${stones(s)}`) },
+    { id: 'stones', name: 'The name stones', near: 1.5, when: (s) => stones(s) > 0 && !s.holds, play: (s) => s.pick(`40.${s.flag('name in the square') ? 7 : stones(s)}`) },
   ],
 
   labels: { '11.1': 'Talk about the road' },

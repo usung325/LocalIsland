@@ -2,6 +2,21 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 7, the wasteland edge (step 4.7, 2026-12-24, tag `way-7`)
+
+**There to play:** interactions 35 to 39, and the scenes "the edge", "Bram" and "the name". With it all seven ways are open.
+
+- **The rubble** carries the whole name, faint. It lights up word by word, goes out, takes the centre stone in its middle, and opens outwards in eight pieces that stay lying there.
+- **The wasteland edge** has something on it now: dry tufts, worn stones, sunken shells, and eight lamps along the road down, dark until the name is found. The road goes on into the cloud.
+- **The name:** wind, Lilt's song, each one's word, the ornament with the words around it in Candela's hands, Umbel, and the lamps.
+- **Bram** comes home, and the curve of the name runs through the stones by the fire.
+- **Tests:** a block for way 7 in `ways-test.mjs` (every option, word for word) and one in `walk-test.mjs` (the rubble keeps everybody where they should be, nobody gets over it, and open it doesn't). All tests together: 537 checks in about 14 s. A picture takes 10 to 11 ms on the mini at the edge, at the rubble and by the fire.
+- **Looked at on the page:** every scene, phone size, and a reload with the stone in hand.
+
+**Known and left:** nobody has listened to the sounds yet, the wind included.
+
+**To undo it:** `git revert` the commit with the tag `way-7`.
+
 ### Way 6, the far shelf (step 4.6, 2026-12-24, tag `way-6`)
 
 **There to play:** interactions 31 to 34, what the others say about Tavi, and the scenes "the bridge" and "Tavi".

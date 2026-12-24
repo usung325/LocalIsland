@@ -7,6 +7,7 @@ import houses from '../models/assets/houses.cjs';
 import way3 from '../models/assets/way3.cjs';
 import way4 from '../models/assets/way4.cjs';
 import way6 from '../models/assets/way6.cjs';
+import way7 from '../models/assets/way7.cjs';
 
 export const chance = (i, j = 0, k = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
 export const DEG = Math.PI / 180, turned = ([x, z], deg, size = 1) => { const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG); return [(x * c + z * s) * size, (z * c - x * s) * size]; };
@@ -35,8 +36,11 @@ export const AREA = Object.fromEntries(['town', 'strip', 'dunes', 'east', 'waste
 
 // ---- the ways. line: [x, y, z]. half: metres to each side. The ground follows them, and where a way has no y, it follows the ground ----
 const road = (line, half, more) => ({ line, half, ...more, x0: Math.min(...line.map((p) => p[0])) - 6, x1: Math.max(...line.map((p) => p[0])) + 6, z0: Math.min(...line.map((p) => p[2])) - 6, z1: Math.max(...line.map((p) => p[2])) + 6 });
-const DOWN = way('down').line, UP = way('up').line, SOFT = { west: 5.5, dunes: 5.5, up: 1.4 }, line = (id) => (id === 'up' ? [...UP.slice(0, 2), [2.4, 1.2, -23.5], ...UP.slice(2)] : way(id).line);   // the way up goes on straight behind the gate for a bit, or one could walk around it
-const ROADS = [...['west', 'dunes', 'east', 'waste', 'up'].map((id) => road(line(id), way(id).wide / 2, { id, soft: SOFT[id] || 2.6 })), road(DOWN, way('down').wide / 2, { id: 'down', soft: 2.6 }),
+// the heap that closes the wasteland edge (way 7): the way goes through it along x, and it lies level. ONTO: the road down behind it, into the cloud. Nobody goes further on it than PAST
+export const HEAP = { x: 44.4, y: -0.45, z: 1.2 }, ONTO = [[60, -1, -2], [64.5, -1, -0.6], [67, -1.1, 0], [70, -2.6, 0.9], [74, -5.6, 2.6], [78, -8.8, 5.2], [81.5, -11.8, 8.4], [84, -14.2, 12]], PAST = 68.2;
+const WASTE = [[33, 0, 5], [37, -0.2, 3.5], [39.6, HEAP.y, 2.5], [44.4, HEAP.y, 2.2], [49.2, HEAP.y, 1.9], [54, -0.8, 0.2], [60, -1, -2]];
+const DOWN = way('down').line, UP = way('up').line, SOFT = { west: 5.5, dunes: 5.5, up: 1.4 }, line = (id) => (id === 'up' ? [...UP.slice(0, 2), [2.4, 1.2, -23.5], ...UP.slice(2)] : id === 'waste' ? WASTE : way(id).line);   // the way up goes on straight behind the gate for a bit, or one could walk around it
+const ROADS = [...['west', 'dunes', 'east', 'waste', 'up'].map((id) => road(line(id), way(id).wide / 2, { id, soft: SOFT[id] || 2.6 })), road(DOWN, way('down').wide / 2, { id: 'down', soft: 2.6 }), road(ONTO, 1.45, { id: 'onto', soft: 2.6 }),
   road([[3.9, 0, -13.4], [3.9, 0, -19.2], [4.1, 0.85, -22.4]], 1.35, { id: 'marks', soft: 0.9 })];   // room on both sides of the gate for the second word
 export function along(p, x, z) {   // how far a spot is from a way, seen from above, and how high the way is there
   let far = 1e9, sum = 0, all = 0; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) return { far, y: 0 };
@@ -70,7 +74,8 @@ function topAt(x, z) {   // the upper land, with the stairs, which run down to t
   if (indoors(x)) return indoors(x) === 1 ? ROOM.r - Math.hypot(x - ROOM.x, z - ROOM.z) : inUnder(x, z);
   let v = -60; for (const id in AREA) if (!LOWER.includes(id)) v = either(v, AREA[id](x, z), 4); v += ragged(x, z);
   const d = along(ROAD.down, x, z).far; if (d < 5) v = Math.max(v, 2.5 - d);
-  const g = along(gap, x, z).far; if (g < 8) v = Math.min(v, Math.max(g - gap.half - (rough(x * 0.5, z * 0.5) - 0.5) * 1.6, 2.5 - along(ROAD.waste, x, z).far));
+  const g = along(gap, x, z).far; if (g < 8) v = Math.min(v, Math.max(g - gap.half - (rough(x * 0.5, z * 0.5) - 0.5) * 1.6, 2.5 - along(ROAD.waste, x, z).far, 4.35 - Math.hypot((x - HEAP.x) * 0.9, z - HEAP.z - 0.3), 1.4 - Math.hypot(x - HEAP.x + 3.35, z - HEAP.z - 3.62)));   // there's rock under the heap, as far as it goes
+  if (x > 62) { const d_ = along(ROAD.onto, x, z).far; if (d_ < 5) v = Math.max(v, 2.5 - d_); }
   return v;
 }
 // the bridge from the hollow to the far shelf (way 6). It's level, and the shelf comes up to it: the 4 m down are behind the gate. a: across it, b: along it, from the middle of the gap, which is where all its pieces are put
@@ -112,6 +117,7 @@ export function topSurface(x, z) {
   if (indoors(x)) return indoors(x) === 1 ? ROOM.y : Math.hypot(x - UNDER.x - PLINTH[0], z - PLINTH[2]) < 0.84 ? PLINTH[1] : UNDER.y; let h = wild(x, z); for (const [X, Z, y, near, far] of LEVEL) { const d = Math.hypot(x - X, z - Z); if (d < far) h = mix(y, h, rise(near, far, d)); }
   for (const p of ROADS) { const { far, y } = along(p, x, z); if (far < p.half + p.soft) h = mix(y, h, rise(p.half + 0.2, p.half + p.soft, far)); }
   if (z > 18 && x > 13) { const { far, y } = along(ROAD.down, x, z); if (far < 5) h = mix(h, y, rise(-0.6, -1.8, y)); }   // the spur is as high as its stairs, out to its edges
+  if (x > 65 && z > -8) { const { far, y } = along(ROAD.onto, x, z); if (far < 5) h = mix(h, y, rise(-1.05, -2.2, y)); }   // and so is the one of the road down
   return h;
 }
 // the ground of the hollow: nearly level, a little higher towards its edges, and level where the way goes and where things stand
@@ -158,16 +164,18 @@ export const STUFF = [
   { id: 'workbench', model: 'workbench--20', piece: 'workbench', x: 4.5, z: -5, way: 20, r: 0.7, tall: 0.9, solid: true },
   { id: 'stool', model: 'stool--20', piece: 'stool', x: 4.75, z: -3.1, way: 20, r: 0.3, tall: 0.5, solid: true },
 ];
-for (const [n, piece, look, turn] of [[1, 'closed_slab', 'slab', 0], [3, 'closed_rubble', 'rubble', 40], [7, 'closed_rubble', 'rubble', 90]]) {
+for (const [n, piece, look, turn] of [[1, 'closed_slab', 'slab', 0], [3, 'closed_rubble', 'rubble', 40]]) {
   const [x, y, z] = lock(n).at; STUFF.push({ id: `closed_${n}`, model: `${piece}--${turn}`, piece, x, y, z: look === 'slab' ? z - 1 : z, way: turn, r: look === 'slab' ? 2.9 : 2.6, tall: look === 'slab' ? 1 : 3.6, solid: true, ...(n === 3 && { cuts: 1.75 }), looks: ['near', 'mid', 'far', ...(n === 3 ? ['cut'] : [])] });   // cuts: like a house it's drawn low, up to this high, when it hides Brim, or the stones behind it couldn't be read
 }
+// the heap at the edge, with the whole name on it. word_: one word of it, shining, while they draw it
+STUFF.push({ id: 'closed_7', model: 'edge_rubble--0', piece: 'edge_rubble', ...HEAP, way: 0, r: 5, tall: 2.8, solid: true, looks: ['near', 'mid', 'far'] }); export const LETTERS = [0, 1, 2, 3, 4, 5].map((n) => ({ id: `word_${n}`, model: `edge_word_${n}--0`, piece: 'edge_word', with: { word: n }, ...HEAP, way: 0, r: 5, tall: 2.8, looks: ['near', 'mid'], open: true })); STUFF.push(...LETTERS);
 // the old steps, and what grew over them until Brim clears it away. TUNNEL_END: where the passage under the town comes out in the hollow
 STUFF.push({ id: 'steps', model: `under_steps--${STEPS.way}`, piece: 'under_steps', x: STEPS.x, z: STEPS.z, way: STEPS.way, r: 2.3, tall: 0.8, solid: true, open: true, looks: ['near', 'mid', 'far'] }, { id: 'steps_cover', model: `steps_cover--${STEPS.way}`, piece: 'steps_cover', x: STEPS.x, z: STEPS.z, way: STEPS.way, r: 2.2, tall: 0.7, solid: true, looks: ['near', 'mid', 'far'] });
 export const TUNNEL_END = { id: 'tunnel_end', model: 'tunnel_end--20', piece: 'tunnel_end', x: 7.6, z: 30.2, y: DEEP, way: 20, r: 3.1, tall: 3.8, solid: true, open: true, looks: ['near', 'mid', 'far'] }; FLAT.push([TUNNEL_END.x, TUNNEL_END.z, 3.6, 7]);
 // the gate to the ridge. gap: only Brim fits through there (makeGround in walker.mjs). Closed and open are the same piece, with its bar down or up
 const [GX, GY, GZ] = lock(2).at; export const GATE = { x: GX, z: GZ, gap: GX + 1.4, wide: 0.6, high: 0.75 };
 STUFF.push({ id: 'closed_2', model: 'ridge_gate--0', piece: 'ridge_gate_open', with: { up: 0 }, x: GX, y: GY, z: GZ, way: 0, r: 3.4, tall: 5.6, solid: true, house: true, gap: { from: 0.14, to: 0.7, shut: 0.3, grow: 0.2 } });
-for (const s of STUFF) if (!['mouth', 'steps_cover'].includes(s.id)) { const tight = AREA.ridge(s.x, s.z) > -6; if (s.id !== 'closed_2') LEVEL.push([s.x, s.z, 0, s.r + (tight ? 0 : 0.6), s.r + (tight ? 1.2 : 3.4)]); } LEVEL.push([MOUTH.x + 0.6, MOUTH.z, 0, 5.4, 9]);
+for (const s of STUFF) if (!['mouth', 'steps_cover'].includes(s.id) && !s.id.startsWith('word_')) { const tight = AREA.ridge(s.x, s.z) > -6; if (s.id !== 'closed_2') LEVEL.push(s.id === 'closed_7' ? [s.x, s.z + 0.5, HEAP.y, 4.9, 6.4] : [s.x, s.z, 0, s.r + (tight ? 0 : 0.6), s.r + (tight ? 1.2 : 3.4)]); } LEVEL.push([MOUTH.x + 0.6, MOUTH.z, 0, 5.4, 9]);
 // where one stands in front of a door, and from there a lane to the nearest path
 const nearest = (x, z) => { let best = [1e9]; for (const p of [...ROADS.slice(0, 5), ...LANES.slice(0, 3)]) for (let i = 1; i < p.line.length; i++) { const [ax, , az] = p.line[i - 1], [bx, , bz] = p.line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), X = ax + dx * t, Z = az + dz * t, d = Math.hypot(X - x, Z - z); if (d < best[0]) best = [d, X, Z]; } return best; };
 export const DOORS = {};
@@ -179,6 +187,7 @@ for (const s of STUFF) if (/^ho/.test(s.id)) {
 for (const [i, [x, z, size, deg, lean]] of [[-88, 6, 0.8, 40, 66], [-100, -10, 0.56, 210, 58], [-70, -12, 0.5, 100, 74], [-47, -13, 0.64, 320, 64], [57, 7, 0.56, 30, 66], [62, -9, 0.8, 140, 60]].entries()) STUFF.push({ id: `shell_${i}`, model: 'house_c--0', piece: 'house_c', with: { lit: false }, x, z, size, way: deg, lean, r: 1.7 * size, tall: 4 * size, sunk: 0.7 * size, solid: true });
 for (let i = 0; i < 120; i++) {
   const x = -110 + chance(i, 1) * 152, z = -24 + chance(i, 2) * 46, rim = rimSurface(x, z); if (rim < 1.6 || AREA.ridge(x, z) > -2 || (AREA.town(x, z) > 0 && chance(i, 5) > 0.4) || onPath(x, z) > -0.9 || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1)) continue;
+  if (Math.hypot(x - 38, z - 4) < 4) continue;   // there everybody stands when they draw the name
   const old = chance(i, 6) > 0.62; STUFF.push({ id: `${old ? 'shards' : 'leaves'}_${i}`, model: old ? 'old_shards--0' : 'dark_leaves--0', piece: old ? 'old_shards' : 'dark_leaves', x, z, way: Math.round(chance(i, 3) * 360), size: 0.75 + chance(i, 4) * 0.5, r: 0.3, tall: 1.6, small: true });
 }
 // ---- the ridge: the lookout at its top, a post at every bend of the way up, and what the wind has left there ----
@@ -232,17 +241,26 @@ export const ROW = (() => {
 export const ROLLS = way3.BELONGS.flatMap((s, i) => [false, true].map((lit) => ({ id: `row_${i}${lit ? '_lit' : ''}`, model: `scratched_${i}${lit ? '_lit' : ''}--40`, piece: `scratched_${i}`, turn: 40, with: { lit } })));
 
 // ---- who comes home, and where to. Each lights one of the ten dark houses, and puts something beside the door ----
-export const HOMES = { oddle: { house: 'house_9', by: 'oddle_lamp', with: { lit: true, side: -1 }, at: [0.95, 0.35], solid: true }, thatch: { house: 'house_3', by: 'garden_patch', with: { grown: 0 }, at: [1.15, 0.5] }, pip: { house: 'house_5', by: 'pip_lamp', with: {}, at: [0.95, 0.35], solid: true }, tavi: { house: 'house_7', by: 'pale_mask', with: {}, at: [0.95, 0.35], solid: true } };   // Pip's is the one next to the old steps, which lead down to the gallery. Tavi's is the last one before the stairs to the hollow
+export const HOMES = { oddle: { house: 'house_9', by: 'oddle_lamp', with: { lit: true, side: -1 }, at: [0.95, 0.35], solid: true }, thatch: { house: 'house_3', by: 'garden_patch', with: { grown: 0 }, at: [1.15, 0.5] }, pip: { house: 'house_5', by: 'pip_lamp', with: {}, at: [0.95, 0.35], solid: true }, tavi: { house: 'house_7', by: 'pale_mask', with: {}, at: [0.95, 0.35], solid: true }, bram: { house: 'house_4', by: 'leaning_club', with: {}, at: [0.95, 0.3], solid: true } };   // Pip's is the one next to the old steps, which lead down to the gallery. Tavi's is the last one before the stairs to the hollow
 for (const [name, h] of Object.entries(HOMES)) {
   const s = STUFF.find((o) => o.id === h.house), d = houses[s.piece].door, [x, z] = turned([d[0] + h.at[0] / s.size, d[2] + h.at[1] / s.size], s.way, s.size), [a, b] = turned([d[0], d[2] + 0.35], s.way, s.size), turn = s.way > 180 ? s.way - 360 : s.way;
   STUFF.push({ ...s, id: `lit_${name}`, model: `${s.piece}_lit--${s.way}`, with: { lit: true }, solid: false }, { id: `glow_${name}`, model: 'door_glow--0', piece: 'door_glow', x: s.x + a, z: s.z + b, r: 2.4, tall: 0.1, looks: ['near', 'mid'] }, { id: `by_${name}`, model: `${h.by}--${turn}`, piece: h.by, with: h.with, x: s.x + x, z: s.z + z, way: turn, r: 0.5, tall: 1.2, solid: h.solid, open: true });
 }
 
+// the wasteland edge: what the wind has left, and the lamps along the road down. road_dark_: until the name is found, road_lit_: from then on
+for (let i = 0; i < 150; i++) {
+  const x = 47 + chance(i, 201) * 22, z = -17 + chance(i, 202) * 33; if (AREA.waste(x, z) < 1.6 || rimSurface(x, z) < 1.3 || onPath(x, z) > -0.6 || Math.hypot(x - HEAP.x, z - HEAP.z) < 7.4 || (Math.hypot(x - 64, z + 0.4) < 3.6) || STUFF.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.5)) continue;
+  const k = chance(i, 203), piece = k < 0.72 ? 'dry_tuft' : k < 0.84 ? 'old_shards' : k < 0.94 ? 'worn_stone' : 'sunk_shell', big = /worn|sunk/.test(piece); STUFF.push({ id: `waste_${i}`, model: `${piece}--0`, piece, x, z, way: Math.round((chance(i, 204) - 0.5) * (big ? 60 : 30)), size: 0.8 + chance(i, 205) * 0.6, r: big ? 0.8 : 0.3, tall: big ? 1.3 : 0.5, ...(big ? { solid: true } : { small: true }) });
+}
+export const ROADLAMPS = [[62.6, -3.3], [61.6, 1.15], [69.7, -1.25], [71.2, 3.1], [73.6, 0.45], [76.2, 6.0], [79.4, 4.1], [80.8, 10.3]].map(([x, z], i) => { const base = { piece: 'road_lamp', x, z, way: i % 2 ? 180 : 0, r: 0.4, tall: 1.5 }; STUFF.push({ ...base, id: `road_dark_${i}`, model: `road_lamp--${base.way}`, solid: true }, { ...base, id: `road_lit_${i}`, model: `road_lamp_lit--${base.way}`, with: { lit: true } }, { id: `road_pool_${i}`, model: 'door_glow--0', piece: 'door_glow', x, z, size: 0.8, r: 2, tall: 0.1, looks: ['near', 'mid'] }); return [x, z]; });
+
 // flowers that Brim can pick, along the way from the cave mouth to the garden. The one by her door is there once she has got it
 export const FLOWERS = [[-52.4, 5.2], [-44.2, 3.6], [-37, 2.9], [-29.4, 5.6], [-19.6, 5.7], [-13.4, 5]].map(([x, z], i) => ({ id: `flower_${i}`, model: 'flower--0', piece: 'flower', x, z, way: i * 67, r: 0.2, tall: 0.35, small: true, flower: true }));
 STUFF.push(...FLOWERS); { const [x, z] = turned([-0.78, 4.12], home.way); STUFF.push({ id: 'flower_door', model: 'flower--0', piece: 'flower', x: home.x + x, z: home.z + z, way: 100, r: 0.2, tall: 0.35, small: true }); }
 export const WORDS = ['yavat', 'kalam', 'tavat', 'madhavi', 'punah', 'agacchati'];   // the name, word by word. Each is on a stone that Brim brings home
-export const HELD = { flower: 'flower_picked--0', seed: 'seed--0', clasp: 'clasp--0', ...Object.fromEntries(WORDS.map((w) => [`stone ${w}`, `small_${w}--0`])) };   // what somebody can have in their hands, by the name the save has for it
+// the stones of the heap as copies of their own, all lit, for when it opens
+export const OPENERS = [...Array.from({ length: 8 }, (_, i) => [`stone_${i}`, `edge_stone_${i}`]), ['middle', 'edge_middle'], ['centre', 'centre_stone']].map(([id, piece]) => ({ id: `opens_${id}`, model: `${piece}_lit--0`, piece, turn: 0, with: { lit: true } }));
+export const HELD = { flower: 'flower_picked--0', seed: 'seed--0', clasp: 'clasp--0', 'centre stone': 'centre_stone--0', ...Object.fromEntries(WORDS.map((w) => [`stone ${w}`, `small_${w}--0`])) };   // what somebody can have in their hands, by the name the save has for it
 // where the stones stand around the fire: along a curve that winds in, each so that it can be read from where play begins (0.62 from the south)
 const FIRE_AT = { x: 3, z: -2.6 }; export const STONES = WORDS.map((w, i) => { const [deg, r] = [[202, 3.5], [156, 3.3], [110, 3.1], [64, 3], [-50, 2.9], [-104, 2.6]][i], a = deg * DEG, c = Math.cos(0.62), s = Math.sin(0.62), u = Math.cos(a) * r, v = Math.sin(a) * r; return { id: `stone_${w}`, model: `stone_${w}--36`, piece: `stone_${w}`, x: FIRE_AT.x + u * c - v * s, z: FIRE_AT.z - u * s - v * c, way: 36, r: 0.8, tall: 0.75, solid: true, open: true }; });
 STUFF.push(...STONES);
@@ -260,6 +278,7 @@ export const CURVE = (() => { const p = [5, 6, 7, 2, 1, 4, 3].map((n) => LIGHTS[
 // The decaying house is there twice as well: with the ornament's light on its walls, and without, once the ornament is gone
 export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({ ...s, id: 'open_1', model: 'closed_slab_open--0', piece: 'closed_slab_open', open: true })),
   ...STUFF.filter((s) => s.id === 'closed_2').map((s) => ({ ...s, id: 'open_2', model: 'ridge_gate_open--0', with: {}, gap: null, open: true })),
+  ...STUFF.filter((s) => s.id === 'closed_7').map((s) => ({ ...s, id: 'open_7', model: 'edge_rubble_open--0', with: { open: true, lit: true, stone: true }, r: 6.6, tall: 3.4, open: true })),
   ...STUFF.filter((s) => s.id === 'closed_3').map((s) => ({ ...s, id: 'open_3', model: `rubble_open--${s.way}`, piece: 'rubble_open', r: 4.6, tall: 2.2, open: true })),
   ...[1, 2].map((grown) => ({ ...STUFF.find((s) => s.id === 'by_thatch'), id: `by_thatch_${grown}`, model: `garden_patch_${grown}--${STUFF.find((s) => s.id === 'by_thatch').way}`, with: { grown } })),
   ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
@@ -271,12 +290,14 @@ export const DOORLAMPS = (() => {
   return all.map((d, i) => { const id = `door_lamp_${i}`; STUFF.push({ id, model: 'pip_lamp--0', piece: 'pip_lamp', x: d.lamp[0], z: d.lamp[1], size: 0.58, r: 0.3, tall: 0.6, open: true }, { id: `door_pool_${i}`, model: 'door_glow--0', piece: 'door_glow', x: d.glow[0], z: d.glow[1], r: 2.4, tall: 0.1, looks: ['near', 'mid'] }); return { id, ...d }; });
 })();
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
+// what lies in the end between the stones by the fire: the one curve that all six words hang on, as light in the ground. It winds in to the fire
+export const WINDS = (() => { const at = (i) => { const p = STONES[i]; return [p.x, p.z]; }, polar = STONES.map((_, i) => { const [x, z] = at(i), dx = x - FIRE_AT.x, dz = z - FIRE_AT.z; return [Math.atan2(dz, dx), Math.hypot(dx, dz)]; }); for (let i = 1; i < polar.length; i++) while (polar[i][0] < polar[i - 1][0]) polar[i][0] += Math.PI * 2; const [a0] = polar[0], [a5, r5] = polar[5], all = [[a0 - 0.35, polar[0][1] + 0.12], ...polar, [a5 + 1.2, r5 * 0.8], [a5 + 2.6, r5 * 0.6], [a5 + 4.2, r5 * 0.42]], out = []; for (let i = 1; i < all.length; i++) { const n = Math.ceil((all[i][0] - all[i - 1][0]) * (all[i][1] + all[i - 1][1]) / 2 / 0.16); for (let k = 0; k < n; k++) { const t = k / n, a = mix(all[i - 1][0], all[i][0], t), r = mix(all[i - 1][1], all[i][1], t); out.push([FIRE_AT.x + Math.cos(a) * r, FIRE_AT.z + Math.sin(a) * r]); } } return out; })();
 export const FIRE = FIRE_AT, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 
 // where lamplight and firelight fall on the ground: [x, z, how far, how strong]
 const LANTERN = turned([0.95, 5.2], 36);
 export const POOLS = [[HOME[0] + LANTERN[0], HOME[1] + LANTERN[1], 2.6, 1.15], [FIRE.x, FIRE.z, 3.4, 1.25], ...STUFF.filter((s) => s.lit).map((s) => { const d = houses[s.piece].door, [a, b] = turned([d[0], d[2] + 0.1], s.way, s.size); return [s.x + a, s.z + b, 2.4, 1.05]; })];
-export const BOUNDS = { x0: -128, x1: 80, z0: -96, z1: 128 }, TILE = 16;
+export const BOUNDS = { x0: -128, x1: 96, z0: -96, z1: 128 }, TILE = 16;
 // what the land is baked from, layer by layer. low: under this there's always ground, also where a thing stands
 export const LAYERS = { land: { top: drawn, rim: rimTop, under: underSurface, cut: holes, low: -1 }, deep: { top: sunken, rim: rimShelf, under: underDeep, cut: () => 99, low: 99 } };
 

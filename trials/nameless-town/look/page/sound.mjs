@@ -31,6 +31,7 @@ export function makeSound({ store = globalThis.localStorage, Context = globalThi
     bit: (t, { n = 0 } = {}) => tone(t, note([12, 15, 17, 19, 22, 24][n % 6]), 0.05, 0.5, { soft: 0.02 }),
     stone: (t) => { hiss(t + 0.3, 2.7, 0.5, { low: 40, high: 130, soft: 0.4 }); for (let i = 0; i < 9; i++) hiss(t + 0.4 + i * 0.27, 0.1, 0.12, { low: 200, high: 520, soft: 0.01 }); tone(t + 2.9, 70, 0.5, 0.5, { to: 38 }); },
     grass: (t) => [0, 0.24, 0.5, 0.74].forEach((d) => hiss(t + d, 0.2, 0.1, { low: 1800, high: 5200, soft: 0.04 })),
+    wind: (t) => { for (const [d, long, loud] of [[0, 5, 0.1], [2.6, 6, 0.13], [6.5, 7, 0.09]]) hiss(t + d, long, loud, { low: 260, high: 900, soft: long * 0.45 }); },
     leave: (t) => [0, 3, 7, 10, 12, 15].forEach((n, i) => tone(t + 0.5 + i * 0.4, note(n), 0.05, 1.8, { soft: 0.2, to: note(n) * 1.03 })),
   };
   return {

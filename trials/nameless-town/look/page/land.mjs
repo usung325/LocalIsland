@@ -43,7 +43,7 @@ const layers = (x, y, z) => Math.sin(y * 2.7 + smooth(x * 0.13, z * 0.13) * 9) *
 const paving = (x, z) => {   // flat stones: which one a spot is on, or 0 between them
   const S = 0.72, i = Math.floor(x / S), j = Math.floor(z / S); let a = 9, b = 9, own = 0;
   for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) { const d = Math.hypot(x / S - p - 0.5 - (chance(p, q, 6) - 0.5) * 0.5, z / S - q - 0.5 - (chance(p, q, 7) - 0.5) * 0.5); if (d < a) { b = a; a = d; own = chance(p, q, 8); } else if (d < b) b = d; }
-  return b - a > 0.16 && own > 0.16 + 0.5 * rise(8, 20, Math.hypot(x - 1, z - 1)) ? own : 0;   // fewer of them further out of the town
+  return b - a > 0.16 && own > 0.16 + 0.5 * rise(8, 20, Math.hypot(x - 1, z - 1)) * (1 - 0.9 * rise(57, 63, x)) ? own : 0;   // fewer of them further out of the town, but the road down is still whole
 };
 const ROCK = { r: [3, 4, 5, 6], g: W.LIT, mod: (x, y, z) => layers(x, y, z) * 0.24 - 0.04 + Math.min(0, y + 6) * 0.012 };
 const lean = (x, z) => (G.surface(x + 0.7, z - 0.35) - G.surface(x - 0.7, z + 0.35)) / 1.56;   // how much the ground leans towards the low sun
