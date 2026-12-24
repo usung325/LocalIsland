@@ -2,6 +2,18 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The game without its tools (2026-12-24)
+
+- **The town and the cave show only the game now:** no tools button, no sliders, no numbers in the corner, and the keys R, 1 and 2 do nothing in the cave any more. While a page loads it says "Loading...".
+- **`?tools` in the address brings everything back,** in the town and in the cave, until that tab is closed or opened with `?tools=off` (`page/mode.mjs`). That's also where "start over" is.
+- **In the cave** the tip at the top says how to run and jump until one has climbed up the first time, and it says what lies on the hole and when the game can't be saved. The sliders' numbers from before count for nothing in the game: everybody plays with the same ones.
+- **The sound is always on in the game,** because the switch for it is one of the tools.
+- **Tests:** `mode-test.mjs`. Looked at on the page: a new game from the first moment, the way down, the cave with and without the tools, and phone size.
+
+**Keep in mind:** a phone has no keys, so it can't turn the view without the tools.
+
+**To undo it:** `git revert` this commit.
+
 ### What was missing in Yoo Sung's playthrough: where to go next, tips, 3 px, and sounds of one's own (2026-12-24)
 
 - **One can always ask Candela where to go next.** It's in her list in the town, from the first evening on. She names the area ("I feel like going to the rubble at the south side of town"), asks whether Brim wants to join her, and then comes along. There are 30 steps, from the cave mouth to the end. Between two ways a tip says that she might know. The lines are Claude's, in `page/story/guide.mjs`.

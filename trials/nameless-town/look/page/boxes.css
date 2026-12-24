@@ -10,6 +10,8 @@ body::before { top: 0; transform: translateY(-101%); } body::after { bottom: 0; 
 
 .box { position: fixed; z-index: 2; font: calc(var(--p) * 10)/calc(var(--p) * 14) Island, "Apple SD Gothic Neo", "Kohinoor Devanagari", ui-monospace, monospace; color: var(--ink); background: var(--back); box-shadow: 0 0 0 var(--p) var(--edge), 0 0 0 calc(var(--p) * 2) #08080c; -webkit-font-smoothing: none; }
 .box[hidden] { display: none; }
+/* while the page fetches what it draws. With the tools it stands in the corner and says more */
+.wait { position: fixed; inset: 0; display: grid; place-content: center; font: calc(var(--p) * 10)/calc(var(--p) * 14) Island, ui-monospace, monospace; color: var(--faint); pointer-events: none; }
 .who { color: var(--warm); }
 #say { left: 50%; bottom: calc(max(3.5vh, env(safe-area-inset-bottom)) + var(--p) * 4); width: min(calc(var(--p) * 330), calc(100vw - var(--p) * 16)); box-sizing: border-box; min-height: calc(var(--p) * 58); transform: translateX(-50%); padding: calc(var(--p) * 6) calc(var(--p) * 18) calc(var(--p) * 6) calc(var(--p) * 10); cursor: pointer; }
 #say p { margin: 0; text-wrap: pretty; } #say .rest { visibility: hidden; }

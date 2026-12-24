@@ -17,7 +17,7 @@ Done on 2026-12-23. Measured on the Mac mini (Apple M6, 16 GB, one 1920 x 1080 s
 trials/nameless-town/start.command
 ```
 starts it (it says so if it's running already), and `stop` after it stops it. Then `http://127.0.0.1:7180` on the mini, or `http://100.91.17.19:7180` from another device on Tailscale. It has nothing private on it, and needs no key.
-- **Town:** it's the one with the real pieces now. Arrows or WASD to run, Shift to walk slowly, Space to jump, Enter to talk or pick something up, Q and E to turn. **tools → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
+- **Town:** it's the one with the real pieces now. Arrows or WASD to run, Shift to walk slowly, Space to jump, Enter to talk or pick something up, Q and E to turn. **`/?tools` → tools → measure** times it on that screen, and writes the numbers down on the mini (`look/numbers.jsonl`).
 - **Seen from the side,** a test: `/side`. Arrows, space, Shift to dash. After 20 key presses it writes down how long they took to reach the screen.
 
 ---
@@ -246,6 +246,7 @@ Measured flat out at 1440 x 900, while other work was running on the mini. In pl
 | `look/page/gallery.mjs`, `look/gallery-test.mjs` | the deep gallery: its lamps and their order, how somebody finds a way from ledge to ledge, and Candela taking turns with Brim. And the test for it |
 | `look/page/line.mjs` | Candela's line over the gap in the bridge: where it is at every moment, and where Brim's feet are on it |
 | `look/page/row.mjs` | the scratched stones before the rubble: how they're pushed, and when one is in its gap |
+| `look/page/mode.mjs` | whether the tools are there (`?tools`). The game has none |
 | `look/page/sound.mjs` | which sound comes when, and whether they're on. The files are Yoo Sung's, in `look/sounds/`, one for each cue (`README.md` there) |
 | `look/page/stage.mjs`, `shot.mjs`, `talk.mjs` | what a scene can do (go there, look at that, give this), the scene camera, and the boxes with the words and the choices |
 | `look/page/save.mjs` | the saved game: kept on the mini, and in the tab for a guest |

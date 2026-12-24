@@ -31,6 +31,7 @@ import way6 from '/page/story/way6.mjs';
 import way7 from '/page/story/way7.mjs';
 import { linePoints, PIECES as LONG } from '/page/line.mjs';
 import { makeSound } from '/page/sound.mjs';
+import { TOOLS } from '/page/mode.mjs';
 import { homes as done } from '/page/story/how-far.mjs';
 import { makeRow } from '/page/row.mjs';
 import thatch from '/models/assets/thatch.cjs';
@@ -99,7 +100,7 @@ const CHIPS = 28, DUST = 3; let crumbled = false; app.extra.chip = one((S) => S.
 for (let i = 0; i < CHIPS; i++) app.things.set(`chip_${i}`, { prototype: 'chip', position: [0, -9, 0], visible: false });
 for (let i = 0; i < DUST; i++) app.things.set(`dust_${i}`, { prototype: 'dust', position: [0, -9, 0], visible: false, opacity: 0.99 });
 // ---- the words on the ground, and what one sees from the lookout ----
-app.words = { kalam: makeWord('kalam', G.KALAM), madhavi: makeWord('madhavi', G.MADHAVI) }; app.sound = makeSound(); for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => app.sound.wake(), true); app.map = null; app.heaven = false;
+app.words = { kalam: makeWord('kalam', G.KALAM), madhavi: makeWord('madhavi', G.MADHAVI) }; app.sound = makeSound(TOOLS ? {} : { store: null }); for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => app.sound.wake(), true); app.map = null; app.heaven = false;
 const BEAD = 0.1, tube = (r) => one((S) => S.tube([[-0.065, 0, 0], [0.065, 0, 0]], BEAD, BEAD, r, { res: 0.05 })), DOT = 2; app.extra.bead = tube({ r: [7, 8] }); app.extra.bead_lit = tube({ r: [2], em: true });
 for (const [name, w] of Object.entries(app.words)) w.bits.forEach((b, i) => { for (const lit of ['', '_lit']) app.things.set(`word${lit}_${name}_${i}`, { prototype: `bead${lit}`, position: b.at, rotation: b.turn, scale: (G[name.toUpperCase()].size * 0.05 * (b.dot ? DOT : 1)) / BEAD, visible: !lit && !G[name.toUpperCase()].empty }); });
 app.extra.spark = one((S) => S.ball([0, 0, 0], 0.09, { r: [1], em: true, fl: { nd: true } }, { res: 0.05 })); app.things.set('spark', { prototype: 'spark', position: [0, -9, 0], visible: false });
@@ -297,7 +298,7 @@ function draw(ms) {
 }
 
 // ---- what's said, and the buttons ----
-const say = (text) => { $('numbers').textContent = text; }; let open = false;
+const say = (text) => { $('numbers').textContent = TOOLS || !text ? text : 'Loading...'; }; let open = false;   // without the tools it only says that it's loading
 const HOW = matchMedia('(pointer: coarse)').matches ? '' : 'Arrows or WASD to run, Shift to walk slowly, Space to jump, Enter to talk or pick something up. Q and E turn the view, the wheel zooms';
 function tell() {
   if (app.busy) return;
@@ -334,7 +335,7 @@ function evening() {
 }
 const row = (name, ...buttons) => { const d = document.createElement('div'); d.append(Object.assign(document.createElement('span'), { textContent: name }), ...buttons.map(([label, on, act]) => { const b = document.createElement('button'); b.textContent = label; b.className = on() ? 'on' : ''; b.onclick = () => { act(); show(); canvas.focus?.(); }; return b; })); return d; };
 export function show() {
-  const not = () => false;
+  if (!TOOLS) return; const not = () => false;
   $('buttons').replaceChildren(
     ...(open ? [
       row('story', [sure ? 'really start over?' : 'start over', not, async () => { if (!sure) { sure = true; setTimeout(() => { sure = false; show(); }, 4000); return; } await save.again(); location.href = '/'; }], ['the first evening again', not, evening]),
@@ -361,7 +362,7 @@ async function begin() {
   walker = app.walker = makeWalker(makeGround(index.solids), slab); app.base = base(cast(walker)); app.moving = app.base.counts.reduce((a, b) => a + b, 0);
   stage = app.stage = makeStage(app, talk, { flag: (name) => !!save.state.story.flags[name], raise: (name) => story.s.raise(name), hold: (what) => story.s.hold_(what), where: (name) => story.where(name) }); walker.ground.gone = (id) => { const { flags } = save.state.story; return id.startsWith('stone_') ? !flags[`stone ${id.slice(6)} by the fire`] : id === 'closed_2' ? !!flags['way 2 open'] : id === 'open_2' ? !flags['way 2 open'] : id === 'closed_3' ? !!flags['way 3 open'] : id === 'open_3' ? !flags['way 3 open'] : id === 'steps_cover' ? !!flags['old steps found'] : id === 'groove_stone' ? !!flags['way 4 open'] : id === 'far_gate' ? !!flags['way 6 open'] : id === 'closed_7' ? !!flags['way 7 open'] : id === 'open_7' ? !flags['way 7 open'] : id.startsWith('by_') && !flags[`${id.slice(3)} home`]; }; walker.ground.tight = () => !!save.state.story.flags['scene: the gate']; walker.waits = stage.waits; walker.lit = () => Object.entries(G.HOMES).filter(([name]) => save.state.story.flags[`${name} home`]).map(([, h]) => h.house); story = app.story = makeStory({ save, stage, parts: [guide, arrival, evening_, way1, way2, way3, way4, way5, way6, way7] }); walker.called = () => { const { flags } = save.state.story; return !!flags['umbel called'] && !flags['umbel left']; }; restore(); G.BRIDGE.whole = !!save.state.story.flags['bridge whole']; app.restore = restore; walker.push = (from, x, z) => app.row.push(from, x, z); walker.leaning = () => app.row.pushing; walker.stones = (x, z) => !save.state.story.flags['way 3 open'] && app.row.blocks(x, z); walker.saw = makeSeen(save).saw; save.onTrouble = (text) => { app.trouble = text; };
   app.measure = makeMeasure(app); Object.assign(window, { app, measure: app.measure.flat, record: app.measure.paced });
-  regroup(); const from = asked.get('at'); if (from === 'tunnel' ? story.s.flag('way 4 open') : PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
+  regroup(); const from = asked.get('at'); if (from === 'tunnel' ? story.s.flag('way 4 open') : PLACES[from] || (from === 'shortcut' && ways.shortcut)) walker.visit(from); else if (!story.s.flag('scene: coming out')) { walker.put(walker.brim, -58.3, 8.7, 75); app.dark = true; app.shade = 0; } else if (save.state.at) walker.put(walker.brim, ...save.state.at); if (!story.s.flag('cloth mended')) walker.put(walker.candela, stage.PLACES.mend.at[0], stage.PLACES.mend.at[2], stage.PLACES.mend.turn); stage.usual(); app.busy = false; show(); if (!TOOLS) say(''); step(0, 0); app.settle(); if (from === 'shortcut' || app.dark) app.shade = 0; paint(0); app.first = performance.now(); requestAnimationFrame(draw); setInterval(tell, 500);
   try { await fetchModels(/^(?!grass_.*\.mid$|(thorns|bench|room_\w+)\.).*\.(near|mid|cut|sway)$/, (n) => { app.left = n; }, LIGHT ? inTown : undefined); regroup(); app.ready = performance.now(); } catch (err) { app.error = err.message; app.ready = performance.now(); }
 }
 window.app = app; begin();

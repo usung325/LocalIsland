@@ -27,6 +27,7 @@ import caveWay4 from '/page/story/cave-way4.mjs';
 import caveWay5 from '/page/story/cave-way5.mjs';
 import { HEAD, MANY, makeLamps, makePartner, makeWalkers, makeWays as makeLedgeWays } from '/page/gallery.mjs';
 import { makeSound } from '/page/sound.mjs';
+import { TOOLS } from '/page/mode.mjs';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT, HALL: H } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const PIXEL = 3, SMALL = Math.min(innerWidth, innerHeight) < 600, LOOK = { near: SMALL ? 38 : 51 };   // near: how many of the picture's pixels a metre is. PIXEL: how many of the screen's pixels one of them is wide. On a phone it's 2
@@ -35,15 +36,15 @@ const rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))
 // ---- the numbers, and what's kept of them in this browser ----
 const SLIDERS = { run: ['running, m/s', 1.4, 5, 0.1], high: ['jump, how high, m', 0.8, 2.6, 0.05], up: ['jump, seconds to the top', 0.2, 0.6, 0.01], fall: ['falling, how much harder', 1, 2.4, 0.05], cut: ['tap, how much is left of it', 0, 1, 0.05], grip: ['getting to full speed, s', 0.01, 0.3, 0.01], air: ['the same in the air, s', 0.01, 0.5, 0.01], push: ['thrown back by a hit, m/s', 0, 9, 0.25], near: ['how close, pixels a metre', 24, 60, 1] };
 const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers 3', numbers = { ...FIRST };
-try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
+if (TOOLS) try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
 const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
 export const app = { ways, save, trouble: '', clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
-app.day = DAY; window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said with the rest, in the corner
+app.day = DAY; window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said at the top
 const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), ground = { get ledges() { return app.hall ? H.ledges : R.ledges; }, get blocks() { return app.hall ? H.blocks : R.blocks; } }, body = makeBody(ground, numbers), life = makeLife(), shells = makeShells($('life')), quiet = makeQuiet(R, makeSeen(save)); app.body = body; app.life = life; app.quiet = quiet; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
 // ---- the deep gallery (way 5): its lamps, and who else is in it. The rules are in gallery.mjs, the story in story/cave-way5.mjs ----
-app.hall = false; app.leads = null; app.sound = makeSound(); for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => app.sound.wake(), true);
+app.hall = false; app.leads = null; app.sound = makeSound(TOOLS ? {} : { store: null }); for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => app.sound.wake(), true);
 const flagged = (name) => !!save.state.story.flags[name], lamps = app.lamps = makeLamps({ on(what, i) { if (what === 'lit') app.sound.play('bit', { n: i }); if (what === 'dark') app.sound.play('grass'); app.kept(); } });
 app.kept = () => { if ((save.state.story.lamps || 0) !== lamps.lit) save.set({ story: { lamps: lamps.lit } }); };   // how many are lit is in the save
 const hallFloor = { ...H.floor }, herWays = makeLedgeWays({ ledges: H.ledges, floor: hallFloor }), her = makeWalkers(herWays), him5 = makeWalkers(herWays, { pace: 1.1 }), partner = makePartner({ lamps, her, spots: H.from }); app.guests = { candela: her, pip: him5 }; app.partner = partner;
@@ -141,8 +142,9 @@ function look() {
   if (app.thorns && R.pricked(body.x, body.y)) { if (life.prick()) trip(life.has ? 'thorns' : 'lost'); return; }
   const { on } = body; if (on && !body.lock && body.x > on.x0 + 0.1 && body.x < on.x1 - 0.1 && !(app.thorns && R.pricked(body.x, body.y, 0.27))) him.safe = { x: body.x, y: body.y };
 }
+const PRACTICE = ['again', 'hit', 'heavy'];   // only with the tools
 export function key(name, on) {
-  if (on && story.busy) return false; const what = KEY[name.length === 1 ? name.toLowerCase() : name]; if (on && !down.has(what)) quiet.key(); if (!what) return false;
+  if (on && story.busy) return false; const what = KEY[name.length === 1 ? name.toLowerCase() : name]; if (on && !down.has(what)) quiet.key(); if (!what) return false; if (!TOOLS && PRACTICE.includes(what)) return false;
   if (!on) { down.delete(what); return true; } if (down.has(what)) return true; down.add(what);
   if (what === 'again') { again(); $('dark').style.opacity = 0; } if (what === 'hit' || what === 'heavy') { hit(RULES[what]); return true; } if (him.trip || what === 'mend') return true;
   const bench = !app.hall && body.on && Math.abs(body.x - R.SEAT.x) < 0.8 && Math.abs(body.y - R.SEAT.floor) < 0.05;
@@ -214,11 +216,13 @@ function draw(ms) {
 }
 
 // ---- what's said, and the sliders ----
-const secs = (v) => `${v.toFixed(1)} s`;
+const HOW = matchMedia('(pointer: coarse)').matches ? '' : 'Arrows to run, Space to jump (hold it to go higher), Down to drop, Up to sit on the bench', secs = (v) => `${v.toFixed(1)} s`;
 function tell() {
   const { run } = app, mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1);
-  talk.tell(story.busy ? '' : story.hint() ?? (/^stone /.test(save.state.story.holds) ? 'The stone can stand by the fire, up in the town. The shortcut goes up from here' : ''));
-  $('info').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'the slab lies on the hole. It only breaks from above, in the town' : 'a slab lies on the hole. It only opens from above, once you have been up there the long way'), run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.trouble, app.error].filter(Boolean).join('\n');
+  const lid = shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'The slab lies on the hole. It only breaks from above, in the town' : 'A slab lies on the hole. It only opens from above, after the long climb up'), stone = /^stone /.test(save.state.story.holds) && 'The stone can stand by the fire, up in the town. The shortcut goes up from here';
+  talk.tell(story.busy ? '' : app.trouble || story.hint() || stone || lid || (ways.climbed || app.hall ? '' : HOW));
+  if (!TOOLS) return void ($('info').textContent = '');
+  $('info').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
 }
 const round = (v, by) => v.toFixed(by < 0.1 ? 2 : by < 1 ? 1 : 0), shows = {};
 function told() { const { run, high, up, fall } = numbers, down = Math.sqrt((high * up * up) / high / fall), air = up + down; $('far').textContent = `a full jump: ${air.toFixed(2)} s in the air, ${(run * air).toFixed(1)} m far`; for (const [k, [, , , by]] of Object.entries(SLIDERS)) { shows[k].input.value = numbers[k]; shows[k].output.textContent = round(numbers[k], by); } }
@@ -236,14 +240,15 @@ const practise = (label, act) => { const b = Object.assign(document.createElemen
 practise(() => 'a hit', () => hit(RULES.hit)); practise(() => 'a heavy hit', () => hit(RULES.heavy)); practise(() => `hard thorns: ${app.thorns ? 'on' : 'off'}`, () => { app.thorns = !app.thorns; }); practise(() => 'fill the bar', () => { life.gauge = life.room; });
 practise(() => `the shortcut: ${R.covered() ? 'shut' : 'open'}`, () => { R.cover(!R.covered()); ways.set({ shortcut: !R.covered(), ...(!R.covered() && { climbed: true }) }); });
 button('to the town', () => { location.href = `/?at=cave+mouth&day=${DAY}`; });
+if (!TOOLS) $('tune').remove();
 if (asked.has('bare')) document.body.classList.add('bare');
 
 async function begin() {
-  for (;;) { try { await fetchModels(/^room_/, (n) => { $('info').textContent = `fetching the cave: ${n} pieces to go`; }); if (R.STACK.every((s) => models[`room_${s.room}.near`])) break; throw 0; } catch { $('info').textContent = 'the cave is being baked, a moment'; await new Promise((r) => setTimeout(r, 1200)); } }
+  for (;;) { try { await fetchModels(/^room_/, (n) => { $('info').textContent = TOOLS ? `fetching the cave: ${n} pieces to go` : 'Loading...'; }); if (R.STACK.every((s) => models[`room_${s.room}.near`])) break; throw 0; } catch { $('info').textContent = TOOLS ? 'the cave is being baked, a moment' : 'Loading...'; await new Promise((r) => setTimeout(r, 1200)); } }
   for (const name of Object.keys(models)) { const m = /^room_(hall_(\d)_(\d))\.near$/.exec(name); if (m) parts.push({ id: `part_${m[1]}`, room: m[1], x: H.x, y: H.y, tall: H.tall, wide: [-H.half, H.half + 3], from: +m[2], to: +m[3], hall: true, on: false }); }
   const who = (f) => ({ now: f });
   base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, { model: candela, by: W.FIGURES, res: 0.013, ...who(() => guest('candela', 0.5)) }, { model: pip.pip, by: 0, res: 0.013, ...who(() => guest('pip', H.z.pip)) }, ...quiet.drifters.list.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
   group = createSplatInstances(Object.fromEntries([...Object.keys(R.ROOMS), ...parts.filter((p) => p.hall).map((p) => p.room)].map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; }).concat(Object.entries(small()).map(([k, m]) => [k, { data: m.data, count: m.count, pal: m.pal }]))), [...THINGS({ flag: () => false, clock: 0 }).map((t) => ({ id: `thing_${t.id}`, prototype: t.prototype, position: [0, -9, 0], visible: false })), ...CARRIED.map((w) => ({ id: carriedId(w), prototype: R.STONES[w], position: [0, -9, 0], visible: false })), ...parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false })), ...AIR.flatMap(([name, many]) => Array.from({ length: many }, (_, i) => ({ id: `${name}_${i}`, prototype: looks(name, i), position: [0, -9, 0], visible: false })))]); app.group = group;
-  again(); back(); if (DROPS) drop(); if (asked.get('at') === 'tunnel') { body.put(R.PASSAGE.x, R.PASSAGE.y); him.safe = { x: R.PASSAGE.x, y: R.PASSAGE.y }; app.dark = 0.45; } if (asked.get('at') === 'gallery' && flagged('stone madhavi by the fire')) { app.enter('gallery'); app.dark = 0.45; } app.settle(); keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
+  again(); back(); if (DROPS) drop(); if (asked.get('at') === 'tunnel') { body.put(R.PASSAGE.x, R.PASSAGE.y); him.safe = { x: R.PASSAGE.x, y: R.PASSAGE.y }; app.dark = 0.45; } if (asked.get('at') === 'gallery' && flagged('stone madhavi by the fire')) { app.enter('gallery'); app.dark = 0.45; } app.settle(); if (TOOLS) keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();
