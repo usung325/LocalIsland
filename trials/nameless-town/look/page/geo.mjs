@@ -202,7 +202,7 @@ export const ROW = (() => {
 export const ROLLS = way3.BELONGS.flatMap((s, i) => [false, true].map((lit) => ({ id: `row_${i}${lit ? '_lit' : ''}`, model: `scratched_${i}${lit ? '_lit' : ''}--40`, piece: `scratched_${i}`, turn: 40, with: { lit } })));
 
 // ---- who comes home, and where to. Each lights one of the ten dark houses, and puts something beside the door ----
-export const HOMES = { oddle: { house: 'house_9', by: 'oddle_lamp', with: { lit: true, side: -1 }, at: [0.95, 0.35], solid: true }, thatch: { house: 'house_3', by: 'garden_patch', with: { grown: 0 }, at: [1.15, 0.5] } };
+export const HOMES = { oddle: { house: 'house_9', by: 'oddle_lamp', with: { lit: true, side: -1 }, at: [0.95, 0.35], solid: true }, thatch: { house: 'house_3', by: 'garden_patch', with: { grown: 0 }, at: [1.15, 0.5] }, pip: { house: 'house_5', by: 'pip_lamp', with: {}, at: [0.95, 0.35], solid: true } };   // Pip's is the one next to the old steps, which lead down to the gallery
 for (const [name, h] of Object.entries(HOMES)) {
   const s = STUFF.find((o) => o.id === h.house), d = houses[s.piece].door, [x, z] = turned([d[0] + h.at[0] / s.size, d[2] + h.at[1] / s.size], s.way, s.size), [a, b] = turned([d[0], d[2] + 0.35], s.way, s.size), turn = s.way > 180 ? s.way - 360 : s.way;
   STUFF.push({ ...s, id: `lit_${name}`, model: `${s.piece}_lit--${s.way}`, with: { lit: true }, solid: false }, { id: `glow_${name}`, model: 'door_glow--0', piece: 'door_glow', x: s.x + a, z: s.z + b, r: 2.4, tall: 0.1, looks: ['near', 'mid'] }, { id: `by_${name}`, model: `${h.by}--${turn}`, piece: h.by, with: h.with, x: s.x + x, z: s.z + z, way: turn, r: 0.5, tall: 1.2, solid: h.solid, open: true });
@@ -234,6 +234,12 @@ export const OPENED = [...STUFF.filter((s) => s.id === 'closed_1').map((s) => ({
   ...[1, 2].map((grown) => ({ ...STUFF.find((s) => s.id === 'by_thatch'), id: `by_thatch_${grown}`, model: `garden_patch_${grown}--${STUFF.find((s) => s.id === 'by_thatch').way}`, with: { grown } })),
   ...STUFF.filter((s) => s.id === 'broken').map((s) => ({ ...s, id: 'broken_dark', model: 'decaying_house_dark--0', with: { glow: false }, solid: false }))], SHARDS = [0, 1, 2, 3, 4, 5].map((i) => `closed_shard_${i}--0`);
 STUFF.push(ROOM, UNDER, { id: 'below_madhavi', model: 'small_madhavi--0', piece: 'small_madhavi', x: GROOVE.x - 0.75, y: 0.04, z: GROOVE.z + 0.1, way: 0, r: 0.4, tall: 0.4, open: true, looks: ['near'] });   // the last one is the fourth stone, until Brim takes it
+// every door gets a light in the evening, once Pip is home, the empty houses too: a small lamp, and what it throws on the ground. In the order in which they come on: hers, the one by the fire, and then from there outwards
+export const DOORLAMPS = (() => {
+  const all = [home, ...STUFF.filter((s) => /^house_\d$/.test(s.id))].map((s) => { const d = s.id === 'home' ? [0.2, 0, 4.6] : houses[s.piece].door, k = s.size ?? 1, at = (x, z) => { const [a, b] = turned([d[0] + x / k, d[2] + z / k], s.way, k); return [s.x + a, s.z + b]; }; return { of: s, lamp: at(-0.82, 0.3), glow: at(-0.5, 0.75), stand: at(-0.35, 0.95), watch: at(0.55, 1.35) }; });
+  const near = (d) => (d.of.id === 'home' ? -2 : d.of.id === 'house_8' ? -1 : Math.hypot(d.lamp[0] - FIRE_AT.x, d.lamp[1] - FIRE_AT.z)); all.sort((a, b) => near(a) - near(b));
+  return all.map((d, i) => { const id = `door_lamp_${i}`; STUFF.push({ id, model: 'pip_lamp--0', piece: 'pip_lamp', x: d.lamp[0], z: d.lamp[1], size: 0.58, r: 0.3, tall: 0.6, open: true }, { id: `door_pool_${i}`, model: 'door_glow--0', piece: 'door_glow', x: d.glow[0], z: d.glow[1], r: 2.4, tall: 0.1, looks: ['near', 'mid'] }); return { id, ...d }; });
+})();
 for (const s of [...STUFF, ...OPENED]) { s.size ??= 1; s.way ??= 0; s.y ??= surface(s.x, s.z) - (s.sunk || 0); s.with ??= {}; }
 export const FIRE = FIRE_AT, SPRING = STUFF.find((s) => s.id === 'spring'), RUIN = STUFF.find((s) => s.id === 'broken'), GARDEN = STUFF.find((s) => s.id === 'garden'), HOUSE = STUFF[0];
 

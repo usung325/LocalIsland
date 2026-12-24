@@ -3,12 +3,17 @@
 // Yoo Sung's to say (PLAN.md, step 2). And the shortcut (step 4, way 1): from the bench through a tunnel to a second shaft, and up that to the
 // slab in the town, which only opens from above. In the town the two are 36 m apart, and here 15 m. No page is needed for this file.
 import caves from '../models/assets/caves.cjs';
+import way5 from '../models/assets/way5.cjs';
 
 // each way of baking a piece. What's baked is called room_<name>
 export const ROOMS = { scene: { piece: 'cave_scene_soft' }, thorny: { piece: 'cave_scene' }, climb: { piece: 'cave_climb_soft' }, shaft: { piece: 'cave_shaft' }, mouth: { piece: 'cave_mouth' }, strip: { piece: 'cave_strip' }, strip_8: { piece: 'cave_strip', with: { long: 8 } }, backing: { piece: 'cave_backing' },
   tunnel: { piece: 'cave_tunnel' }, foot: { piece: 'cave_shortcut', with: { foot: true } }, short: { piece: 'cave_shortcut' }, hatch: { piece: 'cave_hatch' }, hatch_open: { piece: 'cave_hatch', with: { open: true } }, lid: { piece: 'cave_lid' }, lid_open: { piece: 'cave_lid', with: { open: true } },
   mark: { piece: 'mark_yavat', with: { wall: false } }, small_yavat: { piece: 'small_yavat' }, small_madhavi: { piece: 'small_madhavi' }, small_punah: { piece: 'small_punah' },
-  door: { piece: 'tunnel_door' }, door_open: { piece: 'tunnel_door', with: { open: true } } };
+  door: { piece: 'tunnel_door' }, door_open: { piece: 'tunnel_door', with: { open: true } },
+  lamp: { piece: 'gallery_lamp' }, lamp_lit: { piece: 'gallery_lamp', with: { lit: true } }, ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`stroke_${i}`, { piece: `gallery_stroke_${i}` }])), shell: { piece: 'gallery_passage' }, shell_open: { piece: 'gallery_passage_open' }, pip_lamp: { piece: 'pip_lamp' }, map: { piece: 'gallery_map' }, note: { piece: 'gallery_note' } };
+// The hall of the gallery is baked once for each number of lamps that are lit. Only the light on its grains differs, so what's the same in all of
+// them is kept once, and the rest in small pieces, hall_<from>_<to>: there while at least from and fewer than to lamps are lit (prebake.mjs)
+export const LAMPS = 6, HALLS = { piece: 'gallery_room', with: (n) => ({ lit: Array.from({ length: n }, (_, i) => i) }) };
 export const STONES = { 'stone yavat': 'small_yavat', 'stone madhavi': 'small_madhavi', 'stone punah': 'small_punah' };   // what Brim can carry through the caves
 const SHAFT = -1.45, TOP = 28, OUT = TOP + 2.55, SHORT = 14;   // where the two shafts are, and how high the ground is
 export const STACK = [
@@ -40,3 +45,13 @@ cover(true);
 export const PITCH = 0.1, FRONT = 0.78;   // how far the camera looks down, and how far in front Brim runs: right before the ledges, so that nothing ever hides it
 const PRICKS = 0.13, points = STACK.filter((s) => s.thorns).flatMap(({ room, x, y }) => caves[ROOMS[room].piece].THORNS().flatMap((line) => line.slice(1).flatMap((b, i) => { const a = line[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.08); return Array.from({ length: n + 1 }, (_, k) => { const [px, py, pz] = a.map((v, q) => v + ((b[q] - v) * k) / n); return [px + x, py + y + (FRONT - pz) * Math.tan(PITCH)]; }); })));
 export const pricked = (x, y, near = PRICKS) => points.some(([px, py]) => Math.hypot(Math.max(0, Math.abs(px - x) - 0.1), Math.max(0, y + 0.05 - py, py - y - 0.48)) < near);
+
+// ---- the deep gallery (way 5), which is a place of its own, far off from the rest. Its spots are in its own metres, from its middle on the floor ----
+const { SPOTS: IN } = way5.gallery_room;
+const HALL_AT = { x: 60, y: -20 };
+export const HALL = (() => {
+  const { ledges: ls, blocks: bs } = way5.gallery_room.SOLID(), at = ([x, y]) => [x + HALL_AT.x, y + HALL_AT.y], led = ls.map(([a, b, h]) => ({ x0: a + HALL_AT.x, x1: b + HALL_AT.x, y: h + HALL_AT.y })), block = ([a, b, lo, hi], dx = 0, dy = 0) => ({ x0: a + dx + HALL_AT.x, x1: b + dx + HALL_AT.x, y0: lo + dy + HALL_AT.y, y1: hi + dy + HALL_AT.y });
+  const solid = [...bs.map((b) => block(b)), block([-12, -9.85, 0, 2.4])], shell = block(way5.gallery_passage.SOLID().blocks[0], IN.passage[0], IN.passage[1]); solid.push(shell);   // it ends a little before the picture does
+  return { ...HALL_AT, half: 10, tall: 9, ledges: led, blocks: solid, floor: { x0: HALL_AT.x - 9.7, x1: HALL_AT.x + 6.6, y: IN.in[1] + HALL_AT.y }, inside: { x0: HALL_AT.x - 9.7, x1: HALL_AT.x + 9.5, y: IN.in[1] + HALL_AT.y }, in: at(IN.in), out: at(IN.out), note: at(IN.note), before: at(IN.before), shell: at(IN.passage), pip: at(IN.pip), pip_lamp: at(IN.pip_lamp), lamps: IN.lamps.map(at), from: IN.from.map(at), z: { lamp: IN.lamps[0][2], note: IN.note[2], pip: IN.pip[2], pip_lamp: IN.pip_lamp[2] },
+    word: [HALL_AT.x + IN.word.at[0], HALL_AT.y + 4.7], open(on) { const i = solid.indexOf(shell); if (on && i >= 0) solid.splice(i, 1); if (!on && i < 0) solid.push(shell); } };
+})();

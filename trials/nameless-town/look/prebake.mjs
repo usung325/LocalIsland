@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(HERE, 'baked'), at = process.argv.indexOf('--part'), some = process.argv.indexOf('--only'), ONLY = some < 0 ? null : process.argv[some + 1], t0 = performance.now();
 Object.assign(globalThis, createRequire(import.meta.url)(path.resolve(process.env.INK_STUDIO || path.join(import.meta.dirname, 'ink-studio'))).load());
-const G = await import('./page/geo.mjs'), { bakePiece, LOOKS } = await import('./page/pieces.mjs'), { bakeSquare, bakeGrass, bakeSea, solids, SEA, PATCH } = await import('./page/land.mjs'), { bake } = await import('./page/bake.mjs'), { ROOMS } = await import('./page/rooms.mjs');
+const G = await import('./page/geo.mjs'), { bakePiece, LOOKS } = await import('./page/pieces.mjs'), { bakeSquare, bakeGrass, bakeSea, solids, SEA, PATCH } = await import('./page/land.mjs'), { bake } = await import('./page/bake.mjs'), { ROOMS, HALLS, LAMPS } = await import('./page/rooms.mjs');
 
 // nobody sees a thousandth of a millimetre, and those digits don't zip: places are kept to 2 mm, and a splat's shape to 1 part in 128
 const F = new Float32Array(1), U = new Uint32Array(F.buffer), short = (v) => { F[0] = v; U[0] = (U[0] + 0x8000) & 0xffff0000; return F[0]; };
@@ -30,6 +30,13 @@ for (const model of [...G.SHARDS, ...Object.values(G.HELD)]) jobs.push({ name: `
 for (const { model, piece, turn, with: how } of G.ROLLS) jobs.push({ name: `${model}.near`, work: () => bakePiece(piece, { ...how, turn: turn * G.DEG }) });
 for (const model of ['thorns', 'bench']) jobs.push({ name: `${model}.near`, work: () => bake(model, { dim: true }) });   // the trial's stand-ins, which the side test still uses
 for (const [name, { piece, with: how }] of Object.entries(ROOMS)) jobs.push({ name: `room_${name}.near`, work: () => bakePiece(piece, how) });   // the cave, seen from the side
+// the hall of the gallery: its grains are the same however many lamps are lit, and only their light differs (rooms.mjs, HALLS)
+jobs.push({ name: 'room_hall', many: () => {
+  const all = Array.from({ length: LAMPS + 1 }, (_, n) => bakePiece(HALLS.piece, HALLS.with(n))), [{ count }] = all, sets = new Map(); if (all.some((m) => m.count !== count)) throw new Error('the hall has other grains when its lamps are lit');
+  const same = (a, b, i) => { for (let k = i * 16; k < i * 16 + 16; k++) if (a.data[k] !== b.data[k]) return false; return true; };
+  for (let i = 0; i < count; i++) for (let from = 0, n = 1; n <= LAMPS + 1; n++) { if (n <= LAMPS && same(all[n], all[n - 1], i)) continue; const key = `${from}_${n}`; if (!sets.has(key)) sets.set(key, []); sets.get(key).push(i); from = n; }
+  return [...sets].map(([key, which]) => { const { data } = all[Number(key.split('_')[0])], made = new Float32Array(which.length * 16); which.forEach((q, i) => made.set(data.subarray(q * 16, q * 16 + 16), i * 16)); return { name: `room_hall_${key}.near`, data: made, count: which.length }; });
+} });
 for (let i = Math.floor((SEA.x - SEA.far) / SEA.size); i * SEA.size < SEA.x + SEA.far; i++) for (let j = Math.floor((SEA.z - SEA.far) / SEA.size); j * SEA.size < SEA.z + SEA.far; j++) jobs.push({ name: `sea_${i}_${j}.far`, work: () => bakeSea(i, j) });
 
 if (ONLY) jobs.splice(0, jobs.length, ...jobs.filter((j) => j.name.startsWith(ONLY)));
@@ -45,8 +52,8 @@ if (at < 0) {   // the first one hands the work out
   console.log(`${index.length} pieces baked in ${((performance.now() - t0) / 1000).toFixed(1)} s by ${n} at a time: ${near} splats for close by, ${far} for far away, ${((sum(() => true) * 64) / 1e6).toFixed(1)} MB, or ${(index.reduce((a, m) => a + m.zip, 0) / 1e6).toFixed(1)} MB zipped`);
 } else {
   const [k, n] = process.argv[at + 1].split('/').map(Number);
-  jobs.forEach(({ name, work, whole }, i) => {
-    if (i % n !== k) return;
+  jobs.forEach(({ name, work, whole, many }, i) => {
+    if (i % n !== k) return; if (many) { const t = performance.now(); for (const m of many()) { trim(m.data, m.count); write(m.name, m.data, Array.from({ length: m.count }, (_, q) => q), t); } return; }
     const t = performance.now(), made = work(); if (!made || !made.count) return; trim(made.data, made.count);
     if (whole) return write(name, made.data, Array.from({ length: made.count }, (_, q) => q), t);
     // what sways can't be drawn as a copy, so it goes into a piece of its own, which the page puts into its base world

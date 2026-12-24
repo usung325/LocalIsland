@@ -63,8 +63,9 @@ const LILTS = { walk: 0.52, run: 1.05, carry: 0.36 }, FLOATS = { walk: 0.6, run:
 export const RESIDENTS = {
   oddle: { paces: { walk: 0.42, run: 0.8 }, round: [stop(6.2, -12.6, 'walk', 'look', 22, 195), stop(3, -11.6, 'walk', 'watch', 26, 182), stop(1.4, -8), stop(1.6, -4.4), stop(0.7, -1.4, 'walk', 'sit', 45, 105), stop(1.6, -4.4), stop(1.4, -8)] },
   thatch: { paces: { walk: 0.36, run: 0.7 }, round: [stop(7.1, 17.1, 'walk', 'tend', 34, 170), stop(5.6, 17.4, 'walk', 'hum', 24, 20), stop(2.2, 14.5), stop(1.7, 8.6), stop(-1.2, 1.9, 'walk', 'sit', 40, 110), stop(1.7, 8.6), stop(2.2, 14.5)] },
+  pip: { paces: { walk: 0.5, run: 0.95 }, round: [stop(-2.9, -12.8, 'walk', 'hum', 24, 20), stop(-1.6, -8), stop(-1.9, -0.3, 'walk', 'light', 12, 215), stop(-1.5, 3), stop(-0.2, 11, 'walk', 'light', 12, 215), stop(-0.2, 6.4, 'walk', 'look', 16, 60), stop(-1.5, 3), stop(-1.6, -8)] },
 };
-const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9, thatch: 1.7 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
+const HURRY = { candela: 2.7, lilt: 2.4, umbel: 2.4, oddle: 1.9, thatch: 1.7, pip: 2.1 }, LOST = 25, SEARCH = 0.5;   // walking along with Brim, who is faster than all of them: how fast they can get, from how far behind they're put beside it, and how many seconds there are between two searches for a way
 const NEAR = 0.42, MOVING = /walk|run|fly/, CARRY = { stand: 'carry', walk: 'carry_walk', run: 'carry_run' };   // nobody comes nearer to anybody than this, and what Brim does instead while it has something in its hands
 const LEGS = { walk: 1 / SPEED.walk, run: 0.36 / 0.86 };   // seconds of the move for each metre, so that its legs go as far as it goes. The one for running is the cave's
 const spotOf = (at) => (Array.isArray(at) ? (at.length < 3 ? [at[0], 0, at[1]] : at) : at.at);

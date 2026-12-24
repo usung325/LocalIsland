@@ -158,6 +158,15 @@ function opened(S, { res = 0.05 } = {}) {   // both halves drawn back into the r
   within(S, (x, y) => (y > -0.02 && y < 0.16) || (y > TALL - 0.3 && y < TALL + 0.06), () => lit(S, DOWN, () => { valve(S, -1.1, 1, { res }); valve(S, TALL + 0.98, -1, { res }); }));
   lit(S, DOWN, () => rubble(S, [-0.7, 0.8, 0], 6, { seed: 5, big: 0.08, z: [-1.0, 0.6], res: 0.03 }));
 }
+// ---- what Brim leaves for Candela by the way in: a map, leaning on a stone, with the curve and the lamps on it, and a small note beside it ----
+const leaf = (S, w, h, lines, { res = 0.014 } = {}) => lit(S, DOWN, () => {
+  S.ball([0.02, 0.07, -0.13], [0.15, 0.09, 0.09], { r: [4, 5, 6] }, { res: res * 1.6 }); const ax = [[1, 0, 0], [0, 0.96, -0.28], [0, 0.28, 0.96]], at = (x, y, z = 0.012) => [x, 0.02 + (y + h) * 0.96 + z * 0.28, 0.04 - (y + h) * 0.28 + z * 0.96];
+  S.box(at(0, 0, 0), [w, h, 0.008], { r: [27, 28, 28] }, { res, ax }); lines(S, at, { res: res * 0.8 });
+});
+const DOTS = [[-0.17, 0.06], [-0.1, 0.1], [-0.06, -0.08], [0.0, 0.02], [0.01, 0.1], [0.13, 0.08]];
+const map = (S, o) => leaf(S, 0.23, 0.15, (T, at, r) => { T.tube(DOTS.map(([x, y]) => at(x, y)), 0.009, 0.009, { r: [9] }, r); for (const [x, y] of DOTS) T.ball(at(x, y, 0.02), 0.021, { r: [24], em: true }, r); }, o);
+const note = (S, o) => leaf(S, 0.1, 0.08, (T, at, r) => { for (const y of [0.035, 0, -0.035]) T.tube([at(-0.06, y), at(-0.01, y + 0.008), at(0.05 - Math.abs(y), y)], 0.007, 0.007, { r: [9] }, r); }, o);
+
 const shut = () => ({ ledges: [], blocks: [[-DOORS, DOORS, 0, TALL]] }), nothing = () => ({ ledges: [], blocks: [] });
 
 const deep = { sheet: SHEET, deep: 1, ground: false };
@@ -167,6 +176,7 @@ module.exports = {
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((n) => [`gallery_stroke_${n}`, { ...deep, name: `The word in the gallery, in light, ${n + 1} of 6`, sculpt: stroke(n) }])),
   gallery_passage: { ...deep, name: 'The closed passage in the gallery', SOLID: shut, beside: [-1.2, 0, 0.3], sculpt: passage },
   gallery_passage_open: { ...deep, name: 'The passage in the gallery, open', SOLID: nothing, beside: [-1.2, 0, 0.3], sculpt: opened },
+  gallery_map: { ...deep, name: "Brim's map of the gallery", beside: [0.6, 0, 0], sculpt: map }, gallery_note: { ...deep, name: "Brim's note", beside: [0.6, 0, 0], sculpt: note },
   pip_lamp: { ...deep, name: "Pip's own lamp", beside: [0.8, 0, 0], sculpt: pipLamp },
 };
 Object.defineProperty(module.exports, 'KIT', { enumerable: false, value: { noise, lit, within, rubble, oblong, half, turnZ, turnX, DOWN, RAKE } });   // for way4.cjs

@@ -24,7 +24,7 @@ export function makeStory({ save, stage, parts }) {
     // a line out of a scene, word for word, by its number. more: what the stage has to know, such as where the camera is
     line: (scene, n, more) => { const l = SCENES[scene][n]; return stage.say(l.who, l.say, more); },
     async replies(option, more) { for (const r of option.replies) await stage.say(r.who, r.say, more); },
-    menu: (ids, more) => menu(ids, more), pick: (key) => pick(key), fall: (...a) => { settled(); return stage.fall(...a); },   // falling goes on on another page, so it counts from here on
+    menu: (ids, more) => menu(ids, more), pick: (key) => pick(key), fall: (...a) => { settled(); return stage.fall(...a); }, keeps: () => settled(),   // falling goes on on another page, so it counts from here on
     async tells(key) { const [n, i] = key.split('.'); for (const r of TALKS[n].options[i - 1].replies) await stage.say(r.who, r.say); },   // what's said for an option that was picked somewhere else
   };
 

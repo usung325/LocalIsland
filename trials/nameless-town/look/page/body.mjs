@@ -14,10 +14,10 @@ export const START = {
 };
 const FASTEST = 9, HALF = 0.13, FOOT = 0.1, TALL = 0.52, STEP = 0.1, NUDGE = 0.14;   // the fall ends getting faster here. Half as wide as it is, as wide as what it stands on, and how tall. How high a rim it still gets over, and how far it slips past a corner over its head
 
-export function makeBody({ ledges, blocks }, n = { ...START }) {
+export function makeBody(solid, n = { ...START }) {   // solid: { ledges, blocks }, asked for afresh each time, because another place has others
   const b = { x: 0, y: 0, vx: 0, vy: 0, side: 1, on: null, n, jumps: 0, landed: 9, left: 9, wanted: 9, rising: false, through: null, past: 0, lock: 0 };
-  const inside = (x, y) => blocks.find((k) => x + HALF > k.x0 && x - HALF < k.x1 && y + TALL > k.y0 && y < k.y1 - 1e-6);
-  const under = (x, y) => [...ledges, ...blocks].filter((k) => (k.y1 ?? k.y) <= y + 1e-6 && x + FOOT > k.x0 && x - FOOT < k.x1).reduce((a, k) => (!a || (k.y1 ?? k.y) > (a.y1 ?? a.y) ? k : a), null);
+  const inside = (x, y) => solid.blocks.find((k) => x + HALF > k.x0 && x - HALF < k.x1 && y + TALL > k.y0 && y < k.y1 - 1e-6);
+  const under = (x, y) => [...solid.ledges, ...solid.blocks].filter((k) => (k.y1 ?? k.y) <= y + 1e-6 && x + FOOT > k.x0 && x - FOOT < k.x1).reduce((a, k) => (!a || (k.y1 ?? k.y) > (a.y1 ?? a.y) ? k : a), null);
   const top = (k) => k.y1 ?? k.y;
 
   function small(dt, want, held) {

@@ -2,6 +2,22 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### Way 5, the deep gallery (step 4.5, 2026-12-24, tag `way-5`)
+
+**There to play:** interactions 26 to 30, what the others say about Pip, and the scene "Pip".
+
+- **The gallery** is on the cave's page, seen from the side: 20 x 9 m, with पुनः dark on the back wall and six lamps on ledges along it. One gets there through the passage under the town.
+- **Alone,** Brim finds the order. Each right lamp stays lit and draws its part of the word in light. A wrong one takes all the others along.
+- **Candela** comes when a map or a note lies there for her. She runs and jumps through the gallery by herself, fails twice, and knows more each time. Then the two take turns, and Brim gets to the last lamp from her head.
+- **Pip** sits behind the passage, comes up to the town, sets the fifth stone by the fire, and lights a lamp at every door.
+- **The scene camera works from the side too:** it comes in on whoever is talking, and goes back to show the whole word.
+- **The hall is baked once** and not seven times: only the grains whose light changes with a lamp are there twice (`prebake.mjs`, `HALLS` in `rooms.mjs`).
+- **Tests:** `gallery-test.mjs` is new. It jumps every kind of jump with Brim's real body (it gets to every lamp, and no nearer than 0.7 m to the last one alone), sends Candela from everywhere to everywhere, and lets the two take turns. All tests together: 463 checks in about 12 s. A picture in the gallery takes 6 ms on the mini, the slowest of 90 took 9.3 ms.
+
+**Known and left:** while Candela stands still under the last lamp, Brim can wait as long as it likes, she says nothing. The lamps at the doors aren't solid, so one can walk through them. Nobody has listened to the sounds yet.
+
+**To undo it:** `git revert` the commit with the tag `way-5`.
+
 ### Way 4, under the town (step 4.4, 2026-12-24, tag `way-4`)
 
 **There to play:** interactions 22 to 25, their part of 40, and the scene "calling Umbel".

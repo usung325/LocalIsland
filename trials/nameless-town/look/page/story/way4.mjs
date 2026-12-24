@@ -41,7 +41,7 @@ export default {
     { id: 'groove', name: 'The stone with the empty groove', near: 2.5, when: (s) => below(s) && !lit(s), talks: [23] },
     { id: 'umbel', name: 'Umbel', near: 1.6, when: (s) => below(s) && lit(s) && !left(s), talks: [24] },
     { id: 'stone madhavi below', name: 'Pick up the stone', near: 1, when: (s) => below(s) && open(s) && !taken(s) && !s.holds, play: async (s) => { await s.gets('stone madhavi'); s.raise('stone madhavi found'); } },
-    { id: 'passage', name: 'Into the passage', near: 1, when: (s) => below(s) && open(s), async play(s) { const to = await s.choose([{ key: 'hollow', text: 'To the hollow' }, { key: 'bench', text: 'To the bench in the cave' }], { title: 'The passage' }); if (to === 'hollow') await s.goes('hollow'); if (to === 'bench') await s.toCave(); } },
+    { id: 'passage', name: 'Into the passage', near: 1, when: (s) => below(s) && open(s), async play(s) { const to = await s.choose([{ key: 'hollow', text: 'To the hollow' }, { key: 'bench', text: 'To the bench in the cave' }, ...(home(s) ? [{ key: 'gallery', text: 'Down to the deep gallery' }] : [])], { title: 'The passage' }); if (to === 'gallery') await s.toCave('gallery'); if (to === 'hollow') await s.goes('hollow'); if (to === 'bench') await s.toCave(); } },
     { id: 'tunnel end', name: 'Into the passage', near: 1.5, when: (s) => open(s) && s.below(), play: (s) => s.goes('tunnel') },
     { id: 'fire', name: 'Set the stone by the fire', near: 4.2, when: (s) => s.holds === 'stone madhavi' && s.place() === 'town' && !s.below(), play: (s) => s.pick('25.2') },
   ],

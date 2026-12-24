@@ -26,6 +26,7 @@ Everything runs on the Mac mini.
 | Step 2, the cave from the side | **Rounds 1 and 2 are there to play** (2026-12-23), at `/cave`: from the bench up to the town, with health, being hit, mending and losing. Yoo Sung has played round 1: running and jumping "feels great" |
 | Step 4, the closed ways | **The slab of way 1 breaks,** and the shortcut stays open (2026-12-24). Yoo Sung: "looks fine" |
 | **The story** | **Written** (2026-12-24): the storyline, and 39 lines of scenes and 43 interactions with 142 options |
+| **Step 4.5, way 5** | **There to play** (2026-12-24, tag `way-5`). Brim finds the order of the six lamps in the deep gallery alone and leaves Candela a map, she tries it twice and learns, they light the last lamp together, and Pip comes home and lights a lamp at every door |
 | **Step 4.4, way 4** | **There to play** (2026-12-24, tag `way-4`). Old steps lead down behind Candela's house. Lilt's chime calls Umbel, who lights part of माधवी, Brim walks the rest, the stone sinks, and a passage leads to the hollow and to the bench. With it come the first sounds |
 | **Step 4.3, way 3** | **There to play** (2026-12-24, tag `way-3`). Candela lays her thread over the scratched stones, Brim gets three of them down from the rubble and pushes them back until तावत् is whole, the stairs open, and Thatch comes home from the garden in the hollow |
 | **Step 4.2, way 2** | **There to play** (2026-12-24, tag `way-2`). Brim and Candela write कालं from both sides of the gate, it lifts, all seven ways can be seen from the lookout, and Oddle comes home |
@@ -63,7 +64,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 | Do the characters, and what's behind them, still look good with the camera close and low? The town is made to be seen from above | 4.0, first round | less close, or finer models of the characters and of what's near them, only for scenes |
 | Can the words be read at the size of the game, where a pixel is 3.3 cm? | 4.1, first round | bigger letters, or the camera goes closer |
 | Is the hollow fast enough, with grass and mist everywhere? **Yes** (2026-12-24): 9.6 ms a picture on the mini, the town takes 11.3 | 4.3, first round | less grass further away, or the technique in the backlog |
-| Do lamps that go on and off work without a light that moves? | 4.5, first round | each lamp's surroundings are baked twice, dark and lit, as with the houses. That should do |
+| Do lamps that go on and off work without a light that moves? **Yes** (2026-12-24): only the light on some of the hall's grains differs, so those are baked for both, and a picture takes 6 ms | 4.5, first round | each lamp's surroundings are baked twice, dark and lit, as with the houses. That should do |
 | Can several places, some below others, be one world? **Yes** (2026-12-24): the hollow lies 12 m below the town, and one walks down without a break | 4.3, first round | a short fade between them |
 
 ### Steps 1 to 3
@@ -79,7 +80,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
 
-### Step 4. The story, way by way ← start here, with 4.5
+### Step 4. The story, way by way ← start here, with 4.6
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
@@ -121,6 +122,7 @@ The numbers in brackets are the interactions in Yoo Sung's file. Words, replies 
 - The sound starts here, with the chime (section 3).
 
 **4.5 Way 5, the deep gallery** (26 to 30)
+- **All of it is built, and there to play** (2026-12-24, tag `way-5`). What Claude picked is in section 4.
 - **Round a, the place, and Brim alone.** 20 x 9 m, seen from the side like the cave, with about six lamps along पुनः. Lit from the outside in, each stays. A wrong one goes out, and so do the ones before it.
 - **Round b, Candela's tries.** Brim leaves the map and the note. She tries, fails at the second lamp, knows more the next time, and gets further. Code keeps what she knows, with the AI off. The last lamp needs both of them.
 - **Round c, Pip.** Coming home, and from then on Pip lights the doors in the evening.
@@ -311,6 +313,16 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **The passage** has two ends, and one picks: the hollow, where it comes out behind the garden's palms, and the bench in the cave. From both one gets back.
 - **Sounds** are made by the page itself: the chime, Lilt's tune, the light, the stone, the grass. They're switched off under "tools".
 - **Whoever walks along** is offered last. The first thing Brim can do is always what it walked up to.
+
+**Way 5, as it's built.** Claude's picks:
+- **The way in** is the passage under the town. Once the fourth stone stands by the fire, it also goes down to the gallery, from Umbel's room and from the tunnel by the bench.
+- **A lamp is lit** by standing on its ledge and pressing Enter, so nobody lights one by running past. A wrong one flares up, and then it and all before it go dark. How many are lit is saved.
+- **The word lights up stroke by stroke,** one part for each lamp.
+- **The sixth lamp** hangs 2.6 m above its ledge. Brim can only reach it from Candela's head: she stands still under it, and Brim jumps up onto her.
+- **The map and the note** can be left by the way in once Brim has lit five in a row. Either one brings Candela down, and the other can still be left.
+- **Her tries:** the first time she gets one lamp right, the second time two. What she knows is in the save, for the 9B in 5.6. After that the two take turns.
+- **Pip's house** is the one next to the old steps. Pip's own lamp stays lit in the gallery.
+- **The doors:** all eleven get a small lamp, the empty houses too ("Just in case"). It's evening whenever the story goes on, so they're lit from then on. By day they're put away.
 
 **Where the story and what's built don't fit yet.** Claude's picks, each shown in its round:
 - **Way 1, the mark and the stone.** Candela sees the mark from above, and then says "Bring it up". So the mark is on the wall of the hole right under the slab, and the stone with यावत् lies at the bottom, by the bench.
