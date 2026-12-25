@@ -32,7 +32,7 @@ If there's none left, `RESULTS.md` says how to fetch the same version again. Ask
 | The two player models, and every other piece | `node trials/nameless-town/look/figures-server.mjs` | port 7181: `/` and `/assets` |
 | **The town,** to walk through | `trials/nameless-town/start.command`, and `stop` after it to stop it | port 7180: `/` and `/side` (the trial's side test) |
 | **The cave,** from the side, to run and jump through (step 2), and the shortcut back to the bench (step 4). In the town, X strikes the slab at the closed passage. The deep gallery (step 4.5) is there too, once way 4 is done | the same | port 7180: `/cave`, and `/cave?at=gallery` |
-| **The story,** from the first evening on. It's part of the town's page | the same | port 7180: `/` |
+| **The story.** A new game begins in the cave, on the bench, and goes on in the town | the same | port 7180: `/` |
 | **The tools:** start over (the old game goes into the archive), go to a place, the light, how it's drawn, and the cave's sliders and practice keys. The game itself shows none of it. They stay in that tab until `?tools=off` | the same | port 7180: `/?tools` and `/cave?tools` |
 | **Every test of the town,** at the same time, in about 10 seconds | `node trials/nameless-town/look/tests.mjs` (after the page has run once, or `look/prebake.mjs`) | |
 | Whether the story, its words and the save hold, without a page | `node trials/nameless-town/look/story-test.mjs`, and the same with `ways-test.mjs` (the ways out), `words-test.mjs` and `save-test.mjs` | |

@@ -37,7 +37,7 @@ Everything runs on the Mac mini.
 
 **Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
 
-**Waiting for Yoo Sung:** playing all seven ways. "After all Ways r done stop n let me test game" (2026-12-24), so 4.8 and everything after it wait until Yoo Sung has played and says to go on. What's off gets fixed first. Fixed so far (2026-12-24): everything being see-through while the camera turned (Yoo Sung: "its fixed"), and Brim only looking to the right from the side. **Yoo Sung has played all seven ways through** (2026-12-24), and what was missing is built: one can always ask Candela where to go next, tips say when somebody can be walked home, there's a way down at the cave mouth, 3 px is the default, the sounds are Yoo Sung's own files now, and the game shows no tools any more. 4.8 still waits for Yoo Sung's word.
+**Waiting for Yoo Sung:** playing all seven ways. "After all Ways r done stop n let me test game" (2026-12-24), so 4.8 and everything after it wait until Yoo Sung has played and says to go on. What's off gets fixed first. Fixed so far (2026-12-24): everything being see-through while the camera turned (Yoo Sung: "its fixed"), and Brim only looking to the right from the side. **Yoo Sung has played all seven ways through** (2026-12-24), and what was missing is built: one can always ask Candela where to go next, tips say when somebody can be walked home, there's a way down at the cave mouth, 3 px is the default, the sounds are Yoo Sung's own files now, and the game shows no tools any more. Then Yoo Sung asked for the game to begin in the cave, with hard thorns wherever one jumps from the side, and that's built too. 4.8 still waits for Yoo Sung's word.
 
 ## 2. The steps to a finished game
 One round at a time. Each ends with something to play or look at, an entry in `CHANGELOG.md`, and a commit. They go on without waiting for a yes in between (Yoo Sung, 2026-12-24), and what's off gets fixed as Yoo Sung says so.
@@ -77,7 +77,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 - **It grows by playtesting** (Yoo Sung, 2026-12-23): Claude builds a round, Yoo Sung plays it and says what's off, and the next round follows from that. That goes for everything in step 4, too.
 - **Brim's numbers are settled** (Yoo Sung, 2026-12-23: "feels great"): 3.0 m/s, a full jump 1.5 m high and 2.1 m far, a tap 0.4 m. They're in `look/page/body.mjs`. Sliders on the page still change them.
 - **No climbing walls and no dash for now** (Yoo Sung, 2026-12-23).
-- **Health** follows Yoo Sung's sheet (`specs/player-damage-and-benches.md`), as far as the cave has something for it. The numbers are in `look/page/life.mjs`. Nothing in the cave hurts by itself, because its vines are soft.
+- **Health** follows Yoo Sung's sheet (`specs/player-damage-and-benches.md`), as far as the cave has something for it. The numbers are in `look/page/life.mjs`. The thorns in the cave are hard and hurt (Yoo Sung, 2026-12-24).
 - **From that sheet, waits until there's something for it:** more health out of shards (4 for one, up to 9), charms and all they change, enemies and explosions, parrying, the downward slam and the shadow dash, swimming in acid, harder boss tiers, what's left behind where one lost (it needs a currency and fighting), enemies coming back after a rest, and the map with its quill. The story has none of these, so they belong to later dungeons.
 
 **Step 3, light in the caves: skipped for now** (Yoo Sung, 2026-12-24). The caves keep the light that's baked into them, so nothing designed there can count on a lamp that moves. `RESULTS.md` says what to try next.
@@ -86,7 +86,7 @@ One round at a time. Each ends with something to play or look at, an entry in `C
 The numbers in brackets are the interactions in Yoo Sung's file. Words, replies and what each option does come from there, word for word. How it's built is proposed, and section 4 has what Claude picked. For each place, Claude asks before building it. Yoo Sung: "we'll work out the details of the map as we go, in order".
 
 **4.0 The arrival** (1 to 8)
-- **Round a, the first evening** (1, 2). **Built, and there to play** (2026-12-24). Brim comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
+- **Round a, the first evening** (1, 2). **Built, and there to play** (2026-12-24). Brim wakes on the bench in the cave, climbs up on the left, and comes out of the cave mouth, and Candela is mending the cloth over her garden. With it comes what every later scene uses:
   - **Choosing what Brim does:** next to somebody or something, a small box shows the options. Arrows and Enter, a number, or a click.
   - **What the others say,** in a box of its own, one line after the other.
   - **Scenes:** who stands where, and the scene's own time of day.
@@ -203,7 +203,9 @@ Sent by Yoo Sung on 2026-12-24 as what should happen in the game. The two files 
 - The land floats, for now. It doesn't have to be round.
 - No written details to find by looking closely, as v2 had them.
 - **The cave mouth is on the open strip west of the town,** as in the sheets (2026-12-23), and not on the lower shelf, as in the look trial's land.
-- **Thorns turn soft in the peaceful town. They don't disappear** (2026-12-23).
+- **Thorns turn soft in the peaceful town. They don't disappear** (2026-12-23). **From the side they're hard by default** (Yoo Sung, 2026-12-24), in every place one jumps through, so that health matters. The hollow's thorns in bloom stay soft.
+- **The game begins in the cave** (Yoo Sung, 2026-12-24): Brim wakes on the bench and remembers nothing. The right side is shut by the slab, so the way up is on the left. Then the opening at the cave mouth goes on as before. That's why the shortcut is worth something.
+- **A bench gives back everything** (Yoo Sung, 2026-12-24): all health, and all there is to mend with.
 - **The hollow is overgrown and misty** (2026-12-24): tall grass, flowers, soft thorns in bloom, and mist in the low parts. Greener and wilder than the town.
 - **The closed ways:**
 
@@ -399,7 +401,13 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 - **Her lines** for it are Claude's, in her way of talking, because the sheets have none: two at most for each of 30 steps, in `page/story/guide.mjs`. Yoo Sung can change them there.
 - **She comes along** after "Do you want to join me?", for six minutes or until it's done. Not to the cave mouth, the gallery or the gap, where Brim goes alone.
 - **Between two ways** a tip says "Candela might know where to go next", until she's been asked.
-- **The way down at the cave mouth:** Enter, next to the shaft. Before, only the tools led there, so a new game had no way to the bench. Brim needs empty hands for it.
+- **The way down at the cave mouth:** Enter, next to the shaft. Brim needs empty hands for it. Since the game begins at the bench it isn't needed any more, but games from before that still are.
+
+**The beginning in the cave and the thorns, as they're built** (2026-12-25). Claude's picks:
+- **How it begins:** black for two seconds, then Brim sits on the bench, and a tip says that it doesn't remember anything. It's evening outside. At the foot of the shortcut a tip says that the slab only opens from above, and that the way up is on the left.
+- **The slab holds until Candela's cloth is mended.** Brim walks past it before it has met her now, and could have broken it before her scene.
+- **18 vines:** 2 in the bench cave, 2 in the climb over it, 7 in the shaft, 4 in the shortcut and 3 in the gallery. Every ledge can be reached without touching one, and the free drop touches none. A pretend player who aims 8 cm off is pricked 2.7 times on the way up, and 4 of 100 have to begin again at the bench. They're `VINES` in `look/page/rooms.mjs`.
+- **After losing,** Brim wakes with a third of the bar missing, as in the sheet, until it sits down on a bench again.
 - **The same tip as for Oddle** also comes for Thatch and for Tavi, because it was the same trap.
 
 ## 5. Open
@@ -425,8 +433,6 @@ The town, the strip, the dunes and the decaying house are open from the start. S
 
 **The cave's layout** (step 2), for Yoo Sung:
 - How long is the way? It's 12 m of climb and 16 m of shaft now. The caves sheet says "a winding climb up from below, then a long vertical shaft", without a length. The picture of the layout reference is in the brief's zip in Downloads, which stays closed (Yoo Sung, 2026-12-24).
-- What fills the bar that Brim mends with? The sheet says what it's spent on, but not where it comes from. The story never needs it.
-- Do hard thorns belong anywhere in the peaceful world, or only in dungeons? The story has only soft ones.
 
 **The world**
 - The bench cave has a warm light, as built. Yoo Sung hasn't said anything about it yet.

@@ -32,8 +32,10 @@ const end = await asks(); check('after the last way there is nowhere one has to 
 const words = STEPS.flatMap((s) => s.says); check('she talks as she does everywhere: no contractions, and nothing shouted', !words.some((w) => /['’!]/.test(w)), words.filter((w) => /['’!]/.test(w)).join(' '));
 check('she never uses more than two boxes', STEPS.every((s) => s.says.length <= 2));
 { now.story.flags = { ...met }; now.story.picked = {}; now.story.holds = null; now.ways = { climbed: false, shortcut: false };
-  const q = at({ far: { 'cave mouth': 3 } }); check('a new game has a way down to the bench', q.story.near()?.name === 'Climb down into the cave' && /goes all the way down/.test(q.story.hint())); await q.story.talk('cave mouth'); await settle(); check('  and it leads there', q.did.includes('to the cave bench') && !q.wrong, q.wrong?.stack);
+  const q = at({ far: { 'cave mouth': 3 } }); check('a game from before it began in the cave still has a way down to the bench', q.story.near()?.name === 'Climb down into the cave' && /goes all the way down/.test(q.story.hint())); await q.story.talk('cave mouth'); await settle(); check('  and it leads there', q.did.includes('to the cave bench') && !q.wrong, q.wrong?.stack);
   check('  not before Candela has been met', !play({ state: { story: { flags: { 'scene: coming out': true } } }, far: { 'cave mouth': 3 } }).story.near()); now.story.holds = 'flower'; const full = at({ far: { 'cave mouth': 3 } }); check('  nor with something in its hands, and one is told why', !full.story.near() && /both hands/.test(full.story.hint())); }
+
+{ now.story.flags = { ...met }; now.story.holds = null; now.ways = { climbed: true, shortcut: false }; const q = at(); check('a new game comes up from the bench, so the slab is the first thing to ask her about', q.story.hint() === HINT); }
 
 // who can come home, and what Yoo Sung missed while playing: it's said at the top
 const ALL = (ids) => { const flags = { ...met }, picked = {}; let holds = null; for (const id of Object.keys(GOES)) { for (const f of GOES[id].flags ?? []) flags[f] = true; Object.assign(picked, GOES[id].picked); if (id === ids) break; } return { ways: { climbed: true, shortcut: true }, story: { flags, picked, holds } }; };

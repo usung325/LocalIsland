@@ -220,6 +220,8 @@ Measured in the same way, at 1920 x 1080. Standing at six places on the way up, 
 
 **Round 2, with health and hard thorns,** measured the same way: 4.9 to 5.0 ms usual, the slowest 11.6, and none of 1,200 pictures over 16.7. The test also climbs the room with hard thorns without touching one. One jump there is tight (2.1 to 2.95 m).
 
+**With hard thorns everywhere** (2026-12-25), flat out at 1920 x 1080 @2x and 3 px: 5.9 to 7.6 ms usual, the slowest 11.9, with 264,000 to 347,000 splats, at the bench, in the climb, the shaft, the shortcut and the gallery.
+
 ## The shortcut (step 4, way 1, 2026-12-24)
 Measured flat out at 1920 x 1080. In the town beside the slab: 6.2 to 6.6 ms usual, the slowest 7.0, also while it breaks. The first pictures after arriving there took up to 14.3. In the cave: 4.0 to 5.8 ms usual, the slowest 6.0, at the bench, in the tunnel, and at the foot, the middle and the top of the shortcut.
 

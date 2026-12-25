@@ -29,7 +29,7 @@ import { HEAD, MANY, makeLamps, makePartner, makeWalkers, makeWays as makeLedgeW
 import { makeSound } from '/page/sound.mjs';
 import { TOOLS } from '/page/mode.mjs';
 
-const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), DAY = Number(asked.get('day') ?? 1), { PITCH, FRONT, HALL: H } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
+const $ = (id) => document.getElementById(id), canvas = $('view'), asked = new URLSearchParams(location.search), { PITCH, FRONT, HALL: H } = R, FOV = (38 * Math.PI) / 180, DIST = 11;
 const PIXEL = 3, SMALL = Math.min(innerWidth, innerHeight) < 600, LOOK = { near: SMALL ? 38 : 51 };   // near: how many of the picture's pixels a metre is. PIXEL: how many of the screen's pixels one of them is wide. On a phone it's 2
 const rise = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 
@@ -39,9 +39,10 @@ const FIRST = { ...START, ...LOOK }, KEPT = 'cave numbers 3', numbers = { ...FIR
 if (TOOLS) try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(KEPT) || '{}'))) if (k in SLIDERS && Number.isFinite(v)) numbers[k] = v; } catch { /* nothing kept */ }
 
 const save = await openSave(), ways = makeWays(save); R.cover(!ways.shortcut);   // the slab lies on the shortcut until it's broken, up in the town
+const NEW = !save.state.story.flags['scene: coming out'] && !ways.climbed, DAY = Number(asked.get('day') ?? (NEW ? 0.42 : 1));   // NEW: the game begins here. Brim wakes on the bench, and it's evening outside
 export const app = { ways, save, trouble: '', clock: 0, busy: true, at: [0, 2, 0], error: '', numbers, first: 0, count: 0, run: { on: false, time: 0, falls: 0, best: null, last: null } };
 app.day = DAY; window.app = app; save.onTrouble = (text) => { app.trouble = text; };   // it's said at the top
-const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), ground = { get ledges() { return app.hall ? H.ledges : R.ledges; }, get blocks() { return app.hall ? H.blocks : R.blocks; } }, body = makeBody(ground, numbers), life = makeLife(), shells = makeShells($('life')), quiet = makeQuiet(R, makeSeen(save)); app.body = body; app.life = life; app.quiet = quiet; app.thorns = asked.has('thorns'); app.renderer = renderer; app.gl = canvas.getContext('webgl2');
+const renderer = createRenderer(canvas, { toolkit: { KIT, PixelLook } }), ground = { get ledges() { return app.hall ? H.ledges : R.ledges; }, get blocks() { return app.hall ? H.blocks : R.blocks; } }, body = makeBody(ground, numbers), life = makeLife(), shells = makeShells($('life')), quiet = makeQuiet(R, makeSeen(save)); app.body = body; app.life = life; app.quiet = quiet; app.thorns = true; app.renderer = renderer; app.gl = canvas.getContext('webgl2');
 
 // ---- the deep gallery (way 5): its lamps, and who else is in it. The rules are in gallery.mjs, the story in story/cave-way5.mjs ----
 app.hall = false; app.leads = null; app.sound = makeSound(TOOLS ? {} : { store: null }); for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => app.sound.wake(), true);
@@ -123,9 +124,10 @@ const DROPS = asked.get('at') === 'shortcut' && !R.covered();   // came down thr
 function drop() { home(); body.put(R.HATCH.x, R.GROUND - 0.7); body.vy = -4; body.side = -1; him.safe = { ...R.START }; app.dark = 0.45; }
 function home() { him.sits = false; him.trip = null; quiet.afresh(); const from = app.hall ? { x: H.in[0], y: H.in[1] } : R.START; body.put(from.x, from.y); him.safe = { ...from }; Object.assign(app.run, { on: false, time: 0, falls: 0, high: 0, done: false }); body.jumps = 0; }
 function again() { life.afresh(); home(); }   // everything as at first
-// ---- the bench: it gives back all health and is where Brim wakes after losing. What's kept is in this browser until the game has a save ----
+// ---- the bench: it gives back all health and everything to mend with, and is where Brim wakes, at the beginning and after losing. What's kept of that is in this browser ----
 const BENCH = 'cave bench';
-function rest() { him.sits = true; body.vx = 0; life.rest(); try { localStorage.setItem(BENCH, JSON.stringify({ at: 'cave', gauge: life.gauge, room: life.room })); } catch { /* not kept, then */ } }
+function rest() { life.rest(); sit(); }
+function sit() { him.sits = true; body.vx = 0; try { localStorage.setItem(BENCH, JSON.stringify({ at: 'cave', gauge: life.gauge, room: life.room })); } catch { /* not kept, then */ } }
 function back() { try { const kept = JSON.parse(localStorage.getItem(BENCH) || 'null'); if (kept && [kept.gauge, kept.room].every((v) => Number.isFinite(v) && v >= 0 && v <= RULES.gauge)) { life.room = kept.room; life.gauge = Math.min(kept.gauge, kept.room); } } catch { /* nothing kept */ } }
 // ---- being hurt ----
 const trip = (why) => { him.trip = { why, t: 0, moved: false }; };
@@ -134,7 +136,7 @@ function hit(cost = RULES.hit, from = body.side) { if (him.trip) return false; i
 const WAYS = { thorns: { dark: [0.12, 0.26], move: 0.28, light: [0.3, 0.46] }, lost: { dark: [0.5, 0.9], move: 1.1, light: [1.2, 1.6] } };   // seconds: hurt, the dark comes, it's moved, and it's light again
 function goOn(dt) {
   const { trip: now } = him, way = WAYS[now.why]; now.t += dt; if (now.why === 'lost' && !now.moved) body.step(dt);
-  if (!now.moved && now.t >= way.move) { now.moved = true; if (now.why === 'thorns') body.put(him.safe.x, him.safe.y); else { life.wake(); app.hall = false; home(); him.trip = now; body.put(R.SEAT.x, R.SEAT.floor); rest(); app.settle(); } }
+  if (!now.moved && now.t >= way.move) { now.moved = true; if (now.why === 'thorns') body.put(him.safe.x, him.safe.y); else { life.wake(); app.hall = false; home(); him.trip = now; body.put(R.SEAT.x, R.SEAT.floor); sit(); app.settle(); } }
   $('dark').style.opacity = Math.round(rise(...way.dark, now.t) * (1 - rise(...way.light, now.t)) * 5) / 5; app.dark = 0; if (now.t >= way.light[1]) { him.trip = null; $('dark').style.opacity = 0; }
 }
 // thorns take what they cost and bring Brim back to where it last stood safely. Being spared doesn't help against them
@@ -148,7 +150,7 @@ export function key(name, on) {
   if (!on) { down.delete(what); return true; } if (down.has(what)) return true; down.add(what);
   if (what === 'again') { again(); $('dark').style.opacity = 0; } if (what === 'hit' || what === 'heavy') { hit(RULES[what]); return true; } if (him.trip || what === 'mend') return true;
   const bench = !app.hall && body.on && Math.abs(body.x - R.SEAT.x) < 0.8 && Math.abs(body.y - R.SEAT.floor) < 0.05;
-  if (him.sits) { him.sits = false; body.put(R.SEAT.x, R.SEAT.floor); if (what === 'jump') body.press(); return true; }
+  if (him.sits) { him.sits = app.wakes = false; body.put(R.SEAT.x, R.SEAT.floor); if (what === 'jump') body.press(); return true; }
   if (what === 'up' && bench) rest(); else if (what === 'jump' || what === 'up') body.press(); else if (what === 'down') body.drop();
   return true;
 }
@@ -166,7 +168,8 @@ export function camera() {   // it only moves by whole pixels, or everything tha
   return { target: [snap(x), snap(y * CP) / CP, 0], dist: DIST, yaw: 0, pitch: PITCH, fov: 2 * Math.atan((s.height * px) / 2 / DIST), ortho: true, px };
 }
 let group = null, base = null, fresh = true, colours = null, coloursFor = '';
-const parts = R.STACK.map((s, i) => ({ ...s, id: `part_${i}`, on: false }));
+const parts = [...R.STACK.map((s, i) => ({ ...s, id: `part_${i}`, on: false })),
+  ...R.VINES.flatMap(({ kind, mirror, size, ...at }, i) => [true, false].map((hard) => ({ ...at, id: `vine_${i}${hard ? '' : '_soft'}`, room: `vine_${kind}${mirror ? '_m' : ''}${hard ? '' : '_soft'}`, size, tall: 2.4 * size, low: 0.2, wide: [-1.2 * size, 1.2 * size], thorns: hard, hall: at.x > 40, from: 0, to: 99, on: false })))];   // each vine is there twice, and only one of the two shows
 export function paint(t) {
   const cam = camera(), s = size(), half = (s.height * cam.px) / 2 / CP + 0.4; fit(s); let n = base.counts.reduce((a, b) => a + b, 0);
   const side = (s.width * cam.px) / 2 + 0.4, slab = R.covered();
@@ -216,11 +219,12 @@ function draw(ms) {
 }
 
 // ---- what's said, and the sliders ----
-const HOW = matchMedia('(pointer: coarse)').matches ? '' : 'Arrows to run, Space to jump (hold it to go higher), Down to drop, Up to sit on the bench', secs = (v) => `${v.toFixed(1)} s`;
+const HOW = matchMedia('(pointer: coarse)').matches ? '' : 'Arrows to run, Space to jump (hold it to go higher), Down to drop, Up to sit on the bench', WAKES = 'Brim wakes on a bench and does not remember anything. Press an arrow to get up', secs = (v) => `${v.toFixed(1)} s`;
 function tell() {
   const { run } = app, mean = frames.reduce((a, b) => a + b, 0) / (frames.length || 1);
-  const lid = shut() && body.y > R.GROUND - 4 && (ways.climbed ? 'The slab lies on the hole. It only breaks from above, in the town' : 'A slab lies on the hole. It only opens from above, after the long climb up'), stone = /^stone /.test(save.state.story.holds) && 'The stone can stand by the fire, up in the town. The shortcut goes up from here';
-  talk.tell(story.busy ? '' : app.trouble || story.hint() || stone || lid || (ways.climbed || app.hall ? '' : HOW));
+  const lid = shut() && (!ways.climbed ? 'A slab lies on this hole, far up, and it only opens from above. The way up is on the left, past the bench' : body.y > R.GROUND - 4 && 'The slab lies on the hole. It only breaks from above, in the town'), stone = /^stone /.test(save.state.story.holds) && 'The stone can stand by the fire, up in the town. The shortcut goes up from here';
+  if (life.mending) app.mended = true; const mends = life.gauge >= RULES.mend, hurt = life.has < life.most && !app.mended && mends ? 'Thorns hurt. Stand still and hold H to mend' : life.has < 3 && !mends && 'There is nothing left to mend with. A bench gives everything back';
+  talk.tell(story.busy ? '' : app.trouble || (app.wakes && (him.sits ? WAKES : '')) || hurt || story.hint() || stone || lid || (NEW && body.y > R.GROUND - 1 && 'Open air. The way goes on to the right') || (ways.climbed || app.hall || body.y > 6 ? '' : HOW));
   if (!TOOLS) return void ($('info').textContent = '');
   $('info').textContent = [`arrows or A and D to run, Space to jump (hold it to go higher), Down to drop through a ledge, Up at the bench to sit, H held to mend, R to start again. To practise: 1 is a hit, 2 a heavy one`, run.on ? `on the way: ${secs(run.time)}, ${run.falls} falls` : 'the clock starts at the first ledge and stops outside', run.last && `last time: ${secs(run.last.time)}, ${run.last.jumps} jumps, ${run.last.falls} falls. Best: ${secs(run.best)}`, frames.length ? `${(1000 / mean).toFixed(0)} pictures a second` : '', app.error].filter(Boolean).join('\n');
 }
@@ -248,7 +252,8 @@ async function begin() {
   for (const name of Object.keys(models)) { const m = /^room_(hall_(\d)_(\d))\.near$/.exec(name); if (m) parts.push({ id: `part_${m[1]}`, room: m[1], x: H.x, y: H.y, tall: H.tall, wide: [-H.half, H.half + 3], from: +m[2], to: +m[3], hall: true, on: false }); }
   const who = (f) => ({ now: f });
   base = F.build({ makeBuilder, makeSculpt, KIT }, [{ model: brim, by: W.FIGURES, res: 0.013, ...who(shown) }, { model: candela, by: W.FIGURES, res: 0.013, ...who(() => guest('candela', 0.5)) }, { model: pip.pip, by: 0, res: 0.013, ...who(() => guest('pip', H.z.pip)) }, ...quiet.drifters.list.map((m) => ({ model: creatures.imoba, by: 0, res: 0.018, with: { shadow: false }, ...who(() => m) }))], { palette: W.COLOURS, RIG: rig, pixel: false, sun: W.SUN, finish: { radius: 3.6, atmosphere: [], outline: { c: W.FIGURES, edge: 0.16 } } }); app.base = base;
-  group = createSplatInstances(Object.fromEntries([...Object.keys(R.ROOMS), ...parts.filter((p) => p.hall).map((p) => p.room)].map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; }).concat(Object.entries(small()).map(([k, m]) => [k, { data: m.data, count: m.count, pal: m.pal }]))), [...THINGS({ flag: () => false, clock: 0 }).map((t) => ({ id: `thing_${t.id}`, prototype: t.prototype, position: [0, -9, 0], visible: false })), ...CARRIED.map((w) => ({ id: carriedId(w), prototype: R.STONES[w], position: [0, -9, 0], visible: false })), ...parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, 0], visible: false })), ...AIR.flatMap(([name, many]) => Array.from({ length: many }, (_, i) => ({ id: `${name}_${i}`, prototype: looks(name, i), position: [0, -9, 0], visible: false })))]); app.group = group;
-  again(); back(); if (DROPS) drop(); if (asked.get('at') === 'tunnel') { body.put(R.PASSAGE.x, R.PASSAGE.y); him.safe = { x: R.PASSAGE.x, y: R.PASSAGE.y }; app.dark = 0.45; } if (asked.get('at') === 'gallery' && flagged('stone madhavi by the fire')) { app.enter('gallery'); app.dark = 0.45; } app.settle(); if (TOOLS) keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
+  group = createSplatInstances(Object.fromEntries([...Object.keys(R.ROOMS), ...parts.filter((p) => p.hall).map((p) => p.room)].map((k) => { const m = models[`room_${k}.near`]; return [k, { data: m.data, count: m.count, pal: m.pal }]; }).concat(Object.entries(small()).map(([k, m]) => [k, { data: m.data, count: m.count, pal: m.pal }]))), [...THINGS({ flag: () => false, clock: 0 }).map((t) => ({ id: `thing_${t.id}`, prototype: t.prototype, position: [0, -9, 0], visible: false })), ...CARRIED.map((w) => ({ id: carriedId(w), prototype: R.STONES[w], position: [0, -9, 0], visible: false })), ...parts.map((p) => ({ id: p.id, prototype: p.room, position: [p.x, p.y, p.z ?? 0], scale: p.size ?? 1, visible: false })), ...AIR.flatMap(([name, many]) => Array.from({ length: many }, (_, i) => ({ id: `${name}_${i}`, prototype: looks(name, i), position: [0, -9, 0], visible: false })))]); app.group = group;
+  // a new game: Brim sits on the bench, and it's black for a moment before it gets light
+  again(); if (NEW) { body.put(R.SEAT.x, R.SEAT.floor); rest(); app.wakes = true; app.dark = 2; } else back(); if (DROPS) drop(); if (asked.get('at') === 'tunnel') { body.put(R.PASSAGE.x, R.PASSAGE.y); him.safe = { x: R.PASSAGE.x, y: R.PASSAGE.y }; app.dark = 0.45; } if (asked.get('at') === 'gallery' && flagged('stone madhavi by the fire')) { app.enter('gallery'); app.dark = 0.45; } app.settle(); if (TOOLS) keep(); app.busy = false; step(0, 0); paint(0); app.first = performance.now(); canvas.focus(); requestAnimationFrame(draw); setInterval(tell, 250); tell();
 }
 begin();

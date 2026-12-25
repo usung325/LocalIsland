@@ -6,8 +6,8 @@ const LOST = 'You do not know where to go next?', JOIN = 'Do you want to join me
 
 // one after the other: the first that isn't done yet is where to go. way: which way it belongs to, and `first` is where a way begins. joins: she comes along
 export const STEPS = [
-  { id: 'the cave mouth', way: 1, first: true, done: (s) => s.way('climbed'), says: [`${LOST} I keep thinking about the wind from the cave mouth, at the west end of the road.`, 'One can climb down there. I have not been to the bottom. If you come back up the long way, tell me how far it goes.'] },
-  { id: 'the slab', way: 1, joins: true, done: (s) => s.way('shortcut'), says: [`I feel like going to the old slab, on the road between the town and the cave mouth. ${JOIN}`] },
+  { id: 'the cave mouth', way: 1, first: true, /* only in a game from before 2026-12-24: a new one begins down there */ done: (s) => s.way('climbed'), says: [`${LOST} I keep thinking about the wind from the cave mouth, at the west end of the road.`, 'One can climb down there. I have not been to the bottom. If you come back up the long way, tell me how far it goes.'] },
+  { id: 'the slab', way: 1, first: true, joins: true, done: (s) => s.way('shortcut'), says: [`${LOST} I feel like going to the old slab, on the road between the town and the cave mouth.`, JOIN] },
   { id: 'the hole', way: 1, done: f('stone yavat found'), says: ['I would look into the hole under the slab next. There is a loose stone at the bottom of it, by the bench.'] },
   { id: 'the first stone', way: 1, done: (s) => homes(s, 1), says: ['That stone should stand by the fire, in the middle of the town.'] },
 

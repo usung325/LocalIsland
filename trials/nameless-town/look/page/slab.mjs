@@ -11,12 +11,12 @@ const tilt = (x, z, far) => { const l = Math.hypot(x, z) || 1, a = z / l, b = -x
 // how far a spot is outside of it, and the way there
 export const beside = (x, z) => { const px = Math.max(X - G.SLAB, Math.min(X + G.SLAB, x)), pz = Math.max(Z - G.SLAB, Math.min(Z + G.SLAB, z)); return { far: Math.hypot(px - x, pz - z), dx: px - x, dz: pz - z }; };
 
-export function makeSlab(ways) {
+export function makeSlab(ways, { ready = () => true } = {}) {   // ready: may it break yet, as far as the story goes?
   const s = { blows: 0, last: -9, broke: ways.shortcut ? -99 : null, chips: [], hits: 0 };
   // a blow at a time, from a spot: 'missed', 'shut' if it can't break yet, 'cracked' or 'broke'
   function strike([x, , z], now) {
     const { far, dx, dz } = beside(x, z); if (s.broke !== null || far > 1) return 'missed';
-    const n = ++s.hits, what = !ways.climbed ? 'shut' : ++s.blows < BLOWS ? 'cracked' : 'broke', many = { shut: 3, cracked: 7, broke: 14 }[what]; s.last = now;
+    const n = ++s.hits, what = !ways.climbed || !ready() ? 'shut' : ++s.blows < BLOWS ? 'cracked' : 'broke', many = { shut: 3, cracked: 7, broke: 14 }[what]; s.last = now;
     for (let i = 0; i < many; i++) { const a = chance(i, n, 51) * 6.283, v = 0.5 + chance(i, n, 52) * 1.5, wide = what === 'broke' ? 1.6 : 0.15; s.chips.push({ since: now, from: [what === 'broke' ? X + Math.cos(a) * wide : x + dx * 1.1, 0.75, what === 'broke' ? Z + Math.sin(a) * wide : z + dz * 1.1], v: [Math.cos(a) * v, 1.6 + chance(i, n, 53) * 2, Math.sin(a) * v], size: 0.6 + chance(i, n, 54) * 0.9 }); }
     if (what === 'broke') { s.broke = now; ways.set({ shortcut: true }); }
     return what;

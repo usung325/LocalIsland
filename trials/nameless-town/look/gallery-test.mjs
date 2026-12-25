@@ -2,7 +2,7 @@
 // from her head? Does the order hold? Does Candela find her way from everywhere, and take her turns?
 import * as R from './page/rooms.mjs';
 import { START, makeBody } from './page/body.mjs';
-import { makeCaveStage } from './page/cavestage.mjs';
+import { PLACES, makeCaveStage } from './page/cavestage.mjs';
 import { ALONE, HEAD, MANY, arc, makeLamps, makePartner, makeWalkers, makeWays } from './page/gallery.mjs';
 let bad = 0; const check = (what, ok, more = '') => { console.log(`${ok ? 'ok ' : 'NO '} ${what}${more ? `: ${more}` : ''}`); if (!ok) bad++; };
 const H = R.HALL, DT = 1 / 60, name = (k) => (k.y1 ?? k.y).toFixed(2), top = (k) => k.y1 ?? k.y;
@@ -29,7 +29,7 @@ const cases = (withHead) => {
   return { on: new Set([...seen.values()].map((k) => k)), near, stuck };
 };
 {
-  const alone = cases(false), both = cases(true), got = H.from.map(([x, y]) => [...alone.on].some((k) => Math.abs(top(k) - y) < 0.01 && x > k.x0 && x < k.x1)); check('Brim can get to every lamp', got.every(Boolean), `${alone.on.size} places to stand`); check('  and is never stuck or lost', !alone.stuck && !both.stuck);
+  const alone = cases(false), both = cases(true), got = H.from.map(([x, y]) => [...alone.on].some((k) => Math.abs(top(k) - y) < 0.01 && x > k.x0 && x < k.x1)); check('Brim can get to every lamp', got.every(Boolean), `${alone.on.size} places to stand`); check('  and no thorns grow where one lights them', H.from.every(([x, y]) => [-0.3, 0, 0.3].every((d) => !R.pricked(x + d, y)))); check('  and is never stuck or lost', !alone.stuck && !both.stuck);
   check('the last lamp is out of reach for one alone', alone.near > 0.55, `it stays ${alone.near.toFixed(2)} m away`); check('  and in reach from her head', both.near < 0.3, `${both.near.toFixed(2)} m`);
 }
 
@@ -39,6 +39,7 @@ const ways = makeWays({ ledges: H.ledges, floor: { ...H.floor } });
   const spots = [H.in, [H.x + 5.7, H.floor.y], ...H.ledges.map((k) => [(k.x0 + k.x1) / 2, k.y])]; let far = 0, none = [], off = 0;
   for (const a of spots) for (const b of spots) { const w = ways.find(a, b); if (!w) { none.push(`${a} ${b}`); continue; } const who = makeWalkers(ways); who.put(...a); who.go(...b); let t = 0; while (who.busy() && t < 30) { who.step(DT); t += DT; if (!who.air && !ways.under(who.x, who.y)) off++; } if (Math.hypot(who.x - b[0], who.y - b[1]) > 0.02) none.push(`${a} ${b}`); far = Math.max(far, t); }
   check('she finds a way from everywhere to everywhere', !none.length, none.length ? none.slice(0, 3).join('; ') : `${spots.length ** 2} ways, the longest ${far.toFixed(1)} s`); check('  and always has something under her feet', !off);
+  const goes = [...['candela waits', 'candela reads'].map((p) => PLACES[p].at), ...H.from]; let sore = 0; for (const a of goes) for (const b of goes) { const who = makeWalkers(ways); who.put(...a); who.go(...b); for (let t = 0; who.busy() && t < 30; t += DT) { who.step(DT); if ([0, 0.45].some((up) => R.pricked(who.x, who.y + up, 0.1))) sore++; } } check('  and never walks through thorns, wherever the story has her go', !sore, sore ? `${sore} pictures` : '');
   const j = arc([0, 0], [1, 1]), [x, y] = j.at(j.secs); check('a jump comes down where it should', Math.abs(x - 1) < 1e-9 && Math.abs(y - 1) < 1e-9);
 }
 

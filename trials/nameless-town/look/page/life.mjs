@@ -19,8 +19,8 @@ export function makeLife(r = RULES) {
     prick(n = r.thorns) { return l.has > 0 && lose(n); },                // thorns and the like: being spared doesn't help
     // standing still with the key held. true while it's at it
     mend(dt, may) { if (!may || !l.has || l.has >= l.most || l.gauge < r.mend) { l.mending = 0; return false; } l.mending += dt; if (l.mending >= r.mending - 1e-9) { l.gauge -= r.mend; l.has++; l.mending = 0; } return true; },
-    rest() { l.has = l.most; l.mending = 0; },                           // on a bench
-    wake() { l.room = Math.round(r.gauge * (1 - r.lost)); l.gauge = Math.min(l.gauge, l.room); l.spared = 0; l.rest(); },   // back on the bench after losing
+    rest() { l.has = l.most; l.room = l.gauge = r.gauge; l.mending = 0; },   // sitting down on a bench gives back everything: health, and all there is to mend with (Yoo Sung, 2026-12-24)
+    wake() { l.room = Math.round(r.gauge * (1 - r.lost)); l.gauge = Math.min(l.gauge, l.room); l.has = l.most; l.spared = l.mending = 0; },   // back on the bench after losing. A third stays gone until one sits down on a bench again
     afresh() { Object.assign(l, { has: r.shells, most: r.shells, gauge: r.gauge, room: r.gauge, spared: 0, mending: 0 }); },
   });
 }

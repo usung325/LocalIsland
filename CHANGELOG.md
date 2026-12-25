@@ -2,6 +2,21 @@
 
 Newest first. What changed, why, and how to undo it if that isn't obvious. Git keeps every step too (`git log`).
 
+### The game begins in the cave, and the thorns are hard (2026-12-25)
+
+- **A new game begins on the bench in the cave.** Brim wakes and doesn't remember anything. The slab shuts the right side, so the way up is on the left. Out of the cave mouth the opening is the same as before. Yoo Sung asked for it, and now the shortcut opens up a way one has already had to climb.
+- **Hard thorns by default, everywhere one jumps from the side:** 18 vines in the bench cave, the climb, the shaft, the shortcut and the gallery. Each one is a piece of its own now (`VINES` in `page/rooms.mjs`). With the tools they can still be made soft.
+- **Sitting down on a bench gives back everything,** also what one mends with. After losing, a third stays missing until one sits down again, as in the sheet.
+- **The slab holds until Candela's cloth is mended.** Brim walks past it before meeting her now, and could have broken it before her scene.
+- **New tips in the cave:** waking up, how to mend after the first prick, where the way up is, and that the way goes on to the right at the top. The one about the keys goes away after the first room.
+- **Candela's first answer** to where to go next is the slab. The way down at the cave mouth stays for games from before.
+- **Tests:** every ledge of all three ways can be reached without touching a thorn, the free drop touches none, and Candela never walks through one. A pretend player who isn't careful climbs 100 times: 2.7 pricks on the way up, and 4 of 100 have to begin again. 596 checks in all.
+- **Looked at on the page,** with real keys: from waking up to the opening, being pricked, mending, losing, sitting down again, the slab before Candela, and the gallery.
+
+**Keep in mind:** a game that's already going doesn't see the new beginning. "Start over" in the tools does (`/?tools`), and it puts the old game into the archive.
+
+**To undo it:** `git revert` this commit.
+
 ### The game without its tools (2026-12-24)
 
 - **The town and the cave show only the game now:** no tools button, no sliders, no numbers in the corner, and the keys R, 1 and 2 do nothing in the cave any more. While a page loads it says "Loading...".
