@@ -27,7 +27,7 @@ find "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/.claude/worktrees" 
 ```
 cp -Rc "<the folder it found>" trials/nameless-town/look/
 ```
-If there's none left, it's in Yoo Sung's private backup (`SETUP.md`), and `RESULTS.md` says how to fetch the same version again. Ask Yoo Sung before downloading it.
+If there's none left, `SETUP.md` and `RESULTS.md` say how to fetch the same version again. Ask Yoo Sung before downloading it.
 
 | To see | Run | Open |
 |---|---|---|

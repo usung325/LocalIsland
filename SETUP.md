@@ -1,13 +1,13 @@
 # Setting it all up on a clean computer
 
-Written on 2026-12-25, before the Mac mini gets wiped. This says what isn't in Git, and how to get everything running again. It was tried out that day in an empty folder, with only the zip and a copy of the repository: everything came back the same, and every test passed. Only the downloads in steps 2, 5 and 6 weren't part of that. It isn't a plan: that's `PLAN.md`.
+Written on 2026-12-25, before the Mac mini gets wiped. This says what isn't in Git, and how to get everything running again. It was tried out that day in an empty folder, with only a zip and a copy of the repository: everything came back the same, and every test passed. That zip still had all of Hornet's and Sprout's files and Ink Studio in it. The smaller zip was checked after that: the round island starts from it with the same things on it, and Ink Studio builds the same file from its source. The downloads weren't part of it. It isn't a plan: that's `PLAN.md`.
 
 ## Before wiping
 **1. Pack what isn't in Git.** This makes one zip file in `private-backup/`, and says what's in it:
 ```bash
 ./backup.command
 ```
-**2. Copy that zip off the computer:** an external drive, or a cloud folder that's yours. A copy on the computer itself is gone with it. It holds Hornet's keys and everybody's saves, so it's private, and it doesn't go into Git.
+**2. Copy that zip off the computer:** an external drive, or a cloud folder that's yours. A copy on the computer itself is gone with it. It holds saves, so it's private, and it doesn't go into Git.
 
 **3. Play nothing after packing,** or pack again. The zip has the game as it was at that moment.
 
@@ -25,10 +25,10 @@ Written on 2026-12-25, before the Mac mini gets wiped. This says what isn't in G
 | Island v2's code | yes, branch `main` | a second copy, with its old branches (`git/v2.bundle`) |
 | v1, Sprout's island | yes, branch `v1` | a second copy, in the same bundle as the town |
 | **The town's saved games,** with the archive and the log | **no** | `town-saves/` |
-| **Hornet:** its world, memories, chat log, events, books and keys | **no** | `island/v2/hornet/` |
-| **Sprout:** memory, archive and chat log | **no** | `island/` |
+| **Hornet's round island,** as it lies there: every thing on it and where | **no** | `island/v2/hornet/world.json` |
+| Hornet's memories, logs and keys, and Sprout's memory and chat log | no | no: Yoo Sung lets them go with the wipe (2026-12-25). A new Hornet wakes on the same island, and `start.command` makes a new key |
 | Sound files for the town, once there are some | yes, once they're committed | `town-saves/<checkout>/sounds/` |
-| Ink Studio, the exact version that draws the town | no, somebody else's (MIT licence) | `ink-studio/` |
+| Ink Studio, the exact version that draws the town | no, somebody else's (MIT licence) | no, it's downloaded again (below) |
 | Claude's notes about working on this | no. The parts that matter are in `CLAUDE.md` | `claude-notes/` |
 | Node, GitHub's `gh`, Ollama and qwen3.5:9b, Tailscale | no | no, they're downloaded again (below) |
 | What the town bakes (`look/baked/`) and `node_modules` | no | no, they're made again by themselves or by one command |
@@ -61,15 +61,18 @@ mkdir -p tools/node && curl -fsSL https://nodejs.org/dist/v26.15.1/node-v26.15.1
 cp -Rn "<zip>/island/" .
 ```
 ```bash
-cp -R "<zip>/ink-studio" .claude/worktrees/town/trials/nameless-town/look/
-```
-```bash
 ls "<zip>/town-saves"
 ```
 ```bash
 cp -R "<zip>/town-saves/<the checkout it shows>/saves" .claude/worktrees/town/trials/nameless-town/
 ```
-Without the zip, `trials/nameless-town/RESULTS.md` says how to fetch the same version of Ink Studio.
+Then Ink Studio, which draws the town. It has to be this version:
+```bash
+git clone https://github.com/siliconjungle/shapeshift-labs-ink-studio .claude/worktrees/town/trials/nameless-town/look/ink-studio
+```
+```bash
+(cd .claude/worktrees/town/trials/nameless-town/look/ink-studio && git checkout -q ee23e527e767bd90a47edc8a817c6774dbfd7a83 && ../../../../../../../tools/node/bin/node scripts/build.js)
+```
 
 **4. The town.** The first start bakes every piece, in about a minute. After that it's quick:
 ```bash

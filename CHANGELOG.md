@@ -8,9 +8,9 @@ Yoo Sung is going to wipe the mini. Nothing in the game has changed.
 
 - **The plan is short again:** `PLAN.md` has only what's decided, next and open. How the finished parts are built, with Claude's picks, moved word for word to `trials/nameless-town/AS-BUILT.md`. The section numbers are the same as before. Two open questions are gone because Yoo Sung answered them: what fills the bar (benches), and where hard thorns belong (everywhere one jumps from the side).
 - **`SETUP.md`** says what isn't in Git, what to do before wiping, and how to set everything up again.
-- **`backup.command`** packs what isn't in Git into one zip in `private-backup/`: the town's saves, Hornet, Sprout's memory and chat log, Ink Studio, Claude's notes, and a second copy of the whole Git history. It only reads and copies. The zip has Hornet's keys in it, so Git ignores that folder.
+- **`backup.command`** packs what isn't in Git into one zip in `private-backup/`: the town's saves, Hornet's island, Claude's notes, and a second copy of the whole Git history. It only reads and copies. Git ignores that folder. **Left out, by Yoo Sung's decision:** Hornet's memories, logs and keys, Sprout's memory and chat log, and Ink Studio.
 - **How Yoo Sung likes to work** is in `CLAUDE.md` now. It was only in Claude's own notes on the mini.
-- **Tried out:** set up in an empty folder from the zip and a copy of the repository. All saves are the same as the originals, the town bakes itself in 66 s, and its 596 checks and the island's 29 test parts pass there.
+- **Tried out,** while the zip still had all of that in it: set up in an empty folder from the zip and a copy of the repository. All saves are the same as the originals, the town bakes itself in 66 s, and its 596 checks and the island's 29 test parts pass there.
 
 **To undo it:** `git revert` this commit.
 
