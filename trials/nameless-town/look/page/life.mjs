@@ -1,5 +1,5 @@
 // Brim's health, seen from no page at all: what a hit costs, how it mends, and what's left after losing. The numbers are Yoo Sung's
-// (specs/player-damage-and-benches.md). What's in that sheet and not here needs something that isn't in the game yet: PLAN.md, step 2, has the list.
+// (specs/player-damage-and-benches.md). What's in that sheet and not here needs something that isn't in the game yet: PLAN.md, section 3, has the list.
 export const RULES = {
   shells: 5,       // health at the start, in whole ones
   hit: 1, heavy: 2, thorns: 1,   // what each costs. Falling costs nothing

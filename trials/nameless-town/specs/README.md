@@ -2,7 +2,7 @@
 
 **These are measurements for the models,** and they are here as Yoo Sung sent them on 2026-12-23. Only this index has something added: this first part, and the paths of the two player briefs. Don't change the sheets. What was decided after them is in `PLAN.md`, at the top of the repository, and it counts more where the two differ (the look is pixel art, small things are twice as big, thorns turn soft). Who is who is in `../CAST.md`.
 
-`player-damage-and-benches.md` came later the same day: health, being hit, and benches. What of it is built is in `PLAN.md`, step 2.
+`player-damage-and-benches.md` came later the same day: health, being hit, and benches. What of it is built is in `PLAN.md`, section 3, under "The cave".
 
 **The story** came on 2026-12-24, in two files: `nameless-town-storyline-v6.md` is what happens and why, and `nameless-town-interactions.md` is everything one can do in it, with every reply. They are what should happen in the game. How it gets built, and the few places where they don't fit what's there, is in `PLAN.md`, sections 2, 4 and 5.
 

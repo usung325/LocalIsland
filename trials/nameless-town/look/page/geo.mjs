@@ -151,7 +151,7 @@ export function onPath(x, z) {   // above 0: on one
 export const green = (x, z) => { if (below(x, z)) return z > 64 && rimDeep(x, z) > rimShelf(x, z) + 1e-6 ? 0 : z > BRIDGE.z ? 0.62 * rise(0.36, 0.6, rough(x * 0.11 + 4, z * 0.11 + 8)) * rise(5, 9, Math.hypot(x - STAIR.x, z - STAIR.z)) : 1; const up = rise(0, 4, AREA.ridge(x, z)), bald = rise(0.62, 0.74, rough(x * 0.16 + 11, z * 0.16)); return rise(-80, -48, x + (rough(x * 0.1, z * 0.1 + 2) - 0.5) * 30) * (1 - rise(42, 46, x)) * mix(1 - bald * 0.85 * rise(6, -6, AREA.town(x, z)), 0.42, up); };
 
 // ---- what stands where. way: which way it looks, in degrees (0 is south, 90 is east). All ten houses are dark when the story begins, and
-// whoever comes home lights one of them (PLAN.md, step 4). The kinds and the ways are Claude's pick. The places are the layout's. size: the layout has some small ones, but a door has to stay high enough for her ----
+// whoever comes home lights one of them (AS-BUILT.md). The kinds and the ways are Claude's pick. The places are the layout's. size: the layout has some small ones, but a door has to stay high enough for her ----
 const TOWN = [['c', 25, 1], ['a', 330, 0.95], ['b', 60, 0.95], ['d', 345, 0.95], ['b', 320, 0.9], ['a', 12, 1.05], ['d', 340, 0.95], ['c', 50, 0.92], ['a', 40, 0.9], ['c', 345, 0.95]];
 const home = { id: 'home', model: 'home_outside--36', piece: 'home_outside', x: HOME[0], z: HOME[1], way: 36, r: 4.2, tall: 6.4, house: true, solid: true };
 export const STUFF = [

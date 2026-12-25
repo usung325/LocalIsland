@@ -6,11 +6,13 @@ This repository has two things in it:
 
 ## Read in this order
 1. This file: how to run things, the code map, the rules.
-2. **`PLAN.md`: the one plan.** Where we are, the next steps in order, what's decided, what's open, and where everything is. There are no plans anywhere else.
+2. **`PLAN.md`: the one plan.** Where we are, the next steps in order, what's decided, what's open, and where everything is. There are no plans anywhere else. How the finished parts are built is in `trials/nameless-town/AS-BUILT.md`.
 3. `CHANGELOG.md`: what's been done, newest first. The top entry is enough to begin with.
 4. **The story,** before building anything of it: `trials/nameless-town/specs/nameless-town-storyline-v6.md` (what happens) and `nameless-town-interactions.md` next to it (what one can do, and every reply, word for word). Both are Yoo Sung's: don't change them.
 5. For the town, as needed: `trials/nameless-town/look/models/assets/GUIDE.md` (the models and how they go into the game), `trials/nameless-town/RESULTS.md` (what the trials measured), and Yoo Sung's sheets in `trials/nameless-town/specs/`.
 6. For the island's code, as needed: `archive/PLAN-island.md` (how v2 was meant, with its milestones). In v1's folder, `island.py` is v1's brain and `PROJECT.md` its record.
+
+**On a computer where this was never set up,** or after it was wiped: `SETUP.md` first.
 
 ## Where we are
 `PLAN.md` section 1 has it, and section 2 has the next step. Keep both current, there and not here.
@@ -25,7 +27,7 @@ find "/Users/yoosung/@yoosung.design/Github/1217_LocalIsland/.claude/worktrees" 
 ```
 cp -Rc "<the folder it found>" trials/nameless-town/look/
 ```
-If there's none left, `RESULTS.md` says how to fetch the same version again. Ask Yoo Sung before downloading it.
+If there's none left, it's in Yoo Sung's private backup (`SETUP.md`), and `RESULTS.md` says how to fetch the same version again. Ask Yoo Sung before downloading it.
 
 | To see | Run | Open |
 |---|---|---|
@@ -181,3 +183,12 @@ For the town's files, see `trials/nameless-town/RESULTS.md` ("Files") and `trial
 - **Git:** commit each finished step with a plain message. The remote `origin` is Yoo Sung's private GitHub repo, `usung325/LocalIsland`: v2 is its `main` branch, and v1 is its `v1` branch. Push only when Yoo Sung asks.
 - **Before you finish a session:** update `PLAN.md` (where we are, the next step, and anything that was decided), add an entry to `CHANGELOG.md`, and commit. Put plans in `PLAN.md` only.
 - Yoo Sung often follows from a phone. Keep updates short and give one-line commands.
+
+## How Yoo Sung likes to work
+From Claude's own notes, which aren't in Git:
+- **Playing decides.** Build a small round, say what to try, and ask layout questions along with it. How something feels is only settled once Yoo Sung has played it.
+- **The sheets are measurements.** Build to their sizes within about 5%, say openly what differs, and show each piece as it's made. A model never drifts into another object.
+- **Start from the plan's own lists** when asked what's next, new things to do before fixes. Claude's own ideas are kept apart and called that.
+- **Archive, don't delete,** whatever leaves a creature's mind or a save.
+- **Try a command here before giving it.** Quitting a `screen` session doesn't stop what runs in it.
+- **The stand-in model only tests code.** A new kind of question for the 9B is finished once the real 9B has answered it, and that needs a yes each time.

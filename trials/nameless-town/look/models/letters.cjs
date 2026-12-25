@@ -1,5 +1,5 @@
 // The town's writing: the six words of its name as strokes of our own, drawn by hand for this game. No font is in here.
-// Every letter hangs from one line. In the story that line is Candela's thread, and it's the line that curves (PLAN.md, section 4).
+// Every letter hangs from one line. In the story that line is Candela's thread, and it's the line that curves (AS-BUILT.md).
 // A letter: { w: how wide, s: its strokes in the order they're drawn, gap: [from, to] where the line on top is left out, dots }.
 // x goes to the right, y goes down: 0 is the line, 1 is the foot. What's above the line is below 0. A stroke is a list of points, made round
 // by smooth(), or straight if it has only two. No page is needed for this file.

@@ -1,6 +1,6 @@
 // The cave, seen from the side: which pieces it's made of, where each one is, and what's solid in it. Metres: x to the right, y up.
 // The way: a climb with the bench in it, a second one, the shaft, and out of the mouth onto the open strip. How long it should be is
-// Yoo Sung's to say (PLAN.md, step 2). And the shortcut (step 4, way 1): from the bench through a tunnel to a second shaft, and up that to the
+// Yoo Sung's to say (PLAN.md, section 5). And the shortcut (step 4, way 1): from the bench through a tunnel to a second shaft, and up that to the
 // slab in the town, which only opens from above. In the town the two are 36 m apart, and here 15 m. No page is needed for this file.
 import caves from '../models/assets/caves.cjs';
 import way5 from '../models/assets/way5.cjs';
