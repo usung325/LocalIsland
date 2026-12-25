@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Packs what's worth keeping and isn't in Git into one zip in private-backup/, to be copied off this computer. SETUP.md says how it goes back.
-# It only reads and copies. It holds saves, so it never goes into Git (.gitignore).
+# It only reads and copies. It holds saves, so Git ignores it here. The only place for it is the branch `backup` on GitHub.
 cd "${0:A:h}" || exit 1
 HERE=$PWD
 d=$HERE; while [ "$d" != / ] && [ ! -f "$d/island.py" ]; do d=${d:h}; done
@@ -30,8 +30,8 @@ done
 NOTES="$HOME/.claude/projects/$(echo "$ISLAND" | sed 's/[^A-Za-z0-9]/-/g')/memory"
 [ -d "$NOTES" ] && copy "$NOTES" "$P/claude-notes"
 
-git -C "$ISLAND" bundle create -q "$P/git/town-and-v1.bundle" --all || exit 1
-[ -e "$ISLAND/v2/.git" ] && { git -C "$ISLAND/v2" bundle create -q "$P/git/v2.bundle" --all || exit 1; }
+git -C "$ISLAND" bundle create -q "$P/git/town-and-v1.bundle" --exclude=refs/remotes/origin/backup --all || exit 1
+[ -e "$ISLAND/v2/.git" ] && { git -C "$ISLAND/v2" bundle create -q "$P/git/v2.bundle" --exclude=refs/remotes/origin/backup --all || exit 1; }
 echo "What this is and how it goes back: SETUP.md, in the repository. Private: it holds saves." > "$P/README.txt"
 
 OUT="$HERE/private-backup/$NAME.zip"

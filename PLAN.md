@@ -37,7 +37,7 @@ How each part is built, with everything Claude picked, is in `trials/nameless-to
 - The sound files. There are none yet, so the game is silent. `look/sounds/README.md` lists the cues.
 - The dungeon brief, and the questions in section 5.
 
-**Moving to a clean computer** (Yoo Sung, 2026-12-25): the mini gets wiped. `SETUP.md` says how to set everything up again, and what isn't in Git and has to be kept by hand.
+**Moving to a clean computer** (Yoo Sung, 2026-12-25): the mini gets wiped. `SETUP.md` says how to set everything up again, and what isn't in Git. The saves are in a zip on the branch `backup`. Hornet's memories, logs and keys and Sprout's memory and chat log go with the wipe (Yoo Sung, 2026-12-25), and a new Hornet wakes on the same island. `main` has all of the game since that day.
 
 **Yoo Sung's yes for the rest** (2026-12-24): "keep working and continue until the entire project is complete. make sure to version control per way". So the rounds no longer wait for a yes one by one, and each way ends with its own commit and its own tag (`way-1`, `way-2` and so on). Still asked first: pushing, merging into `main`, new packages, and the real 9B.
 
@@ -73,7 +73,7 @@ What it takes is in section 7. Ask before each round, and before the real 9B is 
 ### Step 6. Ready to live with
 - **6.1 Speed and screens.** Every place measured on the mini's own screen, and while the 9B answers. A real phone, for watching.
 - **6.2 The way in.** A start page, the keys explained, and starting the story anew. The old save goes into the archive, never away.
-- **6.3 Switched on.** Out of `trials/` into a folder of its own, into `main`, and running on the mini. Yoo Sung plays from the beginning to the end once more.
+- **6.3 Switched on.** Out of `trials/` into a folder of its own, and running on the mini. Yoo Sung plays from the beginning to the end once more.
 
 **Not in this plan, for later:** the townsfolk who come up from below (they need models), and whatever comes with more dungeons. Clay, breaking planks, cords, blankets and water in a bowl stay set aside.
 
@@ -250,7 +250,7 @@ What Claude picked for the parts that are built is in `trials/nameless-town/AS-B
 
 **Never**
 - Touch the real island's folder (`v2/` next to v1's files, with `hornet/` in it) or v1's files.
-- Put pictures from Yoo Sung's briefs, keys or saves into Git.
+- Put pictures from Yoo Sung's briefs, keys or saves into Git. One exception (Yoo Sung, 2026-12-25): the zip that `backup.command` makes, with the saves in it, is on the branch `backup`, which has nothing else in it. Keys and pictures from the briefs still never.
 - Let a page listen on anything but `127.0.0.1` and the mini's Tailscale address.
 
 ## 7. What the game will take, from the review of v2's code

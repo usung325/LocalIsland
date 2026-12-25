@@ -7,7 +7,7 @@ Written on 2026-12-25, before the Mac mini gets wiped. This says what isn't in G
 ```bash
 ./backup.command
 ```
-**2. Copy that zip off the computer:** an external drive, or a cloud folder that's yours. A copy on the computer itself is gone with it. It holds saves, so it's private, and it doesn't go into Git.
+**2. Copy that zip off the computer:** an external drive, or a cloud folder that's yours. A copy on the computer itself is gone with it. It holds saves, so it's private. **The one from before the wipe is on GitHub too,** on the branch `backup` of this repository, which has nothing else in it (Yoo Sung, 2026-12-25). To put a newer one there: open that branch on github.com, then "Add file", "Upload files".
 
 **3. Play nothing after packing,** or pack again. The zip has the game as it was at that moment.
 
@@ -56,7 +56,14 @@ GitHub asks who you are the first time. With `gh` it's `gh auth login`. (It was 
 mkdir -p tools/node && curl -fsSL https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz | tar -xz --strip-components 1 -C tools/node
 ```
 
-**3. What was in the zip.** Unpack it next to the folder, and then from inside `1217_LocalIsland`, with `<zip>` for the folder it made:
+**3. What was in the zip.** From inside `1217_LocalIsland`, fetch it and unpack it next to the folder. With more than one zip there, take the newest:
+```bash
+git clone -b backup --single-branch https://github.com/usung325/LocalIsland.git ../localisland-backup
+```
+```bash
+ditto -x -k ../localisland-backup/localisland-private-*.zip ../localisland-backup
+```
+`<zip>` below is the folder that made, `../localisland-backup/localisland-private-<date>`:
 ```bash
 cp -Rn "<zip>/island/" .
 ```
